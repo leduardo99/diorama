@@ -93,6 +93,9 @@ interface CliArgs {
   // One JSON line on stderr per finished sheet, for a program that shows the run's progress (the viewer's server).
   progress?: boolean;
 
+  // One JSON line on stderr per phase of the run, for a benchmark (scripts/bench.ts).
+  timings?: boolean;
+
   // Cut each frame to its drawn pixels and pack them in pages (tools/trim.ts), no side larger than maxPage.
   trim?: boolean;
   maxPage?: number;
@@ -100,7 +103,7 @@ interface CliArgs {
 
 const ALLOWED_FLAGS = [
   'grid', 'compact', 'gap', 'cols', 'sheet-name', 'out-dir', 'both', 'no-json',
-  'scale', 'format', 'server', 'mockup', 'json', 'force', 'changed', 'jobs', 'progress', 'trim', 'max-page', 'help',
+  'scale', 'format', 'server', 'mockup', 'json', 'force', 'changed', 'jobs', 'progress', 'timings', 'trim', 'max-page', 'help',
 ];
 const VALUE_OPTIONS = ['gap', 'cols', 'sheet-name', 'out-dir', 'scale', 'format', 'server', 'jobs', 'max-page'];
 
@@ -235,6 +238,7 @@ function parseArguments(): CliArgs {
     changed: Boolean(flags['changed']),
     jobs: jobsValue,
     progress: Boolean(flags['progress']),
+    timings: Boolean(flags['timings']),
     trim: Boolean(flags['trim']),
     maxPage: maxPageValue,
   };
@@ -298,6 +302,8 @@ ${pc.bold('Options:')}
   --changed            Only the sheets never exported, or older than the sheet or a local file it imports
   --jobs=<n>           Sheets rendered at once (default: ${defaultJobs()} here, the performance cores less one; at most ${MAX_DEFAULT_JOBS} by default)
   --progress           Print one JSON line on stderr per finished sheet: {"diorama":"progress","done":3,"total":12,"sheet":"props/crate"}
+  --timings            Print one JSON line on stderr per phase of the run: {"timing":"render","ms":1234}, for typecheck, server,
+                       browser, render and write (render and write add up the sheets' times across lanes); for scripts/bench.ts
   --trim               Cut each frame of a sheet with frames or directions to its drawn pixels and pack them in pages: much
                        smaller files, the same picture (the atlas says where each frame sat in its cell; PNG only)
   --max-page=<px>      Largest side of a trimmed page (default: ${DEFAULT_MAX_PAGE}); a sheet that does not fit gets more pages
@@ -392,6 +398,9 @@ interface SingleResult {
   fps?: number;
   /** A trimmed sheet's bytes, untrimmed and trimmed (all its pages). */
   bytes?: { before: number; after: number };
+  /** For --timings: the time to import and render the sheet in the page, and the time to write its outputs. */
+  renderMs: number;
+  writeMs: number;
 }
 
 /**
@@ -529,6 +538,7 @@ async function exportSingleAsset(
   if (!meta) {
     throw new SheetError('Failed to retrieve asset metadata from runner');
   }
+  const renderMs = Date.now() - taskStart;
 
   const width = meta.width;
   const height = meta.height;
@@ -696,6 +706,8 @@ async function exportSingleAsset(
     frameList: frameList.length > 0 ? frameList : undefined,
     fps,
     bytes: trimBytes,
+    renderMs,
+    writeMs: elapsed - renderMs,
   };
 }
 
@@ -1054,12 +1066,16 @@ async function main() {
     return;
   }
 
+  // --timings: the run's phases in ms. typecheck, server and browser are wall time; render and write add up the sheets' times across lanes.
+  const timings = { typecheck: 0, server: 0, browser: 0, render: 0, write: 0 };
+
   // Broken code must not produce sheets: the project's type check (the one of `npm run check`) runs first.
   if (args.force) {
     console.log(pc.yellow('  Type check skipped (--force).'));
   } else {
     const types = typeCheckProject(ref, rootDir, { game: false });
     report.typeErrors = types.projectErrors;
+    timings.typecheck = types.ms;
     report.typeCheck = types.projectErrors.length ? 'failed' : 'clean';
     if (types.projectErrors.length) {
       console.error(pc.red(`\nError: ${projectName} has ${types.projectErrors.length} type error(s), so nothing was exported:`));
@@ -1072,7 +1088,9 @@ async function main() {
     console.log(pc.gray(`  Type check: clean (${(types.ms / 1000).toFixed(1)}s)`) + others);
   }
 
+  const serverStart = Date.now();
   const server = await ensureServer(args.serverUrl);
+  timings.server = Date.now() - serverStart;
 
   let browser: Browser | null = null;
   let successCount = 0;
@@ -1089,10 +1107,12 @@ async function main() {
   };
 
   try {
+    const browserStart = Date.now();
     browser = await chromium.launch({
       headless: true,
       args: ['--enable-webgl', '--font-render-hinting=medium'],
     });
+    timings.browser = Date.now() - browserStart;
 
     // 1. Export group sheet if requested
     if (isSheetExport) {
@@ -1136,6 +1156,7 @@ async function main() {
           resolution: sheetResult.resLabel,
           atlas: sheetResult.jsonRelPath,
         });
+        timings.render += sheetResult.elapsed;
         successCount++;
       } catch (err: any) {
         failCount++;
@@ -1230,6 +1251,8 @@ async function main() {
           return;
         }
         const { result } = outcome;
+        timings.render += result.renderMs;
+        timings.write += result.writeMs;
         if (result.bytes) {
           trimTotals.sheets++;
           trimTotals.before += result.bytes.before;
@@ -1260,6 +1283,10 @@ async function main() {
     console.log(
       pc.dim(`  Tip: Combine into an atlas/sheet using --grid or --compact (e.g. npm run export -- ${args.project}${args.subpath ? ` ${args.subpath}` : ''} --grid --gap=8)`)
     );
+  }
+
+  if (args.timings) {
+    for (const [timing, ms] of Object.entries(timings)) process.stderr.write(JSON.stringify({ timing, ms: Math.round(ms) }) + '\n');
   }
 
   const totalTime = ((Date.now() - startTime) / 1000).toFixed(2);

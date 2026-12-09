@@ -1,0 +1,88 @@
+# Measures the export (wall time and peak memory) and the viewer's memory on the target machine: 2 CPUs and 12 GB, the
+# way docs/perf/ci-environment.md says to pin a hosted runner (a container, its image named by digest). Warn-only: it is
+# not a required check and never fails a pull request; a result more than 20% worse than docs/perf/baseline.json is
+# annotated as a warning. A manual run (workflow_dispatch) is the official one: 6 runs, whose report is the baseline.
+name: Bench
+
+on:
+  # Not the required "Types and tests" check, so a path filter inside the job is all that is needed to skip it.
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: Bench (2 cores, 12 GB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      # Only a change that can move the numbers is worth a bench: the engine, the tools, the server, the packages, the
+      # sample, the dependencies and the workflows, and the bench itself. A manual run always measures.
+      - name: Changes
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=""
+          [ "$EVENT" = pull_request ] && base="$PR_BASE"
+          [ "$EVENT" = push ] && base="$PUSH_BEFORE"
+          if [ "$EVENT" = workflow_dispatch ] || [ -z "$base" ] || [ "$base" = 0000000000000000000000000000000000000000 ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            run=true
+          elif git diff --name-only "$base"...HEAD | grep -Eq '^(packages|apps|examples|core|tools|server|viewer)/|^package(-lock)?\.json$|^\.github/workflows/|^scripts/(bench|synthetic-assets)\.ts$'; then
+            run=true
+          else
+            run=false
+            echo "::notice::No path that can change the export or the viewer changed: the bench is skipped."
+          fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+          echo "bench: $run"
+
+      # The image is the one the CI probe measured, named by digest. Dependencies and Chromium (with the system
+      # libraries it needs) go in first, in a container of their own, and the container is saved as an image: the
+      # measured run then starts in a fresh cgroup, so memory.peak holds the bench and not the installs.
+      - name: Prepare the image
+        if: steps.changes.outputs.run == 'true'
+        run: |
+          docker run --name bench-setup --ipc=host -v "$PWD:/w" -w /w -e PLAYWRIGHT_BROWSERS_PATH=/w/.pw-browsers \
+            node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255 \
+            bash -c 'npm ci && npx playwright install --with-deps chromium'
+          docker commit bench-setup bench-image
+
+      - name: Bench
+        if: steps.changes.outputs.run == 'true'
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          mkdir -p bench-out
+          runs=4
+          [ "$EVENT" = workflow_dispatch ] && runs=6
+          extra=()
+          [ -f docs/perf/baseline.json ] && extra+=(--baseline docs/perf/baseline.json)
+          docker run --rm --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host \
+            -v "$PWD:/w" -w /w -e PLAYWRIGHT_BROWSERS_PATH=/w/.pw-browsers \
+            bench-image \
+            npx tsx scripts/bench.ts --runs "$runs" --viewer --jobs-matrix --out bench-out/report.json \
+              --pinning "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255" \
+              --runner "ubuntu-latest (${ImageOS:-unknown} ${ImageVersion:-unknown})" \
+              "${extra[@]}"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && steps.changes.outputs.run == 'true'
+        with:
+          name: bench-report
+          path: bench-out/
+          if-no-files-found: warn
