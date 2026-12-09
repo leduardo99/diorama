@@ -2,6 +2,8 @@
 
 Theme first: `src/theme.ts` is the source of truth. This file summarizes it and holds what the theme cannot express.
 
+The sample exports a representative subset of what its code can draw: its `sheets/` holds 45 sheets, one for each kind of coverage, while `src/` still holds every piece. The generators `gear-items`, `scenery-items`, `vfx-items` and `item-icons` write a sheet for every catalog entry that has none, so they would write the missing sheets back: do not run them on the sample.
+
 ## Summary of the theme
 
 - **Palette:** dusk purples for cloth (`robe`), crimson for leather and sashes (`sash`), ivory bone (`bone`), pale grey-violet skin (`flesh`), living skin (`skin`, and the warmer, deeper golden-brown `skinWarm`), muted rose-brown lips (`lips`), near-black brown hair (`hair`), dark wood (`wood`), blue-grey iron (`iron`), stone (`stone`), and a mint-green soul fire (`soul`) as the only saturated accent.
