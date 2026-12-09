@@ -1,0 +1,109 @@
+# Measures what a GitHub-hosted runner can be made to give a 2-core, 12 GB target, and whether Chromium
+# exports are identical across runners. It records facts; it is not a required check and gates nothing.
+# Results are written down in docs/perf/ci-environment.md.
+name: CI probe
+
+on:
+  workflow_dispatch:
+  # This workflow is not the required "Types and tests" check, so a path filter is fine here.
+  pull_request:
+    paths:
+      - '.github/workflows/probe.yml'
+      - 'scripts/ci-probe.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  pinning:
+    name: Pinning modes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Prepare output folder
+        run: mkdir -p probe-out
+      - name: host (no pinning)
+        continue-on-error: true
+        run: node scripts/ci-probe.ts host | tee probe-out/host.json
+      - name: container (docker, 2 CPUs, 12 GB)
+        continue-on-error: true
+        run: |
+          docker run --rm --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host \
+            -v "$PWD:/w" -w /w node:26-bookworm node scripts/ci-probe.ts container | tee probe-out/container.json
+          docker image inspect --format '{{index .RepoDigests 0}}' node:26-bookworm | tee probe-out/container-image.txt
+      - name: systemd (taskset + systemd-run, 2 CPUs, 12 GB)
+        continue-on-error: true
+        run: |
+          sudo systemd-run --scope -p AllowedCPUs=0-1 -p MemoryMax=12G \
+            taskset -c 0,1 "$(command -v node)" scripts/ci-probe.ts systemd | tee probe-out/systemd.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ci-probe
+          path: probe-out/
+          if-no-files-found: warn
+
+  # Two independent runners export the same sample; the compare job says whether every file matches.
+  export:
+    name: Export (runner ${{ matrix.run }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [a, b]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Runner CPU and browser
+        run: |
+          lscpu | grep 'Model name'
+          npx playwright --version
+          node --version
+      - run: npm run export:sample
+      - name: Hash every exported file
+        run: |
+          cd examples/soulkeeper/assets
+          find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum > "$GITHUB_WORKSPACE/hashes-${{ matrix.run }}.txt"
+          wc -l "$GITHUB_WORKSPACE/hashes-${{ matrix.run }}.txt"
+      - name: Record the CPU model next to the hashes
+        run: lscpu | grep 'Model name' > "cpu-${{ matrix.run }}.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: export-hashes-${{ matrix.run }}
+          path: |
+            hashes-${{ matrix.run }}.txt
+            cpu-${{ matrix.run }}.txt
+
+  compare:
+    name: Compare the two exports
+    needs: export
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: export-hashes-*
+          merge-multiple: true
+      - name: Diff the hash lists
+        run: |
+          echo "runner a: $(cat cpu-a.txt)"
+          echo "runner b: $(cat cpu-b.txt)"
+          echo "files: a=$(wc -l < hashes-a.txt) b=$(wc -l < hashes-b.txt)"
+          if diff hashes-a.txt hashes-b.txt > diff.txt; then
+            echo "EXPORTS IDENTICAL ACROSS RUNNERS"
+          else
+            # Each differing file shows up on a '<' or '>' line; count the distinct paths.
+            n=$(grep -E '^[<>]' diff.txt | sed -E 's/^[<>] [0-9a-f]+  //' | sort -u | wc -l)
+            grep -E '^[<>]' diff.txt | sed -E 's/^[<>] [0-9a-f]+  //' | sort -u
+            echo "EXPORTS DIFFER: $n files"
+          fi
