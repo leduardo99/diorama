@@ -39,11 +39,46 @@ jobs:
       - name: Tests
         run: npm test
 
-  # Branch protection requires a check named "Types and tests": it passes only when every Node version above passes (today Node 26 alone).
+  # The image gate (D-08..D-11): exports the synthetic fixtures and compares every sheet with the committed
+  # tests/gate/exports-manifest.json. The job always runs on every pull request (never filtered by on.pull_request.paths,
+  # which would leave the required check pending); only the sample export is conditional, decided by a step inside it.
+  gate:
+    name: Image gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Runner CPU and browser
+        run: |
+          lscpu | grep 'Model name'
+          npx playwright --version
+      - run: npm run export -- tests/fixtures/primitives
+      - name: Compare with the committed manifest
+        run: |
+          mkdir -p gate-out
+          npx tsx scripts/manifest.ts check --set synthetic=tests/fixtures/primitives/assets --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
+      # The corrected manifest is an artifact, never a commit: a person downloads it, commits it and a reviewer sees the diff.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: exports-manifest
+          path: gate-out/exports-manifest.json
+          if-no-files-found: warn
+
+  # Branch protection requires a check named "Types and tests": it passes only when every Node version above passes
+  # (today Node 26 alone) and the image gate passes. A job skipped or cancelled counts as a failure here (D-08).
   result:
     name: Types and tests
     if: always()
-    needs: test
+    needs: [test, gate]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.test.result }}" = success
+      - run: test "${{ needs.test.result }}" = success && test "${{ needs.gate.result }}" = success
