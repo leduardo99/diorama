@@ -35,9 +35,14 @@ function hashString(str: string): number {
 
 /**
  * Creates a deterministic PRNG using Mulberry32 algorithm.
- * Accepts a number seed or string (e.g. asset name or hash).
+ * Accepts a number seed or string (e.g. asset name or hash). The seed is required and throws when it is missing:
+ * an automatic seed would draw other pixels on every export. In a scenery piece use `pieceRng(ctx)`, in an effect
+ * `effectRng(ctx, salt)`.
  */
-export function createRng(seed: number | string = Date.now()): Rng {
+export function createRng(seed: number | string): Rng {
+  if (seed === undefined || seed === null) {
+    throw new Error("createRng: a seed is required, so the same source draws the same pixels. Pass one (createRng(42), createRng('crate')), or use pieceRng(ctx) in a scenery piece or effectRng(ctx, salt) in an effect.");
+  }
   let s = typeof seed === 'string' ? hashString(seed) : Math.floor(seed) >>> 0;
 
   function next(): number {
