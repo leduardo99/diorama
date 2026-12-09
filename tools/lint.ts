@@ -2,8 +2,7 @@
  * Diorama - the determinism lint of a project (docs/ARCHITECTURE.md, "Determinism"), run by `npm run check`.
  *
  * The same source must export the same pixels, so the code of `src/` and `sheets/` may not read the clock
- * (`new Date`, `Date()`, `Date.now`, `performance.now`) or `Math.random` (nor call `createRng()` without the seed that
- * would otherwise come from the clock), and colors are chosen in one place:
+ * (`new Date`, `Date()`, `Date.now`, `performance.now`) or `Math.random` (nor call `createRng()` without the seed it requires), and colors are chosen in one place:
  * raw `#hex`, `rgb()`/`rgba()` and `hsl()`/`hsla()` literals belong in `src/theme.ts` (the palette), and every
  * other file composes its tokens (or, in a kit piece, the ramp of the material that plays a role).
  *
@@ -42,12 +41,15 @@ const MESSAGES = {
   color: (what: string) => `${what} is a raw color: colors live in ${THEME_FILE} (PALETTES, RAMPS, VOLUMES). Add a token there and use it here; a kit piece reads the material of its role instead (ctx.materials.<role>.ramp).`,
 };
 
-/** The issues of one file's source. `path` is project-relative; color literals are allowed in the theme only. */
-export function lintSource(path: string, source: string): LintIssue[] {
+/**
+ * The issues of one file's source. `path` is project-relative; color literals are allowed in the theme only.
+ * `colors: false` skips the color rule, for code that is not a project's (the engine's own determinism scan).
+ */
+export function lintSource(path: string, source: string, options: { colors?: boolean } = {}): LintIssue[] {
   const kind = path.endsWith('.tsx') ? ts.ScriptKind.TSX : path.endsWith('.ts') ? ts.ScriptKind.TS : ts.ScriptKind.JS;
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true, kind);
   const issues: LintIssue[] = [];
-  const colorsAllowed = path === THEME_FILE;
+  const colorsAllowed = path === THEME_FILE || options.colors === false;
   const report = (rule: LintIssue['rule'], node: ts.Node, what: string) => {
     const line = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
     issues.push({ rule, path, line, message: `${path}:${line}: ${MESSAGES[rule](what)}` });
@@ -66,8 +68,8 @@ export function lintSource(path: string, source: string): LintIssue[] {
     } else if (ts.isCallExpression(node) && named(node.expression, 'Date')) {
       report('clock', node, 'Date()');
     } else if (ts.isCallExpression(node) && named(node.expression, 'createRng') && node.arguments.length === 0) {
-      // createRng's seed defaults to the clock (Date.now()).
-      report('random', node, 'createRng() without a seed (it seeds itself from the clock)');
+      // createRng throws without a seed.
+      report('random', node, 'createRng() without a seed (it throws)');
     } else if (!colorsAllowed && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateHead(node) || ts.isTemplateMiddle(node) || ts.isTemplateTail(node))) {
       // Import and export specifiers are module names, never colors.
       const inModuleName = ts.isImportDeclaration(node.parent) || ts.isExportDeclaration(node.parent) || ts.isExternalModuleReference(node.parent);

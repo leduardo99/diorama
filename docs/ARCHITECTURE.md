@@ -207,7 +207,7 @@ Rules 1 to 4 and 6 to 8 are errors. Rule 5 is a warning, because a fresh checkou
 
 The same source exports the same pixels. `npm run check -- <project>` reports, with the file and the line, what breaks that in the code of `src/` and `sheets/` (comments do not count; `game/` exports nothing and is not linted):
 
-- `Math.random`, and `createRng()` without a seed (its default seed is the clock): variation comes from `createRng(seed)` of `@core` with a fixed seed (`pieceRng(ctx)` of `@core/volume` in a scenery piece, `effectRng(ctx, salt)` in an effect);
+- `Math.random`, and `createRng()` without a seed (it throws): variation comes from `createRng(seed)` of `@core` with a fixed seed (`pieceRng(ctx)` of `@core/volume` in a scenery piece, `effectRng(ctx, salt)` in an effect);
 - the clock, `new Date`, `Date()`, `Date.now` and `performance.now`: animation follows `frameIndex` and `frameCount` (or a clip's `t`);
 - raw color literals (`#hex`, `rgb()`, `rgba()`, `hsl()`, `hsla()`) outside `src/theme.ts`: colors are theme tokens (`PALETTES`, `RAMPS`, `VOLUMES`), and a kit piece reads the material of its role (`ctx.materials.<role>.ramp`).
 
