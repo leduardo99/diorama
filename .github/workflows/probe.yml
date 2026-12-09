@@ -1,0 +1,48 @@
+# Measures what a GitHub-hosted runner can be made to give a 2-core, 12 GB target, and whether Chromium
+# exports are identical across runners. It records facts; it is not a required check and gates nothing.
+# Results are written down in docs/perf/ci-environment.md.
+name: CI probe
+
+on:
+  workflow_dispatch:
+  # This workflow is not the required "Types and tests" check, so a path filter is fine here.
+  pull_request:
+    paths:
+      - '.github/workflows/probe.yml'
+      - 'scripts/ci-probe.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  pinning:
+    name: Pinning modes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+      - name: Prepare output folder
+        run: mkdir -p probe-out
+      - name: host (no pinning)
+        continue-on-error: true
+        run: node scripts/ci-probe.ts host | tee probe-out/host.json
+      - name: container (docker, 2 CPUs, 12 GB)
+        continue-on-error: true
+        run: |
+          docker run --rm --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host \
+            -v "$PWD:/w" -w /w node:26-bookworm node scripts/ci-probe.ts container | tee probe-out/container.json
+          docker image inspect --format '{{index .RepoDigests 0}}' node:26-bookworm | tee probe-out/container-image.txt
+      - name: systemd (taskset + systemd-run, 2 CPUs, 12 GB)
+        continue-on-error: true
+        run: |
+          sudo systemd-run --scope -p AllowedCPUs=0-1 -p MemoryMax=12G \
+            taskset -c 0,1 "$(command -v node)" scripts/ci-probe.ts systemd | tee probe-out/systemd.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ci-probe
+          path: probe-out/
+          if-no-files-found: warn
