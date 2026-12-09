@@ -21,8 +21,8 @@ jobs:
     timeout-minutes: 30
     strategy:
       matrix:
-        # 22 is the floor in package.json "engines"; 24 is the active LTS.
-        node-version: [22, 24]
+        # 26 is the floor in package.json "engines" and the only version the image gate runs on.
+        node-version: [26]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -39,7 +39,7 @@ jobs:
       - name: Tests
         run: npm test
 
-  # Branch protection requires a check named "Types and tests": it passes only when every Node version above passes.
+  # Branch protection requires a check named "Types and tests": it passes only when every Node version above passes (today Node 26 alone).
   result:
     name: Types and tests
     if: always()
