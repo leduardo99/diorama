@@ -80,10 +80,12 @@ function createCanvas(root: HTMLElement, width: number, height: number, options?
 ### `createRng`
 
 Creates a deterministic PRNG using Mulberry32 algorithm.
-Accepts a number seed or string (e.g. asset name or hash).
+Accepts a number seed or string (e.g. asset name or hash). The seed is required and throws when it is missing:
+an automatic seed would draw other pixels on every export. In a scenery piece use `pieceRng(ctx)`, in an effect
+`effectRng(ctx, salt)`.
 
 ```ts
-function createRng(seed?: string | number): Rng
+function createRng(seed: string | number): Rng
 ```
 
 ---
