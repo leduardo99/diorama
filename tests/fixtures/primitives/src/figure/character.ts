@@ -3,13 +3,13 @@
  * line, `export default character.sheet('<key>')`, and every exported sheet carries this manifest
  * (clip kinds, events, sockets, controls) for games and the viewer's playground.
  *
- * mannequinSkin only blocks out proportions and motion. Replace it with the project's own skin
- * (see the diorama-rig skill) before this ships. Add sockets (hand, weapon tip, mouth) for effects.
+ * The fixtures keep the engine's mannequin block-out as the skin on purpose: the figure exists to put the skeleton,
+ * the idle clip and the 8 facings through the image gate, not to look like anything.
  */
 
 import { alpha } from '@core/draw';
 import { defineCharacter, humanoid, idle, mannequinSkin } from '@core/rig';
-import { CAMERA, PALETTES, VOLUMES } from '../../theme';
+import { CAMERA, PALETTES, VOLUMES } from '../theme';
 
 const skeleton = humanoid();
 

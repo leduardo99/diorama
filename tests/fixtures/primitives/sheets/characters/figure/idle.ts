@@ -1,5 +1,5 @@
-/** figure: idle sheet. Its clip, skeleton, skin and cell live in src/characters/figure/character.ts. */
+/** figure: idle sheet. Its clip, skeleton, skin and cell live in src/figure/character.ts. */
 
-import { character } from '../../../src/characters/figure/character';
+import { character } from '../../../src/figure/character';
 
 export default character.sheet('idle');
