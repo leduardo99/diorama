@@ -34,30 +34,34 @@ Diorama makes 2.5D game assets as code: AI coding agents write TypeScript, and t
    | You touched | Run |
    | :--- | :--- |
    | Anything | `npx tsc --noEmit -p .`, `npx tsc --noEmit -p viewer`, `npm test` |
-   | `core/`, `tools/export.ts`, the runner, or the sample project in `examples/` | The export proof below |
+   | `core/`, `tools/export.ts`, the runner, or the sample project in `examples/` | The image gate below |
    | The sample's files | `npm run check:sample`, after `npm run export:sample` |
    | The viewer's interface | Look at it in `npm run view`, in English and Portuguese, and put screenshots in the pull request |
    | `packages/phaser` | `npm run test:phaser`, and the test bench at `/packages/phaser/demo/` |
    | A public API or its doc comments | `npm run docs:api`, and commit the regenerated `docs/api/` |
    | Docs | `npm run test:docs` (links, paths, snippets, script names, and that skills and guides do not name the sample) |
 
-   **The export proof.** A change must not alter generated images unless that is its point:
-   1. On `main`, before your change, run `npm run export:sample`, then `npm run compare-exports -- --save`.
-   2. On your branch, run `npm run export:sample`, then `npm run compare-exports`.
-   3. It must say "The exports are unchanged." If your change alters images on purpose, say which and why in the pull request.
+   **The image gate.** A change must not alter generated images unless that is its point, and CI enforces it. The `Image gate` job, part of the required `Types and tests` check, exports the synthetic fixtures (`tests/fixtures/primitives`) on every pull request, and the sample too when the change touches `packages/`, `apps/`, `examples/`, `core/`, `tools/`, `server/`, `package.json`, `package-lock.json` or `.github/workflows/`. It hashes every sheet and compares the hashes with the committed `tests/gate/exports-manifest.json`. When they differ, the job fails and lists the changed, added and removed sheets of each set.
+   - **The committed manifest diff is the only declaration of an intended image change.** CI never accepts a change by itself: no job commits or updates the manifest, so a changed image reaches `main` only through a manifest diff that you committed and a reviewer saw. Say in the pull request which sheets change and why.
+   - **A Mac cannot produce the hashes.** Chromium draws slightly differently on each platform, so the manifest is made on linux-x64 and only CI makes it. The loop, to declare an intended change:
+     1. Push the branch and let `Image gate` fail.
+     2. Download the corrected manifest: `gh run download <run id> -n exports-manifest`.
+     3. Copy it to `tests/gate/exports-manifest.json` and commit it.
+     4. Push again. `Image gate` passes when the manifest matches the export.
+   - `npm run manifest -- write` and `check` are the tool behind the job. `npm run export:sample`, then `npm run compare-exports -- --save` before and `npm run compare-exports` after, stays as a quick local check on your own machine, not as the proof.
 
-   Use a full export of the sample itself for the proof, not `--changed`: an engine change makes no sheet look out of date. `npm run example` is not the proof: it copies the sample into `projects/` (the viewer shows `projects/` only) and, when that copy is there, exports it with `--changed`. While you work, `npm run export -- <project> --changed` re-exports only what your edits touched.
+   Export the sample itself in full for that local check, not `--changed`: an engine change makes no sheet look out of date. `npm run example` is not a check: it copies the sample into `projects/` (the viewer shows `projects/` only) and, when that copy is there, exports it with `--changed`. While you work, `npm run export -- <project> --changed` re-exports only what your edits touched.
 5. **Open a pull request** with the template:
    - what changed and why, with `Closes #<issue>`;
    - the checks you ran and their result;
    - screenshots for interface changes;
    - whether an agent wrote it. A `Co-Authored-By:` line naming the agent is the usual way.
-6. **CI** (`.github/workflows/ci.yml`) runs both type checks and every test suite. Branch protection requires the check named `Types and tests`: if you change the workflow (a matrix, a new job), keep a job with exactly that name that passes only when everything passes, or the pull request can never merge. A pull request merges only when CI passes and its branch is up to date with `main`. The maintainer reviews it, sometimes with a review agent, and squash-merges it with a subject in the repository's style.
+6. **CI** (`.github/workflows/ci.yml`) runs both type checks, every test suite and the image gate. Branch protection requires the check named `Types and tests`: if you change the workflow (a matrix, a new job), keep a job with exactly that name that passes only when everything passes, or the pull request can never merge. A pull request merges only when CI passes and its branch is up to date with `main`. The maintainer reviews it, sometimes with a review agent, and squash-merges it with a subject in the repository's style.
 
 ## Rules that do not bend
 
 - No direct pushes to `main`, no force pushes, no rewriting shared history.
-- Generated images do not change by accident: see the export proof above.
+- Generated images do not change by accident: see the image gate above.
 - Never edit what a command writes:
   - `docs/api/` comes from `npm run docs:api`;
   - generated sheets come from `gear-items`, `scenery-items`, `vfx-items` and `item-icons`;

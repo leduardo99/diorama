@@ -60,11 +60,35 @@ jobs:
         run: |
           lscpu | grep 'Model name'
           npx playwright --version
+      # D-07: the trimmed sample is exported and compared only when the change can alter images. The decision is made here,
+      # inside a job that always runs (D-08), so the required check never stays pending on a skipped job.
+      - name: Does this change reach the sample's images?
+        id: changes
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ "$EVENT" = pull_request ]; then base="$PR_BASE"; else base="$PUSH_BEFORE"; fi
+          sample=false
+          if [ -z "$base" ] || [ -z "${base//0/}" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            sample=true
+            echo "No usable base commit ('$base'): the sample is exported."
+          elif git diff --name-only "$base"...HEAD | grep -Eq '^(packages|apps|examples|core|tools|server)/|^package(-lock)?\.json$|^\.github/workflows/'; then
+            sample=true
+          fi
+          echo "sample=$sample"
+          echo "sample=$sample" >> "$GITHUB_OUTPUT"
       - run: npm run export -- tests/fixtures/primitives
+      - name: Export the sample
+        if: steps.changes.outputs.sample == 'true'
+        run: npm run export:sample
       - name: Compare with the committed manifest
         run: |
           mkdir -p gate-out
-          npx tsx scripts/manifest.ts check --set synthetic=tests/fixtures/primitives/assets --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
+          sets=(--set synthetic=tests/fixtures/primitives/assets)
+          if [ "${{ steps.changes.outputs.sample }}" = true ]; then sets+=(--set sample=examples/soulkeeper/assets); fi
+          npx tsx scripts/manifest.ts check "${sets[@]}" --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
       # The corrected manifest is an artifact, never a commit: a person downloads it, commits it and a reviewer sees the diff.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
