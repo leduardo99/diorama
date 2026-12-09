@@ -268,8 +268,8 @@ ${pc.bold('Type check:')}
 
 ${pc.bold('Speed:')}
   Sheets render side by side in pages that stay open: ${defaultJobs()} at a time here (one per performance core, less one);
-  --jobs <n> sets it, and the output is the same with any number. The sample's 163 sheets take about 45 s on four
-  performance cores.
+  --jobs <n> sets it, and the output is the same with any number. The sample's 45 sheets took about 12 s on one
+  developer's 8-core laptop (measured there with npm run export:sample, whole process).
   npm run export -- my-game --changed               # Only the sheets never exported, or older than their code
   --changed exports a sheet whose image is missing or older than the sheet or a local file it imports, however
   deep (the sheets the viewer marks as stale). The engine (core/) does not count: after changing it, export all.
