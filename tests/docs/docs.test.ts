@@ -11,7 +11,7 @@ const ALLOW_MARKER = '<!-- docs:allow-long -->';
 const ROOT = resolve('.');
 const SNIPPET_DIR = resolve('tests/docs/.snippets');
 
-const MARKDOWN_SKIP = new Set(['node_modules', '.git', '.claude', '.tanstack', 'dist', '.diorama-trash', '.snippets']);
+const MARKDOWN_SKIP = new Set(['node_modules', '.git', '.claude', '.planning', '.tanstack', 'dist', '.diorama-trash', '.snippets']);
 
 function markdownFiles(dir: string): string[] {
   const out: string[] = [];
