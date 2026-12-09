@@ -2,7 +2,8 @@
  * Diorama - where projects live and how a project is laid out (docs/ARCHITECTURE.md).
  *
  * A project is found by name in `projects/` (your own projects) first, then in `examples/` (the
- * versioned samples). `projects/<name>` or `examples/<name>` names one of them explicitly. Every
+ * versioned samples), then in `tests/fixtures/` (the synthetic projects the image gate exports on every
+ * pull request). `projects/<name>`, `examples/<name>` or `tests/fixtures/<name>` names one of them explicitly. Every
  * command of tools/cli.ts and the exporter resolve projects through `findProject`. The viewer shows
  * `projects/` alone (`VIEWER_ROOTS`): a sample is the user's to open once `npm run example` copies it there.
  *
@@ -15,8 +16,8 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve, sep } from 'node:path';
 
-/** Folders that hold projects, in lookup order: a project in `projects/` hides an example of the same name. */
-export const PROJECT_ROOTS = ['projects', 'examples'] as const;
+/** Folders that hold projects, in lookup order: a project in `projects/` hides an example of the same name, and an example hides a fixture. */
+export const PROJECT_ROOTS = ['projects', 'examples', 'tests/fixtures'] as const;
 export type ProjectRoot = (typeof PROJECT_ROOTS)[number];
 
 /** What the viewer lists and edits: your projects only. The samples are reached by the commands, by path or by name. */
@@ -48,13 +49,16 @@ export function generatedHeader(command: string, catalog: string): string {
 export interface ProjectRef {
   /** The project's name: what atlases carry in `meta.project` and what the commands print. */
   name: string;
-  /** `projects` or `examples`. */
+  /** `projects`, `examples` or `tests/fixtures`. */
   root: ProjectRoot;
   /** Absolute path of the project folder. */
   dir: string;
   /** Path from the repository root, with forward slashes: `examples/soulkeeper`. */
   rel: string;
 }
+
+/** A project named by its folder: `projects/<name>`, `examples/<name>` or `tests/fixtures/<name>`. */
+const QUALIFIED = /^(projects|examples|tests\/fixtures)\/([^/]+)$/;
 
 const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory();
 
@@ -65,7 +69,7 @@ const isDir = (path: string) => existsSync(path) && statSync(path).isDirectory()
  */
 export function findProject(spec: string, repo = process.cwd(), roots: readonly ProjectRoot[] = PROJECT_ROOTS): ProjectRef | undefined {
   const clean = spec.replace(/\\/g, '/').replace(/\/+$/, '');
-  const qualified = /^(projects|examples)\/([^/]+)$/.exec(clean);
+  const qualified = QUALIFIED.exec(clean);
   const candidates: [ProjectRoot, string][] = qualified
     ? [[qualified[1] as ProjectRoot, qualified[2]]]
     : clean.includes('/') || clean === '' || clean.startsWith('.') ? [] : PROJECT_ROOTS.map(root => [root, clean]);
@@ -112,7 +116,7 @@ export function availableProjects(repo = process.cwd()): string {
  */
 export function missingProject(spec: string, repo = process.cwd()): { message: string; hint: string } {
   const clean = spec.replace(/\\/g, '/').replace(/\/+$/, '');
-  const qualified = /^(projects|examples)\/([^/]+)$/.exec(clean);
+  const qualified = QUALIFIED.exec(clean);
   if (qualified?.[1] === 'projects') {
     const names = listProjects(repo, ['projects']).map(p => p.name);
     return {
@@ -123,6 +127,10 @@ export function missingProject(spec: string, repo = process.cwd()): { message: s
   if (qualified?.[1] === 'examples') {
     const names = listProjects(repo, ['examples']).map(p => p.name);
     return { message: `there is no sample "${qualified[2]}" in examples/.`, hint: names.length ? `Samples: ${names.join(', ')}` : 'There are no samples in examples/.' };
+  }
+  if (qualified?.[1] === 'tests/fixtures') {
+    const names = listProjects(repo, ['tests/fixtures']).map(p => p.name);
+    return { message: `there is no fixtures project "${qualified[2]}" in tests/fixtures/.`, hint: names.length ? `Fixtures: ${names.join(', ')}` : 'There are no fixtures projects in tests/fixtures/.' };
   }
   return { message: `project "${spec}" does not exist in projects/ or examples/.`, hint: availableProjects(repo) };
 }

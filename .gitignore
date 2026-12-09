@@ -13,6 +13,8 @@ projects/*
 # sample into projects/ and exports it there) and review renders (review/: contact sheets, scenery tests, mockups).
 examples/**/assets/
 examples/**/review/
+tests/fixtures/**/assets/
+tests/fixtures/**/review/
 projects/**/assets/
 projects/**/review/
 
