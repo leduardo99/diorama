@@ -3,7 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { deflateSync } from 'node:zlib';
 import { encodePng } from '../../tools/png.js';
+import { canonicalJson, hashPixels } from '../../tools/sheet-hash.js';
 
 console.log('🧪 Checking the export manifest ...\n');
 
@@ -28,6 +30,34 @@ const makeAssets = (name: string): string => {
   put(dir, 'dir/b.png', image(2, 2, [200, 100, 50, 255]));
   put(dir, 'dir/b.json', '{"frames":{"y":{"w":2,"h":2}}}');
   return dir;
+};
+/** An 8-bit RGB PNG (colour type 2) of one flat colour: the encoder only writes RGBA, so this one is built by hand. */
+const rgbPng = (w: number, h: number, color: [number, number, number]): Buffer => {
+  const crcTable = Array.from({ length: 256 }, (_, n) => {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    return c >>> 0;
+  });
+  const crc = (buf: Buffer) => {
+    let c = 0xffffffff;
+    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+    return (c ^ 0xffffffff) >>> 0;
+  };
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const sum = Buffer.alloc(4);
+    sum.writeUInt32BE(crc(body));
+    return Buffer.concat([length, body, sum]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 2, 0, 0, 0], 8);
+  const raw = Buffer.alloc(h * (1 + w * 3));
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(color, y * (1 + w * 3) + 1 + x * 3);
+  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 };
 const run = (...args: string[]) => spawnSync('npx', ['tsx', 'scripts/manifest.ts', ...args], { encoding: 'utf8' });
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
@@ -60,6 +90,151 @@ try {
   const fixed = read(corrected);
   assert.notEqual(fixed.sets.sample.a.pixels, written.sets.sample.a.pixels, 'the corrected manifest holds the new hash');
   assert.equal(fixed.sets.sample['dir/b'].pixels, written.sets.sample['dir/b'].pixels, 'and keeps the old hash of the rest');
+
+  // Test 4: the order of an atlas's keys and a negative zero do not change what is hashed.
+  const sheetOf = (name: string, atlas: string): string => {
+    const dir = join(root, name);
+    put(dir, 'a.png', image(2, 2, [1, 2, 3, 255]));
+    put(dir, 'a.json', atlas);
+    return dir;
+  };
+  const hashOf = (dir: string, out: string) => {
+    assert.equal(run('write', '--set', `s=${dir}`, '--out', out).status, 0);
+    return read(out).sets.s.a;
+  };
+  const forward = hashOf(sheetOf('order-1', '{"a":1,"b":{"c":[1,2],"d":null}}'), join(root, 'o1.json'));
+  const reversed = hashOf(sheetOf('order-2', '{ "b": { "d": null, "c": [1, 2] }, "a": 1 }'), join(root, 'o2.json'));
+  assert.equal(forward.atlas, reversed.atlas, 'key order is not a difference (key order)');
+  assert.equal(canonicalJson({ v: -0 }), canonicalJson({ v: 0 }), 'negative zero is written as zero');
+  assert.equal(canonicalJson({ b: [2, 1], a: 'x' }), '{"a":"x","b":[2,1]}', 'keys sort, arrays keep their order');
+  const changedValue = hashOf(sheetOf('order-3', '{"a":2,"b":{"c":[1,2],"d":null}}'), join(root, 'o3.json'));
+  assert.notEqual(forward.atlas, changedValue.atlas, 'a changed value is a difference');
+  const reorderedArray = hashOf(sheetOf('order-4', '{"a":1,"b":{"c":[2,1],"d":null}}'), join(root, 'o4.json'));
+  assert.notEqual(forward.atlas, reorderedArray.atlas, 'array order is kept, so a reordered array is a difference');
+
+  // Test 5: the same image as RGB and as RGBA hashes the same; a size change does not hide.
+  const asRgb = hashPixels(rgbPng(3, 2, [9, 8, 7]));
+  const asRgba = hashPixels(image(3, 2, [9, 8, 7, 255]));
+  assert.deepEqual(asRgb, asRgba, 'RGB and RGBA of the same pixels hash alike (RGB vs RGBA)');
+  const wider = hashPixels(image(4, 2, [9, 8, 7, 255]));
+  assert.notEqual(wider.size, asRgba.size);
+  assert.notEqual(wider.pixels, asRgba.pixels, 'a 1-px size change changes the pixels hash');
+  const transposed = hashPixels(image(2, 3, [9, 8, 7, 255]));
+  assert.notEqual(transposed.pixels, asRgba.pixels, 'the same pixel count in another shape differs');
+
+  // Test 6: sets that are not checked are carried forward byte for byte.
+  const synthetic = makeAssets('synthetic');
+  const both = join(root, 'both.json');
+  assert.equal(run('write', '--set', `synthetic=${synthetic}`, '--set', `sample=${assets}`, '--out', both).status, 0);
+  put(synthetic, 'dir/b.png', image(2, 2, [0, 0, 0, 255]));
+  const carried = join(root, 'carried.json');
+  r = run('check', '--set', `synthetic=${synthetic}`, '--manifest', both, '--out', carried);
+  assert.equal(r.status, 1, r.stdout + r.stderr);
+  assert.match(r.stdout, /changed: 1\n\s+dir\/b\b/);
+  /** The text of one set in a manifest file, from its opening line to its closing brace. */
+  const lineOf = (file: string, set: string) => {
+    const text = readFileSync(file, 'utf8');
+    const from = text.indexOf(`\n    "${set}": {`);
+    assert.ok(from >= 0, `${set} is in ${file}`);
+    return text.slice(from, text.indexOf('\n    }', from));
+  };
+  assert.equal(lineOf(carried, 'sample'), lineOf(both, 'sample'), 'carry-forward keeps the other set unchanged');
+  assert.notEqual(lineOf(carried, 'synthetic'), lineOf(both, 'synthetic'), 'and the checked set takes the new hashes');
+
+  // Test 7: a deleted sheet is removed, a new one is added.
+  const moving = makeAssets('moving');
+  const movingManifest = join(root, 'moving-manifest.json');
+  assert.equal(run('write', '--set', `m=${moving}`, '--out', movingManifest).status, 0);
+  rmSync(join(moving, 'dir/b.png'));
+  rmSync(join(moving, 'dir/b.json'));
+  put(moving, 'c.png', image(2, 2, [5, 5, 5, 255]));
+  r = run('check', '--set', `m=${moving}`, '--manifest', movingManifest, '--out', join(root, 'moving-fixed.json'));
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /removed: 1\n\s+dir\/b\b/);
+  assert.match(r.stdout, /added: 1\n\s+c\b/);
+
+  // Test 8: no committed manifest is a failure that still hands over the corrected one.
+  const noFile = join(root, 'no-such-manifest.json');
+  const fromNothing = join(root, 'from-nothing.json');
+  r = run('check', '--set', `sample=${assets}`, '--manifest', noFile, '--out', fromNothing);
+  assert.equal(r.status, 1, 'a missing manifest is not a pass (missing manifest)');
+  assert.match(r.stdout + r.stderr, /no committed manifest was found/i);
+  assert.ok(read(fromNothing).sets.sample.a, 'and the corrected manifest is written');
+
+  // Test 9: two sheets with the same pixels stay two entries.
+  const twins = join(root, 'twins');
+  put(twins, 'one.png', image(2, 2, [7, 7, 7, 255]));
+  put(twins, 'two.png', image(2, 2, [7, 7, 7, 255]));
+  const twinsManifest = join(root, 'twins.json');
+  assert.equal(run('write', '--set', `t=${twins}`, '--out', twinsManifest).status, 0);
+  const twinSheets = read(twinsManifest).sets.t;
+  assert.deepEqual(Object.keys(twinSheets), ['one', 'two'], 'identical pixels are two entries, keyed by path (identical pixels)');
+  assert.equal(twinSheets.one.pixels, twinSheets.two.pixels);
+  assert.equal(twinSheets.one.atlas, null, 'a sheet with no atlas has a null atlas hash');
+
+  // Test 10: writing twice gives the same bytes, with one sheet per line and a final newline.
+  const again = join(root, 'again.json');
+  assert.equal(run('write', '--set', `sample=${assets}`, '--out', manifest).status, 0);
+  assert.equal(run('write', '--set', `sample=${assets}`, '--out', again).status, 0);
+  assert.equal(readFileSync(manifest, 'utf8'), readFileSync(again, 'utf8'), 'write is deterministic');
+  const text = readFileSync(manifest, 'utf8');
+  assert.ok(text.endsWith('}\n'), 'the file ends with a newline');
+  assert.equal(text.split('\n').filter(l => l.includes('"pixels"')).length, 2, 'one sheet per line');
+
+  // Test 11: usage and input errors exit 2 with "Error:" on stderr, never a pass.
+  const empty = join(root, 'empty');
+  mkdirSync(empty);
+  put(empty, 'notes.txt', 'no sheet here');
+  const corrupt = join(root, 'corrupt');
+  put(corrupt, 'x.png', 'this is not a png');
+  const badAtlas = join(root, 'bad-atlas');
+  put(badAtlas, 'x.png', image(2, 2, [1, 1, 1, 255]));
+  put(badAtlas, 'x.json', '{ not json');
+  const out = join(root, 'out.json');
+  const usageCases: [string, string[]][] = [
+    ['an empty set', ['write', '--set', `e=${empty}`, '--out', out]],
+    ['a missing folder', ['write', '--set', `e=${join(root, 'nope')}`, '--out', out]],
+    ['an unknown command', ['frobnicate', '--out', out]],
+    ['a missing --out', ['write', '--set', `s=${assets}`]],
+    ['a missing --manifest', ['check', '--set', `s=${assets}`, '--out', out]],
+    ['a --set with no name', ['write', '--set', assets, '--out', out]],
+    ['an unknown option', ['write', '--set', `s=${assets}`, '--out', out, '--wat', '1']],
+    ['a corrupt PNG', ['write', '--set', `c=${corrupt}`, '--out', out]],
+    ['a corrupt atlas', ['write', '--set', `c=${badAtlas}`, '--out', out]],
+    ['an --out that is the --manifest', ['check', '--set', `s=${assets}`, '--manifest', manifest, '--out', manifest]],
+  ];
+  for (const [what, args] of usageCases) {
+    r = run(...args);
+    assert.equal(r.status, 2, `${what} exits 2 (exit code 2): ${r.stdout}${r.stderr}`);
+    assert.match(r.stderr, /^Error: /m, `${what} says Error: on stderr`);
+    assert.doesNotMatch(r.stderr, /\n\s+at /, `${what} prints no stack trace`);
+  }
+  assert.match(run('write', '--set', `c=${corrupt}`, '--out', out).stderr, /x\.png: /, 'a corrupt file is named');
+  assert.equal(existsSync(out), false, 'a failed write leaves no file behind');
+
+  // Test 12: check never writes the committed manifest and leaves no temporary file.
+  const committedBefore = readFileSync(manifest, 'utf8');
+  put(assets, 'a.png', image(4, 4, [99, 99, 99, 255]));
+  const checked = join(root, 'checked.json');
+  r = run('check', '--set', `sample=${assets}`, '--manifest', manifest, '--out', checked);
+  assert.equal(r.status, 1);
+  assert.equal(readFileSync(manifest, 'utf8'), committedBefore, 'the committed manifest is not touched');
+  assert.ok(existsSync(checked));
+  assert.deepEqual(readdirSync(root).filter(f => f.includes('.tmp')), [], 'no temporary file is left beside --out');
+  
+  // A manifest made on another platform still compares, with a warning that Chromium output may differ there.
+  const foreign = join(root, 'foreign.json');
+  writeFileSync(foreign, readFileSync(manifest, 'utf8').replace(/"platform": "[^"]*"/, '"platform": "plan9-mips"'));
+  r = run('check', '--set', `sample=${assets}`, '--manifest', foreign, '--out', join(root, 'foreign-fixed.json'));
+  assert.match(r.stderr, /Warning: .*plan9-mips/);
+  assert.equal(r.status, 1, 'and the comparison still runs');
+
+  // A long list is cut at 40 lines with a count, as compare-exports does.
+  const many = join(root, 'many');
+  for (let i = 0; i < 45; i++) put(many, `s${String(i).padStart(2, '0')}.png`, image(1, 1, [i, 0, 0, 255]));
+  r = run('check', '--set', `many=${many}`, '--manifest', noFile, '--out', join(root, 'many-fixed.json'));
+  assert.match(r.stdout, /added: 45\n/);
+  assert.match(r.stdout, /… and 5 more/);
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

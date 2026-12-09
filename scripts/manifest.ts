@@ -11,13 +11,25 @@
  * changed on purpose) and exits 1. The committed manifest is never written by `check`. Exit 2 is a usage or input error.
  */
 
-import { existsSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { type ExportsManifest, diffSets, formatManifest, hashAssets } from '../tools/sheet-hash.js';
 
 function fail(message: string): never {
   console.error(`Error: ${message}`);
   process.exit(2);
+}
+
+/** Writes `<file>.tmp` and renames it into place, so an interrupted run leaves no file or a whole one, never half of one. */
+function writeAtomic(file: string, text: string): void {
+  const temporary = `${file}.tmp`;
+  try {
+    writeFileSync(temporary, text);
+    renameSync(temporary, file);
+  } catch (error) {
+    rmSync(temporary, { force: true });
+    fail(`cannot write ${file}: ${(error as Error).message}`);
+  }
 }
 
 const [command, ...rest] = process.argv.slice(2);
@@ -44,18 +56,39 @@ if (!Object.keys(sets).length) fail('give at least one --set <name>=<assets dir>
 const current: ExportsManifest['sets'] = {};
 for (const [name, dir] of Object.entries(sets)) {
   if (!existsSync(dir) || !statSync(dir).isDirectory()) fail(`${dir} is not a folder (set "${name}").`);
-  current[name] = hashAssets(dir);
+  try {
+    current[name] = hashAssets(dir);
+  } catch (error) {
+    fail((error as Error).message);
+  }
+  if (!Object.keys(current[name]).length) fail(`no PNG under ${dir} (set "${name}"): an empty set would always pass.`);
 }
 const platform = `${process.platform}-${process.arch}`;
 
 if (command === 'write') {
-  writeFileSync(outFile, formatManifest({ version: 1, platform, sets: current }));
+  writeAtomic(outFile, formatManifest({ version: 1, platform, sets: current }));
   console.log(`Wrote ${Object.keys(current).length} set(s) to ${outFile}.`);
   process.exit(0);
 }
 
 if (!manifestFile) fail('--manifest <file> is required for check.');
-const committed: ExportsManifest = JSON.parse(readFileSync(manifestFile, 'utf8'));
+if (resolve(manifestFile) === resolve(outFile)) fail('--out must not be the --manifest file: check never writes the committed manifest.');
+let committed: ExportsManifest = { version: 1, platform, sets: {} };
+let missing = false;
+if (existsSync(manifestFile)) {
+  try {
+    committed = JSON.parse(readFileSync(manifestFile, 'utf8'));
+  } catch (error) {
+    fail(`${manifestFile}: ${(error as Error).message}`);
+  }
+  if (committed?.version !== 1 || typeof committed.sets !== 'object' || !committed.sets) fail(`${manifestFile} is not a version 1 manifest.`);
+  if (committed.platform !== platform) {
+    console.warn(`Warning: ${manifestFile} was made on ${committed.platform} and this is ${platform}. Chromium-rendered sheets are expected to differ here, so differences below may be the platform and not the change.`);
+  }
+} else {
+  missing = true;
+  console.log(`No committed manifest was found at ${manifestFile}: every sheet below is new.`);
+}
 let differs = false;
 for (const [name, sheets] of Object.entries(current)) {
   const { changed, added, removed } = diffSets(committed.sets[name] ?? {}, sheets);
@@ -63,13 +96,13 @@ for (const [name, sheets] of Object.entries(current)) {
   differs = true;
   console.log(`Set "${name}":`);
   for (const [title, list] of [['changed', changed], ['added', added], ['removed', removed]] as const) {
-    if (list.length) console.log(`${title}: ${list.length}\n${list.map(key => `  ${key}`).join('\n')}`);
+    if (list.length) console.log(`${title}: ${list.length}\n${list.slice(0, 40).map(key => `  ${key}`).join('\n')}${list.length > 40 ? `\n  … and ${list.length - 40} more` : ''}`);
   }
 }
-if (!differs) {
+if (!differs && !missing) {
   console.log('The manifest matches.');
   process.exit(0);
 }
-writeFileSync(outFile, formatManifest({ version: 1, platform, sets: { ...committed.sets, ...current } }));
+writeAtomic(outFile, formatManifest({ version: 1, platform, sets: { ...committed.sets, ...current } }));
 console.log(`Corrected manifest written to ${resolve(outFile)}.`);
 process.exit(1);
