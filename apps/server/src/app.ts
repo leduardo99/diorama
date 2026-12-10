@@ -16,7 +16,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { EXAMPLE_LOCK, lockHolder } from '../../cli/lock';
@@ -71,6 +71,11 @@ export interface AppOptions {
   changes?: ChangeSource;
   /** How often an open event stream gets a comment line that keeps the connection open. */
   heartbeatMs?: number;
+  /**
+   * Runs before every route: the Host, Origin and token checks (apps/server/src/guard.ts). Every server that listens passes
+   * one (the dev server and `npm run server`); an app built without it is for tests that call it in process.
+   */
+  guard?: MiddlewareHandler;
 }
 
 /** An open event stream gets a comment this often, so no proxy or browser closes a quiet connection. */
@@ -150,8 +155,9 @@ async function jobRequestOf(body: any): Promise<JobRequest> {
   }
 }
 
-export function createApp({ root, run = runCommand, changes, heartbeatMs = HEARTBEAT_MS }: AppOptions) {
+export function createApp({ root, run = runCommand, changes, heartbeatMs = HEARTBEAT_MS, guard }: AppOptions) {
   const app = new Hono();
+  if (guard) app.use('*', guard);
   const hub = new EventHub();
   // Plain text output: no ANSI colors.
   const { FORCE_COLOR: _forceColor, ...env } = process.env;

@@ -45,7 +45,7 @@ npx tsc --noEmit -p viewer
 npm run view
 ```
 
-Then open `http://localhost:5173`. On Windows, `dev.bat` starts the same server and opens the browser; on macOS and Linux, `sh dev.sh` does the same. The viewer shows only your projects, those of `projects/`: with none, it opens on a page that offers "New project" and "Try the sample" (`npm run example`, which copies the sample project in and exports it). The `diorama-review` skill explains what to look at.
+Then open `http://127.0.0.1:5173`. On Windows, `dev.bat` starts the same server and opens the browser; on macOS and Linux, `sh dev.sh` does the same. The viewer shows only your projects, those of `projects/`: with none, it opens on a page that offers "New project" and "Try the sample" (`npm run example`, which copies the sample project in and exports it). The `diorama-review` skill explains what to look at.
 
 The viewer always uses port 5173 and fails when it is taken, instead of serving elsewhere. If the user already runs it, do not start a second one and do not stop theirs: `npm run export` reuses a running viewer when it is this checkout's (the server says whose it is at `/__api/server`) and starts a server of its own otherwise. To run a server of your own next to theirs, pick another port: `npx vite --port <free port> --strictPort`.
 

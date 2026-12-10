@@ -1,14 +1,15 @@
 /**
  * `npm run server` runs the API alone: the same Hono app the `diorama-api` plugin mounts inside the
- * dev server (apps/server/src/app.ts, vite.config.ts), without the viewer's pages. Local only, on
- * `localhost`, port 5180 unless `--port <n>` says another. Its events follow projects/ through `fs.watch`.
+ * dev server (apps/server/src/app.ts, vite.config.ts), without the viewer's pages. Local only: it listens on
+ * `127.0.0.1`, port 5180 unless `--port <n>` says another, and every request passes the guard (Host, Origin and the
+ * per-run token, apps/server/src/guard.ts). It has no pages to hand the token to: scripts read it from
+ * `.diorama/api-<port>.token` and send it as `Authorization: Bearer`. Its events follow projects/ through `fs.watch`.
  */
 
 import { existsSync, watch } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { serve } from '@hono/node-server';
-import { createApp } from './app';
+import { join, relative, resolve, sep } from 'node:path';
 import type { ChangeSource } from './events';
+import { listen } from './listen';
 
 const USAGE = 'Usage: npm run server -- [--port <n>]';
 const args = process.argv.slice(2);
@@ -43,6 +44,11 @@ const changes: ChangeSource = (listener) => {
   return () => watcher.close();
 };
 
-serve({ fetch: createApp({ root, changes }).fetch, hostname: 'localhost', port }, (info) => {
-  console.log(`diorama api on http://localhost:${info.port}`);
-});
+try {
+  const running = await listen({ root, port, changes });
+  // The token itself is never printed: it is in the file.
+  console.log(`diorama api on http://127.0.0.1:${running.port} (token in ${relative(root, running.tokenFile).split(sep).join('/')})`);
+} catch (err) {
+  console.error(`could not listen on 127.0.0.1:${port}: ${err instanceof Error ? err.message : String(err)}`);
+  process.exit(1);
+}

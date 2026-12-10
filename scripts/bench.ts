@@ -38,6 +38,7 @@ import { arch, availableParallelism, cpus, platform } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { readRunToken } from '../apps/cli/api-token.js';
 import { benchReportSchema, benchTimingSchema, packageEnginesSchema, parseJson } from '@diorama/schema';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -316,7 +317,9 @@ async function startViewerServer(): Promise<{ origin: string; process: ChildProc
   for (let tries = 0; tries < 120; tries++) {
     if (child.exitCode !== null) throw new Error(`Vite exited with ${child.exitCode}:\n${stderr}`);
     try {
-      const answer = await fetch(`${origin}/__api/server`);
+      // The API answers 401 without the run's token (apps/server/src/guard.ts); the server writes it to a file for tools like this.
+      const token = readRunToken(ROOT, port);
+      const answer = await fetch(`${origin}/__api/server`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
       if (answer.ok) break;
     } catch {
       // Not listening yet.

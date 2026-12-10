@@ -59,6 +59,7 @@ export const ptBR: Shape<typeof en> = {
       title: 'Não foi possível carregar o catálogo',
       hint: 'O servidor do viewer precisa estar rodando (<code>npm run view</code>).',
       retry: 'Tentar de novo',
+      reload: 'Recarregar a página',
     },
     notFound: 'Página não encontrada',
     projectNotFound: 'Projeto não encontrado',
@@ -345,6 +346,7 @@ export const ptBR: Shape<typeof en> = {
     loadFile: 'Não foi possível carregar {url}.',
     readFile: 'Não foi possível ler {path}.',
     jobLost: 'O servidor reiniciou enquanto isto rodava. Confira o projeto e tente de novo.',
+    apiUnauthorized: 'O servidor local não aceitou esta página. Recarregue-a pelo endereço que o terminal mostrou.',
   },
   toasts: {
     restored: 'Restaurado',

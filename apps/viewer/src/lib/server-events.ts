@@ -151,5 +151,10 @@ export function connectServerEvents(queryClient: QueryClient, onLost: (id: strin
       }).catch(() => {});
     }
   });
+  // A restarted server has a new token: the browser's reconnection gets 401 and the stream closes for good. Reading the catalog
+  // again goes through the API's own 401 recovery (api.ts), which reloads the page once, so nobody has to notice.
+  source.addEventListener('error', () => {
+    if (source.readyState === EventSource.CLOSED) for (const queryKey of CATALOG_KEYS) void queryClient.invalidateQueries({ queryKey });
+  });
   return () => source.close();
 }
