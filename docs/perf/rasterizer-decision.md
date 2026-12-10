@@ -5,8 +5,9 @@ person's look at the pixels. **Phase 1 switches nothing (D-25):** this document 
 (`tests/gate/exports-manifest.json`) and every committed image are untouched, and the switch in Phase 3 is a declared
 rebaseline.
 
-**Status: the automatic conditions are evaluated below; the pixel review (D-23) is pending.** The recommendation per
-direction is written after it, in the last two sections.
+**Status: decided.** The automatic D-22 conditions are evaluated below, the person reviewed the pixels on 2026-12-10
+(painted: accept, 2.5D: accept), and the recommendation per direction is at the end: **painted: `@napi-rs/canvas`;
+2.5D: warm Chromium for now.**
 
 ## How it was measured
 
@@ -122,11 +123,9 @@ both with and without the exporter's type check.
 
 Inside 2.5D, napi is faster on the static volume sheets (`tombstone` 12.2x, `crypt-wall` 3.41x, and still 2.02x without the
 type check) and slower on the two character sheets (1.44x and 1.40x with the type check, 0.94x and 0.91x without it). The
-character sheets are most of the set's time. Where napi's time goes (a local profile on a Mac, a lead and not evidence):
-the spider sheet issues about 6.6 million `lineTo` calls through N-API, about 5.8 s of its 11 s, and 96 `drawImage` calls
-about 1.8 s; Chromium makes the same JavaScript calls much more cheaply. D-24 decides per direction, so this does not change
-the verdict above; it is a Phase 3 lead (batch path segments into one `Path2D`, or issue fewer calls from
-`packages/volume`) before napi can be the choice for characters.
+character sheets are most of the set's time. A local profile on a Mac (a lead, not evidence) first put napi's time in the N-API boundary: the spider sheet issues about
+6.6 million `lineTo` calls. The batching experiment in the addendum below tested that, and it was not the boundary. D-24
+decides per direction, so none of this changes the verdict above.
 
 ## What the spike did not cover
 
@@ -140,16 +139,65 @@ the verdict above; it is a Phase 3 lead (batch path segments into one `Path2D`, 
 
 ## Pixel review (D-23)
 
-*Pending: the person looks at each image under `rasterizer-spike/` and answers per direction (painted: accept or reject,
-2.5D: accept or reject), with any note.*
+The person looked at the side-by-side images by eye (D-23: no numeric threshold) and answered in chat on 2026-12-10,
+quoted exactly: **"Pintado e 2.5D aceitos"**, that is, `painted: accept`, `2.5D: accept`, with no note. That covers the
+glints of `vfx/soul-burst` (3921 pixels, up to 255 in one channel) and the 249 pixels of `characters/spider/walk` (up to
+11), and the one-level pixels of `characters/guard/walk`.
 
-## Recommendation for Phase 3
+## Addendum: batching path segments (a second CI run)
 
-*Written after the pixel review: napi only for a direction where every D-22 condition was met and the person accepted
-the pixels; otherwise warm Chromium. The two directions may differ (D-24).*
+The person asked to try batching the character sheets' path segments, since the first run's suspect was the N-API call
+count. Run https://github.com/leduardo99/diorama/actions/runs/48628141948 (workflow `Rasterizer spike`, commit `7f82f46` of
+the draft PR [#121](https://github.com/leduardo99/diorama/pull/121); same pinned container and versions, on an Intel Xeon
+Platinum 8573C, a different CPU model from the official run, so **only the numbers inside this run compare**; the official
+evidence above stays run 48576292532). The spike's `napi-batched` backend (`scripts/spike-rasterizer/batch-context.ts`,
+spike only, never an engine package) records `beginPath`, `moveTo`, `lineTo`, curves and `rect` as SVG path data and hands
+the native context one `Path2D` per fill, stroke or clip.
+
+| Set, in this run | napi (ms) | napi-batched (ms) | Chromium (ms) | Chromium without type check (ms) | batched speed against Chromium | without type check | RSS napi-batched / Chromium (MB) |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
+| `characters/guard/walk` | 6795 | 5920 | 11455 | 6968 | 1.94x | 1.18x | 542 / 1767 |
+| `characters/spider/walk` | 6524 | 5585 | 10649 | 6390 | 1.91x | 1.14x | 542 / 1748 |
+| 2.5D (four sheets) | 17173 | 12318 | 16959 | 12434 | 1.38x | 1.01x | 989 / 1972 |
+| whole list | 17996 | 12436 | 17328 | 12738 | 1.39x | 1.02x | 994 / 1980 |
+
+- **Not pixel-identical to plain napi.** Against Chromium, batched differs in 24 pixels of `guard/walk` (max delta 4;
+  plain napi 2) and 304 of `spider/walk` (max delta 11; plain napi 249); against plain napi it differs in 22 pixels of the
+  guard (max delta 4) and 55 of the spider (max delta 3). The other four sheets are unchanged. The cause is Skia's
+  `new Path2D(d)` number parser, which is not correctly rounded, so a batched path is not the same path as one built by
+  segment calls.
+- **Only about 14% faster on the character sheets** (guard 13%, spider 14%), and about 1.4x against Chromium in the 2.5D
+  group, 1.01x without the type check. **Still not 1.5x**, so the 2.5D automatic conditions stay unmet.
+- **Memory is higher** than plain napi (989 against 668 MB in the 2.5D set) and still about half of Chromium's.
+- **The real finding:** calling the native `lineTo` without the JavaScript wrapper gave no speedup either. The cost is Skia
+  processing about 6.6 million segments on the spider sheet, not the N-API boundary. Batching moves the cost around by
+  about 14% and costs exactness; it is not the lever.
+
+**Phase 3 lead:** reduce the number of segments the engine emits (curve flattening, and texture detail finer than a pixel
+shows). That is a declared image change through the image gate, and it lowers Chromium's time as well, so it is worth doing
+whichever backend wins.
+
+## Recommendation for Phase 3 (D-22 plus the pixel review, per direction, D-24)
+
+napi replaces Chromium for a direction only where every D-22 condition was met and the person accepted the pixels.
+
+| Direction | D-22 automatic conditions | Pixels (person) | Recommendation |
+| :--- | :--- | :--- | :--- |
+| painted | met (13.2x, 6.80x without the type check; memory lower; deterministic) | accepted | **`@napi-rs/canvas`** |
+| 2.5D | not met (0.95x, 0.73x without the type check; batching reaches 1.38x and 1.01x) | accepted | **warm Chromium for now** |
+
+- **painted: napi.** Every condition holds with a wide margin and the person accepted the glint differences of
+  `vfx/soul-burst`. Adopting it is a declared image change for that sheet (3921 pixels) and a declared atlas-hash
+  rebaseline (above), approved in Phase 3 together with the packages that ship (`@napi-rs/canvas`, and whether `piscina` and
+  its optional `@napi-rs/nice` are needed at all).
+- **2.5D: warm Chromium.** The pixels are accepted, so this is a speed decision: napi is slower than Chromium on the
+  heaviest sheets, with or without batching. **Re-measure in Phase 3** against D-22 after three things change what is being
+  compared: the engine's segment count is reduced (the lead above), the cache (REND-02) so unchanged sheets are not
+  rendered at all, and the type check leaves the export (REND-03). Until that measurement meets D-22, 2.5D stays on Chromium.
+- The two directions may use different backends (D-24).
 
 ## Phase 3
 
 Phase 3 switches a backend only on this decision, as a declared rebaseline of the image gate (the manifest diff is the
-declaration, AGENTS.md "The image gate") with its own approval of any package that ships. **Nothing switches in Phase 1
-(D-25).**
+declaration, AGENTS.md "The image gate"). **Nothing switches in Phase 1 (D-25):** the exports manifest and every committed
+image are untouched. The batching code stays on the spike's draft pull request and in no engine package.
