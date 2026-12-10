@@ -25,7 +25,7 @@ npm test
 ## Rules that keep the project healthy
 
 - **Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) first.** Every folder has one job, and `npm run check -- <project>` enforces the project layout.
-- **Generations must not change by accident.** A change to the engine, the exporter or the sample must leave the sample's exported images pixel-identical, unless changing them is the point. Before the change, run `npm run export:sample` and `npm run compare-exports -- --save`. After it, run `npm run export:sample` and `npm run compare-exports`. Use a full export for the proof, not `--changed` (which `npm run example` uses on a copy that is there): an engine change makes no sheet look out of date. A change to the exporter itself must keep the files identical byte for byte, since the viewer and users compare them.
+- **Generations must not change by accident.** A change to the engine, the exporter or the sample must leave the exported images pixel-identical, unless changing them is the point. CI checks it: the `Image gate` job exports the synthetic fixtures (and the sample, when the change touches code or the workflow) and compares every sheet with the committed `tests/gate/exports-manifest.json`. The committed manifest diff is how you declare an intended change, and the only way: push, let `Image gate` fail, download the corrected manifest with `gh run download <run id> -n exports-manifest`, copy it to `tests/gate/exports-manifest.json`, commit it and push again. A Mac cannot produce the hashes (Chromium draws differently per platform), so the manifest always comes from CI on linux-x64. `npm run export:sample` with `npm run compare-exports -- --save` and `npm run compare-exports` stays as a quick local check; use a full export for it, not `--changed`. A change to the exporter itself must keep the files identical byte for byte, since the viewer and users compare them.
 - **Tests and docs move with the code.** `npm test` must pass; a new feature comes with its test and with the guide or skill that explains it. Snippets in guides compile (`npm run test:docs`).
 - **The viewer is bilingual.** Every interface string goes through `t()` with its key in both `viewer/src/i18n/en.ts` and `pt-BR.ts`.
 - **Determinism.** Assets use the seeded random (`createRng`) and theme tokens, never `Math.random`, dates or raw colors.
@@ -36,9 +36,9 @@ npm test
 - Start from an issue. If there is none, open one with the task template, so the change has a "done when" first.
 - Reference the issue (`Closes #12`).
 - `main` is protected: every change lands through a pull request, and a pull request merges only when CI passes.
-  - CI (`.github/workflows/ci.yml`) runs both type checks and `npm test` on every pull request.
+  - CI (`.github/workflows/ci.yml`) runs both type checks, `npm test` and the image gate on every pull request.
   - Run `npm test` before you push.
-  - The sample's export is not part of CI. If your change can touch generated images, run the export proof above.
+  - The sample's export is part of CI when the change can touch images (see the image gate above). If you change images on purpose, commit the corrected `tests/gate/exports-manifest.json` from the CI artifact `exports-manifest`.
 - Pull requests are squash-merged, with a subject in the repository's style.
 - Contributions written with AI coding agents are welcome: Diorama is built that way. Review what the agent wrote, run the checks, and say so in the description (a `Co-Authored-By` line is a good way).
 
