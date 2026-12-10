@@ -196,7 +196,8 @@ export function sideBySide(a: Buffer, b: Buffer): { png: Buffer; layout: 'row' |
       if (alphaA === 0 && alphaB === 0) return null;
       const differs = pa[o] !== pb[o] || pa[o + 1] !== pb[o + 1] || pa[o + 2] !== pb[o + 2] || alphaA !== alphaB;
       if (differs) return [255, 0, 255];
-      const dim = 0.3;
+      // A dim copy of the first render, weighted by its alpha like the other panels (a nearly transparent pixel keeps its full colour in the buffer).
+      const dim = 0.3 * (alphaA / 255);
       return [0, 1, 2].map((c) => Math.round(pa[o + c] * dim + DIFF_BACKGROUND[c] * (1 - dim)));
     });
   }
