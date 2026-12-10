@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { z } from 'zod';
 import { useT } from '@/i18n';
 import { assetsRoute } from '@/lib/routes';
 import { isSortId, sortIds } from '@/lib/search';
@@ -15,6 +16,8 @@ import { AssetFilters } from './asset-filters';
 
 export const gridSizes = { s: 132, m: 176, l: 240 } as const;
 export type GridSize = keyof typeof gridSizes;
+/** What a stored grid size must be to be used: one of the sizes above. */
+export const gridSizeSchema = z.enum(Object.keys(gridSizes) as [GridSize, ...GridSize[]]);
 
 interface Props {
   /** The project's folders in tree order, with the number of assets below each (`lib/folders.ts`). */

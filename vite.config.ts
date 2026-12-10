@@ -4,9 +4,12 @@ import tailwindcss from '@tailwindcss/vite';
 import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { getRequestListener } from '@hono/node-server';
 import { existsSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
 import { resolve, extname, join, relative, sep } from 'node:path';
-import { createApp, isApiPath } from './apps/server/src/app';
+import type { createApp as CreateApp, isApiPath as IsApiPath } from './apps/server/src/app';
 import type { ChangeSource } from './apps/server/src/events';
+import { guard as apiGuard, nodeGuard, type GuardContext } from './apps/server/src/guard';
+import { createRunToken } from './apps/cli/api-token';
 import { LAYOUT, PROJECT_ROOTS, listProjects } from './apps/cli/project';
 
 // "@/..." resolves to the viewer sources. Added by a plugin so the shared resolve.alias block stays as it is.
@@ -39,10 +42,53 @@ function viewerBuildPathPlugin(): Plugin {
   };
 }
 
+// The dev server's guard (D-20, D-21; apps/server/src/guard.ts): the Host, Origin and token checks, and the cookie that gives the
+// viewer its token. It is its own plugin, with its hook ordered first and its middleware registered before any await, so that
+// it is the first middleware of the server: the SPA rewrite, the redirects, the API and every page and file of Vite pass it.
+// Vite's own host check runs after the middlewares plugins add (RESEARCH, Pitfall 2), so it cannot stand in for this one.
+// The token and its context belong to one HTTP server: the API plugin below reads them from here.
+const guardContexts = new WeakMap<object, GuardContext>();
+
+function dioramaGuardPlugin(): Plugin {
+  return {
+    name: 'diorama-guard',
+    configureServer: {
+      order: 'pre',
+      handler(server) {
+        // The exporter's own dev server (`mode: 'export'`) serves its runner pages to a browser it started and has no API.
+        if (server.config.mode === 'export') return;
+        const http = server.httpServer;
+        // With no port (middleware mode) or no token the guard has no context, and refuses every request: it fails closed.
+        if (http) {
+          const start = () => {
+            try {
+              const port = (http.address() as AddressInfo).port;
+              const run = createRunToken(server.config.root, port);
+              guardContexts.set(http, { port, token: run.token });
+              http.once('close', run.dispose);
+            } catch (err) {
+              server.config.logger.error(`diorama: no API token, so the server refuses every request: ${err instanceof Error ? err.message : String(err)}`);
+            }
+          };
+          if (http.listening) start();
+          else http.once('listening', start);
+        }
+        server.middlewares.use(nodeGuard(() => (http ? guardContexts.get(http) : undefined), { setCookie: true }));
+      },
+    },
+  };
+}
+
 function dioramaApiPlugin(): Plugin {
   return {
     name: 'diorama-api',
-    configureServer(server) {
+    async configureServer(server) {
+      // The exporter's dev server mounts nothing of this (see the guard above): its pages never call the API.
+      if (server.config.mode === 'export') return;
+      // The API is loaded by Vite's own module loader, not imported at the top of this file: Vite runs this file through Node,
+      // which cannot resolve the `.js` specifiers inside the workspace packages (`@diorama/schema`, which the commands read
+      // JSON through), so a static import here would stop `npm run view` and `npx vite` before they start.
+      const { createApp, isApiPath } = (await server.ssrLoadModule('/apps/server/src/app.ts')) as { createApp: typeof CreateApp; isApiPath: typeof IsApiPath };
       // The repository root: the viewer's projects live in projects/ (apps/cli/project.ts, VIEWER_ROOTS); the samples in
       // examples/ are not listed, and npm run example copies one in.
       const repo = server.config.root;
@@ -83,7 +129,9 @@ function dioramaApiPlugin(): Plugin {
         for (const event of events) server.watcher.on(event, listener);
         return () => { for (const event of events) server.watcher.off(event, listener); };
       };
-      const api = getRequestListener(createApp({ root: repo, changes }).fetch, { overrideGlobalObjects: false });
+      // The app carries the guard too: a request that got here has passed it once, and passes the same checks again.
+      const guarded = apiGuard(() => (server.httpServer ? guardContexts.get(server.httpServer) : undefined));
+      const api = getRequestListener(createApp({ root: repo, changes, guard: guarded }).fetch, { overrideGlobalObjects: false });
       server.middlewares.use((req, res, next) => {
         const path = (req.url ?? '').split('?')[0];
         if (!isApiPath(path)) return next();
@@ -135,6 +183,7 @@ export default defineConfig({
     tailwindcss(),
     viewerPathsPlugin(),
     viewerBuildPathPlugin(),
+    dioramaGuardPlugin(),
     dioramaApiPlugin(),
   ],
   // @diorama/* are the workspace packages (packages/*): node_modules/@diorama/<name> links to each, and their exports name the
@@ -155,8 +204,10 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     open: false,
-    // Local only: the viewer is not reachable from other machines on the network.
-    host: 'localhost',
+    // Local only, on the loopback address itself: `localhost` may resolve to ::1 (Node 26) or to every address, and the viewer is
+    // not reachable from other machines. Vite's own host check stays on: `allowedHosts` is never `true` (D-21), and the guard
+    // above allows 127.0.0.1:<port> and localhost:<port> alone.
+    host: '127.0.0.1',
     // npm run example builds its copy in a hidden folder of projects/ and renames it into place: a watch inside it
     // would hold the folder open, and Windows refuses to rename a folder while anything inside it is open.
     watch: { ignored: ['**/projects/.*/**'] },

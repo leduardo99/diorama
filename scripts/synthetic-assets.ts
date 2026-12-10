@@ -16,6 +16,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
+import { readAtlasFile } from '../apps/cli/atlas-file.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const MARKER = '.synthetic-assets';
@@ -86,7 +87,9 @@ export const piece = defineAsset({
 // Sheets first, then the images: an image is newer than the code it came from, so the viewer shows none of them as out of date.
 for (let n = 1; n <= count; n++) writeFileSync(join(out, `sheets/props/${id(n)}.ts`), "export { piece as default } from '../../src/piece';\n");
 
-const atlas = JSON.parse(readFileSync(cubeJson, 'utf8'));
+const cube = readAtlasFile(cubeJson);
+if (!cube.ok) throw new Error(cube.lines.join('\n'));
+const atlas = cube.atlas;
 const png = readFileSync(cubePng);
 for (let n = 1; n <= count; n++) {
   const own = { ...atlas, meta: { ...atlas.meta, project: name, image: `${id(n)}.png` } };

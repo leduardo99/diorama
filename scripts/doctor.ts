@@ -11,6 +11,7 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { packageEnginesSchema, parseJson } from '@diorama/schema';
 
 interface Check {
   label: string;
@@ -26,10 +27,10 @@ const [major] = process.versions.node.split('.').map(Number);
 add(`Node.js ${process.versions.node} (requires >= 26)`, major >= 26, 'Install Node.js 26 or newer from https://nodejs.org');
 
 // 2. Dependencies declared in package.json are installed.
-const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-};
+// package.json is npm's file, not a Diorama format: it is read loosely (packageEnginesSchema), only to know what is declared.
+const read = parseJson(readFileSync(resolve('package.json'), 'utf8'), packageEnginesSchema, 'package.json');
+if (!read.ok) add('package.json is readable', false, read.lines.join('\n'));
+const pkg = read.ok ? read.value : {};
 const declared = [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})];
 const missing = declared.filter(name => !existsSync(resolve('node_modules', name, 'package.json')));
 add(`Dependencies installed (${declared.length} declared)`, missing.length === 0, missing.length ? 'Run: npm install' : undefined);

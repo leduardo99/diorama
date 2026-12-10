@@ -9,6 +9,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import { jsonValueSchema, parseJson } from '@diorama/schema';
 import { decodePng } from './png.js';
 
 export interface SheetHash {
@@ -74,11 +75,10 @@ export function hashSheet(pngPath: string): SheetHash {
   const atlasPath = pngPath.replace(/\.png$/i, '.json');
   let atlas: string | null = null;
   if (atlasPath !== pngPath && existsSync(atlasPath)) {
-    try {
-      atlas = sha256(canonicalJson(JSON.parse(readFileSync(atlasPath, 'utf8'))));
-    } catch (error) {
-      throw new Error(`${atlasPath}: ${(error as Error).message}`);
-    }
+    // The atlas is hashed as a document, as it was read: what it holds is the exporter's business (it checks every atlas), not the hash's.
+    const parsed = parseJson(readFileSync(atlasPath, 'utf8'), jsonValueSchema, atlasPath);
+    if (!parsed.ok) throw new Error(parsed.lines.join('\n'));
+    atlas = sha256(canonicalJson(parsed.value));
   }
   return { pixels: hashed.pixels, atlas, size: hashed.size };
 }

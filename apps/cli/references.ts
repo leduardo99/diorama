@@ -6,6 +6,7 @@
  */
 
 import ts from 'typescript';
+import { importMapSchema, parseJson } from '@diorama/schema';
 
 /**
  * How a file refers to another:
@@ -218,14 +219,13 @@ export function htmlReferences(html: string): Reference[] {
     if (tag.name === 'style') {
       out.push(...cssReferences(tag.content.text, first).map((r) => ({ ...r, where: 'a <style>' })));
     } else if (type.toLowerCase() === 'importmap') {
-      let map: { imports?: Record<string, unknown>; scopes?: Record<string, Record<string, unknown>> } = {};
-      try {
-        map = JSON.parse(tag.content.text);
-      } catch {
-        out.push({ kind: 'url', spec: null, text: 'an import map that is not JSON', how: '<script type="importmap">', line: first });
+      const parsed = parseJson(tag.content.text, importMapSchema, 'import map');
+      if (!parsed.ok) out.push({ kind: 'url', spec: null, text: `an import map that does not fit its schema (${parsed.lines[0]})`, how: '<script type="importmap">', line: first });
+      else {
+        const map = parsed.value;
+        const urls = [...Object.values(map.imports ?? {}), ...Object.values(map.scopes ?? {}).flatMap((scope) => Object.values(scope))];
+        for (const url of urls) out.push({ kind: 'url', spec: url, text: JSON.stringify(url), how: '<script type="importmap">', line: first });
       }
-      const urls = [...Object.values(map.imports ?? {}), ...Object.values(map.scopes ?? {}).flatMap((scope) => Object.values(scope ?? {}))];
-      for (const url of urls) out.push({ kind: 'url', spec: typeof url === 'string' ? url : null, text: JSON.stringify(url), how: '<script type="importmap">', line: first });
     } else if (SCRIPT_TYPES.test(type)) {
       const where = type.toLowerCase() === 'module' ? 'an inline module script' : 'an inline script';
       out.push(...codeReferences(tag.content.text, 'inline.ts', first).map((r) => ({ ...r, where })));

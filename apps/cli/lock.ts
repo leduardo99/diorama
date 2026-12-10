@@ -9,6 +9,7 @@
 
 import { mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { lockSchema, parseJson } from '@diorama/schema';
 
 /** The lock of `npm run example`, from the repository root: in projects/, which Diorama does not version. */
 export const EXAMPLE_LOCK = 'projects/.example.lock';
@@ -34,9 +35,9 @@ export function isRunning(pid: number): boolean {
 
 function readHolder(file: string): LockHolder | undefined {
   try {
-    const data = JSON.parse(readFileSync(file, 'utf8')) as Partial<LockHolder>;
-    if (typeof data.pid !== 'number') return undefined;
-    return { pid: data.pid, startedAt: String(data.startedAt ?? ''), command: String(data.command ?? '') };
+    // A lock is read while its run may still be writing it: anything that is not a whole lock is no holder yet, never an error.
+    const parsed = parseJson(readFileSync(file, 'utf8'), lockSchema, file);
+    return parsed.ok ? parsed.value : undefined;
   } catch {
     return undefined;
   }

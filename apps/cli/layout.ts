@@ -11,6 +11,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
+import { atlasModeSchema, parseJson, projectConfigSchema } from '@diorama/schema';
 import { ALLOWED_CONFIG_KEYS, GENERATED_SHEETS, LAYOUT, OS_METADATA, isSheetFile, walkFiles, type GeneratedFolder } from './project.js';
 import { codeReferences, cssReferences, htmlReferences, type Reference } from './references.js';
 import { ENGINE_SPECIFIERS } from './codemod.js';
@@ -165,20 +166,9 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
 
   const configPath = join(projectDir, 'diorama.config.json');
   if (existsSync(configPath) && !isDir(configPath)) {
-    try {
-      const config = JSON.parse(readFileSync(configPath, 'utf8'));
-      if (!config || typeof config !== 'object' || Array.isArray(config)) {
-        error('config', 'diorama.config.json', `diorama.config.json must be a JSON object (allowed keys: ${ALLOWED_CONFIG_KEYS.join(', ')}).`);
-      } else {
-        const unknownKeys = Object.keys(config).filter(k => !(ALLOWED_CONFIG_KEYS as readonly string[]).includes(k));
-        if (unknownKeys.length > 0) {
-          error('config', 'diorama.config.json', `diorama.config.json has unknown keys: ${unknownKeys.join(', ')}. Remove them or fix their spelling (allowed keys: ${ALLOWED_CONFIG_KEYS.join(', ')}).`);
-        }
-      }
-    } catch (err) {
-      const detail = err instanceof Error ? err.message : String(err);
-      error('config', 'diorama.config.json', `diorama.config.json is not valid JSON (${detail}; allowed keys: ${ALLOWED_CONFIG_KEYS.join(', ')}).`);
-    }
+    // One layout error per issue, each in the schema's own words: `<path>: <hint> [<code>]`.
+    const parsed = parseJson(readFileSync(configPath, 'utf8'), projectConfigSchema, 'diorama.config.json');
+    if (!parsed.ok) for (const line of parsed.lines) error('config', 'diorama.config.json', line);
   }
 
   // Rules 2 and 6: no underscore prefixes, kebab-case names, in src/ and sheets/.
@@ -406,13 +396,11 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
   const sheetSet = new Set(sheets);
   const groupSheets = new Set<string>();
   for (const rel of assets.filter(r => r.endsWith('.json'))) {
-    try {
-      const mode = JSON.parse(readFileSync(join(assetsDir, rel), 'utf8'))?.meta?.mode;
-      // `export --grid` / `--compact` writes a group sheet next to its folder's assets: it has no sheet of its own.
-      if (mode === 'grid' || mode === 'compact') groupSheets.add(rel.replace(/\.json$/, ''));
-    } catch {
-      // An unreadable atlas is reported below like any other orphan, if it has no sheet.
-    }
+    // Only `meta.mode` is read, loosely: the layout rules hold for the atlases of older exports too (`export` and `inspect` say what a strict atlas is missing).
+    const read = parseJson(readFileSync(join(assetsDir, rel), 'utf8'), atlasModeSchema, rel);
+    // `export --grid` / `--compact` writes a group sheet next to its folder's assets: it has no sheet of its own.
+    // An unreadable atlas is reported below like any other orphan, if it has no sheet.
+    if (read.ok && (read.value.meta?.mode === 'grid' || read.value.meta?.mode === 'compact')) groupSheets.add(rel.replace(/\.json$/, ''));
   }
   const exported = new Set<string>();
   for (const rel of assets) {

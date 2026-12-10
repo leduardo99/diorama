@@ -46,6 +46,8 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { pathToFileURL } from 'node:url';
 import { decodePng as decodePngFile, encodePng, type Decoded } from './png';
 import pc from 'picocolors';
+import { outfitSchema, parseJson, sceneSchema } from '@diorama/schema';
+import { readAtlasFile } from './atlas-file.js';
 import { IMAGE_RE } from './freshness.js';
 import { FIRST_PIECE, KIT_KINDS, kitFiles, readKitTheme, type KitKind, type KitTheme } from './kits.js';
 import { serverOn } from './dev-server.js';
@@ -72,6 +74,22 @@ function fail(message: string, hint?: string): never {
   console.error(pc.red(`Error: ${message}`));
   if (hint) console.error(pc.gray(hint));
   process.exit(1);
+}
+
+const atlasesReported = new Set<string>();
+
+/**
+ * An exported atlas read through the strict schema, as loosely typed JSON for the measuring code below. A file that does not
+ * fit prints its issues once (each `<file>: <path>: <hint> [<code>]`) and reads as no atlas, as an unreadable one always did.
+ */
+function atlasOf(file: string): any {
+  const read = readAtlasFile(file);
+  if (read.ok) return read.atlas;
+  if (!atlasesReported.has(file)) {
+    atlasesReported.add(file);
+    for (const line of read.lines) console.error(pc.yellow(line));
+  }
+  return undefined;
 }
 
 const VALUE_FLAGS = ['engine', 'size', 'frames', 'fps', 'directions', 'out', 'zoom', 'bg', 'rows', 'skeleton', 'clip', 'with', 'from', 'outfit', 'scene', 'on', 'genre', 'character', 'port', 'jobs'];
@@ -700,12 +718,12 @@ async function game(positionals: string[], flags: Record<string, string | true>)
   if (!existsSync(page)) {
     fail(
       `${project.name} has no game: ${project.rel}/game/index.html does not exist. A project's game is its own page in game/ that plays its exports through @diorama/phaser (docs/ARCHITECTURE.md, rule 8).`,
-      `Write game/index.html and its code to make one (packages/phaser/README.md shows a scene). To try the exports in Phaser without a game, open the package's test bench under npm run view: http://localhost:5173/packages/phaser/demo/?project=${project.name}`,
+      `Write game/index.html and its code to make one (packages/phaser/README.md shows a scene). To try the exports in Phaser without a game, open the package's test bench under npm run view: http://127.0.0.1:5173/packages/phaser/demo/?project=${project.name}`,
     );
   }
   const port = flags['port'] === undefined ? 5173 : Number(flags['port']);
   if (!Number.isInteger(port) || port <= 0 || port > 65535) fail(`--port must be a port number, not "${flags['port']}".`);
-  const url = `http://localhost:${port}/${project.rel}/${LAYOUT.game}/`;
+  const url = `http://127.0.0.1:${port}/${project.rel}/${LAYOUT.game}/`;
   const answering = await serverOn(port);
   if (answering.kind === 'ours') {
     console.log(pc.green(`${project.name}: the dev server on port ${port} already serves the game:`));
@@ -786,7 +804,8 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   let cells: Json | undefined;
   if (existsSync(atlasFile)) {
     try {
-      const atlas = JSON.parse(readFileSync(atlasFile, 'utf8'));
+      const atlas = atlasOf(atlasFile);
+      if (!atlas) throw new Error('not an atlas that fits the schema');
       const frames = Object.entries((atlas.frames ?? {}) as Record<string, { x: number; y: number; width: number; height: number }>);
       const pivot = atlas.meta?.pivot as { x: number; y: number } | undefined;
       const touching: string[] = [];
@@ -854,7 +873,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   // Other states and clips (an open lid, a broken stump, a swinging leaf) are judged on the default state's sheet only.
   let otherLook = false;
   try {
-    const d = existsSync(file.replace(/\.png$/i, '.json')) ? JSON.parse(readFileSync(file.replace(/\.png$/i, '.json'), 'utf8')).meta?.data : undefined;
+    const d = existsSync(file.replace(/\.png$/i, '.json')) ? atlasOf(file.replace(/\.png$/i, '.json'))?.meta?.data : undefined;
     otherLook = !!d?.clip || (Array.isArray(d?.states) && d.state !== d.states[0]);
   } catch {
     otherLook = false;
@@ -872,7 +891,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   let tileSheet = false;
   try {
     const atlasPath = file.replace(/\.png$/i, '.json');
-    const role = quality && existsSync(atlasPath) ? JSON.parse(readFileSync(atlasPath, 'utf8')).meta?.data?.role : undefined;
+    const role = quality && existsSync(atlasPath) ? atlasOf(atlasPath)?.meta?.data?.role : undefined;
     tileSheet = role === 'tile';
     if (quality && role === 'gear') {
       // A gear part alone is one or two materials by design: its values, tones and accent are
@@ -910,7 +929,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   try {
     const atlasPath = file.replace(/\.png$/i, '.json');
     if (existsSync(atlasPath)) {
-      const data = JSON.parse(readFileSync(atlasPath, 'utf8')).meta?.data;
+      const data = atlasOf(atlasPath)?.meta?.data;
       motion = data?.motion;
       grips = data?.grips;
       clipData = { loop: data?.loop, groundSpeed: data?.groundSpeed, events: data?.events };
@@ -1137,7 +1156,9 @@ function readContactSheet(target: string): ContactSheet {
   const rowAliases: Record<string, string> = {};
   const atlasFile = file.replace(/\.png$/i, '.json');
   if (existsSync(atlasFile)) {
-    const atlas = JSON.parse(readFileSync(atlasFile, 'utf8'));
+    const read = readAtlasFile(atlasFile);
+    if (!read.ok) fail(`${basename(atlasFile)} does not fit the atlas schema:\n${read.lines.join('\n')}`);
+    const atlas: any = read.atlas;
     if (Array.isArray(atlas.meta?.directions)) directionNames = atlas.meta.directions.map(String);
     const states = atlas.meta?.data?.states;
     if (Array.isArray(states)) states.forEach((state: unknown, i: number) => directionNames[i] && (rowAliases[String(state).toLowerCase()] = directionNames[i]));
@@ -1421,12 +1442,9 @@ async function newOutfitCharacter(positionals: string[], flags: Record<string, s
   const outfitPath = typeof flags['outfit'] === 'string' ? resolve(String(flags['outfit'])) : fail('--outfit <file.json> is required.');
   const catalogFile = kitCatalog(project, 'gear', 'gear catalog (see docs/guides/rig/05-gear-and-outfits.md)');
   if (!existsSync(outfitPath)) fail(`outfit file not found: ${flags['outfit']}`);
-  let outfitData: unknown;
-  try {
-    outfitData = JSON.parse(readFileSync(outfitPath, 'utf8'));
-  } catch (err) {
-    fail(`the outfit file is not valid JSON: ${(err as Error).message}`);
-  }
+  const parsedOutfit = parseJson(readFileSync(outfitPath, 'utf8'), outfitSchema, String(flags['outfit']));
+  if (!parsedOutfit.ok) fail(`the outfit file does not fit the outfit schema:\n${parsedOutfit.lines.join('\n')}`);
+  const outfitData: unknown = parsedOutfit.value;
   const mod = (await import(pathToFileURL(catalogFile).href)) as { CATALOG?: import('@diorama/rig').GearCatalog; CHARACTERS?: import('@diorama/rig').OutfitCharacterInfo[] };
   if (!mod.CATALOG || !mod.CHARACTERS) fail('src/gear/catalog.ts must export CATALOG and CHARACTERS.');
   const base = mod.CHARACTERS.find(c => c.id === from);
@@ -1676,12 +1694,9 @@ async function newScene(positionals: string[], flags: Record<string, string | tr
   const scenePath = typeof flags['scene'] === 'string' ? resolve(String(flags['scene'])) : fail('--scene <file.json> is required.');
   if (!existsSync(scenePath)) fail(`scene file not found: ${flags['scene']}`);
   const catalogFile = kitCatalog(project, 'scenery', 'scenery catalog');
-  let data: unknown;
-  try {
-    data = JSON.parse(readFileSync(scenePath, 'utf8'));
-  } catch (err) {
-    fail(`the scene file is not valid JSON: ${(err as Error).message}`);
-  }
+  const parsedScene = parseJson(readFileSync(scenePath, 'utf8'), sceneSchema, String(flags['scene']));
+  if (!parsedScene.ok) fail(`the scene file does not fit the scene schema:\n${parsedScene.lines.join('\n')}`);
+  const data: unknown = parsedScene.value;
   const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('@diorama/volume').SceneryCatalog };
   if (!mod.SCENERY) fail('src/scenery/catalog.ts must export SCENERY.');
   const { validateScene, validateCatalog } = await import('@diorama/volume');
@@ -1993,9 +2008,9 @@ async function example(positionals: string[], flags: Record<string, string | tru
   }
 
   console.log(pc.green(flags['no-export'] ? `${name} is in ${rel}/, not exported yet.` : `${name} is ready in ${rel}/, exported.`));
-  console.log(`  Open it: npm run view, then the project ${name} in the project switcher (http://localhost:5173/viewer/p/${name}).`);
-  if (existsSync(resolve(target, LAYOUT.game, 'index.html'))) console.log(`  Its game: http://localhost:5173/${rel}/${LAYOUT.game}/ (npm run game -- ${name}).`);
-  console.log(`  Its characters in Phaser, on the test bench of @diorama/phaser: http://localhost:5173/packages/phaser/demo/?project=${name}`);
+  console.log(`  Open it: npm run view, then the project ${name} in the project switcher (http://127.0.0.1:5173/viewer/p/${name}).`);
+  if (existsSync(resolve(target, LAYOUT.game, 'index.html'))) console.log(`  Its game: http://127.0.0.1:5173/${rel}/${LAYOUT.game}/ (npm run game -- ${name}).`);
+  console.log(`  Its characters in Phaser, on the test bench of @diorama/phaser: http://127.0.0.1:5173/packages/phaser/demo/?project=${name}`);
 }
 
 const [command, ...rest] = process.argv.slice(2);
@@ -2008,7 +2023,7 @@ const USAGE: Record<string, string> = {
   list: 'npm run list -- [project] [--json]\n  Sheets, exported assets and review files (review/) of one project or of all of them: yours in projects/, then the samples of examples/, labelled as samples ("sample": true in --json; npm run example copies one into projects/, where the viewer shows it).',
   check: 'npm run check -- <project> [--strict] [--json]\n  Type-checks the project\'s src/, sheets/ and game/ with the repository\'s tsconfig (errors in the engine and package files it imports are counted apart), then checks its layout (npm run layout) and that src/ and sheets/ are deterministic (game/ is not linted): no Math.random, no Date or performance.now, and no raw color literals (#hex, rgb(), hsl()) outside src/theme.ts, each reported with its file and line. Fails on any of them; --strict also fails on sheets not exported yet and assets without a sheet.',
   layout: 'npm run layout -- <project> [--strict] [--json]\n  Checks the project against the rules of docs/ARCHITECTURE.md: only src/, sheets/, assets/, review/, game/, STYLE.md, README.md, diorama.config.json (only outDir, scale, format, cols and gap) and .gitignore at its root; no underscore prefixes and kebab-case names in src/ and sheets/ (markdown notes in src/ may use capitals); sheets are thin (no function or class, at most 20 lines of code) and generated ones keep their "Generated by" line; src/ never imports sheets/ and sheets never import sheets; a kit with catalog.ts has index.ts; assets/ holds only PNG and JSON; game/ holds code and data only (no images: they come from assets/, through the packages), and every import and URL of its code, CSS and page is a relative path that stays inside game/ or one of @diorama/runtime, @diorama/phaser, @diorama/phaser/sheets and phaser (a dynamic import or a glob: a static ./ or ../ path); src/ and sheets/ never import a game, their imports resolved with the repository\'s tsconfig.json. Sheets without an export and assets without a sheet are warnings (errors with --strict).',
-  game: 'npm run game -- <project> [--port N]\n  Serves the project\'s game (game/index.html, rule 8 of docs/ARCHITECTURE.md) with the viewer\'s dev server and prints its URL, http://localhost:5173/<projects|examples>/<project>/game/; the page loads the exports from the project\'s assets/. When this repository\'s dev server (npm run view) already answers on the port, it only prints the URL; another program on the port is an error. Ctrl+C stops the server it started. A project without game/index.html has no game, and the command says so; the test bench of @diorama/phaser (/packages/phaser/demo/?project=<project>) plays its characters without one.\n  --port  the port to serve on (default 5173, the viewer\'s)',
+  game: 'npm run game -- <project> [--port N]\n  Serves the project\'s game (game/index.html, rule 8 of docs/ARCHITECTURE.md) with the viewer\'s dev server and prints its URL, http://127.0.0.1:5173/<projects|examples>/<project>/game/; the page loads the exports from the project\'s assets/. When this repository\'s dev server (npm run view) already answers on the port, it only prints the URL; another program on the port is an error. Ctrl+C stops the server it started. A project without game/index.html has no game, and the command says so; the test bench of @diorama/phaser (/packages/phaser/demo/?project=<project>) plays its characters without one.\n  --port  the port to serve on (default 5173, the viewer\'s)',
   inspect: 'npm run inspect -- <file.png> [--json]\n  Size, content bounds, edges reached, transparency and distinct colors; with the atlas JSON next to the PNG, each cell (touching its edges, empty, pivot to content bottom, height above the pivot against the space profile); the quality numbers (value spread, tone levels, ink, accent) with warnings by role; the rig\'s motion check, the grip checks of a character holding items (gap, open hand, wrist, reach, drift, handle, each its worst value and frame) and the character manifest of a character sheet (with the cued effects looked up in assets/vfx/).',
   contact: 'npm run contact -- <file.png> [--with <b.png>] [--rows W,SW] [--frames 0-3] [--zoom N] [--bg <hex>] [--gray] [--out <png>] [--json]\n  Zoomed review sheet: one row per direction (or one row of frames) on a flat background.\n  --with    a second sheet drawn under the first, with the same rows and frames and the cells aligned (before and after, or one character against another). Both need the same cell size unless --zoom is given: each band then keeps its own cell size, left-aligned\n  --rows    only these directions (names from the atlas, in the order given; a UI sheet\'s states and, on a 16-facing sheet, the 8 compass names work too)\n  --frames  only these frame columns: 0-3, 0,2,5 or 0-2,5\n  --zoom    whole number; default 2 (more for small cells) while the sheet stays under 4000px wide, else 1\n  --bg      six hex digits, default 6e6a64. Write --bg 6e6a64 or quote it, --bg "#6e6a64": an unquoted # starts a shell comment\n  --gray    desaturate for the value test.\n  Written to <project>/review/contact/<asset path>[-vs-<b>]-contact[-<rows>][-f<frames>][-gray].png.',
   'new-scene': 'npm run new-scene -- <project> <name> --scene <file.json> [--force] [--json]\n  Turns a scene saved as JSON (SceneData, e.g. from the viewer\'s scene painter) into src/scenes/<name>.ts (SCENE) and sheets/scenes/<name>.ts (defineSceneAsset). The scene is validated against src/scenery/catalog.ts first.',

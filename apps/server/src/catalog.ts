@@ -2,19 +2,20 @@
  * Builds the catalog the viewer reads from /__api/assets and /__api/projects:
  * every exported image with its atlas summary, sheet and engine.
  *
- * Projects come from `projects/` alone (apps/cli/project.ts, `VIEWER_ROOTS`): the samples in `examples/` ship with Diorama
+ * Every file is read through the workspace (workspace.ts); a project whose folders lead outside the repository is left out.
+ * Projects come from `projects/` alone: the samples in `examples/` ship with Diorama
  * and are not the app's to browse or edit; `npm run example` copies one into `projects/`. A project is `src/` (code),
  * `sheets/` (one file per exported sheet), `assets/` (the exports) and `review/` (scratch: the viewer never reads it).
  * An export lands at its sheet's own path, so `assets/a/b.png` comes from `sheets/a/b.ts`.
  */
 
-import { existsSync, statSync } from 'node:fs';
-import { open, readFile, readdir, stat } from 'node:fs/promises';
-import { extname, join, resolve } from 'node:path';
+import { extname } from 'node:path';
+import { atlasMetaReadSchema } from '@diorama/schema';
 import { IMAGE_RE } from '../../cli/freshness';
 import { isExtraPage, pageFile } from '../../cli/trim';
-import { LAYOUT, VIEWER_ROOTS, isSheetFile, listProjects, walkFiles } from '../../cli/project';
+import { LAYOUT, isSheetFile } from '../../cli/project';
 import { createSourceReader, type Engine } from '../../cli/sources';
+import { WorkspaceError, type Workspace } from './workspace';
 
 export type { Engine };
 
@@ -90,8 +91,8 @@ export interface ProjectMeta {
   totalSize: number;
 }
 
-async function readPngSize(file: string): Promise<{ width: number; height: number } | null> {
-  const handle = await open(file, 'r');
+async function readPngSize(ws: Workspace, file: string): Promise<{ width: number; height: number } | null> {
+  const handle = await ws.open(file);
   try {
     const buf = Buffer.alloc(24);
     await handle.read(buf, 0, 24, 0);
@@ -127,12 +128,16 @@ export function facingsOf(meta: Record<string, any>): number {
 
 const atlasCache = new Map<string, { key: string; info: AtlasInfo | null }>();
 
-async function readAtlasInfo(file: string, key: string): Promise<AtlasInfo | null> {
+async function readAtlasInfo(ws: Workspace, rel: string, key: string): Promise<AtlasInfo | null> {
+  const file = ws.resolve(rel, 'read');
   const cached = atlasCache.get(file);
   if (cached?.key === key) return cached.info;
   let info: AtlasInfo | null = null;
   try {
-    const { meta } = JSON.parse(await readFile(file, 'utf8')) as { meta?: Record<string, any> };
+    const read = await ws.readJson(rel, atlasMetaReadSchema);
+    // An atlas that is no JSON object is listed without its details, and said once (the cache holds it until the file changes).
+    if (!read.ok) console.error(read.lines.join('\n'));
+    const meta = read.ok ? (read.value.meta as Record<string, any> | undefined) : undefined;
     if (meta) {
       info = {
         mode: String(meta.mode ?? 'sheet'),
@@ -172,48 +177,64 @@ function pickEngine(engines: Set<Engine>): Engine | null {
 }
 
 /** The bytes of a trimmed sheet's pages after the first (`idle.1.png`, `idle.2.png`...), so an asset counts all its pages. */
-function extraPagesSize(assetsDir: string, base: string, ext: string): number {
+async function extraPagesSize(ws: Workspace, assetsDir: string, files: Set<string>, base: string, ext: string): Promise<number> {
   let total = 0;
   for (let page = 1; ; page++) {
-    const file = resolve(assetsDir, pageFile(base, page, ext));
-    if (!existsSync(file)) return total;
-    total += statSync(file).size;
+    const rel = pageFile(base, page, ext);
+    if (!files.has(rel)) return total;
+    total += (await ws.stat(`${assetsDir}/${rel}`)).size;
   }
 }
 
-export async function buildAssetCatalog(repo: string): Promise<AssetFileMeta[]> {
+/** Whether a file is there, false for what the workspace refuses too: a catalog lists what it may read. */
+const has = (ws: Workspace, rel: string): Promise<boolean> => ws.exists(rel).catch(() => false);
+
+/** The projects of `projects/` the catalog may read, with the folders it reads from each. */
+async function readableProjects(ws: Workspace) {
+  const out: Array<{ name: string; dir: string; assetsDir: string; sheetsDir: string; srcDir: string }> = [];
+  for (const name of await ws.projects()) {
+    const dir = `projects/${name}`;
+    if (ws.contains(dir)) out.push({ name, dir, assetsDir: `${dir}/${LAYOUT.assets}`, sheetsDir: `${dir}/${LAYOUT.sheets}`, srcDir: `${dir}/${LAYOUT.src}` });
+  }
+  return out;
+}
+
+/** The files of a folder of a project; none when the folder is a link out, or not there. */
+const filesOf = (ws: Workspace, folder: string): Promise<string[]> => ws.walk(folder).catch((err) => (err instanceof WorkspaceError ? [] : Promise.reject(err)));
+
+export async function buildAssetCatalog(ws: Workspace): Promise<AssetFileMeta[]> {
   const assets: AssetFileMeta[] = [];
   const reach = createSourceReader();
-  for (const { name: project, rel, dir } of listProjects(repo, VIEWER_ROOTS)) {
-    const assetsDir = join(dir, LAYOUT.assets);
-    const sheetsDir = join(dir, LAYOUT.sheets);
-    for (const subpath of walkFiles(assetsDir)) {
+  for (const { name: project, dir, assetsDir, sheetsDir } of await readableProjects(ws)) {
+    const files = await filesOf(ws, assetsDir);
+    const have = new Set(files);
+    const sheets = new Set(await filesOf(ws, sheetsDir));
+    for (const subpath of files) {
       // A trimmed sheet's extra pages (`idle.1.png`) belong to its first page's asset (apps/cli/trim.ts).
-      if (!IMAGE_RE.test(subpath) || isExtraPage(subpath, (rel) => existsSync(resolve(assetsDir, rel)))) continue;
-      const file = resolve(assetsDir, subpath);
-      const ext = extname(file).toLowerCase().slice(1);
-      const info = await stat(file);
+      if (!IMAGE_RE.test(subpath) || isExtraPage(subpath, (rel) => have.has(rel))) continue;
+      const file = `${assetsDir}/${subpath}`;
+      const ext = extname(subpath).toLowerCase().slice(1);
+      const info = await ws.stat(file);
       const base = subpath.replace(IMAGE_RE, '');
 
-      const atlasPath = resolve(assetsDir, `${base}.json`);
-      const atlas = existsSync(atlasPath) ? `${base}.json` : null;
-      const atlasInfo = atlas ? await readAtlasInfo(atlasPath, `${info.mtimeMs}`) : null;
+      const atlas = have.has(`${base}.json`) ? `${base}.json` : null;
+      const atlasInfo = atlas ? await readAtlasInfo(ws, `${assetsDir}/${atlas}`, `${info.mtimeMs}`) : null;
 
-      const sheet = isSheetFile(`${base}.ts`) && existsSync(resolve(sheetsDir, `${base}.ts`)) ? `${base}.ts` : null;
-      const scan = sheet ? await reach(resolve(sheetsDir, sheet)) : null;
+      const sheet = isSheetFile(`${base}.ts`) && sheets.has(`${base}.ts`) ? `${base}.ts` : null;
+      const scan = sheet ? await reach(ws.resolve(`${sheetsDir}/${sheet}`, 'read')) : null;
       // A sheet that reaches neither engine (an interface piece drawn with packages/core/src/ui.ts) has none.
       const engine = scan ? pickEngine(scan.engines) : null;
 
-      const png = ext === 'png' ? await readPngSize(file).catch(() => null) : null;
+      const png = ext === 'png' ? await readPngSize(ws, file).catch(() => null) : null;
 
       assets.push({
         project,
         subpath,
         filename: subpath.split('/').pop() ?? subpath,
         format: ext === 'jpg' ? 'jpeg' : ext,
-        size: info.size + extraPagesSize(assetsDir, base, ext),
+        size: info.size + (await extraPagesSize(ws, assetsDir, have, base, ext)),
         mtime: info.mtimeMs,
-        url: `/${rel}/${LAYOUT.assets}/${subpath}`,
+        url: `/${dir}/${LAYOUT.assets}/${subpath}`,
         width: png?.width ?? atlasInfo?.width ?? null,
         height: png?.height ?? atlasInfo?.height ?? null,
         atlas,
@@ -230,34 +251,33 @@ export async function buildAssetCatalog(repo: string): Promise<AssetFileMeta[]> 
 const SCENE_EXPORT_RE = /export\s+const\s+SCENE\b/;
 
 /** The scenes saved in a folder: the `.ts` files that export `SCENE`. Other helpers (a `map.ts` of functions) are not scenes. */
-async function listScenes(dir: string): Promise<string[]> {
-  const files = (await readdir(dir).catch(() => [] as string[])).filter((file) => isSheetFile(file));
-  const scenes = await Promise.all(files.map(async (file) => (SCENE_EXPORT_RE.test(await readFile(resolve(dir, file), 'utf8').catch(() => '')) ? file.slice(0, -3) : null)));
+async function listScenes(ws: Workspace, dir: string): Promise<string[]> {
+  const entries = await ws.readdir(dir).catch(() => []);
+  const files = entries.filter((entry) => entry.isFile() && isSheetFile(entry.name)).map((entry) => entry.name);
+  const scenes = await Promise.all(files.map(async (file) => (SCENE_EXPORT_RE.test(await ws.readFile(`${dir}/${file}`).catch(() => '')) ? file.slice(0, -3) : null)));
   return scenes.filter((name): name is string => name !== null).sort();
 }
 
-export async function buildProjectCatalog(repo: string): Promise<ProjectMeta[]> {
+export async function buildProjectCatalog(ws: Workspace): Promise<ProjectMeta[]> {
   const projects: ProjectMeta[] = [];
-  for (const { name, dir } of listProjects(repo, VIEWER_ROOTS)) {
-    const assetsDir = join(dir, LAYOUT.assets);
-    const srcDir = join(dir, LAYOUT.src);
-    const images = walkFiles(assetsDir).filter((file) => IMAGE_RE.test(file));
+  for (const { name, dir, assetsDir, sheetsDir, srcDir } of await readableProjects(ws)) {
+    const images = (await filesOf(ws, assetsDir)).filter((file) => IMAGE_RE.test(file));
     // Every .ts under sheets/ is a sheet.
-    const sheets = walkFiles(join(dir, LAYOUT.sheets)).filter(isSheetFile);
-    const sizes = await Promise.all(images.map(async (file) => (await stat(resolve(assetsDir, file))).size));
+    const sheets = (await filesOf(ws, sheetsDir)).filter(isSheetFile);
+    const sizes = await Promise.all(images.map(async (file) => (await ws.stat(`${assetsDir}/${file}`)).size));
     // An export lands at its sheet's own path, so a sheet is pending while no image sits at that path.
     const exported = new Set(images.map((file) => file.replace(IMAGE_RE, '')));
     const pendingSheets = sheets.filter((sheet) => !exported.has(sheet.replace(/\.ts$/, '')));
     projects.push({
       name,
-      hasStyle: existsSync(resolve(dir, 'STYLE.md')),
+      hasStyle: await has(ws, `${dir}/STYLE.md`),
       assetCount: images.length,
       sheetCount: sheets.length,
       pendingSheets,
-      hasGearKit: existsSync(resolve(srcDir, 'gear', 'catalog.ts')),
-      hasSceneryKit: existsSync(resolve(srcDir, 'scenery', 'catalog.ts')),
-      scenes: await listScenes(resolve(srcDir, 'scenes')),
-      hasGame: existsSync(resolve(dir, LAYOUT.game, 'index.html')),
+      hasGearKit: await has(ws, `${srcDir}/gear/catalog.ts`),
+      hasSceneryKit: await has(ws, `${srcDir}/scenery/catalog.ts`),
+      scenes: await listScenes(ws, `${srcDir}/scenes`),
+      hasGame: await has(ws, `${dir}/${LAYOUT.game}/index.html`),
       totalSize: sizes.reduce((sum, n) => sum + n, 0),
     });
   }

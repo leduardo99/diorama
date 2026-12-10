@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { z } from 'zod';
 import NiceModal from '@ebay/nice-modal-react';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import type { OutfitCharacterInfo } from '@diorama/rig';
@@ -23,7 +24,7 @@ import { projectsQuery } from '@/lib/queries';
 import { useDraft } from '@/lib/outfit/use-draft';
 import { wieldReport } from '@/lib/outfit/wield';
 import { customizeRoute } from '@/lib/routes';
-import { usePref } from '@/lib/use-pref';
+import { boolPref, usePref } from '@/lib/use-pref';
 import { cn } from '@/lib/utils';
 import { SaveOutfitModal } from '@/modals/save-outfit-modal';
 import { OutfitBasics } from './outfit-basics';
@@ -34,6 +35,10 @@ import { WieldNotes } from './wield-notes';
 import { useWarnOnUnload } from '@/lib/unsaved';
 
 /** Dress a character of the project's gear kit and watch the result live; save it as a new character. */
+/** How the pieces are laid out: on the character's slots or as a list. A stored value outside these reads as the default. */
+const modeSchema = z.enum(['slots', 'list']);
+type Mode = z.infer<typeof modeSchema>;
+
 export function CustomizeView() {
   const { project } = customizeRoute.useParams();
   const { character: characterId, fixture = false } = customizeRoute.useSearch();
@@ -84,8 +89,8 @@ function Customizer({ project, kit, character }: { project: string; kit: GearKit
   useWarnOnUnload(changed);
   const refreshGear = useRefreshGearItems();
   // The outfit by place on the body (swap a piece in one click), or the flat list of pieces in drawing order.
-  const [mode, setMode] = usePref<string>('customize.mode', 'slots');
-  const [basics, setBasics] = usePref<boolean>('customize.basics', false);
+  const [mode, setMode] = usePref<Mode>('customize.mode', 'slots', modeSchema);
+  const [basics, setBasics] = usePref<boolean>('customize.basics', false, boolPref);
   // What the character holds against the clips made for it: warned about after every edit.
   const wield = useMemo(() => wieldReport(character.clips, outfit, kit.catalog, i18n), [character.clips, outfit, kit.catalog, i18n]);
 
@@ -126,7 +131,7 @@ function Customizer({ project, kit, character }: { project: string; kit: GearKit
           <HistoryButtons canUndo={canUndo} canRedo={canRedo} onUndo={undo} onRedo={redo} />
         </div>
         <div className="flex items-center justify-between gap-2">
-          <Tabs value={mode} onValueChange={setMode}>
+          <Tabs value={mode} onValueChange={(next) => setMode(modeSchema.parse(next))}>
             <TabsList>
               <TabsTrigger value="slots">{t('customize.modeSlots')}</TabsTrigger>
               <TabsTrigger value="list">{t('customize.modeList')}</TabsTrigger>

@@ -11,7 +11,7 @@ import { roleOf } from '@/lib/asset-role';
 import { clipFrames, type Atlas, type Insets, type Rect } from '@/lib/atlas';
 import { atlasQuery } from '@/lib/queries';
 import type { AssetFileMeta } from '@/lib/types';
-import { usePref } from '@/lib/use-pref';
+import { usePref, scalePref } from '@/lib/use-pref';
 import { cn } from '@/lib/utils';
 import { DetailsColumns } from './details-shell';
 import { Section } from './inspector';
@@ -123,7 +123,7 @@ function Slot({ asset, selected, box, zoom, frame, onSelect }: SlotProps) {
 export function IconDetails({ asset, projectAssets, onSelect }: { asset: AssetFileMeta; projectAssets: AssetFileMeta[]; onSelect: (asset: AssetFileMeta) => void }) {
   const { atlas, atlasError, image, failed } = useSheet(asset);
   const { t, plural } = useT();
-  const [zoom, setZoom] = usePref<number>('details.icon.zoom', 1);
+  const [zoom, setZoom] = usePref<number>('details.icon.zoom', 1, scalePref);
   const item = atlas?.meta.data?.item;
   const icons = useMemo(() => projectAssets.filter((a) => roleOf(a) === 'icon'), [projectAssets]);
   // The inventory starts at the chosen icon and goes on through the project's others; what is left over is empty slots.

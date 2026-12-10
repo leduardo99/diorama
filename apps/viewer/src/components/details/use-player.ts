@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { atlasQuery } from '@/lib/queries';
 import { clipFrames, clipNames, eventsByFrame, playbackKind, type Rect } from '@/lib/atlas';
 import { sheetRows } from '@/lib/rows';
 import { useImage } from '@/lib/use-image';
-import { usePref } from '@/lib/use-pref';
+import { usePref, boolPref } from '@/lib/use-pref';
 import type { AssetFileMeta } from '@/lib/types';
 
 export const ZOOMS = [1, 2, 3, 4, 6, 8] as const;
 export type Zoom = 'fit' | (typeof ZOOMS)[number];
 export type Backdrop = 'checker' | 'dark' | 'light';
+/** What a stored zoom and backdrop must be to be used. */
+export const zoomSchema = z.custom<Zoom>((value) => value === 'fit' || (ZOOMS as readonly unknown[]).includes(value));
+export const backdropSchema = z.enum(['checker', 'dark', 'light']);
 
 /** Everything the Details window shows is derived from the exported atlas and image of one asset. */
 export function usePlayer(asset: AssetFileMeta, directionIndex: number) {
@@ -30,10 +34,10 @@ export function usePlayer(asset: AssetFileMeta, directionIndex: number) {
   const [playing, setPlaying] = useState(true);
   const [fpsOverride, setFpsOverride] = useState<number | null>(null);
 
-  const [zoom, setZoom] = usePref<Zoom>('details.zoom', 'fit');
-  const [backdrop, setBackdrop] = usePref<Backdrop>('details.backdrop', 'checker');
-  const [showPivot, setShowPivot] = usePref<boolean>('details.pivot', true);
-  const [showBounds, setShowBounds] = usePref<boolean>('details.bounds', false);
+  const [zoom, setZoom] = usePref<Zoom>('details.zoom', 'fit', zoomSchema);
+  const [backdrop, setBackdrop] = usePref<Backdrop>('details.backdrop', 'checker', backdropSchema);
+  const [showPivot, setShowPivot] = usePref<boolean>('details.pivot', true, boolPref);
+  const [showBounds, setShowBounds] = usePref<boolean>('details.bounds', false, boolPref);
 
   const frames = useMemo<Rect[]>(() => {
     if (kind === 'animated' && atlas && clip) return clipFrames(atlas, clip, Math.min(directionIndex, Math.max(0, directions.length - 1)));

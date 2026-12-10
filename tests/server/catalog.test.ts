@@ -3,6 +3,7 @@ import { cpSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } fro
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { buildAssetCatalog, buildProjectCatalog } from '../../apps/server/src/catalog';
+import { SERVER_POLICY, createWorkspace } from '../../apps/server/src/workspace';
 import { createTranslator } from '../../apps/viewer/src/i18n/core';
 import { characterLabel, detailsTitle, readableName, roleDetail, roleOf } from '../../apps/viewer/src/lib/asset-role';
 import { exportTarget, isStale, pendingExports, progressPercent, projectTotals } from '../../apps/viewer/src/lib/export-state';
@@ -13,6 +14,7 @@ console.log('🧪 Checking the viewer catalog (projects/ only, export state, eng
 
 // A repository in miniature: projects live in <repo>/projects, the samples in <repo>/examples.
 const root = mkdtempSync(join(tmpdir(), 'diorama-catalog-'));
+const ws = createWorkspace(root, SERVER_POLICY);
 const project = 'demo';
 
 /** Writes a file and stamps it with an mtime given in seconds (so the tests do not depend on the clock). */
@@ -77,7 +79,7 @@ try {
   put('assets', 'trimmed/run.json', 1000, JSON.stringify({ meta: { mode: 'directions', frameCount: 4, directions: ['S'], trimmed: true, pages: ['run.png', 'run.1.png', 'run.2.png'] } }));
   put('assets', 'trimmed/v2.1.png', 1000);
 
-  const assets = await buildAssetCatalog(root);
+  const assets = await buildAssetCatalog(ws);
   const trimmed = assets.filter((a) => a.subpath.startsWith('trimmed/')).map((a) => [a.subpath, a.size]);
   assert.deepEqual(trimmed, [['trimmed/run.png', 142], ['trimmed/v2.1.png', 1]], 'extra pages are part of their sheet, which counts them');
   const byPath = (subpath: string) => assets.find((a) => a.subpath === subpath)!;
@@ -188,7 +190,7 @@ try {
   assert.equal(detailOf({ role: 'ui', kind: 'button' }, 'pt-BR'), 'button');
 
   // 2. Sheets with no image at their own path are pending; code in src/ is not a sheet, nor are exported ones.
-  const [meta] = await buildProjectCatalog(root);
+  const [meta] = await buildProjectCatalog(ws);
   assert.deepEqual(meta.pendingSheets, ['b.ts', 'sub/e.ts']);
   assert.equal(meta.sheetCount, 6, 'only the .ts files of sheets/ count (a.ts, b.ts, d.ts, gear/helm.ts, sub/c.ts, sub/e.ts)');
   assert.equal(meta.name, 'demo');
@@ -228,29 +230,29 @@ try {
   put('sheets', 'scenes/yard.ts', 900);
   put('assets', 'scenes/yard.png', 2000);
   put('src', 'scenes/crypt-2.ts', 900, 'import type { SceneData } from "@diorama/volume";\nexport const SCENE: SceneData = {};');
-  const [withKits] = await buildProjectCatalog(root);
+  const [withKits] = await buildProjectCatalog(ws);
   assert.deepEqual([withKits.hasGearKit, withKits.hasSceneryKit, withKits.scenes], [true, true, ['crypt-2', 'yard']], 'only the files of src/scenes/ that export SCENE are scenes, not helpers like map.ts');
   put('src', 'gear/_catalog.ts', 900);
   put('src', 'scenery/_catalog.ts', 900);
   rmSync(join(root, 'projects', project, 'src', 'gear', 'catalog.ts'));
-  assert.equal((await buildProjectCatalog(root))[0].hasGearKit, false, 'a kit is src/gear/catalog.ts: the old _catalog.ts is not one');
+  assert.equal((await buildProjectCatalog(ws))[0].hasGearKit, false, 'a kit is src/gear/catalog.ts: the old _catalog.ts is not one');
   rmSync(join(root, 'projects', project, 'src', 'gear', '_catalog.ts'));
   rmSync(join(root, 'projects', project, 'src', 'scenery', '_catalog.ts'));
 
   // A project has a game when it has its page, game/index.html (rule 8): code alone in game/ is not one yet.
   assert.equal(withKits.hasGame, false, 'no game/ folder, no game');
   put('game', 'main.ts', 900, 'export {};');
-  assert.equal((await buildProjectCatalog(root))[0].hasGame, false, 'game/ without its index.html is not a game');
+  assert.equal((await buildProjectCatalog(ws))[0].hasGame, false, 'game/ without its index.html is not a game');
   put('game', 'index.html', 900, '<!DOCTYPE html><script type="module" src="./main.ts"></script>');
-  assert.equal((await buildProjectCatalog(root))[0].hasGame, true, 'game/index.html is the game the viewer links to');
+  assert.equal((await buildProjectCatalog(ws))[0].hasGame, true, 'game/index.html is the game the viewer links to');
   rmSync(join(root, 'projects', project, 'game'), { recursive: true });
 
   // 5. Exporting a sheet clears both states.
   put('assets', 'a.png', 2000);
   put('assets', 'b.png', 2000);
   put('assets', 'sub/e.png', 2000);
-  const after = await buildAssetCatalog(root);
-  const [metaAfter] = await buildProjectCatalog(root);
+  const after = await buildAssetCatalog(ws);
+  const [metaAfter] = await buildProjectCatalog(ws);
   assert.equal(pendingExports(after, metaAfter).stale.length, 0);
   assert.deepEqual(metaAfter.pendingSheets, []);
 
@@ -266,7 +268,7 @@ try {
     put('sheets', `eng/${name}.ts`, 900, code);
     put('assets', `eng/${name}.png`, 2000);
   }
-  const engines = await buildAssetCatalog(root);
+  const engines = await buildAssetCatalog(ws);
   assert.deepEqual(engineSources.map(([name]) => engines.find((a) => a.subpath === `eng/${name}.png`)?.engine), engineSources.map(([, , engine]) => engine));
   assert.equal(engines.find((a) => a.subpath === 'orphan.png')?.engine, null, 'no sheet, no engine');
 
@@ -279,21 +281,21 @@ try {
   put('src', 'gear/catalog.ts', 1200, 'export const CATALOG = {};', 'examples/sample');
   put('sheets', 'vfx/spark.ts', 900, '', 'examples/sample');
   put('assets', 'a.png', 1000, 'x', 'examples/demo'); // a sample with the name of a project of projects/
-  const everything = await buildAssetCatalog(root);
+  const everything = await buildAssetCatalog(ws);
   assert.ok(!everything.some((a) => a.project === 'sample'), 'a sample in examples/ is not in the asset catalog');
   assert.ok(everything.every((a) => a.url.startsWith('/projects/demo/')), 'every asset is one of projects/');
-  assert.deepEqual((await buildProjectCatalog(root)).map((m) => m.name), ['demo'], 'only the folders of projects/ are projects of the viewer');
+  assert.deepEqual((await buildProjectCatalog(ws)).map((m) => m.name), ['demo'], 'only the folders of projects/ are projects of the viewer');
   rmSync(join(root, 'projects', project), { recursive: true });
-  assert.deepEqual(await buildProjectCatalog(root), [], 'without projects/ the viewer has no project, even with samples in examples/');
-  assert.deepEqual(await buildAssetCatalog(root), []);
+  assert.deepEqual(await buildProjectCatalog(ws), [], 'without projects/ the viewer has no project, even with samples in examples/');
+  assert.deepEqual(await buildAssetCatalog(ws), []);
   // The sample, copied into projects/ (what npm run example does), is a project like any other.
   mkdirSync(join(root, 'projects'), { recursive: true });
   cpSync(join(root, 'examples', 'sample'), join(root, 'projects', 'sample'), { recursive: true, preserveTimestamps: true });
-  const copied = await buildAssetCatalog(root);
+  const copied = await buildAssetCatalog(ws);
   const copiedHelm = copied.find((a) => a.project === 'sample' && a.subpath === 'gear/helm.png')!;
   assert.deepEqual([copiedHelm.url, copiedHelm.sheet, copiedHelm.engine], ['/projects/sample/assets/gear/helm.png', 'gear/helm.ts', 'rig']);
   assert.equal(copiedHelm.sourceMtime, 1200 * 1000, 'the copy keeps the times of the sample, so its export state is the same');
-  const [sampleMeta] = await buildProjectCatalog(root);
+  const [sampleMeta] = await buildProjectCatalog(ws);
   assert.deepEqual([sampleMeta.name, sampleMeta.hasGearKit, sampleMeta.assetCount, sampleMeta.pendingSheets], ['sample', true, 1, ['vfx/spark.ts']]);
   rmSync(join(root, 'projects', 'sample'), { recursive: true });
   put('assets', 'a.png', 1000);
@@ -303,7 +305,7 @@ try {
   const reviewFile = join(root, 'projects', project, 'review', 'contact', 'a.png');
   mkdirSync(dirname(reviewFile), { recursive: true });
   writeFileSync(reviewFile, 'x');
-  assert.ok(!(await buildAssetCatalog(root)).some((a) => a.subpath.includes('contact') || a.subpath.includes('stray')), 'only assets/ holds exports: review/ and the project root are never read');
+  assert.ok(!(await buildAssetCatalog(ws)).some((a) => a.subpath.includes('contact') || a.subpath.includes('stray')), 'only assets/ holds exports: review/ and the project root are never read');
 
   console.log('✅ viewer catalog export-state checks passed');
 } finally {

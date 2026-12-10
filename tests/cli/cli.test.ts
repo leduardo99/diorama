@@ -577,7 +577,7 @@ export const stripes = defineAsset({
   // The hint needs an atlas whose clip stands still, ends where it starts and has loop false.
   // Scratch files of the test live in review/ (the project's scratch place).
   const loopy = (data: object) => {
-    writeFileSync(resolve(projectDir, 'review', 'temp', 'loopy.json'), JSON.stringify({ frames: {}, meta: { data } }), 'utf8');
+    writeFileSync(resolve(projectDir, 'review', 'temp', 'loopy.json'), JSON.stringify({ frames: {}, meta: { mode: 'strip', width: 32, height: 32, scale: 1, format: 'png', image: 'loopy.png', data } }), 'utf8');
     return run(`npm run --silent inspect -- projects/${project}/review/temp/loopy.png`);
   };
   mkdirSync(resolve(projectDir, 'review', 'temp'), { recursive: true });
@@ -774,9 +774,13 @@ export default defineAsset({
   breaks('notes.txt', 'todo\n', ['notes.txt is not allowed at the project root', 'README.md or STYLE.md'], 'a stray file at the root');
   breaks('drafts/crate.ts', 'export {};\n', ['drafts/ is not allowed at the project root', 'src/drafts/'], 'a stray folder at the root');
   rmSync(resolve(layoutDir, 'drafts'), { recursive: true, force: true });
-  breaks('diorama.config.json', '{"scale": 2, "unknownKey": true}\n', ['diorama.config.json has unknown keys: unknownKey', 'Remove them or fix their spelling', 'allowed keys: outDir, scale, format, cols, gap'], 'an unknown key in diorama.config.json');
-  breaks('diorama.config.json', '{', ['is not valid JSON', 'allowed keys: outDir, scale, format, cols, gap'], 'invalid JSON in diorama.config.json');
-  breaks('diorama.config.json', '[]', ['must be a JSON object', 'allowed keys: outDir, scale, format, cols, gap'], 'a non-object diorama.config.json');
+  // The schema's own words (`<file>: <path>: <hint> [<code>]`, D-19), one line per problem.
+  breaks('diorama.config.json', '{"scale": 2, "unknownKey": true}\n', ['diorama.config.json: unknownKey: unknown key "unknownKey"', 'Allowed keys: outDir, scale, format, cols, gap', '[schema.unknown-key]'], 'an unknown key in diorama.config.json');
+  breaks('diorama.config.json', '{"outdir": "x"}\n', ['diorama.config.json: outdir: unknown key "outdir" (did you mean "outDir"?)', '[schema.unknown-key]'], 'a key that differs from a known one only in case');
+  breaks('diorama.config.json', '{"scale": "2"}\n', ['diorama.config.json: scale: expected a number, got a string [schema.wrong-type]'], 'a wrong type in diorama.config.json');
+  breaks('diorama.config.json', '{', ['diorama.config.json: (root): not valid JSON', '[schema.not-json]'], 'invalid JSON in diorama.config.json');
+  breaks('diorama.config.json', '[]', ['diorama.config.json: (root): expected an object, got an array [schema.wrong-type]'], 'a non-object diorama.config.json');
+  breaks('diorama.config.json', '', ['diorama.config.json: (root): the file is empty', '[schema.empty]'], 'an empty diorama.config.json');
   writeFileSync(resolve(layoutDir, 'diorama.config.json'), '{"scale": 2, "format": "png"}\n', 'utf8');
   assert.equal(layoutOf().code, 0, 'known keys in diorama.config.json are allowed');
   rmSync(resolve(layoutDir, 'diorama.config.json'));
@@ -882,7 +886,7 @@ export default defineAsset({
   };
   const identity = (root: string) => (url: string) => (url.startsWith('/__api/server') ? { type: 'application/json', body: JSON.stringify({ app: 'diorama', root }) } : { type: 'text/html', body: '<!DOCTYPE html>' });
   const ours = await gameAgainst(identity(resolve('.')));
-  assert.ok(ours.code === 0 && ours.stdout.includes('already serves the game') && ours.stdout.trim().endsWith(`http://localhost:${ours.port}/projects/${layoutProject}/game/`), `game prints the page's URL when this repository's dev server serves it: ${ours.stdout}${ours.stderr}`);
+  assert.ok(ours.code === 0 && ours.stdout.includes('already serves the game') && ours.stdout.trim().endsWith(`http://127.0.0.1:${ours.port}/projects/${layoutProject}/game/`), `game prints the page's URL when this repository's dev server serves it: ${ours.stdout}${ours.stderr}`);
   const page = await gameAgainst(() => ({ type: 'text/html', body: '<!DOCTYPE html>' }));
   assert.ok(page.code !== 0 && page.stderr.includes(`port ${page.port} is taken by another program: it answers, but it is not this repository's dev server`), `a server that only answers with a page is not the dev server: ${page.stdout}${page.stderr}`);
   const elsewhere = await gameAgainst(identity('/somewhere/else/diorama'));

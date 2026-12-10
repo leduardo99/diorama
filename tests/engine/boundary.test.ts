@@ -258,6 +258,19 @@ for (const file of phaserFiles) {
     }
   }
 }
+// @diorama/schema reads and checks JSON for every package and app, so it imports zod and its own files and nothing else
+// (no engine package, no other package, no node: modules).
+const SCHEMA = 'packages/schema';
+const schemaFiles = scanFiles(SCHEMA);
+for (const file of schemaFiles) {
+  for (const spec of specifiersOf(file)) {
+    const landed = target(file, spec);
+    const own = spec.startsWith('.') && landed !== undefined && inside(landed, SCHEMA);
+    if (!own && spec !== 'zod') {
+      report(`${rel(file)} imports "${spec}"${landed ? ` (${landed})` : ''}: @diorama/schema imports only its own files and zod (no engine package, no other package, no node: modules).`);
+    }
+  }
+}
 const SHEETS_ENTRY = `${PHASER}/src/sheets.ts`;
 for (const spec of specifiersOf(resolve(SHEETS_ENTRY))) {
   if (spec !== '@diorama/runtime') report(`${SHEETS_ENTRY} imports "${spec}": @diorama/phaser/sheets runs without Phaser (in node, in the tests), so it imports only @diorama/runtime.`);
@@ -302,9 +315,78 @@ const serverFiles = scanFiles('apps/server');
 for (const file of serverFiles) {
   for (const spec of specifiersOf(file)) {
     const landed = target(file, spec);
-    if (landed && !inside(landed, 'apps/server') && !inside(landed, 'apps/cli')) {
-      report(`${rel(file)} imports "${spec}" (${landed}): apps/server/ imports its own files and apps/cli/ alone (packages like hono aside).`);
+    // The strict schemas (@diorama/schema) are how the server reads its JSON; no other package of this repository is its to import.
+    if (landed && !inside(landed, 'apps/server') && !inside(landed, 'apps/cli') && !inside(landed, 'packages/schema/src')) {
+      report(`${rel(file)} imports "${spec}" (${landed}): apps/server/ imports its own files, apps/cli/ and @diorama/schema alone (packages like hono aside).`);
     }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 4b. The server's one door to the disk (ARCH-06, docs/ARCHITECTURE.md "The server"): inside apps/server/src only
+//     workspace.ts imports node:fs or node:fs/promises, and no server file reaches the disk through apps/cli either: it may
+//     not import trash.ts (renames and deletes), nor the functions of project.ts that list or walk folders. Two residuals
+//     are named, not hidden: lock.ts (the example lock, a fixed path), sources.ts (reads the user's sheet code to find its
+//     engine and newest import) and api-token.ts (the token file, a fixed path, written before any request exists).
+// ---------------------------------------------------------------------------------------------
+
+const DOOR = 'apps/server/src/workspace.ts';
+const DISK_MODULES = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises']);
+/** What a server file may take from apps/cli/project.ts: constants and a pure predicate, none of the functions that read folders. */
+const PURE_FROM_PROJECT = new Set(['LAYOUT', 'VIEWER_ROOTS', 'isSheetFile', 'ProjectRoot', 'ProjectRef']);
+/** apps/cli modules a server file may not import at all: they move and delete files. */
+const NEVER_FROM_SERVER = new Set(['apps/cli/trash']);
+
+/** The names a statement imports from a module (`*` for a namespace, default or dynamic import). */
+function namesImported(file: string, spec: string): string[] {
+  const code = stripComments(readFileSync(file, 'utf8'));
+  const esc = spec.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const names: string[] = [];
+  for (const match of code.matchAll(new RegExp(`\\b(?:import|export)\\s+(type\\s+)?(\\{[^}]*\\}|[^;'"{]*)\\s*from\\s*['"]${esc}['"]`, 'gm'))) {
+    const list = match[2].trim();
+    if (!list.startsWith('{')) names.push('*');
+    else for (const item of list.slice(1, -1).split(',')) if (item.trim()) names.push(item.trim().replace(/^type\s+/, '').split(/\s+as\s+/)[0]);
+  }
+  if (names.length === 0) names.push('*');
+  return names;
+}
+
+/** What is wrong with a server file importing `spec` (landing on `landed` when it is one of ours), or null. `names` is what it takes from it. */
+function diskProblem(file: string, spec: string, landed: string | undefined, names: string[]): string | null {
+  if (DISK_MODULES.has(spec) && file !== DOOR) return `${file} imports "${spec}": inside apps/server/src only workspace.ts touches the disk; use the workspace.`;
+  if (landed && NEVER_FROM_SERVER.has(landed)) return `${file} imports "${spec}": ${landed} moves and deletes files itself; the server does that through the workspace.`;
+  if (landed === 'apps/cli/project') {
+    const impure = names.filter(name => !PURE_FROM_PROJECT.has(name));
+    if (impure.length) return `${file} takes ${impure.join(', ')} from "${spec}": project.ts reads folders itself; list and walk through the workspace (only ${[...PURE_FROM_PROJECT].join(', ')} are free of the disk).`;
+  }
+  return null;
+}
+
+// The verdicts, asserted before any file is scanned (the rule can only fail if these hold).
+for (const [file, spec, landed, names, bad] of [
+  [DOOR, 'node:fs/promises', undefined, ['*'], false],
+  [DOOR, 'node:fs', undefined, ['*'], false],
+  ['apps/server/src/catalog.ts', 'node:fs', undefined, ['*'], true],
+  ['apps/server/src/catalog.ts', 'node:fs/promises', undefined, ['*'], true],
+  ['apps/server/src/app.ts', 'fs', undefined, ['*'], true],
+  ['apps/server/src/main.ts', 'fs/promises', undefined, ['*'], true],
+  ['apps/server/src/app.ts', 'node:path', undefined, ['*'], false],
+  ['apps/server/src/assets-fs.ts', '../../cli/trash', 'apps/cli/trash', ['deleteProject'], true],
+  ['apps/server/src/catalog.ts', '../../cli/project', 'apps/cli/project', ['listProjects'], true],
+  ['apps/server/src/catalog.ts', '../../cli/project', 'apps/cli/project', ['walkFiles', 'LAYOUT'], true],
+  ['apps/server/src/catalog.ts', '../../cli/project', 'apps/cli/project', ['*'], true],
+  ['apps/server/src/catalog.ts', '../../cli/project', 'apps/cli/project', ['LAYOUT', 'isSheetFile'], false],
+  ['apps/server/src/assets-fs.ts', '../../cli/project', 'apps/cli/project', ['LAYOUT', 'ProjectRoot'], false],
+  ['apps/server/src/app.ts', '../../cli/lock', 'apps/cli/lock', ['lockHolder'], false],
+] as Array<[string, string, string | undefined, string[], boolean]>) {
+  assert.equal(diskProblem(file, spec, landed, names) !== null, bad, `${file} importing ${names.join(',')} from ${spec} must be ${bad ? 'refused' : 'allowed'}`);
+}
+
+for (const file of serverFiles) {
+  for (const spec of specifiersOf(file)) {
+    const landed = target(file, spec);
+    const problem = diskProblem(rel(file), spec, landed, landed === 'apps/cli/project' || (landed && NEVER_FROM_SERVER.has(landed)) ? namesImported(file, spec) : ['*']);
+    if (problem) report(problem);
   }
 }
 
@@ -416,6 +498,7 @@ assert.ok(scanFiles('packages/draw').length > 15 && scanFiles('packages/rig').le
 assert.ok(runtimeFiles.length > 10 && runtimeFiles.some(f => rel(f) === `${RUNTIME}/src/index.ts`), 'the scanner finds the runtime');
 assert.equal(target(resolve('apps/viewer/src/a.ts'), '@diorama/runtime'), 'packages/runtime/src/index', 'a package resolves to its entry file');
 assert.equal(target(resolve('examples/x/game/main.ts'), '@diorama/phaser/sheets'), 'packages/phaser/src/sheets', 'a package entry by its subpath too');
+assert.ok(schemaFiles.length >= 3 && schemaFiles.some(f => rel(f) === `${SCHEMA}/src/index.ts`), 'the scanner finds @diorama/schema');
 assert.ok(phaserFiles.length > 5 && phaserFiles.some(f => rel(f) === `${PHASER}/src/index.ts`), 'the scanner finds @diorama/phaser');
 assert.ok(specifiersOf(resolve(`${PHASER}/src/plugin.ts`)).includes('phaser'), 'and reads its imports of phaser');
 assert.deepEqual(specifiersOf(resolve(SHEETS_ENTRY)), ['@diorama/runtime'], 'the scanner reads the sheets entry');
@@ -430,7 +513,8 @@ assert.equal(pathIntoPackage(resolve(`${RUNTIME}/src/actor.ts`), './frames.js'),
 assert.deepEqual(specifiersOf(resolve('tests/engine/boundary.test.ts')).filter(spec => spec.startsWith('.')), [], 'comments and strings do not count as imports');
 assert.ok(serverFiles.length >= 4 && serverFiles.some(f => rel(f) === 'apps/server/src/app.ts'), 'the scanner finds the server');
 assert.equal(typeOnlyImport(resolve('apps/viewer/src/lib/types.ts'), '../../../server/src/contract'), true, 'the viewer reads the contract by type alone');
-assert.equal(typeOnlyImport(resolve('vite.config.ts'), './apps/server/src/app'), false, 'the dev server imports the app itself');
+assert.equal(typeOnlyImport(resolve('tests/server/jobs.test.ts'), '../../apps/server/src/app'), false, 'a value import is no type-only import');
+assert.equal(typeOnlyImport(resolve('vite.config.ts'), './apps/server/src/app'), true, 'the dev server loads the app through Vite, so its config only names the types');
 
 assert.equal(problems.length, 0, `Boundary problems:\n${problems.map(p => `  - ${p}`).join('\n')}`);
 

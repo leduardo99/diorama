@@ -13,10 +13,11 @@
  */
 
 import { spawn } from 'node:child_process';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
-import { Hono, type Context } from 'hono';
+import { deleteBodySchema, deleteProjectBodySchema, jobRequestSchema, parseJson, restoreBodySchema, restoreProjectBodySchema } from '@diorama/schema';
+import type { z } from 'zod';
+import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import { EXAMPLE_LOCK, lockHolder } from '../../cli/lock';
@@ -25,7 +26,8 @@ import type { Job, JobProgress } from './contract';
 import { EventHub, watchCatalog, type ChangeSource } from './events';
 import { JobQueue, parseProgressLine, type CommandResult, type JobRequest } from './jobs';
 import { buildAssetCatalog, buildProjectCatalog } from './catalog';
-import { PathError, deleteAsset, deleteProject, planDelete, restoreAsset, restoreProject } from './assets-fs';
+import { deleteAsset, deleteProject, planDelete, restoreAsset, restoreProject } from './assets-fs';
+import { STATE_DIR, SERVER_POLICY, SchemaError, WorkspaceError, createWorkspace, projectName, type Workspace } from './workspace';
 
 /**
  * The API's routes, in the order the plugin mounted them. The dev server forwards a request to the
@@ -71,6 +73,13 @@ export interface AppOptions {
   changes?: ChangeSource;
   /** How often an open event stream gets a comment line that keeps the connection open. */
   heartbeatMs?: number;
+  /**
+   * Runs before every route: the Host, Origin and token checks (apps/server/src/guard.ts). Every server that listens passes
+   * one (the dev server and `npm run server`); an app built without it is for tests that call it in process.
+   */
+  guard?: MiddlewareHandler;
+  /** Every file the API touches goes through it; the default is the repository with the API's own policy (workspace.ts). */
+  workspace?: Workspace;
 }
 
 /** An open event stream gets a comment this often, so no proxy or browser closes a quiet connection. */
@@ -104,41 +113,61 @@ export const runCommand: CommandRunner = (args, options, onProgress) =>
 
 const json = (c: Context, status: ContentfulStatusCode, body: unknown) => c.json(body, status);
 
-function sendError(c: Context, err: unknown) {
-  const message = err instanceof Error ? err.message : String(err);
-  return json(c, err instanceof PathError ? 400 : 500, { ok: false, error: message });
+/** What a refusal of the workspace answers: a name that is no id or no path is a 400, a path that gets out or a write outside the policy is a 403. */
+const STATUS: Record<WorkspaceError['code'], ContentfulStatusCode> = {
+  'workspace.bad-id': 400,
+  'workspace.bad-path': 400,
+  'workspace.not-found': 400,
+  'workspace.conflict': 400,
+  'workspace.outside': 403,
+  'workspace.not-allowed': 403,
+};
+
+/** The answer to a failed request: a body that does not fit its schema or a path the workspace refuses is data the viewer maps by `code`. */
+function failure(err: unknown): { status: ContentfulStatusCode; body: Record<string, unknown> } {
+  if (err instanceof WorkspaceError) return { status: STATUS[err.code], body: { ok: false, error: err.message, code: err.code } };
+  if (err instanceof SchemaError) return { status: 400, body: { ok: false, error: err.message, code: err.issue.code, path: err.issue.path, hint: err.issue.hint } };
+  return { status: 500, body: { ok: false, error: err instanceof Error ? err.message : String(err) } };
 }
 
-// Mutating endpoints only accept JSON: a cross-site form post cannot send that without a CORS preflight.
-async function readJsonBody(c: Context): Promise<any> {
-  if (!String(c.req.header('content-type') ?? '').startsWith('application/json')) {
-    throw new PathError('Content-Type must be application/json.');
-  }
-  try {
-    return JSON.parse((await c.req.text()) || '{}');
-  } catch {
-    throw new PathError('Body is not valid JSON.');
-  }
+function sendError(c: Context, err: unknown) {
+  const { status, body } = failure(err);
+  return json(c, status, body);
 }
+
+// Mutating endpoints only accept JSON: a cross-site form post cannot send that without a CORS preflight. The body must fit
+// its schema before any route looks at a field of it.
+async function readJsonBody<S extends z.ZodType>(c: Context, schema: S): Promise<z.infer<S>> {
+  if (!String(c.req.header('content-type') ?? '').startsWith('application/json')) {
+    throw new SchemaError({ code: 'schema.not-json', path: [], hint: 'Content-Type must be application/json.' }, 'request body');
+  }
+  const read = parseJson((await c.req.text()) || '{}', schema, 'request body');
+  if (!read.ok) throw new SchemaError(read.issues[0], 'request body');
+  return read.value;
+}
+
+/** The commands that work on a project already in projects/, and so name it by id. */
+const ON_PROJECT = new Set(['new-asset', 'new-kit', 'new-outfit-character', 'new-scene', 'gear-items', 'export']);
 
 /**
- * A request body of `POST /__api/jobs` as the job it asks for. Throws with the message to answer on a bad request. An
- * export or an example runs with `--progress`, for the job's progress.
+ * A request body of `POST /__api/jobs` (already checked against `jobRequestSchema`) as the job it asks for. Throws on a bad
+ * request. An export or an example runs with `--progress`, for the job's progress.
  */
-async function jobRequestOf(body: any): Promise<JobRequest> {
-  // An outfit or a scene travels as a file: the script reads it from a temp folder that is removed when the job ends.
-  let outfitDir: string | undefined;
-  const cleanup = () => (outfitDir ? rm(outfitDir, { recursive: true, force: true }) : undefined);
+async function jobRequestOf(ws: Workspace, body: z.infer<typeof jobRequestSchema>): Promise<JobRequest> {
+  // An outfit or a scene travels as a file under .diorama/jobs/, which is removed when the job ends.
+  const dir = `${STATE_DIR}/jobs/${randomUUID()}`;
+  let made = false;
+  const cleanup = () => (made ? ws.rm(dir) : undefined);
   try {
+    if (body.command === 'new-project') projectName(body.name);
+    else if (ON_PROJECT.has(body.command)) await ws.projectId((body as { project: string }).project);
     let outfitFile: string | undefined;
-    if (body?.command === 'new-outfit-character' || body?.command === 'new-scene') {
-      const isScene = body.command === 'new-scene';
-      const data = isScene ? body.scene : body.outfit;
-      const list = isScene ? data?.props : data?.pieces;
-      if (!data || typeof data !== 'object' || Array.isArray(data) || !Array.isArray(list)) throw new Error(isScene ? 'scene must be an object with a props list.' : 'outfit must be an object with a pieces list.');
-      outfitDir = await mkdtemp(join(tmpdir(), isScene ? 'diorama-scene-' : 'diorama-outfit-'));
-      outfitFile = join(outfitDir, isScene ? 'scene.json' : 'outfit.json');
-      await writeFile(outfitFile, JSON.stringify(data, null, 2));
+    if (body.command === 'new-outfit-character' || body.command === 'new-scene') {
+      const file = `${dir}/${body.command === 'new-scene' ? 'scene.json' : 'outfit.json'}`;
+      await ws.mkdir(dir);
+      made = true;
+      await ws.writeFile(file, JSON.stringify(body.command === 'new-scene' ? body.scene : body.outfit, null, 2));
+      outfitFile = ws.resolve(file, 'read');
     }
     const args = cliArgs(body, outfitFile);
     const target = jobTarget(body);
@@ -150,8 +179,10 @@ async function jobRequestOf(body: any): Promise<JobRequest> {
   }
 }
 
-export function createApp({ root, run = runCommand, changes, heartbeatMs = HEARTBEAT_MS }: AppOptions) {
+export function createApp({ root, run = runCommand, changes, heartbeatMs = HEARTBEAT_MS, guard, workspace }: AppOptions) {
+  const ws = workspace ?? createWorkspace(root, SERVER_POLICY);
   const app = new Hono();
+  if (guard) app.use('*', guard);
   const hub = new EventHub();
   // Plain text output: no ANSI colors.
   const { FORCE_COLOR: _forceColor, ...env } = process.env;
@@ -197,7 +228,7 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
 
     '/__api/assets': async (c) => {
       try {
-        return json(c, 200, await buildAssetCatalog(root));
+        return json(c, 200, await buildAssetCatalog(ws));
       } catch (err) {
         return sendError(c, err);
       }
@@ -205,7 +236,7 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
 
     '/__api/projects': async (c) => {
       try {
-        return json(c, 200, await buildProjectCatalog(root));
+        return json(c, 200, await buildProjectCatalog(ws));
       } catch (err) {
         return sendError(c, err);
       }
@@ -214,7 +245,7 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
     // The exact files a delete would move, so the confirm dialog shows what the server will really do.
     '/__api/asset-files': async (c) => {
       try {
-        return json(c, 200, await planDelete(root, c.req.query('project') ?? '', c.req.query('subpath') ?? ''));
+        return json(c, 200, await planDelete(ws, c.req.query('project'), c.req.query('subpath')));
       } catch (err) {
         return sendError(c, err);
       }
@@ -222,25 +253,25 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
 
     // Deleting moves files into .diorama-trash/assets/<project>/<id>/ so it can be undone.
     '/__api/delete': postOnly(async (c) => {
-      const body = await readJsonBody(c);
-      const result = await deleteAsset(root, body.project, body.subpath, { deleteSheet: body.deleteSheet === true });
+      const body = await readJsonBody(c, deleteBodySchema);
+      const result = await deleteAsset(ws, body.project, body.subpath, { deleteSheet: body.deleteSheet === true });
       return json(c, 200, { ok: true, ...result });
     }),
 
     '/__api/restore': postOnly(async (c) => {
-      const body = await readJsonBody(c);
-      return json(c, 200, { ok: true, ...(await restoreAsset(root, body.project, body.trashId)) });
+      const body = await readJsonBody(c, restoreBodySchema);
+      return json(c, 200, { ok: true, ...(await restoreAsset(ws, body.project, body.trashId)) });
     }),
 
     // Deleting a project of projects/ moves the whole folder to <repo>/.diorama-trash/projects/ so it can be undone too.
     '/__api/delete-project': postOnly(async (c) => {
-      const body = await readJsonBody(c);
-      return json(c, 200, { ok: true, ...(await deleteProject(root, body.project)) });
+      const body = await readJsonBody(c, deleteProjectBodySchema);
+      return json(c, 200, { ok: true, ...(await deleteProject(ws, body.project)) });
     }),
 
     '/__api/restore-project': postOnly(async (c) => {
-      const body = await readJsonBody(c);
-      return json(c, 200, { ok: true, ...(await restoreProject(root, body.project, body.trashId)) });
+      const body = await readJsonBody(c, restoreProjectBodySchema);
+      return json(c, 200, { ok: true, ...(await restoreProject(ws, body.project, body.trashId)) });
     }),
 
     '/__api/example-run': (c) => json(c, 200, exampleRun()),
@@ -260,9 +291,11 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
     if (c.req.method !== 'POST') return json(c, 405, { ok: false, error: 'Use GET or POST.' });
     let request: JobRequest;
     try {
-      request = await jobRequestOf(await readJsonBody(c));
+      request = await jobRequestOf(ws, await readJsonBody(c, jobRequestSchema));
     } catch (err) {
-      return json(c, 400, { ok: false, error: err instanceof Error ? err.message : String(err) });
+      // A request that cannot become a job is the caller's: 400 (a refusal of the workspace may be a 403), never a 500.
+      const { status, body } = failure(err);
+      return json(c, status === 500 ? 400 : status, body);
     }
     if (request.command === 'example') {
       // "Try the sample" again while this server brings it in answers that job; while another process does, a 409.

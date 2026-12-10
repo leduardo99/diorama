@@ -1,10 +1,11 @@
 import NiceModal from '@ebay/nice-modal-react';
-import { createRootRouteWithContext, ErrorComponent, Link, Outlet, useParams, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
+import { createRootRouteWithContext, Link, Outlet, useParams, useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 import type { QueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { assetsQuery, projectsQuery } from '@/lib/queries';
+import { isApiUnauthorized } from '@/lib/auth-reload';
 import { APP_KEYS, isModalOpen, isTyping, useWindowKeydown } from '@/lib/hotkeys';
 import { Rich, useT } from '@/i18n';
 import { AppHeader } from '@/components/app-header';
@@ -28,12 +29,19 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 function LoadError({ error }: ErrorComponentProps) {
   const router = useRouter();
   const { t } = useT();
+  // A refused page is not a server that is down: the server answered, so the hint to start it would mislead, and only a
+  // reload from the printed address fetches a token the server accepts (lib/auth-reload.ts).
+  const refused = isApiUnauthorized(error);
   return (
     <div className="mx-auto flex max-w-lg flex-col items-start gap-3 px-5 py-[15vh]">
       <h1 className="text-base font-semibold">{t('app.loadError.title')}</h1>
-      <ErrorComponent error={error} />
-      <p className="text-muted-foreground"><Rich id="app.loadError.hint" /></p>
-      <Button onClick={() => void router.invalidate()}>{t('app.loadError.retry')}</Button>
+      <p className="break-words">{error instanceof Error ? error.message : String(error)}</p>
+      {!refused && <p className="text-muted-foreground"><Rich id="app.loadError.hint" /></p>}
+      {refused ? (
+        <Button onClick={() => location.reload()}>{t('app.loadError.reload')}</Button>
+      ) : (
+        <Button onClick={() => void router.invalidate()}>{t('app.loadError.retry')}</Button>
+      )}
     </div>
   );
 }

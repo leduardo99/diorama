@@ -18,6 +18,8 @@
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { parseJson, trimProofSchema } from '@diorama/schema';
+import { readAtlasFile } from '../apps/cli/atlas-file.js';
 import { hashAssets, type SheetHash } from '../apps/cli/sheet-hash.js';
 import { findProject } from '../apps/cli/project.js';
 
@@ -61,8 +63,11 @@ function classOf(key: string): string {
   const folder = key.split('/')[0];
   const atlasPath = join(assets, `${key}.json`);
   if (!existsSync(atlasPath)) return [folder, '-', '-', '-', 0, '-', 'no', 'no', 'no', 'no'].join('|');
-  const atlas = JSON.parse(readFileSync(atlasPath, 'utf8'));
-  const data = atlas.meta?.data ?? {};
+  const read = readAtlasFile(atlasPath);
+  if (!read.ok) fail(read.lines.join('\n'));
+  const atlas = read.atlas;
+  // The classes only describe the sheet by a few fields, whichever role it is of: read them loosely.
+  const data: Record<string, any> = atlas.meta.data ?? {};
   const frames: { direction?: string }[] = Array.isArray(atlas.frames) ? atlas.frames : Object.values(atlas.frames ?? {});
   const facings = new Set(frames.map(frame => frame.direction).filter(Boolean)).size;
   return [
@@ -102,13 +107,9 @@ if (mode === 'save') {
 }
 
 if (!existsSync(file)) fail(`${file} does not exist: run --save before the trim.`);
-let saved: Saved;
-try {
-  saved = JSON.parse(readFileSync(file, 'utf8'));
-  if (!saved.sheets || !Array.isArray(saved.classes)) throw new Error('not a trim-proof file');
-} catch (error) {
-  fail(`${file}: ${(error as Error).message}`);
-}
+const proof = parseJson(readFileSync(file, 'utf8'), trimProofSchema, file);
+if (!proof.ok) fail(proof.lines.join('\n'));
+const saved: Saved = proof.value;
 
 const problems: string[] = [];
 const added = keys.filter(key => !Object.hasOwn(saved.sheets, key));

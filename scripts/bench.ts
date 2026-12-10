@@ -38,6 +38,8 @@ import { arch, availableParallelism, cpus, platform } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
+import { readRunToken } from '../apps/cli/api-token.js';
+import { benchReportSchema, benchTimingSchema, packageEnginesSchema, parseJson } from '@diorama/schema';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const PHASES = ['typecheck', 'server', 'browser', 'render', 'write'] as const;
@@ -250,8 +252,9 @@ function exportOnce(project: string, jobs: number | undefined, cgroup: ReturnTyp
       const phases = {} as Record<Phase, number>;
       for (const line of err.split('\n')) {
         if (!line.startsWith('{"timing"')) continue;
-        const timing = JSON.parse(line) as { timing: Phase; ms: number };
-        phases[timing.timing] = timing.ms;
+        const timing = parseJson(line, benchTimingSchema, 'a timing line of the export');
+        if (!timing.ok) return reject(new Error(timing.lines.join('\n')));
+        phases[timing.value.timing] = timing.value.ms;
       }
       const missing = PHASES.filter((phase) => phases[phase] === undefined);
       if (missing.length) return reject(new Error(`the export printed no timing for: ${missing.join(', ')}`));
@@ -314,7 +317,9 @@ async function startViewerServer(): Promise<{ origin: string; process: ChildProc
   for (let tries = 0; tries < 120; tries++) {
     if (child.exitCode !== null) throw new Error(`Vite exited with ${child.exitCode}:\n${stderr}`);
     try {
-      const answer = await fetch(`${origin}/__api/server`);
+      // The API answers 401 without the run's token (apps/server/src/guard.ts); the server writes it to a file for tools like this.
+      const token = readRunToken(ROOT, port);
+      const answer = await fetch(`${origin}/__api/server`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
       if (answer.ok) break;
     } catch {
       // Not listening yet.
@@ -429,6 +434,14 @@ function pick(report: unknown, path: string): number | null {
   return typeof at === 'number' ? at : null;
 }
 
+/** The version of the Playwright the report was measured with (npm's package.json, read loosely). */
+function playwrightVersion(): string {
+  const file = 'node_modules/playwright-core/package.json';
+  const read = parseJson(readFileSync(resolve(ROOT, file), 'utf8'), packageEnginesSchema, file);
+  if (!read.ok) fail(read.lines.join('\n'));
+  return read.value.version ?? 'unknown';
+}
+
 /** Prints a GitHub warning for each metric more than 20% above the baseline's. Returns how many it printed. */
 export function compareWithBaseline(current: unknown, baseline: unknown): number {
   const here = (current as { environment?: Record<string, unknown> }).environment ?? {};
@@ -503,7 +516,7 @@ async function main(): Promise<void> {
     availableParallelism: availableParallelism(),
     node: process.version,
     chromium: chromiumVersion,
-    playwright: JSON.parse(readFileSync(resolve(ROOT, 'node_modules/playwright-core/package.json'), 'utf8')).version as string,
+    playwright: playwrightVersion(),
     gitSha,
     pinning: given.get('--pinning') ?? (dry ? 'none (dry run)' : 'none'),
     runner: given.get('--runner') ?? null,
@@ -544,8 +557,11 @@ async function main(): Promise<void> {
 
   const baselineFile = given.get('--baseline');
   if (baselineFile) {
-    if (existsSync(resolve(ROOT, baselineFile))) compareWithBaseline(report, JSON.parse(readFileSync(resolve(ROOT, baselineFile), 'utf8')));
-    else console.log(`No baseline at ${baselineFile}: nothing to compare with.`);
+    if (existsSync(resolve(ROOT, baselineFile))) {
+      const baseline = parseJson(readFileSync(resolve(ROOT, baselineFile), 'utf8'), benchReportSchema, baselineFile);
+      if (baseline.ok) compareWithBaseline(report, baseline.value);
+      else console.log(`The baseline at ${baselineFile} does not fit the report schema, so nothing is compared with it:\n${baseline.lines.join('\n')}`);
+    } else console.log(`No baseline at ${baselineFile}: nothing to compare with.`);
   }
 }
 

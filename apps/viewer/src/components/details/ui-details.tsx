@@ -13,12 +13,12 @@ import { Rich, useT } from '@/i18n';
 import { clipFrames, type Atlas, type Rect } from '@/lib/atlas';
 import { isTyping, useWindowKeydown } from '@/lib/hotkeys';
 import type { AssetFileMeta } from '@/lib/types';
-import { usePref } from '@/lib/use-pref';
+import { usePref, boolPref, scalePref } from '@/lib/use-pref';
 import { cn } from '@/lib/utils';
 import { DetailsColumns } from './details-shell';
 import { Section } from './inspector';
 import { useSheet } from './use-sheet';
-import type { Backdrop } from './use-player';
+import { backdropSchema, type Backdrop } from './use-player';
 
 const backdrops = { checker: 'checker', dark: 'bg-background', light: 'bg-foreground' } as const;
 const ZOOMS = [1, 2, 3, 4, 6, 8] as const;
@@ -117,7 +117,7 @@ function NineSliceDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo &
   const minimum = minimumSize(insets);
   // It starts a little larger than it was drawn: the point of the Details window is the stretch.
   const [size, setSize] = useState({ w: Math.round(source.w * 2), h: Math.round(source.h * 1.5) });
-  const [guides, setGuides] = usePref<boolean>('details.ui.insets', true);
+  const [guides, setGuides] = usePref<boolean>('details.ui.insets', true, boolPref);
   const max = { w: Math.max(400, Math.round(source.w * 6)), h: Math.max(300, Math.round(source.h * 6)) };
   const clamp = (w: number, h: number) => setSize({ w: Math.max(minimum.width, Math.min(max.w, Math.round(w))), h: Math.max(minimum.height, Math.min(max.h, Math.round(h))) });
   const draw = useMemo(
@@ -231,7 +231,7 @@ function BarDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo & { con
   const cap = data.cap ? layerRects[layerNames.indexOf('cap')] : undefined;
   const [value, setValue] = useState(70);
   const [extra, setExtra] = useState(0);
-  const [guides, setGuides] = usePref<boolean>('details.ui.insets', true);
+  const [guides, setGuides] = usePref<boolean>('details.ui.insets', true, boolPref);
   const sourceW = (back?.width ?? 0) / scale;
   const sourceH = (back?.height ?? 0) / scale;
   const width = sourceW + (horizontal ? extra : 0);
@@ -334,7 +334,7 @@ function FontDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo & { co
   const font = atlas.meta.data!.font!;
   const glyphs = useMemo(() => rowRects(atlas, 0), [atlas]);
   const [text, setText] = useState('-128 +45 1234 99%');
-  const [cells, setCells] = usePref<boolean>('details.ui.cells', false);
+  const [cells, setCells] = usePref<boolean>('details.ui.cells', false, boolPref);
   const laid = useMemo(() => layoutText(font, text), [font, text]);
   const width = Math.max(1, Math.ceil(laid.width * scale));
   const height = Math.max(1, Math.ceil(laid.height * scale));
@@ -506,8 +506,8 @@ function ImageDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo & { c
 export function UiDetails({ asset }: { asset: AssetFileMeta }) {
   const { atlas, atlasError, image, failed } = useSheet(asset);
   const { t } = useT();
-  const [zoom, setZoom] = usePref<number>('details.ui.zoom', 3);
-  const [backdrop, setBackdrop] = usePref<Backdrop>('details.backdrop', 'checker');
+  const [zoom, setZoom] = usePref<number>('details.ui.zoom', 3, scalePref);
+  const [backdrop, setBackdrop] = usePref<Backdrop>('details.backdrop', 'checker', backdropSchema);
   useWindowKeydown((e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
     if (e.key === 'b' || e.key === 'B') setBackdrop(NEXT_BACKDROP[backdrop]);

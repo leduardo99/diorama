@@ -21,6 +21,10 @@ projects/**/review/
 # What the viewer deletes, kept so it can be undone
 .diorama-trash/
 
+# Per-machine local state: the API's token files (.diorama/api-<port>.token, written with mode 0600 and removed when the
+# server stops) and, from plan 01-13, the jobs' payloads. Never commit it: a token in history is a token to rotate.
+.diorama/
+
 # Exports saved by npm run compare-exports -- --save, to prove a change left them as they were
 .diorama-baseline/
 
