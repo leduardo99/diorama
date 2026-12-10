@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { ContractError, readSheet } from '@diorama/runtime';
 import { ALLOWED_CONFIG_KEYS } from '../../apps/cli/project.js';
 import {
-  benchReportSchema, formatIssues, recentListSchema, serverEventSchema, importMapSchema, jsonValueSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
+  atlasMetaReadSchema, benchReportSchema, deleteBodySchema, deleteProjectBodySchema, formatIssues, jobRequestSchema, progressLineSchema, restoreBodySchema, restoreProjectBodySchema, trashManifestSchema, recentListSchema, serverEventSchema, importMapSchema, jsonValueSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
   type SchemaIssue,
 } from '@diorama/schema';
 
@@ -201,5 +201,50 @@ assert.equal(validate([], recentListSchema).ok, true);
 for (const odd of [{}, 'crate', [1], [['a']], [null], null]) assert.equal(validate(odd, recentListSchema).ok, false, `${JSON.stringify(odd)} is no recent list`);
 const badRecent = validate(['a', 2], recentListSchema);
 assert.ok(!badRecent.ok && badRecent.issues[0].code === 'schema.wrong-type' && badRecent.issues[0].path[0] === 1, 'a wrong entry is named by its index');
+
+// The local API's bodies, its trash manifest and the progress lines (apps/server): the delete and restore bodies are strict, a job request
+// is typed on what its command reads and open to the rest of the viewer's form.
+assert.equal(validate({ project: 'demo', subpath: 'a/b.png', deleteSheet: true }, deleteBodySchema).ok, true);
+for (const [odd, code] of [
+  [{ project: 'demo', subpath: 'a.png', extra: 1 }, 'schema.unknown-key'],
+  [{ project: 'demo' }, 'schema.missing'],
+  [{ project: 'demo', subpath: 5 }, 'schema.wrong-type'],
+  [{ project: 'demo', subpath: 'a.png', deleteSheet: 'yes' }, 'schema.wrong-type'],
+] as const) {
+  const read = validate(odd, deleteBodySchema);
+  assert.ok(!read.ok && read.issues[0].code === code, `${JSON.stringify(odd)} is refused as ${code}`);
+}
+for (const odd of [null, [], 'x', 3]) assert.equal(validate(odd, restoreBodySchema).ok, false, `${JSON.stringify(odd)} is no restore body`);
+assert.equal(validate({ project: 'demo', trashId: 'x' }, restoreBodySchema).ok && validate({ project: 'demo' }, deleteProjectBodySchema).ok && validate({ project: 'demo', trashId: 'x' }, restoreProjectBodySchema).ok, true);
+assert.equal(validate({ project: 'demo', trashId: 'x', extra: 1 }, restoreProjectBodySchema).ok, false);
+// The "New" dialog posts every field of its form with the command it asks for.
+const formFields = { name: '', style: false, genre: '', character: '80', project: 'demo', subpath: 'props/crate', engine: 'volume', size: '64x64', frames: '1', fps: '6', directions: '', skeleton: 'humanoid', clip: '', exportNow: true, sheet: '', gap: '', cols: '', both: false, mockup: false };
+for (const command of ['new-project', 'new-asset', 'export']) assert.equal(validate({ ...formFields, command, name: 'game' }, jobRequestSchema).ok, true, `the whole form is a ${command}`);
+assert.equal(validate({ command: 'example' }, jobRequestSchema).ok, true);
+for (const [odd, code, path] of [
+  [{}, 'schema.invalid-value', ['command']],
+  [{ command: 'rm' }, 'schema.invalid-value', ['command']],
+  [{ command: 'export' }, 'schema.missing', ['project']],
+  [{ command: 'export', project: 'demo', subpaths: 'props/' }, 'schema.wrong-type', ['subpaths']],
+  [{ command: 'gear-items', project: 'demo', force: 1 }, 'schema.wrong-type', ['force']],
+  [{ command: 'new-asset', project: 'demo', subpath: 'a', engine: 'raw', frames: '1' }, 'schema.invalid-value', ['engine']],
+  [{ command: 'new-outfit-character', project: 'demo', name: 'x', from: 'y', outfit: {} }, 'schema.missing', ['outfit', 'materials']],
+] as const) {
+  const read = validate(odd, jobRequestSchema);
+  assert.ok(!read.ok, `${JSON.stringify(odd)} is refused`);
+  assert.ok(read.issues.some((issue) => issue.code === code && JSON.stringify(issue.path) === JSON.stringify(path)), `${JSON.stringify(odd)}: ${code} at ${path.join('.')}, got ${JSON.stringify(read.issues)}`);
+}
+const manifest = { id: 'a', project: 'demo', root: 'projects', subpath: 'a.png', deletedAt: 'now', files: [{ kind: 'image', area: 'assets', rel: 'a.png' }] };
+assert.equal(validate(manifest, trashManifestSchema).ok, true);
+assert.equal(validate({ project: 'demo', subpath: 'a.png', files: [] }, trashManifestSchema).ok, true, 'a manifest of an older delete has no id, root or time');
+for (const odd of [{ ...manifest, extra: 1 }, { ...manifest, root: 'elsewhere' }, { ...manifest, files: [{ kind: 'image', area: 'review', rel: 'a.png' }] }, { ...manifest, files: 'a.png' }]) {
+  assert.equal(validate(odd, trashManifestSchema).ok, false, `${JSON.stringify(odd)} is refused`);
+}
+assert.equal(parseJson('{"diorama":"progress","done":3,"total":12,"sheet":"props/crate"}', progressLineSchema, 'line').ok, true);
+for (const odd of ['{"diorama":"progress","done":"3","total":12}', '{"diorama":"progress","done":1.5,"total":2}', '{"diorama":"progress","done":1,"total":2,"extra":1}', '{"diorama":"progress"', '']) {
+  assert.equal(parseJson(odd, progressLineSchema, 'line').ok, false, `${odd} is no progress line`);
+}
+assert.equal(validate({ meta: { mode: 'sheet' }, frames: {} }, atlasMetaReadSchema).ok && validate({}, atlasMetaReadSchema).ok, true);
+for (const odd of [null, [], 'x', { meta: 5 }, { meta: [] }]) assert.equal(validate(odd, atlasMetaReadSchema).ok, false, `${JSON.stringify(odd)} is no atlas to list`);
 
 console.log('✅ schema checks passed');

@@ -9,3 +9,4 @@ export * from './config.js';
 export * from './atlas.js';
 export * from './files.js';
 export * from './viewer.js';
+export * from './server.js';
