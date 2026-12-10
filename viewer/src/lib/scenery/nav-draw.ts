@@ -1,4 +1,4 @@
-import type { SceneNavigation } from '@core/volume';
+import type { SceneNavigation } from '@diorama/volume';
 import type { Geometry } from './render';
 
 const BLOCKED = 'rgba(239, 68, 68, 0.38)';

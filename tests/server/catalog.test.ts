@@ -227,7 +227,7 @@ try {
   put('src', 'scenes/map.ts', 900, 'export function readMap() {}');
   put('sheets', 'scenes/yard.ts', 900);
   put('assets', 'scenes/yard.png', 2000);
-  put('src', 'scenes/crypt-2.ts', 900, 'import type { SceneData } from "@core/volume";\nexport const SCENE: SceneData = {};');
+  put('src', 'scenes/crypt-2.ts', 900, 'import type { SceneData } from "@diorama/volume";\nexport const SCENE: SceneData = {};');
   const [withKits] = await buildProjectCatalog(root);
   assert.deepEqual([withKits.hasGearKit, withKits.hasSceneryKit, withKits.scenes], [true, true, ['crypt-2', 'yard']], 'only the files of src/scenes/ that export SCENE are scenes, not helpers like map.ts');
   put('src', 'gear/_catalog.ts', 900);
@@ -256,12 +256,12 @@ try {
 
   // 6. A sheet belongs to the engine it reaches, through the files it imports too: rig wins over volume, and a sheet with neither has none.
   const engineSources: Array<[name: string, code: string, engine: 'rig' | 'volume' | null]> = [
-    ['rig', "import { defineCharacter } from '@core/rig';\nimport { box } from '@core/volume';", 'rig'],
-    ['volume', "import { box } from '@core/volume';\nimport { alpha } from '@core/draw';", 'volume'],
+    ['rig', "import { defineCharacter } from '@diorama/rig';\nimport { box } from '@diorama/volume';", 'rig'],
+    ['volume', "import { box } from '@diorama/volume';\nimport { alpha } from '@diorama/draw';", 'volume'],
     ['via', "import { skeleton } from '../../src/eng/shared';", 'rig'],
-    ['ui', "import { defineNineSlice } from '@core';\nimport { alpha } from '@core/draw';", null],
+    ['ui', "import { defineNineSlice } from '@diorama/core';\nimport { alpha } from '@diorama/draw';", null],
   ];
-  put('src', 'eng/shared.ts', 900, "import { humanoid } from '@core/rig';");
+  put('src', 'eng/shared.ts', 900, "import { humanoid } from '@diorama/rig';");
   for (const [name, code] of engineSources) {
     put('sheets', `eng/${name}.ts`, 900, code);
     put('assets', `eng/${name}.png`, 2000);
@@ -275,7 +275,7 @@ try {
   // their name. `npm run example` copies a sample into projects/, and then it is listed like any project of the user's.
   put('assets', 'gear/helm.png', 1000, 'x', 'examples/sample');
   put('assets', 'gear/helm.json', 1000, '{}', 'examples/sample');
-  put('sheets', 'gear/helm.ts', 900, "import { CATALOG } from '../../src/gear/catalog';\nimport { defineGearAsset } from '@core/rig';", 'examples/sample');
+  put('sheets', 'gear/helm.ts', 900, "import { CATALOG } from '../../src/gear/catalog';\nimport { defineGearAsset } from '@diorama/rig';", 'examples/sample');
   put('src', 'gear/catalog.ts', 1200, 'export const CATALOG = {};', 'examples/sample');
   put('sheets', 'vfx/spark.ts', 900, '', 'examples/sample');
   put('assets', 'a.png', 1000, 'x', 'examples/demo'); // a sample with the name of a project of projects/

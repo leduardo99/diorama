@@ -1,4 +1,4 @@
-import type { VolumeStyle } from '@core/volume';
+import type { VolumeStyle } from '@diorama/volume';
 import { ColorSwatch } from '@/components/ui/color-swatch';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 

@@ -5,6 +5,9 @@
   "private": true,
   "license": "MIT",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "view": "vite",
     "server": "tsx server/src/main.ts",
@@ -19,6 +22,7 @@
     "check": "tsx tools/cli.ts check",
     "check:sample": "tsx tools/cli.ts check examples/soulkeeper --strict",
     "layout": "tsx tools/cli.ts layout",
+    "migrate-imports": "tsx tools/cli.ts migrate-imports",
     "game": "tsx tools/cli.ts game",
     "inspect": "tsx tools/cli.ts inspect",
     "contact": "tsx tools/cli.ts contact",

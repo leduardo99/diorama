@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GearCatalog, OutfitData, PartInfo, Slot } from '@core/rig';
+import type { GearCatalog, OutfitData, PartInfo, Slot } from '@diorama/rig';
 import { ArrowDownIcon, ArrowUpIcon, ChevronRightIcon, GripVerticalIcon, TriangleAlertIcon, XIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

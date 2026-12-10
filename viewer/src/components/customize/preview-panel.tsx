@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { GearCatalog, OutfitCharacterInfo, OutfitData, Skin } from '@core/rig';
+import type { GearCatalog, OutfitCharacterInfo, OutfitData, Skin } from '@diorama/rig';
 import { GripVerticalIcon, PauseIcon, PlayIcon, SquareSplitHorizontalIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';

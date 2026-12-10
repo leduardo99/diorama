@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { GearCatalog, OutfitData, PartInfo } from '../../core/rig';
+import type { GearCatalog, OutfitData, PartInfo } from '@diorama/rig';
 import {
   addPiece, canMove, hostCandidates, isPaired, movePiece, optionValue, partsBySlot, pieceKeys, removePiece, reorderPiece, rolesOf,
   setBase, setHost, setMaterial, setOption, setPieceMaterial, setSide, setSlot, splitRoles,

@@ -6,7 +6,7 @@
  * by the ribbon stroke renderer.
  */
 
-import { createRng } from '../../random.js';
+import { createRng } from '@diorama/core/random';
 import type { Point, StrokeJoin } from '../types.js';
 
 export interface TrajectoryOptions {

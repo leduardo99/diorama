@@ -36,8 +36,8 @@ const HEX = /(?<![\w#&])#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})(?![\w-])/i;
 const COLOR_FN = /\b(?:rgba?|hsla?)\s*\(/i;
 
 const MESSAGES = {
-  random: (what: string) => `${what} gives a different result on every export: take variation from createRng(seed) of @core with a fixed seed (in a scenery piece pieceRng(ctx), in an effect effectRng(ctx, salt), both of @core/volume), so the same source exports the same pixels.`,
-  clock: (what: string) => `${what} reads the clock (and the machine's time zone), so a re-export draws something else: animate with frameIndex and frameCount (or the clip's t), and seed variation with createRng(seed) of @core.`,
+  random: (what: string) => `${what} gives a different result on every export: take variation from createRng(seed) of @diorama/core with a fixed seed (in a scenery piece pieceRng(ctx), in an effect effectRng(ctx, salt), both of @diorama/volume), so the same source exports the same pixels.`,
+  clock: (what: string) => `${what} reads the clock (and the machine's time zone), so a re-export draws something else: animate with frameIndex and frameCount (or the clip's t), and seed variation with createRng(seed) of @diorama/core.`,
   color: (what: string) => `${what} is a raw color: colors live in ${THEME_FILE} (PALETTES, RAMPS, VOLUMES). Add a token there and use it here; a kit piece reads the material of its role instead (ctx.materials.<role>.ramp).`,
 };
 

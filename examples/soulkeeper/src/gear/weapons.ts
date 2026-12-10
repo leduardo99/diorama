@@ -13,9 +13,9 @@
  * same call as the part's `wield.held`, so the hand parts on that side close on it (`ctx.grip`).
  */
 
-import { Polygon } from '@core/draw';
-import { held, partFrame, weaponChannel, type Held, type Hold, type Part, type Pose, type SkeletonSpec } from '@core/rig';
-import { Decal, Frame3, Solid, Round, Tube, UP, add3, cross3, dot3, len3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import { held, partFrame, weaponChannel, type Held, type Hold, type Part, type Pose, type SkeletonSpec } from '@diorama/rig';
+import { Decal, Frame3, Solid, Round, Tube, UP, add3, cross3, dot3, len3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@diorama/volume';
 import { paintFlame } from './fire';
 import { axisFrame, halo, role, tones, type NoOptions } from './util';
 

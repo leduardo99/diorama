@@ -3,8 +3,8 @@
  * darker parchment field (nine-slice, 9 px corners). No soul ward: the accent stays for what is active.
  */
 
-import { defineNineSlice } from '@core';
-import { lerpColor } from '@core/draw';
+import { defineNineSlice } from '@diorama/core';
+import { lerpColor } from '@diorama/draw';
 import { UI_RAMPS, PALETTES } from '../theme';
 import { drawFrame, cornerStud } from './frames';
 

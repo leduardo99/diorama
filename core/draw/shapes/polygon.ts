@@ -5,7 +5,7 @@
  * Provides static factories for standard geometric forms (regular, triangle, diamond, rect, circle, star).
  */
 
-import { createNoise2D } from '../../noise.js';
+import { createNoise2D } from '@diorama/core/noise';
 import type {
   Point,
   PolygonOptions,

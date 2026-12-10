@@ -1,4 +1,4 @@
-import { Stage, layoutScene, scaleFigure, vec3, type SceneData, type SceneNavigation, type ScenePieceInfo, type SceneRenderer, type SceneryCatalog, type SpaceHeight } from '@core/volume';
+import { Stage, layoutScene, scaleFigure, vec3, type SceneData, type SceneNavigation, type ScenePieceInfo, type SceneRenderer, type SceneryCatalog, type SpaceHeight } from '@diorama/volume';
 import { doorAt, emptyScene, fits, footprintOf, pieceOf, type Cell, type Edge } from './edit';
 import { drawNavigation } from './nav-draw';
 import { cellBox, edgeLine, sizeCanvas, type Geometry } from './render';

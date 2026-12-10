@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import type { SceneryCatalog, ScenePieceInfo } from '../../core/volume';
+import type { SceneryCatalog, ScenePieceInfo } from '@diorama/volume';
 import {
   anchorFor, canFlip, cellPiece, doorAt, edgeInside, edgeOf, flipDoor, isDoor, isFlipped, moveDoor, placeDoor, sameEdge, setState, clampAnchor, countCells, duplicateProp, emptyScene, fill, footprintOf, lineBetween, moveProp, paint, paintLine, pickAt, pieceOf,
   placeProp, propsAt, moveFigure, moveWall, nudgeSelected, removeFigure, removeMany, removeProp, removeSelected, resize, rolesInScene, rotateProp, setDirection, setPropOption, setSceneMaterial, setVariant, setWallHeight, setWallOption, setWallVariant, toggleFigure, validSelection, vertexPath, wallAt, wallsOnBorders, withLayers,

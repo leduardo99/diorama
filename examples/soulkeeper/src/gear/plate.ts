@@ -14,9 +14,9 @@
  *   no gilt gets plain steel).
  */
 
-import { Polygon } from '@core/draw';
-import { along, partFrame, ringsAlong, type Part } from '@core/rig';
-import { Frame3, Round, Solid, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import { along, partFrame, ringsAlong, type Part } from '@diorama/rig';
+import { Frame3, Round, Solid, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@diorama/volume';
 import { headFrame } from './heads';
 import { trunkScale } from './torso';
 import { armOf, legOf, plate, role, scaleOf, type NoOptions } from './util';

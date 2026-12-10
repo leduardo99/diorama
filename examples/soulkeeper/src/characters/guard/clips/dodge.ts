@@ -17,7 +17,7 @@
  * then steps to the spot one `distance` further, lifted), and return them as `Drive.feet`.
  */
 
-import { bump, defineClip, dodge, easeOutQuad, restFeet, smooth, track, type ArmDrive, type Clip, type Drive, type Local, type SkeletonSpec } from '@core/rig';
+import { bump, defineClip, dodge, easeOutQuad, restFeet, smooth, track, type ArmDrive, type Clip, type Drive, type Local, type SkeletonSpec } from '@diorama/rig';
 import { swordMix } from '../../shared/sword-angle';
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));

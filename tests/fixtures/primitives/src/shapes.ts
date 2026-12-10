@@ -4,12 +4,12 @@
  * Every sheet in `sheets/` re-exports one of these and nothing else.
  */
 
-import { defineAsset } from '@core';
-import { Polygon, ShapeStyle } from '@core/draw';
+import { defineAsset } from '@diorama/core';
+import { Polygon, ShapeStyle } from '@diorama/draw';
 import {
   Frame3, Round, Solid, Stage, defineTileSet, floorTile, groundShadow, vec3,
   type SceneryCatalog, type ScenePiece,
-} from '@core/volume';
+} from '@diorama/volume';
 import { SPACE } from './space';
 import { CAMERA, GLOWS, RAMPS, STROKES, VOLUMES } from './theme';
 

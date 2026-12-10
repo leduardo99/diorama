@@ -9,10 +9,10 @@
  * three tones, the creases inked between them; tertiary = the glints on the lit faces, the two motes, the stone's stipple.
  */
 
-import { Polygon, alpha } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { itemRng } from '@core/rig';
-import { Round, type Vec3 } from '@core/volume';
+import { Polygon, alpha } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { itemRng } from '@diorama/rig';
+import { Round, type Vec3 } from '@diorama/volume';
 import { crystal, glint, role } from './util';
 
 export const soulShard: ItemPiece = ctx => {

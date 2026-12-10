@@ -45,8 +45,8 @@ async function parseFile(file: string): Promise<ParsedFile | null> {
   const engines = new Set<Engine>();
   const specs: string[] = [];
   for (const [, spec] of code.matchAll(IMPORT_RE)) {
-    if (spec.startsWith('@core/rig')) engines.add('rig');
-    else if (spec.startsWith('@core/volume')) engines.add('volume');
+    if (spec.startsWith('@diorama/rig')) engines.add('rig');
+    else if (spec.startsWith('@diorama/volume')) engines.add('volume');
     else if (spec.startsWith('.')) specs.push(spec);
   }
   const parsed: ParsedFile = { mtime, engines: [...engines], specs };

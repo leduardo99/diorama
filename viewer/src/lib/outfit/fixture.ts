@@ -4,8 +4,8 @@
  * once the projects' catalogs are in use.
  */
 
-import { Camera, Round, type VolumeStyle } from '@core/volume';
-import { humanoid, idle, locomotion, mannequinSkin, slash, type GearCatalog, type OutfitCharacterInfo, type Part } from '@core/rig';
+import { Camera, Round, type VolumeStyle } from '@diorama/volume';
+import { humanoid, idle, locomotion, mannequinSkin, slash, type GearCatalog, type OutfitCharacterInfo, type Part } from '@diorama/rig';
 import type { GearKit } from './catalog';
 
 const tones = (lit: string, base: string, dark: string): VolumeStyle => ({ ramp: { lit, base, dark } });

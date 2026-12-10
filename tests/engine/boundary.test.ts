@@ -71,10 +71,10 @@ const rel = (file: string) => {
 };
 
 const ALIASES: Record<string, string> = {
-  '@core': 'core/index',
-  '@core/draw': 'core/draw/index',
-  '@core/volume': 'core/volume/index',
-  '@core/rig': 'core/rig/index',
+  '@diorama/core': 'core/index',
+  '@diorama/draw': 'core/draw/index',
+  '@diorama/volume': 'core/volume/index',
+  '@diorama/rig': 'core/rig/index',
 };
 
 /** The packages games and the viewer share (packages/), by the name they are imported with. */
@@ -88,7 +88,7 @@ const PACKAGES: Record<string, string> = {
 function target(file: string, spec: string): string | undefined {
   if (spec in ALIASES) return ALIASES[spec];
   if (spec in PACKAGES) return PACKAGES[spec];
-  if (spec.startsWith('@core/')) return `core/${spec.slice('@core/'.length)}`;
+  if (spec.startsWith('@diorama/core/')) return `core/${spec.slice('@diorama/core/'.length)}`;
   if (spec.startsWith('@/')) return `viewer/src/${spec.slice(2)}`;
   if (!spec.startsWith('.')) return undefined;
   return posix.normalize(posix.join(posix.dirname(rel(file)), spec)).replace(/\.(js|ts|tsx)$/, '');
@@ -119,8 +119,8 @@ for (const file of outsideEngine) {
     if (/(^|\/)internal(\/|$)/.test(spec)) {
       report(`${rel(file)} imports "${spec}": internal/ is private implementation.`);
     }
-    if (spec.startsWith('@core/') && !ENTRYPOINTS.includes(spec)) {
-      report(`${rel(file)} imports "${spec}", a non-canonical subpath of @core: only ${ENTRYPOINTS.join(', ')} are public.`);
+    if (spec.startsWith('@diorama/core/') && !ENTRYPOINTS.includes(spec)) {
+      report(`${rel(file)} imports "${spec}", a non-canonical subpath of @diorama/core: only ${ENTRYPOINTS.join(', ')} are public.`);
     }
     const landed = target(file, spec);
     if (!byPathAllowed && spec.startsWith('.') && landed && inside(landed, 'core')) {
@@ -325,7 +325,7 @@ for (const file of everythingButTests) {
 // ---------------------------------------------------------------------------------------------
 
 assert.equal(target(resolve('core/draw/shapes/shape.ts'), '../../volume/camera.js'), 'core/volume/camera', 'a relative import resolves to its repository path');
-assert.equal(target(resolve('viewer/src/a.ts'), '@core/rig'), 'core/rig/index', 'an alias resolves to its entry file');
+assert.equal(target(resolve('viewer/src/a.ts'), '@diorama/rig'), 'core/rig/index', 'an alias resolves to its entry file');
 assert.equal(layerOf('core/volume/camera'), 'volume');
 assert.equal(layerOf('core/random'), 'top');
 assert.equal(layerOf('tools/cli'), undefined);

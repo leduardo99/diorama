@@ -21,9 +21,9 @@
  * tips, the soul hourglass.
  */
 
-import { Path, Polygon, lerpColor } from '@core/draw';
-import { partFrame, type Pose, type Skin } from '@core/rig';
-import { Blob, Decal, Round, Tube, add3, lerp3, mix3, norm3, scale3, sub3, vec3, visibleArc, type Camera, type Frame3, type Vec3 } from '@core/volume';
+import { Path, Polygon, lerpColor } from '@diorama/draw';
+import { partFrame, type Pose, type Skin } from '@diorama/rig';
+import { Blob, Decal, Round, Tube, add3, lerp3, mix3, norm3, scale3, sub3, vec3, visibleArc, type Camera, type Frame3, type Vec3 } from '@diorama/volume';
 import { GLOWS, PALETTES, RAMPS, VOLUMES } from '../../theme';
 
 /** Soul-fire hourglass, built once: two triangles meeting at a waist (@core/draw shapes are y-down). */

@@ -72,7 +72,7 @@ assert.ok(alone.program.getRootFileNames().some((f) => f.endsWith('src/index.ts'
 
 // 2. The checks bite: the engine, a Node module or another package does not compile, or is caught reading outside.
 const probes: Array<[string, string, RegExp]> = [
-  ['src/probe-core.ts', "import { createRng } from '@core';\nexport const rng = createRng;\n", /Cannot find module '@core'/],
+  ['src/probe-core.ts', "import { createRng } from '@diorama/core';\nexport const rng = createRng;\n", /Cannot find module '@core'/],
   ['src/probe-node.ts', "import { readFileSync, realpathSync } from 'node:fs';\nexport const read = readFileSync;\n", /Cannot find module 'node:fs'/],
   ['src/probe-node-global.ts', 'export const cwd = process.cwd();\n', /Cannot find name 'process'/],
 ];

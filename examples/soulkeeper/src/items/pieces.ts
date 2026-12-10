@@ -9,7 +9,7 @@
  * atlas carries both `gear` and `equip`.
  */
 
-import type { ItemInfo } from '@core/rig';
+import type { ItemInfo } from '@diorama/rig';
 import { reliquaryAmulet } from './amulet';
 import { bracer, greave, legWraps, roundShield } from './armor';
 import { baldric, highCollar, tabard, tunic } from './cloth';

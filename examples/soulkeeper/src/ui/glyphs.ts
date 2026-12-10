@@ -8,7 +8,7 @@
  * down from the top of the digit); the brush's half width is added around it.
  */
 
-import { Path, lerpColor, type Point, type Shape } from '@core/draw';
+import { Path, lerpColor, type Point, type Shape } from '@diorama/draw';
 import { PALETTES } from '../theme';
 
 /** Glyph metrics (logical px). */

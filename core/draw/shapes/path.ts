@@ -8,7 +8,7 @@
  * everything else returns a new Path or Shape. `points` returns a copy.
  */
 
-import { createNoise2D } from '../../noise.js';
+import { createNoise2D } from '@diorama/core/noise';
 import type {
   Point,
   LineShapeOptions,

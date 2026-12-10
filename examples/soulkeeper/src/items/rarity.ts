@@ -10,8 +10,8 @@
  * sit in shade, so the slot reads as a raised border round a sunken ground.
  */
 
-import { Polygon, StrokeStyle, alpha, lerpColor } from '@core/draw';
-import type { IconBox, ItemInfo, Rarity } from '@core/rig';
+import { Polygon, StrokeStyle, alpha, lerpColor } from '@diorama/draw';
+import type { IconBox, ItemInfo, Rarity } from '@diorama/rig';
 import { PALETTES, STROKES } from '../theme';
 
 /** The tiers, from the plainest up. Labels are the game's UI copy. */

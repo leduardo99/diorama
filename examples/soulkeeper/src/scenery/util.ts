@@ -6,8 +6,8 @@
  * stone, sandstone, bone gravel) without touching a piece.
  */
 
-import { Path, Polygon, alpha, lerpColor, type Point, type Shape } from '@core/draw';
-import { FLOOR_EDGE, Frame3, Solid, floorTile as engineFloorTile, vec3, type Camera, type FloorTile, type PieceContext, type SceneMaterials, type Vec3, type VolumeStyle } from '@core/volume';
+import { Path, Polygon, alpha, lerpColor, type Point, type Shape } from '@diorama/draw';
+import { FLOOR_EDGE, Frame3, Solid, floorTile as engineFloorTile, vec3, type Camera, type FloorTile, type PieceContext, type SceneMaterials, type Vec3, type VolumeStyle } from '@diorama/volume';
 import { PALETTES, STROKES } from '../theme';
 
 // ----------------------------------------------------------------------------------------------
@@ -104,7 +104,7 @@ export function floorTile(ctx: PieceContext, o: { priority: number; salt?: numbe
 // ----------------------------------------------------------------------------------------------
 
 /** The engine's irregular blob (a stain, a pebble, moss on a stone) from an ellipse roughened by noise. */
-export { floorBlob as blob } from '@core/volume';
+export { floorBlob as blob } from '@diorama/volume';
 
 /** A small rune in decal space: a stem with two raised branches, centred on the origin. The kit's ward, burned into piers and posts. */
 export function runeShape(): Shape {

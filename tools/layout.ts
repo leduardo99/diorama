@@ -13,12 +13,13 @@ import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
 import { ALLOWED_CONFIG_KEYS, GENERATED_SHEETS, LAYOUT, OS_METADATA, isSheetFile, walkFiles, type GeneratedFolder } from './project.js';
 import { codeReferences, cssReferences, htmlReferences, type Reference } from './references.js';
+import { ENGINE_SPECIFIERS } from './codemod.js';
 import { isExtraPage } from './trim.js';
 
 export { ALLOWED_CONFIG_KEYS };
 
 export interface LayoutIssue {
-  /** Short rule id: root, config, underscore, name, sheet-file, thin, generated, direction, kit, assets, game, missing, orphan. */
+  /** Short rule id: root, config, underscore, name, sheet-file, thin, generated, direction, engine-import, kit, assets, game, missing, orphan. */
   rule: string;
   /** Project-relative path the issue is about. */
   path: string;
@@ -237,7 +238,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
     for (const spec of relativeImports(code)) {
       const target = importTarget(path, spec);
       if (target === undefined) {
-        error('direction', path, `${path} imports "${spec}", outside the project: a sheet imports from src/ (or @core, @core/draw, @core/volume, @core/rig).`);
+        error('direction', path, `${path} imports "${spec}", outside the project: a sheet imports from src/ (or @diorama/core, @diorama/draw, @diorama/volume, @diorama/rig).`);
       } else if (target === 'sheets' || target.startsWith('sheets/')) {
         error('direction', path, `${path} imports "${spec}", another sheet (rule 4): move what both need to src/ and import it from there.`);
       } else if (!(target === 'src' || target.startsWith('src/'))) {
@@ -276,6 +277,11 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
       const file = join(base, rel);
       for (const ref of codeReferences(readFileSync(file, 'utf8'), file)) {
         const written = ref.spec ?? ref.prefix;
+        // The engine's old names (@core, @core/volume, ...): the packages replaced them, and a command moves a project over.
+        if (ref.spec !== null && Object.hasOwn(ENGINE_SPECIFIERS, ref.spec)) {
+          error('engine-import', path, `${path} imports "${ref.spec}", an engine name that no longer exists: the engine is now ${ENGINE_SPECIFIERS[ref.spec]}. Run npm run migrate-imports -- ${name} to rewrite the imports of ${name}.`, ref.line);
+          continue;
+        }
         // A sheet's relative imports are rule 4's: only src/.
         if (written === undefined || (place === LAYOUT.sheets && written.startsWith('.'))) continue;
         let landed: string | undefined;
@@ -335,7 +341,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
     const verb = ref.kind === 'glob' ? 'globs' : ref.kind === 'url' ? 'loads' : 'imports';
     const said = `${path} ${verb} ${ref.text}${how}`;
     const { spec } = ref;
-    if (spec !== null && (spec === '@core' || spec.startsWith('@core/'))) return `${path} imports "${spec}"${how}: a game never imports the engine (rule 8), ${through}.`;
+    if (spec !== null && (spec === '@diorama/core' || spec.startsWith('@diorama/core/'))) return `${path} imports "${spec}"${how}: a game never imports the engine (rule 8), ${through}.`;
     if (spec === null) {
       return ref.kind === 'glob'
         ? `${said}: a pattern of import.meta.glob in game/ is a static string that starts with ./ or ../ and stays inside game/ (rule 8). Write the pattern out ('./levels/*.json').`

@@ -111,7 +111,7 @@ export const CRATE = { length: 28, width: 28, height: 32 };`;
  * diorama-volume skill and its quality bar say how) or to replace with the next prop.
  */
 
-import { Solid, type ScenePiece } from '@core/volume';${theme.space ? `\nimport { SPACE } from '../space';` : ''}
+import { Solid, type ScenePiece } from '@diorama/volume';${theme.space ? `\nimport { SPACE } from '../space';` : ''}
 
 ${size}
 
@@ -147,7 +147,7 @@ export const crate: ScenePiece = ctx => {
  * \`examples/soulkeeper/src/scenery/catalog.ts\` is the full form: floors, walls, fences, doors and living props.
  */
 
-import { ${theme.space ? '' : 'Grid, '}type SceneryCatalog, type ScenePieceInfo } from '@core/volume';
+import { ${theme.space ? '' : 'Grid, '}type SceneryCatalog, type ScenePieceInfo } from '@diorama/volume';
 import { ${theme.space ? '' : 'CAMERA, '}VOLUMES } from '../theme';${theme.space ? `\nimport { SPACE } from '../space';` : ''}
 import { CRATE, crate } from './props';
 
@@ -188,8 +188,8 @@ function gearKit(project: string, theme: KitTheme): KitFile[] {
  * \`helm\` is the kit's first part, written by \`npm run new-kit\`: a block-out dome to make the project's own.
  */
 
-import type { Part } from '@core/rig';
-import { Round } from '@core/volume';
+import type { Part } from '@diorama/rig';
+import { Round } from '@diorama/volume';
 
 /** Options of \`helm\`. */
 export interface HelmOptions {
@@ -220,7 +220,7 @@ export const helm: Part<HelmOptions> = (ctx, { size = 1 }) => {
  * Roles: \`body\`.
  */
 
-import { mannequinSkin, type BaseInfo } from '@core/rig';
+import { mannequinSkin, type BaseInfo } from '@diorama/rig';
 
 export const mannequinBody: BaseInfo['skin'] = (object, pose, kit, materials) => {
   const body = materials.body;
@@ -244,7 +244,7 @@ export const mannequinBody: BaseInfo['skin'] = (object, pose, kit, materials) =>
  * here, then run \`npm run gear-items -- ${project}\` and export \`gear/\`. \`examples/soulkeeper/src/gear/catalog.ts\` is the full form.
  */
 
-import { humanoid, idle, type BaseInfo, type GearCatalog, type OutfitCharacterInfo, type PartInfo } from '@core/rig';
+import { humanoid, idle, type BaseInfo, type GearCatalog, type OutfitCharacterInfo, type PartInfo } from '@diorama/rig';
 import { CAMERA, VOLUMES } from '../theme';
 import { helm, mannequinBody } from '.';
 
@@ -315,11 +315,11 @@ function vfxKit(project: string, theme: KitTheme): KitFile[] {
  * origin, with \`ctx.t\` running 0 → 1 across it, and reads the materials of its roles, never the theme.
  *
  * \`spark\` is the kit's first effect, written by \`npm run new-kit\`: a flash that swells and fades out, its last frame
- * empty. Light is drawn with \`@core/draw\` shapes in \`object.custom\`; anything solid would be a volume part.
+ * empty. Light is drawn with \`@diorama/draw\` shapes in \`object.custom\`; anything solid would be a volume part.
  */
 
-import { Polygon, alpha } from '@core/draw';
-import { vec3, type EffectPiece } from '@core/volume';
+import { Polygon, alpha } from '@diorama/draw';
+import { vec3, type EffectPiece } from '@diorama/volume';
 
 /** Frames of \`spark\`, a one-shot: the peak early, then the fall-off to nothing. */
 export const SPARK_FRAMES = 8;
@@ -353,7 +353,7 @@ export const spark: EffectPiece = ctx => {
  * list it here, then run \`npm run vfx-items -- ${project}\` and export \`vfx/\`. \`examples/soulkeeper/src/vfx/catalog.ts\` is the full form.
  */
 
-import type { EffectCatalog, EffectInfo } from '@core/volume';
+import type { EffectCatalog, EffectInfo } from '@diorama/volume';
 import { CAMERA, VOLUMES } from '../theme';${theme.space ? `\nimport { SPACE } from '../space';` : ''}
 import { SPARK_FRAMES, spark } from './bursts';
 
@@ -395,8 +395,8 @@ function itemsKit(project: string, theme: KitTheme): KitFile[] {
  * \`gem\` is the kit's first item, written by \`npm run new-kit\`: a block-out cut stone to make the project's own.
  */
 
-import type { ItemPiece } from '@core/rig';
-import { Round } from '@core/volume';
+import type { ItemPiece } from '@diorama/rig';
+import { Round } from '@diorama/volume';
 
 export const gem: ItemPiece = ctx => {
   const stone = ctx.materials.gem;
@@ -422,7 +422,7 @@ export const gem: ItemPiece = ctx => {
  * list it here, then run \`npm run item-icons -- ${project}\` and export \`icons/\`. \`examples/soulkeeper/src/items/catalog.ts\` is the full form.
  */
 
-import type { ItemCatalog, ItemInfo } from '@core/rig';
+import type { ItemCatalog, ItemInfo } from '@diorama/rig';
 import { CAMERA, VOLUMES } from '../theme';
 import { gem } from './gems';
 

@@ -15,8 +15,8 @@
  * `wield.sockets`). `slash` and `cleave` are made for a blade (`wields`).
  */
 
-import { alpha } from '@core/draw';
-import { humanoid, idle, locomotion, slash, type OutfitCharacterInfo } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { humanoid, idle, locomotion, slash, type OutfitCharacterInfo } from '@diorama/rig';
 import { CAMERA, PALETTES } from '../../theme';
 import { shieldDisc, swordHeld } from '../../gear';
 import { humanoidDeath, humanoidHit } from '../shared/humanoid-clips';

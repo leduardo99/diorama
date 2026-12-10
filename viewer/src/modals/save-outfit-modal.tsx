@@ -2,7 +2,7 @@ import { useState } from 'react';
 import NiceModal from '@ebay/nice-modal-react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import type { OutfitData } from '@core/rig';
+import type { OutfitData } from '@diorama/rig';
 import { CheckIcon, SaveIcon, TriangleAlertIcon } from 'lucide-react';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';

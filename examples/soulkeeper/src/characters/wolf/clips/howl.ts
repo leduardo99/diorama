@@ -10,7 +10,7 @@
  * the neck line) and `flare` (eyes). The sound rings are drawn by the skin after `release`.
  */
 
-import { EVENTS, beat, bump, defineClip, easeOutQuad, spawnEvent, track, type Beat, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { EVENTS, beat, bump, defineClip, easeOutQuad, spawnEvent, track, type Beat, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 
 const FRAMES = 12;
 /** Frame n of the 12-frame export, as normalized time of the clip (events live here). */

@@ -19,7 +19,7 @@ The art direction of the project. `src/theme.ts` is the source of truth for colo
 
 ## Reference sizes
 
-Every asset uses the same world scale, in world units of `@core/volume` (1 unit = 1 logical pixel). The table below is one starting point to replace with the project's own: the `jrpg` space profile at a character height of 80 under the theme's `CAMERA` (a character about two cells tall and one wide, walls taller than the character). For contrast, the `tactics` profile at a height of 64 gives a cell of 64 × 48 on screen (as wide as the character is tall), walls of 58, doors of 70 and fences of 29, and `farm-sim` at 64 a cell of 32 × 24 and walls of 102. With a space profile (`src/space.ts`) the cell, wall, door and fence sizes come from `SPACE`: change a proportion there, never piece by piece, and keep this table in step.
+Every asset uses the same world scale, in world units of `@diorama/volume` (1 unit = 1 logical pixel). The table below is one starting point to replace with the project's own: the `jrpg` space profile at a character height of 80 under the theme's `CAMERA` (a character about two cells tall and one wide, walls taller than the character). For contrast, the `tactics` profile at a height of 64 gives a cell of 64 × 48 on screen (as wide as the character is tall), walls of 58, doors of 70 and fences of 29, and `farm-sim` at 64 a cell of 32 × 24 and walls of 102. With a space profile (`src/space.ts`) the cell, wall, door and fence sizes come from `SPACE`: change a proportion there, never piece by piece, and keep this table in step.
 
 | Thing | Size | Of the character's height |
 | :--- | :--- | :--- |

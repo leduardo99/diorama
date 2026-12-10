@@ -10,7 +10,7 @@
  * block underneath.
  */
 
-import { defineAsset, type AssetDefinition } from '../asset.js';
+import { defineAsset, type AssetDefinition } from '@diorama/core';
 import { Camera } from '../volume/camera.js';
 import { Frame3, directionName, facingYaw } from '../volume/frame.js';
 import { Stage, type ObjectOptions, type StageObject } from '../volume/stage.js';

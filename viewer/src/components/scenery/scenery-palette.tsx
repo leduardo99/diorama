@@ -1,5 +1,5 @@
 import { memo, useMemo, useState } from 'react';
-import type { ScenePieceInfo, SceneryCatalog } from '@core/volume';
+import type { ScenePieceInfo, SceneryCatalog } from '@diorama/volume';
 import { SearchIcon } from 'lucide-react';
 import { Field, FieldTitle } from '@/components/ui/field';
 import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';

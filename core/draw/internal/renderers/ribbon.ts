@@ -8,7 +8,7 @@
  * - Seamless support for closed loops (perimeter outlines with continuous miter join) and open paths
  */
 
-import { createRng } from '../../../random.js';
+import { createRng } from '@diorama/core/random';
 import type { Point, StrokeOptions, StrokeJoin } from '../../types.js';
 import { resolveTrajectory } from '../trajectory.js';
 

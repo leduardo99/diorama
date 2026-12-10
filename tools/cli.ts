@@ -29,6 +29,9 @@
  *   npm run new-scene -- <project> <name> --scene <file.json>
  *   npm run scenery-test -- <project> <piece>
  *   npm run new-outfit-character -- <project> <name> --from <character> --outfit <file.json>
+ *   npm run migrate-imports -- <project|folder> [--dry] [--json]
+ *     rewrites the old engine imports of a project (@core, @core/draw, @core/volume, @core/rig) to the packages
+ *     (@diorama/core, @diorama/draw, @diorama/volume, @diorama/rig); tools/codemod.ts.
  *   npm run example -- [sample] [--force] [--no-export] [--changed] [--jobs <n>] [--progress]
  *     copies examples/soulkeeper to projects/soulkeeper (the viewer shows projects/ only) and exports it there.
  *
@@ -47,6 +50,7 @@ import { IMAGE_RE } from './freshness.js';
 import { FIRST_PIECE, KIT_KINDS, kitFiles, readKitTheme, type KitKind, type KitTheme } from './kits.js';
 import { serverOn } from './dev-server.js';
 import { checkLayout, type LayoutReport } from './layout.js';
+import { MIGRATABLE_EXTENSIONS, migrateSource } from './codemod.js';
 import { lintProject, type LintIssue } from './lint.js';
 import { EXAMPLE_LOCK, takeLock } from './lock.js';
 import { GENERATED_SHEETS, LAYOUT, PROJECT_ROOTS, REVIEW, findProject, generatedHeader, listProjects, listSheets, missingProject, walkFiles, type ProjectRef } from './project.js';
@@ -137,7 +141,7 @@ function printJson(value: Json): void {
 
 /** Genre presets of the space profile, read from the engine so the CLI never drifts from it. */
 async function spacePresets(): Promise<Record<string, { label: string; description: string }>> {
-  return (await import('../core/volume/space.js')).SPACE_PRESETS;
+  return (await import('@diorama/volume')).SPACE_PRESETS;
 }
 
 async function newProject(positionals: string[], flags: Record<string, string | true>): Promise<void> {
@@ -197,7 +201,7 @@ function writeSpace(projectDir: string, genre: string, character: number): void 
  * Started from the "${genre}" preset; override any size with \`scale\` or the wall placement with \`walls\`.
  */
 
-import { defineSpace } from '@core/volume';
+import { defineSpace } from '@diorama/volume';
 import { CAMERA } from './theme';
 
 /** Height of a standing adult character in world units: what the project's skins are built at. */
@@ -273,8 +277,8 @@ function characterSource(r: RigTemplate, width: number, height: number, frames: 
  * (see the diorama-rig skill) before this ships. Add sockets (hand, weapon tip, mouth) for effects.
  */
 
-import { alpha } from '@core/draw';
-import { ${imports.join(', ')} } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { ${imports.join(', ')} } from '@diorama/rig';
 import { CAMERA, PALETTES, VOLUMES } from '${themePath}';
 
 const skeleton = ${r.skeleton}();
@@ -345,8 +349,8 @@ function volumeSource(name: string, width: number, height: number, frames: numbe
 `;
   return `/** The drawing of ${sheetRel} (that sheet re-exports it): block out the volumes, then the details. */
 
-import { defineAsset } from '@core';
-import { Frame3, ${material ? 'Solid, ' : ''}Stage, vec3 } from '@core/volume';
+import { defineAsset } from '@diorama/core';
+import { Frame3, ${material ? 'Solid, ' : ''}Stage, vec3 } from '@diorama/volume';
 import { CAMERA${material ? ', VOLUMES' : ''} } from '${themePath}';
 
 export const ${name} = defineAsset({
@@ -440,7 +444,7 @@ function newAsset(positionals: string[], flags: Record<string, string | true>): 
       const c = rigClipCall(rig);
       // The options that only shape a new character: say they were ignored only when some were given.
       const ignored = ['skeleton', 'size', 'frames', 'directions'].filter(flag => flags[flag] !== undefined).map(flag => `--${flag}`);
-      addToCharacter = `Add the clip to \`clips\` in ${repoPath(codeFile)}: '${key}': ${c.call}, with ${c.import} in its import from '@core/rig' (import { ${c.import} } from '@core/rig'). Until it is there, the sheet's character.sheet('${key}') is a type error: npm run check reports it and the export stops on it.${ignored.length ? ` ${ignored.join(', ')} ${ignored.length === 1 ? 'was' : 'were'} ignored: the character already sets ${ignored.length === 1 ? 'it' : 'them'}.` : ''}`;
+      addToCharacter = `Add the clip to \`clips\` in ${repoPath(codeFile)}: '${key}': ${c.call}, with ${c.import} in its import from '@diorama/rig' (import { ${c.import} } from '@diorama/rig'). Until it is there, the sheet's character.sheet('${key}') is a type error: npm run check reports it and the export stops on it.${ignored.length ? ` ${ignored.join(', ')} ${ignored.length === 1 ? 'was' : 'were'} ignored: the character already sets ${ignored.length === 1 ? 'it' : 'them'}.` : ''}`;
     }
     writeFileSync(sheetFile, rigSheetSource(rig, importPath(sheetFile, codeFile), `src/${dirname(subpath)}/character.ts`), 'utf8');
   } else {
@@ -634,6 +638,54 @@ function check(positionals: string[], flags: Record<string, string | true>): voi
     printLint(project, lint);
   }
   process.exit(ok ? 0 : 1);
+}
+
+// ---------------------------------------------------------------------------
+// migrate-imports
+// ---------------------------------------------------------------------------
+
+/** Every file of a folder the codemod reads: not node_modules or .git anywhere, and not the exports (assets/) or scratch (review/) at the top. */
+function migratableFiles(dir: string): string[] {
+  const out: string[] = [];
+  const walk = (current: string, top: boolean) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const full = join(current, entry.name);
+      if (entry.isDirectory()) {
+        if (entry.name === 'node_modules' || entry.name === '.git' || (top && (entry.name === LAYOUT.assets || entry.name === LAYOUT.review))) continue;
+        walk(full, false);
+      } else if (entry.isFile() && (MIGRATABLE_EXTENSIONS as readonly string[]).includes(extname(entry.name).toLowerCase()) && !entry.name.endsWith('.d.ts')) out.push(full);
+    }
+  };
+  walk(dir, true);
+  return out.sort();
+}
+
+function migrateImports(positionals: string[], flags: Record<string, string | true>): void {
+  const name = positionals[0];
+  if (!name) fail('a project or a folder is required.', 'npm run migrate-imports -- <project|folder> [--dry] [--json]');
+  const project = findProject(name, ROOT);
+  const folder = project?.dir ?? resolve(ROOT, name);
+  if (!existsSync(folder) || !statSync(folder).isDirectory()) {
+    const { message, hint } = missingProject(name, ROOT);
+    fail(`${message.replace(/^project "[^"]*" does not exist/, `"${name}" is neither a project nor a folder`)}`, hint);
+  }
+  const dry = Boolean(flags['dry']);
+  const changed: { path: string; changes: number }[] = [];
+  for (const file of migratableFiles(folder)) {
+    const before = readFileSync(file, 'utf8');
+    const { text, changes } = migrateSource(file, before);
+    if (!changes || text === before) continue;
+    if (!dry) writeFileSync(file, text, 'utf8');
+    const shown = relative(ROOT, file);
+    changed.push({ path: (shown.startsWith('..') ? file : shown).split(sep).join('/'), changes });
+  }
+  if (flags['json']) {
+    printJson({ target: project ? project.rel : name, dry, changed });
+    return;
+  }
+  for (const entry of changed) console.log(`${dry ? 'would migrate' : 'migrated'} ${entry.path} (${entry.changes})`);
+  if (!changed.length) console.log(pc.green('nothing to migrate'));
+  else console.log(pc.green(dry ? `would migrate ${changed.length} file${changed.length === 1 ? '' : 's'} (nothing written)` : `migrated ${changed.length} file${changed.length === 1 ? '' : 's'}`));
 }
 
 // ---------------------------------------------------------------------------
@@ -1375,15 +1427,15 @@ async function newOutfitCharacter(positionals: string[], flags: Record<string, s
   } catch (err) {
     fail(`the outfit file is not valid JSON: ${(err as Error).message}`);
   }
-  const mod = (await import(pathToFileURL(catalogFile).href)) as { CATALOG?: import('../core/rig/index.js').GearCatalog; CHARACTERS?: import('../core/rig/index.js').OutfitCharacterInfo[] };
+  const mod = (await import(pathToFileURL(catalogFile).href)) as { CATALOG?: import('@diorama/rig').GearCatalog; CHARACTERS?: import('@diorama/rig').OutfitCharacterInfo[] };
   if (!mod.CATALOG || !mod.CHARACTERS) fail('src/gear/catalog.ts must export CATALOG and CHARACTERS.');
   const base = mod.CHARACTERS.find(c => c.id === from);
   if (!base) fail(`no character "${from}" in CHARACTERS (known: ${mod.CHARACTERS.map(c => c.id).join(', ')}).`);
-  const { validateOutfit, checkWield } = await import('../core/rig/index.js');
-  const problems = validateOutfit(outfitData as import('../core/rig/index.js').OutfitData, mod.CATALOG);
+  const { validateOutfit, checkWield } = await import('@diorama/rig');
+  const problems = validateOutfit(outfitData as import('@diorama/rig').OutfitData, mod.CATALOG);
   if (problems.length) fail(`the outfit does not fit the catalog:\n- ${problems.join('\n- ')}`);
   // Clips made for another weapon than the one the outfit holds are left out (a slash for a blade on a scythe).
-  const wield = checkWield(base.clips, outfitData as import('../core/rig/index.js').OutfitData, mod.CATALOG);
+  const wield = checkWield(base.clips, outfitData as import('@diorama/rig').OutfitData, mod.CATALOG);
 
   // src/characters/<name>/{outfit,character}.ts, and one sheet per clip in sheets/characters/<name>/.
   const dir = resolve(project.dir, LAYOUT.src, 'characters', name);
@@ -1399,7 +1451,7 @@ async function newOutfitCharacter(positionals: string[], flags: Record<string, s
   };
   write(resolve(dir, 'outfit.ts'), `/** ${name}: the outfit saved from the viewer's customizer. Edit it here or re-save it there. */
 
-import type { OutfitData } from '@core/rig';
+import type { OutfitData } from '@diorama/rig';
 
 export const OUTFIT: OutfitData = ${JSON.stringify(outfitData, null, 2)};
 `);
@@ -1410,7 +1462,7 @@ export const OUTFIT: OutfitData = ${JSON.stringify(outfitData, null, 2)};
  * Its sheets are sheets/characters/${name}/<clip>.ts.
  */
 
-import { checkWield, defineCharacter } from '@core/rig';
+import { checkWield, defineCharacter } from '@diorama/rig';
 import { CATALOG, CHARACTERS } from '${importPath(characterFile, catalogFile)}';
 import { OUTFIT } from './outfit';
 
@@ -1461,13 +1513,13 @@ function writeGenerated(file: string, command: string, catalog: string, body: st
 async function gearItems(positionals: string[], flags: Record<string, string | true>): Promise<void> {
   const project = requireProject(positionals[0]);
   const catalogFile = kitCatalog(project, 'gear', 'gear catalog (see docs/guides/rig/05-gear-and-outfits.md)');
-  const mod = (await import(pathToFileURL(catalogFile).href)) as { CATALOG?: import('../core/rig/index.js').GearCatalog; CHARACTERS?: import('../core/rig/index.js').OutfitCharacterInfo[] };
+  const mod = (await import(pathToFileURL(catalogFile).href)) as { CATALOG?: import('@diorama/rig').GearCatalog; CHARACTERS?: import('@diorama/rig').OutfitCharacterInfo[] };
   if (!mod.CATALOG || !mod.CHARACTERS?.length) fail('src/gear/catalog.ts must export CATALOG and a non-empty CHARACTERS.');
   const folder = 'gear';
   const dir = resolve(project.dir, LAYOUT.sheets, folder);
   mkdirSync(dir, { recursive: true });
   // Effects and body parts have nothing to show on their own; skip them.
-  const { partKind } = await import('../core/rig/index.js');
+  const { partKind } = await import('@diorama/rig');
   const created: string[] = [];
   const kept: string[] = [];
   for (const part of mod.CATALOG.parts) {
@@ -1476,7 +1528,7 @@ async function gearItems(positionals: string[], flags: Record<string, string | t
     const file = resolve(dir, `${part.id}.ts`);
     const written = writeGenerated(file, GENERATED_SHEETS.gear.command, 'src/gear/catalog.ts', `/** ${part.label} (${part.group}): the part alone, worn by ${wearer.label}, in every facing. */
 
-import { defineGearAsset } from '@core/rig';
+import { defineGearAsset } from '@diorama/rig';
 import { CATALOG, CHARACTERS } from '${importPath(file, catalogFile)}';
 
 export default defineGearAsset({ catalog: CATALOG, character: CHARACTERS.find(c => c.id === '${wearer.id}')!, part: '${part.id}' });
@@ -1499,9 +1551,9 @@ export default defineGearAsset({ catalog: CATALOG, character: CHARACTERS.find(c 
 async function sceneryItems(positionals: string[], flags: Record<string, string | true>): Promise<void> {
   const project = requireProject(positionals[0]);
   const catalogFile = kitCatalog(project, 'scenery', 'scenery catalog (see docs/guides/volume/04-scenery-kits.md)');
-  const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('../core/volume/index.js').SceneryCatalog };
+  const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('@diorama/volume').SceneryCatalog };
   if (!mod.SCENERY) fail('src/scenery/catalog.ts must export SCENERY.');
-  const { validateCatalog } = await import('../core/volume/index.js');
+  const { validateCatalog } = await import('@diorama/volume');
   const catalogProblems = validateCatalog(mod.SCENERY);
   if (catalogProblems.length) fail(`src/scenery/catalog.ts has problems:\n- ${catalogProblems.join('\n- ')}`);
   const folder = 'scenery';
@@ -1525,7 +1577,7 @@ async function sceneryItems(positionals: string[], flags: Record<string, string 
       const target = resolve(dir, `${sheet.name}.ts`);
       const written = writeGenerated(target, GENERATED_SHEETS.scenery.command, 'src/scenery/catalog.ts', `/** ${piece.label} (${piece.group}): ${sheet.what}. */
 
-import { defineTileSet } from '@core/volume';
+import { defineTileSet } from '@diorama/volume';
 import { SCENERY } from '${importPath(target, catalogFile)}';
 
 export default defineTileSet({ catalog: SCENERY, piece: '${piece.id}'${sheet.extra} });
@@ -1557,8 +1609,8 @@ async function catalogItems(kind: 'vfx' | 'items', positionals: string[], flags:
   const catalog = mod[spec.exportName] as { effects?: { id: string; label: string; kind: string }[]; items?: { id: string; label: string; kind: string }[] } | undefined;
   if (!catalog) fail(`src/${spec.kit}/catalog.ts must export ${spec.exportName}.`);
   const problems = kind === 'vfx'
-    ? (await import('../core/volume/index.js')).validateEffects(catalog as never)
-    : (await import('../core/rig/index.js')).validateItems(catalog as never);
+    ? (await import('@diorama/volume')).validateEffects(catalog as never)
+    : (await import('@diorama/rig')).validateItems(catalog as never);
   if (problems.length) fail(`src/${spec.kit}/catalog.ts has problems:\n- ${problems.join('\n- ')}`);
   const dir = resolve(project.dir, LAYOUT.sheets, spec.folder);
   mkdirSync(dir, { recursive: true });
@@ -1570,14 +1622,14 @@ async function catalogItems(kind: 'vfx' | 'items', positionals: string[], flags:
     const written = writeGenerated(file, command, `src/${spec.kit}/catalog.ts`, kind === 'vfx'
       ? `/** ${entry.label} (${entry.kind}): the effect's frames across and its facings down. */
 
-import { defineEffect } from '@core/volume';
+import { defineEffect } from '@diorama/volume';
 import { VFX } from '${from}';
 
 export default defineEffect({ catalog: VFX, effect: '${entry.id}' });
 `
       : `/** ${entry.label} (${entry.kind}): its inventory icon. */
 
-import { defineItemIcon } from '@core/rig';
+import { defineItemIcon } from '@diorama/rig';
 import { ITEMS } from '${from}';
 
 export default defineItemIcon({ items: ITEMS, item: '${entry.id}' });
@@ -1630,12 +1682,12 @@ async function newScene(positionals: string[], flags: Record<string, string | tr
   } catch (err) {
     fail(`the scene file is not valid JSON: ${(err as Error).message}`);
   }
-  const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('../core/volume/index.js').SceneryCatalog };
+  const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('@diorama/volume').SceneryCatalog };
   if (!mod.SCENERY) fail('src/scenery/catalog.ts must export SCENERY.');
-  const { validateScene, validateCatalog } = await import('../core/volume/index.js');
+  const { validateScene, validateCatalog } = await import('@diorama/volume');
   const catalogProblems = validateCatalog(mod.SCENERY);
   if (catalogProblems.length) fail(`src/scenery/catalog.ts has problems:\n- ${catalogProblems.join('\n- ')}`);
-  const problems = validateScene(data as import('../core/volume/index.js').SceneData, mod.SCENERY);
+  const problems = validateScene(data as import('@diorama/volume').SceneData, mod.SCENERY);
   if (problems.length) fail(`the scene does not fit the catalog:\n- ${problems.join('\n- ')}`);
   const sceneFile = resolve(project.dir, LAYOUT.src, 'scenes', `${name}.ts`);
   const sheetFile = resolve(project.dir, LAYOUT.sheets, 'scenes', `${name}.ts`);
@@ -1644,13 +1696,13 @@ async function newScene(positionals: string[], flags: Record<string, string | tr
   mkdirSync(dirname(sheetFile), { recursive: true });
   writeFileSync(sceneFile, `/** ${name}: a scene saved from the viewer's scene painter (SceneData). Edit it here or re-save it there; its sheet is sheets/scenes/${name}.ts. */
 
-import type { SceneData } from '@core/volume';
+import type { SceneData } from '@diorama/volume';
 
 export const SCENE: SceneData = ${formatScene(data as Record<string, unknown>)};
 `, 'utf8');
   writeFileSync(sheetFile, `/** ${name}: the whole scene as one reference image. */
 
-import { defineSceneAsset } from '@core/volume';
+import { defineSceneAsset } from '@diorama/volume';
 import { SCENERY } from '${importPath(sheetFile, catalogFile)}';
 import { SCENE } from '${importPath(sheetFile, sceneFile)}';
 
@@ -1675,10 +1727,10 @@ async function sceneryTest(positionals: string[], flags: Record<string, string |
   const pieceId = positionals[1];
   if (!pieceId) fail('a piece id is required: npm run scenery-test -- <project> <piece>');
   const catalogFile = kitCatalog(project, 'scenery', 'scenery catalog');
-  const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('../core/volume/index.js').SceneryCatalog };
+  const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('@diorama/volume').SceneryCatalog };
   if (!mod.SCENERY) fail('src/scenery/catalog.ts must export SCENERY.');
   if (!mod.SCENERY.pieces.some(p => p.id === pieceId)) fail(`unknown piece "${pieceId}". The catalog has: ${mod.SCENERY.pieces.map(p => p.id).join(', ')}`);
-  const { validateCatalog } = await import('../core/volume/index.js');
+  const { validateCatalog } = await import('@diorama/volume');
   const catalogProblems = validateCatalog(mod.SCENERY);
   if (catalogProblems.length) fail(`src/scenery/catalog.ts has problems:\n- ${catalogProblems.join('\n- ')}`);
   const on = typeof flags['on'] === 'string' ? (flags['on'] === 'none' ? null : String(flags['on'])) : undefined;
@@ -1694,7 +1746,7 @@ async function sceneryTest(positionals: string[], flags: Record<string, string |
   const file = resolve(dir, `${testName}.ts`);
   writeFileSync(file, `/** Seam test of ${pieceId}: written and removed by npm run scenery-test. */
 
-import { defineSceneAsset, seamTestScene } from '@core/volume';
+import { defineSceneAsset, seamTestScene } from '@diorama/volume';
 import { SCENERY } from '${importPath(file, catalogFile)}';
 
 export default defineSceneAsset({ catalog: SCENERY, scene: seamTestScene(SCENERY, '${pieceId}', ${JSON.stringify(testOptions)}), figures: true });
@@ -1951,7 +2003,7 @@ const { positionals, flags } = parseFlags(rest);
 
 const USAGE: Record<string, string> = {
   'new-project': 'npm run new-project -- <project> [--style] [--genre <preset>] [--character <height>]\n  Creates projects/<project>/ with the layout of docs/ARCHITECTURE.md: src/theme.ts (from templates/project/: a neutral volume theme with palettes, ramps, line weights, the 2.5D CAMERA and the VOLUMES materials, to make the project\'s own), an empty sheets/ and a .gitignore for review/.\n  --genre      add src/space.ts, the space profile (grid, scale against the characters, wall placement) from the preset of a kind of game (listed below); change it later in src/space.ts\n  --character  height of a standing character in world units for the profile (default 80)\n  --style      add STYLE.md (style first, or theme first with a summary). Only when the project is created: for an existing project copy templates/optional/STYLE.md to projects/<project>/STYLE.md',
-  'new-asset': 'npm run new-asset -- <project> <subpath> [--engine volume|rig] [--size WxH] [--frames N] [--fps N] [--directions N] [--skeleton humanoid|quadruped] [--clip walk|run|idle|attack|hit|death]\n  <subpath>     kebab-case names joined by "/": the sheet is sheets/<subpath>.ts and the export assets/<subpath>.png. For rig it is <character-folder>/<clip>, e.g. characters/goblin/walk: the folder is the character, the file name is the clip key\n  --engine      volume (default: a prop, scenery piece or effect built from 2.5D volumes, turned to face each direction; the drawing goes in src/<subpath>.ts, exported by name, and the sheet re-exports it) or rig (an animated character clip on a @core/rig skeleton)\n  --size        logical size of one frame; the export is size × scale 2 (default 128x128; rig: 96x112 humanoid, 112x96 quadruped)\n  --frames      frames in an animation strip (default 1; rig 8)\n  --fps         playback speed hint (default 6; not for rig: the clip sets it)\n  --directions  facings rendered as rows (default 8: S, SW, W, NW, N, NE, E, SE; 4: S, W, N, E; 1 for a piece that never turns)\n  --skeleton    rig only: humanoid (default) or quadruped\n  --clip        rig only: walk, run, idle, attack, hit or death. Default: the file name when it is one of these, else walk\n  The first clip of a character creates src/<character-folder>/character.ts (defineCharacter, with a mannequin block-out skin to replace: diorama-rig skill). --skeleton, --size, --frames and --directions apply to that first clip only; a later clip prints the line to add to `clips` there.',
+  'new-asset': 'npm run new-asset -- <project> <subpath> [--engine volume|rig] [--size WxH] [--frames N] [--fps N] [--directions N] [--skeleton humanoid|quadruped] [--clip walk|run|idle|attack|hit|death]\n  <subpath>     kebab-case names joined by "/": the sheet is sheets/<subpath>.ts and the export assets/<subpath>.png. For rig it is <character-folder>/<clip>, e.g. characters/goblin/walk: the folder is the character, the file name is the clip key\n  --engine      volume (default: a prop, scenery piece or effect built from 2.5D volumes, turned to face each direction; the drawing goes in src/<subpath>.ts, exported by name, and the sheet re-exports it) or rig (an animated character clip on a @diorama/rig skeleton)\n  --size        logical size of one frame; the export is size × scale 2 (default 128x128; rig: 96x112 humanoid, 112x96 quadruped)\n  --frames      frames in an animation strip (default 1; rig 8)\n  --fps         playback speed hint (default 6; not for rig: the clip sets it)\n  --directions  facings rendered as rows (default 8: S, SW, W, NW, N, NE, E, SE; 4: S, W, N, E; 1 for a piece that never turns)\n  --skeleton    rig only: humanoid (default) or quadruped\n  --clip        rig only: walk, run, idle, attack, hit or death. Default: the file name when it is one of these, else walk\n  The first clip of a character creates src/<character-folder>/character.ts (defineCharacter, with a mannequin block-out skin to replace: diorama-rig skill). --skeleton, --size, --frames and --directions apply to that first clip only; a later clip prints the line to add to `clips` there.',
   'new-kit': 'npm run new-kit -- <project> scenery|gear|vfx|items [--force] [--json]\n  Starts a kit in src/<kit>/ (docs/ARCHITECTURE.md, Kits): catalog.ts (what editors and the generator command read), index.ts (what other code imports) and a first piece in a family file, written with the engine\'s types and the project\'s theme (CAMERA, the VOLUMES materials) and space profile (src/space.ts, when it has one):\n    scenery  src/scenery/props.ts, a crate prop (SCENERY)                then scenery-items, export scenery/, scenery-test; new-scene works on it\n    gear     src/gear/heads.ts, a helm, and bodies.ts, a mannequin body (CATALOG, and CHARACTERS with a mannequin that wears it)   then gear-items, export gear/\n    vfx      src/vfx/bursts.ts, a spark burst (VFX)                       then vfx-items, export vfx/\n    items    src/items/gems.ts, a gem with its rarity tiers (ITEMS)       then item-icons, export icons/\n  The first piece is a block-out that renders, so the kit\'s generator, the export and check --strict pass on it; make it the project\'s own. Refuses to overwrite an existing kit\'s files unless --force (the kit\'s other files stay).',
   list: 'npm run list -- [project] [--json]\n  Sheets, exported assets and review files (review/) of one project or of all of them: yours in projects/, then the samples of examples/, labelled as samples ("sample": true in --json; npm run example copies one into projects/, where the viewer shows it).',
   check: 'npm run check -- <project> [--strict] [--json]\n  Type-checks the project\'s src/, sheets/ and game/ with the repository\'s tsconfig (errors in the engine and package files it imports are counted apart), then checks its layout (npm run layout) and that src/ and sheets/ are deterministic (game/ is not linted): no Math.random, no Date or performance.now, and no raw color literals (#hex, rgb(), hsl()) outside src/theme.ts, each reported with its file and line. Fails on any of them; --strict also fails on sheets not exported yet and assets without a sheet.',
@@ -1965,6 +2017,7 @@ const USAGE: Record<string, string> = {
   'item-icons': 'npm run item-icons -- <project> [--force] [--json]\n  Writes sheets/icons/<id>.ts for every item of src/items/catalog.ts (ITEMS): defineItemIcon, the item fitted into the icon square with its rarity frame. Generated sheets start with their "Generated by" line; existing ones are kept unless --force. Then export icons/.',
   'scenery-test': 'npm run scenery-test -- <project> <piece> [--on <floor>|none] [--field] [--out <png>] [--keep] [--json]\n  Renders one piece through every join it has (seamTestScene: floor patches and saddles, wall loops, L, T, cross, lone post and joins, or every facing × variant of a prop) into <project>/review/scenery-tests/<piece>.png, through a throwaway sheet in sheets/scenery-tests/ (removed unless --keep).\n  --on     the floor everything stands on (default: the lowest floor; none for no floor), e.g. water over crypt-flags\n  --field  floors only: a 14 × 10 field of the floor alone, to judge repetition at 1×\n  Zoom the joins with contact --zoom 3.',
   'gear-items': 'npm run gear-items -- <project> [--force] [--json]\n  Writes sheets/gear/<id>.ts for every part of src/gear/catalog.ts (except effects and base bodies): defineGearAsset of the part alone, worn by the first character whose outfit has it. Generated sheets start with their "Generated by" line; existing ones are kept unless --force. Then export gear/.',
+  'migrate-imports': 'npm run migrate-imports -- <project|folder> [--dry] [--json]\n  Rewrites the old engine imports of a project (the names of the engine before it became packages: the core alias and its draw, volume and rig subpaths) to the workspace packages @diorama/core, @diorama/draw, @diorama/volume and @diorama/rig, in the import and export declarations, dynamic imports, strings and template literals of its .ts, .tsx, .js and .mjs files, in the <script> blocks of its .html pages and in the code of its .md notes. It writes only the files it changes and prints each one; running it again changes nothing. assets/, review/ and node_modules/ are never touched. <project> is a project of projects/ or examples/, <folder> any folder.\n  --dry   list the files it would change and write nothing\n  --json  print the result as JSON',
   example: 'npm run example -- [sample] [--force] [--no-export] [--changed] [--jobs <n>] [--progress]\n  Copies Soulkeeper, the sample game (examples/soulkeeper; another folder of examples/ when [sample] names one), to projects/soulkeeper, everything but review/, and exports it there. The viewer shows the projects of projects/ only: the copy is a project of yours, which it shows and saves into, and the sample in examples/ stays as it ships. When the sample has exports in its assets/, they are copied with their times and only the sheets out of date are exported (--changed); otherwise every sheet is (about 45 seconds). When projects/soulkeeper already exists it is yours: nothing is copied over it, and it is exported with --changed. The copy is made in a hidden folder of projects/ and moved into place when it is whole, so a copy that fails leaves nothing behind. One run at a time: while one runs (projects/.example.lock holds its process), another refuses. Commands still reach the sample itself as examples/soulkeeper.\n  --force      replace an existing projects/soulkeeper with a fresh copy: the old one is moved to the viewer\'s trash, .diorama-trash/projects/<id>/soulkeeper (a link there is removed, the link only), and the command prints how to get it back (move the fresh copy out of the way, then move the old one back)\n  --no-export  copy only, without exporting\n  --changed    export only what is missing or out of date, even for a copy that came without exports\n  --jobs <n>   sheets the export renders at once (npm run export -- --help)\n  --progress   passed on to the export: one JSON line on stderr per finished sheet (npm run export -- --help)',
   'new-outfit-character': 'npm run new-outfit-character -- <project> <name> --from <character> --outfit <file.json> [--force] [--json]\n  Turns an outfit saved as JSON (OutfitData, e.g. from the viewer\'s customizer) into src/characters/<name>/outfit.ts and character.ts (defineCharacter with the outfit and the skeleton, clips and cell of <character> from src/gear/catalog.ts CHARACTERS) and one sheet per clip it can use in sheets/characters/<name>/: clips made for another weapon than the one the outfit holds are skipped (checkWield). The outfit is validated against CATALOG first.',
 };
@@ -2033,6 +2086,7 @@ switch (command) {
   case 'scenery-test': run(sceneryTest(positionals, flags)); break;
   case 'vfx-items': run(catalogItems('vfx', positionals, flags)); break;
   case 'item-icons': run(catalogItems('items', positionals, flags)); break;
+  case 'migrate-imports': migrateImports(positionals, flags); break;
   case 'example': run(example(positionals, flags)); break;
   default:
     console.error(command ? pc.red(`Error: unknown command "${command}".`) : pc.red('Error: a command is required.'));

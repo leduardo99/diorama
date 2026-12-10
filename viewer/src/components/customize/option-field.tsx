@@ -1,4 +1,4 @@
-import type { PartOption } from '@core/rig';
+import type { PartOption } from '@diorama/rig';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';

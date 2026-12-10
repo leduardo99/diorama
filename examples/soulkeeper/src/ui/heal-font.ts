@@ -4,8 +4,8 @@
  * coloured: a game does not tint it.
  */
 
-import { defineBitmapFont } from '@core';
-import { lerpColor } from '@core/draw';
+import { defineBitmapFont } from '@diorama/core';
+import { lerpColor } from '@diorama/draw';
 import { RAMPS, PALETTES } from '../theme';
 import { drawGlyph, GLYPH, type FontTones } from './glyphs';
 

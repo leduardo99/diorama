@@ -42,7 +42,7 @@ assert.equal(exportFailureText(other, 'Fix these type errors to export'), 'line 
 assert.equal(exportTypeErrors(''), null, 'empty output parses to nothing');
 
 // 6. A clip added to a character that exists: new-asset says what to add to its clips (as it prints it, in colour), and a first clip asks for nothing.
-const step = "Add the clip to `clips` in projects/zz/src/characters/hero/character.ts: 'hit': hit(skeleton) (import hit from '@core/rig'). Until it is there, the sheet's character.sheet('hit') is a type error.";
+const step = "Add the clip to `clips` in projects/zz/src/characters/hero/character.ts: 'hit': hit(skeleton) (import hit from '@diorama/rig'). Until it is there, the sheet's character.sheet('hit') is a type error.";
 const added = `\x1b[32mCreated projects/zz/sheets/characters/hero/hit.ts\x1b[39m\r\n\x1b[33m${step}\x1b[39m\r\nExport it with: npm run export -- zz characters/hero/hit`;
 assert.equal(clipToAdd(added), step, 'the step, without colours');
 assert.equal(clipToAdd('Created projects/zz/src/characters/hero/character.ts\nCreated projects/zz/sheets/characters/hero/idle.ts\nExport it with: npm run export -- zz characters/hero/idle'), undefined, 'a first clip needs nothing more');

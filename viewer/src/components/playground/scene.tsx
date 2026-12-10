@@ -1,5 +1,5 @@
 import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from 'react';
-import type { Vec3 } from '@core/volume';
+import type { Vec3 } from '@diorama/volume';
 import { advance, facingOf, hudOf, newActor, reset, startClip, stepPlayer, type Actor, type Bounds, type ClipEvent, type HudInfo, type Input } from '@/lib/playground/actor';
 import { spawnFromEvent, stepEffects, type Effect } from '@/lib/playground/effects';
 import { floorY, hasCues, playCues, stepFx, type Fx } from '@/lib/playground/vfx';

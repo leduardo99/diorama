@@ -3,7 +3,7 @@ import NiceModal from '@ebay/nice-modal-react';
 import { keepPreviousData, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useSelector } from '@tanstack/react-store';
-import { validateScene, type SceneData, type ScenePieceInfo, type SceneryCatalog, type SpaceHeight } from '@core/volume';
+import { validateScene, type SceneData, type ScenePieceInfo, type SceneryCatalog, type SpaceHeight } from '@diorama/volume';
 import { FlaskConicalIcon, MapIcon, TriangleAlertIcon } from 'lucide-react';
 import { NoKit } from '@/components/no-kit';
 import { SidePanelLayout } from '@/components/side-panel-layout';

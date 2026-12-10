@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import NiceModal from '@ebay/nice-modal-react';
 import { useSuspenseQuery } from '@tanstack/react-query';
-import type { OutfitCharacterInfo } from '@core/rig';
+import type { OutfitCharacterInfo } from '@diorama/rig';
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon, FlaskConicalIcon, RefreshCwIcon, RotateCcwIcon, SaveIcon, ShirtIcon } from 'lucide-react';
 import { HistoryButtons } from '@/components/history-buttons';

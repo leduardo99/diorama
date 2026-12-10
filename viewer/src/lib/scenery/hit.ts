@@ -1,4 +1,4 @@
-import { layoutScene, screenHeight, type SceneData, type SceneRenderer, type SceneryCatalog } from '@core/volume';
+import { layoutScene, screenHeight, type SceneData, type SceneRenderer, type SceneryCatalog } from '@diorama/volume';
 import type { Cell } from './edit';
 import type { Geometry } from './render';
 

@@ -17,9 +17,9 @@
  * badge, the buckle, the ring; tertiary = the lace, the stitches, the holes, the tie's ends.
  */
 
-import { Polygon, alpha } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { Decal, Round, Solid, Tube, dot3, polygonNormal, vec3, type Face, type Placed, type Vec3 } from '@core/volume';
+import { Polygon, alpha } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { Decal, Round, Solid, Tube, dot3, polygonNormal, vec3, type Face, type Placed, type Vec3 } from '@diorama/volume';
 import { holes, ring, role, stitches, toned } from './util';
 
 /** The thickness of a cloth panel. */

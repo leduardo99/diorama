@@ -1,4 +1,4 @@
-import { footprintOf, layoutScene, sceneNavigation, type Grid, type SceneData, type SceneItem, type ScenePieceInfo, type SceneNavigation, type SceneryCatalog } from '@core/volume';
+import { footprintOf, layoutScene, sceneNavigation, type Grid, type SceneData, type SceneItem, type ScenePieceInfo, type SceneNavigation, type SceneryCatalog } from '@diorama/volume';
 import { BODY_RADIUS as RUNTIME_BODY_RADIUS, flightStop as stopOnFloor, moveIn } from '@diorama/runtime';
 
 /** The scale the scene is drawn at: the sheets' export scale, so a scene and a character share one pixel size. */

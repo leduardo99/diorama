@@ -9,8 +9,8 @@
  * closes.
  */
 
-import { alpha } from '@core/draw';
-import type { VolumeStyle } from '@core/volume';
+import { alpha } from '@diorama/draw';
+import type { VolumeStyle } from '@diorama/volume';
 
 /** Appends the outline of a teardrop flame to the current path: round belly at (cx, cy), tip `2.6 r` above it, leaning by `lean`. */
 export function flamePath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, lean = 0): void {

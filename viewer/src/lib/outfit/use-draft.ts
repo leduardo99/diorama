@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import type { OutfitData } from '@core/rig';
+import type { OutfitData } from '@diorama/rig';
 import { useHistory } from '@/lib/scenery/use-history';
 
 /** Unsaved outfits survive leaving the tab (and coming back to the character), but not a reload. */

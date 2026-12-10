@@ -4,7 +4,7 @@
  * Provides hard micro-grit flecks, dry brush dirt, and battle wear scratches.
  */
 
-import { createRng } from '../../random.js';
+import { createRng } from '@diorama/core/random';
 import type { Bounds, Point, Texture } from '../types.js';
 import type { Shape } from '../shapes/shape.js';
 import type { HatchBounds } from './hatch.js';

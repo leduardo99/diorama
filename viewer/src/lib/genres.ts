@@ -1,4 +1,4 @@
-import { SPACE_PRESETS, type SpacePresetName } from '@core/volume';
+import { SPACE_PRESETS, type SpacePresetName } from '@diorama/volume';
 import type { Translator } from '../i18n/core';
 
 /**

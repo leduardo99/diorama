@@ -3,7 +3,7 @@
  * Public entry points are the `Shape` / `Path` methods (mapVertices, displace, bend, taper, ...).
  */
 
-import { createNoise2D } from '../../noise.js';
+import { createNoise2D } from '@diorama/core/noise';
 import type { Point, BoundingBox, DisplaceOptions, BendOptions, TaperOptions, WarpOptions, TwistOptions, InflateOptions } from '../types.js';
 import { computeBoundingBox } from './geometry.js';
 import { clonePoints, subdividePoints, vertexNormals } from './points.js';

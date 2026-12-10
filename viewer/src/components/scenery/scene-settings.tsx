@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { SceneData, SceneryCatalog } from '@core/volume';
+import type { SceneData, SceneryCatalog } from '@diorama/volume';
 import { FilePlusIcon } from 'lucide-react';
 import { RoleFields } from '@/components/customize/role-fields';
 import { Button } from '@/components/ui/button';

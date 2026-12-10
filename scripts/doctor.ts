@@ -53,10 +53,10 @@ add('tsconfig.json present', existsSync(tsconfigPath), 'The repository is incomp
 
 // 5. The engine modules: what projects import. Each must be mapped in tsconfig.json and its entry file present.
 const MODULES: Record<string, string> = {
-  '@core': 'core/index.ts',
-  '@core/draw': 'core/draw/index.ts',
-  '@core/volume': 'core/volume/index.ts',
-  '@core/rig': 'core/rig/index.ts',
+  '@diorama/core': 'core/index.ts',
+  '@diorama/draw': 'core/draw/index.ts',
+  '@diorama/volume': 'core/volume/index.ts',
+  '@diorama/rig': 'core/rig/index.ts',
 };
 let paths: Record<string, string[]> = {};
 try {

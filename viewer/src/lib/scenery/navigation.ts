@@ -1,4 +1,4 @@
-import { sceneNavigation, type SceneData, type SceneNavigation, type SceneryCatalog } from '@core/volume';
+import { sceneNavigation, type SceneData, type SceneNavigation, type SceneryCatalog } from '@diorama/volume';
 
 let last: { scene: SceneData; catalog: SceneryCatalog; nav: SceneNavigation | null } | null = null;
 

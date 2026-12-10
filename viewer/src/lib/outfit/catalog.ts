@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { GearCatalog, OutfitCharacterInfo } from '@core/rig';
+import type { GearCatalog, OutfitCharacterInfo } from '@diorama/rig';
 import { kitCatalogUrl } from '../project-paths';
 
 /** What a project's `src/gear/catalog.ts` exports: its parts and materials, and the characters that can be dressed. */

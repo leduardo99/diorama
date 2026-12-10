@@ -7,7 +7,7 @@
  * offsets. Measures are for `humanoid(1.18)` (the shoulders are about 10.6 out and 66.7 up).
  */
 
-import type { ArmDrive, Drive, Local } from '@core/rig';
+import type { ArmDrive, Drive, Local } from '@diorama/rig';
 
 /**
  * Right hand on the spear, left hand under the shield, at rest. The spear hand sits forward and out

@@ -20,7 +20,7 @@
  * `npm run vfx-items -- soulkeeper` and export `vfx/`.
  */
 
-import type { EffectCatalog, EffectInfo } from '@core/volume';
+import type { EffectCatalog, EffectInfo } from '@diorama/volume';
 import { CAMERA, VOLUMES } from '../theme';
 import { SPACE } from '../space';
 import { BONE_DUST_FRAMES, SLASH_SPARK_FRAMES, SOUL_BURST_FRAMES, boneDust, slashSpark, soulBurst } from './impacts';

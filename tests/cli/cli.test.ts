@@ -11,7 +11,7 @@ import { decodePng } from '../../tools/png';
 import { exportTypeErrors } from '../../viewer/src/lib/export-errors';
 import { roleOf } from '../../viewer/src/lib/asset-role';
 import { cliArgs } from '../../server/src/cli-args';
-import { SPACE_PRESETS } from '../../core/volume/space';
+import { SPACE_PRESETS } from '@diorama/volume';
 
 console.log('🧪 Checking agent commands (new-project, new-asset, new-kit, check, layout, game, list, example, export incl. --changed and --jobs, inspect, contact)...\n');
 
@@ -74,8 +74,8 @@ function transparentPng(width: number, height: number): Buffer {
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-const badgeSource = `import { defineAsset } from '@core';
-import { Polygon } from '@core/draw';
+const badgeSource = `import { defineAsset } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
 
 export default defineAsset({
   width: 32,
@@ -150,7 +150,7 @@ try {
   assert.equal(asset.code, 0, `new-asset failed: ${asset.stderr}`);
   const assetFile = readFileSync(resolve(projectDir, 'src', 'props', 'barrel.ts'), 'utf8');
   assert.ok(assetFile.includes('width: 96') && assetFile.includes('height: 64'), 'new-asset must honor --size');
-  assert.ok(assetFile.includes("from '@core/volume'") && assetFile.includes('pivot: { x: 48, y: 50 }'), 'without --engine the asset is a volume asset with its pivot near the bottom');
+  assert.ok(assetFile.includes("from '@diorama/volume'") && assetFile.includes('pivot: { x: 48, y: 50 }'), 'without --engine the asset is a volume asset with its pivot near the bottom');
   assert.ok(assetFile.includes('export const barrel = defineAsset({') && !assetFile.includes('export default'), 'the drawing is a named export of src/');
   assert.equal(readFileSync(resolve(projectDir, 'sheets', 'props', 'barrel.ts'), 'utf8'), "export { barrel as default } from '../../src/props/barrel';\n", 'the sheet is one re-export');
   assert.ok(asset.stdout.includes('The export is 192x128 per frame, 8 directions as rows'), `new-asset must say how big the export is: ${asset.stdout}`);
@@ -207,13 +207,13 @@ try {
   const pupBite = run(`npm run --silent new-asset -- ${project} characters/pup/bite --engine rig --clip attack`);
   assert.equal(pupBite.code, 0, pupBite.stderr);
   assert.ok(pupBite.stdout.includes("'bite': bite(skeleton)") && readFileSync(resolve(charDir('pup'), 'character.ts'), 'utf8') === pupChar, 'a second clip is added by hand to clips');
-  assert.ok(pupBite.stdout.includes("import { bite } from '@core/rig'") && !pupBite.stdout.includes('ignored'), `the line names the import as a named one, and nothing was ignored: ${pupBite.stdout}`);
+  assert.ok(pupBite.stdout.includes("import { bite } from '@diorama/rig'") && !pupBite.stdout.includes('ignored'), `the line names the import as a named one, and nothing was ignored: ${pupBite.stdout}`);
   // An option that only shapes a new character is said to be ignored when it was given, and only then.
   const pupHit = run(`npm run --silent new-asset -- ${project} characters/pup/hit --engine rig --frames 6`);
   assert.ok(pupHit.code === 0 && pupHit.stdout.includes('--frames was ignored: the character already sets it.') && !pupHit.stdout.includes('--size'), `only --frames is named: ${pupHit.stdout}`);
   rmSync(clipSheet('pup', 'hit'));
   assert.ok(readFileSync(clipSheet('pup', 'bite'), 'utf8').includes("character.sheet('bite')"), 'and gets its sheet');
-  writeFileSync(resolve(charDir('pup'), 'character.ts'), pupChar.replace(/import \{ ([^}]*) \} from '@core\/rig';/, "import { bite, $1 } from '@core/rig';").replace('  clips: {\n', '  clips: {\n    bite: bite(skeleton),\n'), 'utf8');
+  writeFileSync(resolve(charDir('pup'), 'character.ts'), pupChar.replace(/import \{ ([^}]*) \} from '@core\/rig';/, "import { bite, $1 } from '@diorama/rig';").replace('  clips: {\n', '  clips: {\n    bite: bite(skeleton),\n'), 'utf8');
   assert.equal(run(`npm run --silent new-asset -- ${project} characters/imp/idle --engine rig --size 80x100`).code, 0);
   const imp = readFileSync(resolve(charDir('imp'), 'character.ts'), 'utf8');
   assert.ok(imp.includes('idle: idle(skeleton)') && imp.includes('width: 80') && imp.includes('pivot: { x: 40, y: 86 }'), 'the clip preset follows the file name, and --size scales the pivot with the cell');
@@ -234,7 +234,7 @@ try {
   const bareDir = resolve('projects', bare);
   assert.equal(run(`npm run --silent new-project -- ${bare}`).code, 0);
   try {
-    writeFileSync(resolve(bareDir, 'src', 'theme.ts'), `import { Camera, type VolumeStyle } from '@core/volume';
+    writeFileSync(resolve(bareDir, 'src', 'theme.ts'), `import { Camera, type VolumeStyle } from '@diorama/volume';
 export const PALETTES = { ink: '#000000' };
 export const CAMERA = new Camera({ tilt: 48, heightBoost: 1.2, light: { azimuth: 140, elevation: 45, ambient: 0.35 } });
 export const VOLUMES: Record<string, VolumeStyle> = {};
@@ -524,7 +524,7 @@ export const VOLUMES: Record<string, VolumeStyle> = {};
   // at 2 and stretched to 3 blurs the stripes and leaves far fewer than half the pixels transparent.
   mkdirSync(resolve(projectDir, 'src', 'scale'), { recursive: true });
   mkdirSync(resolve(projectDir, 'sheets', 'scale'), { recursive: true });
-  writeFileSync(resolve(projectDir, 'src', 'scale', 'stripes.ts'), `import { defineAsset } from '@core';
+  writeFileSync(resolve(projectDir, 'src', 'scale', 'stripes.ts'), `import { defineAsset } from '@diorama/core';
 
 export const stripes = defineAsset({
   width: 8,
@@ -625,8 +625,8 @@ export const stripes = defineAsset({
   assert.notEqual(run(`npm run --silent contact -- ${pupPng} --frames 9`).code, 0, 'contact must reject a frame the sheet lacks');
   assert.notEqual(run(`npm run --silent contact -- ${pupPng} --frames 3-1`).code, 0, 'contact must reject a backwards frame range');
   // A sheet that would pass ~4000px at 2x drops to 1x: 30 cells of 160px.
-  writeAsset('wide', `import { defineAsset } from '@core';
-import { Polygon } from '@core/draw';
+  writeAsset('wide', `import { defineAsset } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
 
 export default defineAsset({
   width: 160,
@@ -704,8 +704,8 @@ export default defineAsset({
   assert.ok(unknown.code !== 0 && unknown.stderr.includes('unknown command "nope"') && unknown.stderr.includes('npm run new-asset'), `an unknown command must be refused with the list of commands: ${unknown.stderr}`);
 
   // 8. Named animations reach the atlas; an out-of-range index fails before any PNG is written.
-  writeAsset('strip', `import { defineAsset } from '@core';
-import { Polygon } from '@core/draw';
+  writeAsset('strip', `import { defineAsset } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
 
 export default defineAsset({
   width: 32,
@@ -725,7 +725,7 @@ export default defineAsset({
   assert.deepEqual(atlas.meta.animations, { idle: [0, 1] }, 'atlas must carry the named animations');
   assert.equal(atlas.meta.frameCount, 2);
 
-  writeAsset('badstrip', `import { defineAsset } from '@core';
+  writeAsset('badstrip', `import { defineAsset } from '@diorama/core';
 
 export default defineAsset({
   width: 32,
@@ -790,7 +790,7 @@ export default defineAsset({
   assert.equal(layoutOf().code, 0, 'markdown files in src/ are allowed');
   rmSync(resolve(layoutDir, 'src', 'README.md'));
   rmSync(resolve(layoutDir, 'src', 'CHANGELOG.md'));
-  const fat = `import { defineAsset } from '@core';
+  const fat = `import { defineAsset } from '@diorama/core';
 
 export default defineAsset({
   width: 32,
@@ -801,7 +801,7 @@ export default defineAsset({
 });
 `;
   breaks('sheets/props/fat.ts', fat, ['sheets/props/fat.ts declares a function or a class', 'drawing code lives in src/', "export { fat as default } from '../../src/props/fat'"], 'a sheet with drawing code');
-  const long = `import { defineAsset } from '@core';\n\nconst SIZES = [\n${Array.from({ length: 24 }, (_, i) => `  ${i},`).join('\n')}\n];\n\nexport default defineAsset({ width: SIZES.length, height: 1 } as never);\n`;
+  const long = `import { defineAsset } from '@diorama/core';\n\nconst SIZES = [\n${Array.from({ length: 24 }, (_, i) => `  ${i},`).join('\n')}\n];\n\nexport default defineAsset({ width: SIZES.length, height: 1 } as never);\n`;
   breaks('sheets/props/long.ts', long, ['sheets/props/long.ts has 28 lines of code', 'at most 20'], 'a long sheet');
   breaks('src/uses-sheet.ts', "import crate from '../sheets/props/crate';\n\nexport const again = crate;\n", ['src/uses-sheet.ts imports "../sheets/props/crate", a sheet', 'src/ never imports sheets/'], 'src/ importing a sheet');
   breaks('sheets/props/twin.ts', "export { default } from './crate';\n", ['sheets/props/twin.ts imports "./crate", another sheet'], 'a sheet importing a sheet');
@@ -826,7 +826,7 @@ export default defineAsset({
   writeFileSync(resolve(gameDir, 'waves.json'), '{ "waves": 3 }\n', 'utf8');
   assert.equal(layoutOf().code, 0, `a game of code and data follows the layout: ${layoutOf().stdout}`);
   breaks('game/hero.png', 'x', ['game/hero.png: game/ holds code and data only (rule 8)', 'images come from assets/, through the packages'], 'an image in game/');
-  breaks('game/engine.ts', "import { createRng } from '@core';\n\nexport const rng = createRng(1);\n", ['game/engine.ts imports "@core": a game never imports the engine (rule 8)'], 'a game importing the engine');
+  breaks('game/engine.ts', "import { createRng } from '@diorama/core';\n\nexport const rng = createRng(1);\n", ['game/engine.ts imports "@diorama/core": a game never imports the engine (rule 8)'], 'a game importing the engine');
   breaks('game/drawing.ts', "export { crate } from '../src/props/crate';\n", ['game/drawing.ts imports "../src/props/crate" (src/props/crate): game/ imports only its own files and packages (rule 8)', 'src/ and sheets/ draw the assets'], 'a game importing src/');
   breaks('src/uses-game.ts', "import { LEVEL } from '../game/level';\n\nexport const levels = LEVEL;\n", ['src/uses-game.ts imports "../game/level" from game/ (rule 8: src/ never imports the game)'], 'src/ importing the game');
   // check type checks game/ (with the packages' types) and does not lint it.
@@ -1081,7 +1081,7 @@ export default defineAsset({
     'export const born = new Date();',
     "export const tint = { fill: '#ff0000', shade: `rgba(${jitter}, 2, 3, 0.5)` };",
     "export const label = 'Math.random in a string is not a call';",
-    "import { createRng } from '@core';",
+    "import { createRng } from '@diorama/core';",
     "export const rolls = [createRng(), createRng('crate'), createRng(7)];",
     '',
   ].join('\n'), 'utf8');

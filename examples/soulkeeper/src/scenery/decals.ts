@@ -15,8 +15,8 @@
  * over the border into the next tile; the details that matter stay inside the tile.
  */
 
-import { Path, Polygon, alpha, type Point, type Shape } from '@core/draw';
-import { pieceRng, vec3, type PieceContext, type ScenePiece } from '@core/volume';
+import { Path, Polygon, alpha, type Point, type Shape } from '@diorama/draw';
+import { pieceRng, vec3, type PieceContext, type ScenePiece } from '@diorama/volume';
 import { PALETTES, RAMPS } from '../theme';
 import { SPACE } from '../space';
 import { hairline, mixTone, role } from './util';

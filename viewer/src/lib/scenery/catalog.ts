@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { SceneData, SceneryCatalog } from '@core/volume';
+import type { SceneData, SceneryCatalog } from '@diorama/volume';
 import { kitCatalogUrl, sceneUrl } from '../project-paths';
 
 /** The name of the scene the built-in kit brings (`?fixture=true`). */

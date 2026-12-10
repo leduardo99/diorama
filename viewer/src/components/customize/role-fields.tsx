@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { VolumeStyle } from '@core/volume';
+import type { VolumeStyle } from '@diorama/volume';
 import { ChevronRightIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

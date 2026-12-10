@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { GearCatalog, OutfitData, PartInfo, SkeletonSpec } from '@core/rig';
+import type { GearCatalog, OutfitData, PartInfo, SkeletonSpec } from '@diorama/rig';
 import { ArrowLeftRightIcon, PlusIcon, Settings2Icon, XIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';

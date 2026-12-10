@@ -7,8 +7,8 @@
  * PALETTES -> RAMPS -> STROKES -> CONTOUR and CAMERA -> VOLUMES, and SHAPE_STYLES for flat marks.
  */
 
-import { ShapeStyle, StrokeStyle, alpha, lerpColor } from '@core/draw';
-import { Camera, type VolumeStyle } from '@core/volume';
+import { ShapeStyle, StrokeStyle, alpha, lerpColor } from '@diorama/draw';
+import { Camera, type VolumeStyle } from '@diorama/volume';
 
 /** Named colors. Each material has a lit, a base and a dark step that differ clearly in value. */
 export const PALETTES = {

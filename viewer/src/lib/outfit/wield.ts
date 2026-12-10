@@ -1,4 +1,4 @@
-import { checkWield, wieldsOf, type CharacterClip, type GearCatalog, type OutfitData } from '@core/rig';
+import { checkWield, wieldsOf, type CharacterClip, type GearCatalog, type OutfitData } from '@diorama/rig';
 import type { TFn, Translator } from '../../i18n/core';
 
 /**

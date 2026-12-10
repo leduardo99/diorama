@@ -7,7 +7,7 @@
  * - Supports clipping directly to a Shape or rendering within a bounding box
  */
 
-import { createRng } from '../../random.js';
+import { createRng } from '@diorama/core/random';
 import type { Point, Texture, Bounds, ShapeLike } from '../types.js';
 import type { Shape } from '../shapes/shape.js';
 import type { HatchBounds } from './hatch.js';

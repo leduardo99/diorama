@@ -7,10 +7,10 @@
  * the eyes and gapes the jaw; `extra.charge` (0..1, a charged skill) flares the eyes too.
  */
 
-import { createRng } from '@core';
-import { Polygon, alpha, lerpColor } from '@core/draw';
-import { partFrame, type Part, type PartContext } from '@core/rig';
-import { Blob, Decal, Round, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@core/volume';
+import { createRng } from '@diorama/core';
+import { Polygon, alpha, lerpColor } from '@diorama/draw';
+import { partFrame, type Part, type PartContext } from '@diorama/rig';
+import { Blob, Decal, Round, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@diorama/volume';
 import { flamePath, paintEmber, paintFlame } from './fire';
 import { halo, role, tones, type NoOptions } from './util';
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { OutfitCharacterInfo, Skin } from '@core/rig';
+import type { OutfitCharacterInfo, Skin } from '@diorama/rig';
 import { useT } from '@/i18n';
 import { cn } from '@/lib/utils';
 import { DIRECTION_COUNT, directionLabel, paintFrame } from '@/lib/outfit/render';

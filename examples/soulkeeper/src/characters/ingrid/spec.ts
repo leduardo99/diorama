@@ -19,8 +19,8 @@
  * span about 90. The pivot is the centre of the footprint, the same in every clip.
  */
 
-import { alpha } from '@core/draw';
-import { humanoid, type OutfitCharacterInfo } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { humanoid, type OutfitCharacterInfo } from '@diorama/rig';
 import { CAMERA, PALETTES } from '../../theme';
 import { shieldDisc } from '../../gear';
 import { ingridIdle, ingridLocomotion } from './clips/moves';

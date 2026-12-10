@@ -28,8 +28,8 @@
  * run mixes looks freely; where a look matters (a fallen block, a rune) a scene chooses it per cell.
  */
 
-import { Path, Polygon, alpha, type Shape } from '@core/draw';
-import { Decal, EDGE, Frame3, Solid, pieceRng, vec3, type ScenePiece, type SceneMaterials, type VolumeStyle } from '@core/volume';
+import { Path, Polygon, alpha, type Shape } from '@diorama/draw';
+import { Decal, EDGE, Frame3, Solid, pieceRng, vec3, type ScenePiece, type SceneMaterials, type VolumeStyle } from '@diorama/volume';
 import { PALETTES, SHAPE_STYLES, STROKES } from '../theme';
 import { SPACE } from '../space';
 import { blob, boxAt, castShadow, groundPatch, mixTone, role, runeShape, soulMark, tone, worldFrame } from './util';

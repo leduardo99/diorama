@@ -1,5 +1,5 @@
-import { drawCharacterFrame, outfitFromData, validateOutfit, type CharacterClip, type GearCatalog, type OutfitCharacterInfo, type OutfitData, type Skin } from '@core/rig';
-import { directionName, facingYaw } from '@core/volume';
+import { drawCharacterFrame, outfitFromData, validateOutfit, type CharacterClip, type GearCatalog, type OutfitCharacterInfo, type OutfitData, type Skin } from '@diorama/rig';
+import { directionName, facingYaw } from '@diorama/volume';
 import type { TFn } from '../../i18n/core';
 import { currentTranslator } from '../../i18n/store';
 

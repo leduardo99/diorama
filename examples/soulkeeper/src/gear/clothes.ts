@@ -8,9 +8,9 @@
  * (`scaleOf`) like the flesh body they cover.
  */
 
-import { createRng } from '@core';
-import { partFrame, solvePose, type Part } from '@core/rig';
-import { Blob, Round, Tube, UP, add3, dot3, len3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@core/volume';
+import { createRng } from '@diorama/core';
+import { partFrame, solvePose, type Part } from '@diorama/rig';
+import { Blob, Round, Tube, UP, add3, dot3, len3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@diorama/volume';
 import { headFrame } from './heads';
 import { trunkScale } from './torso';
 import { armOf, closedHand, legOf, plate, role, scaleOf, tornPanel, type NoOptions } from './util';

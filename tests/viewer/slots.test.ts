@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validateOutfit, type GearCatalog, type OutfitData, type PartInfo } from '../../core/rig';
+import { validateOutfit, type GearCatalog, type OutfitData, type PartInfo } from '@diorama/rig';
 import { addPiece, partOf, removePiece } from '../../viewer/src/lib/outfit/edit';
 import { candidatesFor, dependentsOf, equipOrSwap, flatten, mirrorOf, placeOf, placesOf, piecesIn, stacksIn, swapBoth, swapPiece, type Place } from '../../viewer/src/lib/outfit/slots';
 import { CATALOG, CHARACTERS } from '../../examples/soulkeeper/src/gear/catalog';

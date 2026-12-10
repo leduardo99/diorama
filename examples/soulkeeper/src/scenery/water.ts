@@ -12,8 +12,8 @@
  * its bevel is stroked with `recessed`.
  */
 
-import { Path, Polygon, alpha, type Point } from '@core/draw';
-import type { ScenePiece } from '@core/volume';
+import { Path, Polygon, alpha, type Point } from '@diorama/draw';
+import type { ScenePiece } from '@diorama/volume';
 import { castShadow, floorTile, hairline, mixTone, role, type Tile } from './util';
 
 /** What each variant looks like, in variant order (the catalog's `variantLabels`). */

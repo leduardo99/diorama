@@ -66,8 +66,8 @@ writeFileSync(
   join(out, 'src/piece.ts'),
   `/** The one drawing every synthetic sheet re-exports: a box in the first material of the theme. */
 
-import { defineAsset } from '@core';
-import { Frame3, Solid, Stage, vec3 } from '@core/volume';
+import { defineAsset } from '@diorama/core';
+import { Frame3, Solid, Stage, vec3 } from '@diorama/volume';
 import { CAMERA, VOLUMES } from './theme';
 
 const PROP = { width: 96, height: 96, scale: 2, directions: 8, pivot: { x: 48, y: 72 }, data: { role: 'prop' } } as const;

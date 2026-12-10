@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { validateCatalog, validateScene, emptyScene, type SceneData } from '../../core/volume';
+import { validateCatalog, validateScene, emptyScene, type SceneData } from '@diorama/volume';
 import { FIXTURE_SCENE, FIXTURE_SCENERY } from '../../viewer/src/lib/scenery/fixture';
 import { groundOf } from '../../viewer/src/lib/scenery/background';
 import {

@@ -1,4 +1,4 @@
-import { cellPiece, emptyScene, footprintOf, wallGridSize, type SceneCell, type ScenePieceInfo, type SceneData, type ScenePlacement, type SceneryCatalog, type SpaceHeight } from '@core/volume';
+import { cellPiece, emptyScene, footprintOf, wallGridSize, type SceneCell, type ScenePieceInfo, type SceneData, type ScenePlacement, type SceneryCatalog, type SpaceHeight } from '@diorama/volume';
 
 /** Pure edits of a scene: every function returns a new scene, or the very same one when nothing changed. */
 

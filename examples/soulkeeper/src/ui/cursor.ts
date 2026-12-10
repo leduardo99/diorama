@@ -6,8 +6,8 @@
  * - attack: a sword pointing up-left, tip on the hotspot, blood-red guard and pommel.
  */
 
-import { defineUiImage } from '@core';
-import { Polygon, alpha, type Point } from '@core/draw';
+import { defineUiImage } from '@diorama/core';
+import { Polygon, alpha, type Point } from '@diorama/draw';
 import { RAMPS, UI_RAMPS, PALETTES, STROKES } from '../theme';
 import { soulRune, line, type Tones } from './draw';
 

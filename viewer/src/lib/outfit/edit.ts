@@ -1,4 +1,4 @@
-import { isPairedSlot, partRequires, removePiece as takeOut, type GearCatalog, type OutfitData, type PartInfo, type PartOption, type Slot } from '@core/rig';
+import { isPairedSlot, partRequires, removePiece as takeOut, type GearCatalog, type OutfitData, type PartInfo, type PartOption, type Slot } from '@diorama/rig';
 
 /** Pure edits of an outfit: every function returns a new outfit and leaves the one it was given alone. */
 

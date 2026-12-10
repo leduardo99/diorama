@@ -1,5 +1,5 @@
 import { memo } from 'react';
-import { heightsOf, type SceneryCatalog, type SpaceHeight } from '@core/volume';
+import { heightsOf, type SceneryCatalog, type SpaceHeight } from '@diorama/volume';
 import { Scroller } from '@/components/ui/scroller';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';

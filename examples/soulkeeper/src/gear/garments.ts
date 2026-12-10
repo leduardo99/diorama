@@ -6,9 +6,9 @@
  * through `visibleArc`, so the back half never crosses the front.
  */
 
-import { Polygon } from '@core/draw';
-import { along, partFrame, ringsAlong, type Part } from '@core/rig';
-import { Blob, Decal, Round, Solid, Tube, UP, add3, dot3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import { along, partFrame, ringsAlong, type Part } from '@diorama/rig';
+import { Blob, Decal, Round, Solid, Tube, UP, add3, dot3, lerp3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@diorama/volume';
 import { halo, armOf, hipSide, legOf, role, tones, type NoOptions } from './util';
 
 /** Options of `belt`. */

@@ -18,7 +18,7 @@
  * and a little more), a cell 48 wide; a tombstone is about 0.6 of a character.
  */
 
-import type { SceneData } from '@core/volume';
+import type { SceneData } from '@diorama/volume';
 import { readMap, sceneOf, withCells } from './map';
 
 const FLOORS = { d: 'grave-dirt', f: 'crypt-flags', m: 'moss', g: 'bone-gravel' };

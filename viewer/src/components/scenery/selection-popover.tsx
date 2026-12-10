@@ -1,5 +1,5 @@
 import type { ReactNode, RefObject } from 'react';
-import { heightsOf, type SceneData, type SceneryCatalog, type SpaceHeight } from '@core/volume';
+import { heightsOf, type SceneData, type SceneryCatalog, type SpaceHeight } from '@diorama/volume';
 import { BrushIcon, CopyIcon, PersonStandingIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { OptionField } from '@/components/customize/option-field';
 import { useT } from '@/i18n';

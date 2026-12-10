@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import type { GearCatalog, OutfitData, PartInfo } from '@core/rig';
+import type { GearCatalog, OutfitData, PartInfo } from '@diorama/rig';
 import { Trash2Icon } from 'lucide-react';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandSeparator } from '@/components/ui/command';
 import { Field, FieldLabel } from '@/components/ui/field';

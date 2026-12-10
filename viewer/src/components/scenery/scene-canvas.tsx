@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef } from 'react';
 import { useSelector } from '@tanstack/react-store';
-import { createSceneRenderer, type SceneData, type SceneryCatalog, type SpaceHeight } from '@core/volume';
+import { createSceneRenderer, type SceneData, type SceneryCatalog, type SpaceHeight } from '@diorama/volume';
 import { MapPinIcon } from 'lucide-react';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Rich, useT } from '@/i18n';

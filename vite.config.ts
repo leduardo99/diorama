@@ -116,10 +116,9 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@core/draw': resolve(__dirname, 'core/draw/index.ts'),
-      '@core/volume': resolve(__dirname, 'core/volume/index.ts'),
-      '@core/rig': resolve(__dirname, 'core/rig/index.ts'),
-      '@core': resolve(__dirname, 'core/index.ts'),
+      '@diorama/draw': resolve(__dirname, 'core/draw/index.ts'),
+      '@diorama/volume': resolve(__dirname, 'core/volume/index.ts'),
+      '@diorama/rig': resolve(__dirname, 'core/rig/index.ts'),
       '@diorama/runtime': resolve(__dirname, 'packages/runtime/src/index.ts'),
       '@diorama/phaser/sheets': resolve(__dirname, 'packages/phaser/src/sheets.ts'),
       '@diorama/phaser': resolve(__dirname, 'packages/phaser/src/index.ts'),

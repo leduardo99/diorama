@@ -4,9 +4,9 @@
  * once the projects' kits are in use.
  */
 
-import { createRng } from '@core';
-import { Polygon } from '@core/draw';
-import { Camera, Frame3, Round, Solid, cornerMaskShape, defineSpace, emptyScene, EDGE, vec3, type SceneData, type ScenePiece, type SceneryCatalog, type VolumeStyle } from '@core/volume';
+import { createRng } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
+import { Camera, Frame3, Round, Solid, cornerMaskShape, defineSpace, emptyScene, EDGE, vec3, type SceneData, type ScenePiece, type SceneryCatalog, type VolumeStyle } from '@diorama/volume';
 
 const tones = (lit: string, base: string, dark: string): VolumeStyle => ({ ramp: { lit, base, dark } });
 

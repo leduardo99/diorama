@@ -10,9 +10,9 @@
  * far one.
  */
 
-import { alpha } from '@core/draw';
-import type { Part } from '@core/rig';
-import { add3, lerp3, norm3, scale3, sub3, type Vec3 } from '@core/volume';
+import { alpha } from '@diorama/draw';
+import type { Part } from '@diorama/rig';
+import { add3, lerp3, norm3, scale3, sub3, type Vec3 } from '@diorama/volume';
 import { clamp01, role, scaleOf } from './util';
 
 /** Options of `spiritWings`. */

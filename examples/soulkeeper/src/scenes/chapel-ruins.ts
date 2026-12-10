@@ -20,7 +20,7 @@
  * and breaks to 38 in a breach, the door 92.
  */
 
-import type { SceneData } from '@core/volume';
+import type { SceneData } from '@diorama/volume';
 import { readMap, sceneOf, withCells } from './map';
 
 const FLOORS = { d: 'grave-dirt', f: 'crypt-flags', m: 'moss' };

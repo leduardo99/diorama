@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import type { SceneData, SceneRenderer, SceneryCatalog } from '@core/volume';
+import type { SceneData, SceneRenderer, SceneryCatalog } from '@diorama/volume';
 import type * as Living from './living';
 import type { Geometry } from './render';
 
@@ -42,7 +42,7 @@ export const sceneWorldQuery = (project: string, name: string, fixture: boolean)
     gcTime: 60_000,
     structuralSharing: false,
     queryFn: async (): Promise<World> => {
-      const [{ validateScene, createSceneRenderer }, { loadCatalog, loadScene }, { geometryOf, paintScene }, living] = await Promise.all([import('@core/volume'), import('./catalog'), import('./render'), import('./living')]);
+      const [{ validateScene, createSceneRenderer }, { loadCatalog, loadScene }, { geometryOf, paintScene }, living] = await Promise.all([import('@diorama/volume'), import('./catalog'), import('./render'), import('./living')]);
       const [catalog, scene] = fixture
         ? await import('./fixture').then((f) => [f.FIXTURE_SCENERY, f.FIXTURE_SCENE] as const)
         : await Promise.all([loadCatalog(project), loadScene(project, name)]);

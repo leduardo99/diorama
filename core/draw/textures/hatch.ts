@@ -9,7 +9,7 @@
  * - Optional hard clipping when explicitly requested via hardClip: true
  */
 
-import { createRng } from '../../random.js';
+import { createRng } from '@diorama/core/random';
 import type { Point, StrokeOptions, Texture } from '../types.js';
 import type { Shape } from '../shapes/shape.js';
 import { StrokeStyle } from '../styles/stroke-style.js';

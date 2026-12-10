@@ -17,7 +17,7 @@
  * the blade to the viewer and hangs the lantern in the clear, so the soul accent shows.
  */
 
-import type { CharacterClip, Clip, OutfitCharacterInfo, OutfitData } from '@core/rig';
+import type { CharacterClip, Clip, OutfitCharacterInfo, OutfitData } from '@diorama/rig';
 import { CHARACTERS } from '../gear/catalog';
 
 const clipOf = (entry: CharacterClip): Clip => ('drive' in entry ? entry : entry.clip);

@@ -30,7 +30,7 @@
  * life size (tome 9.4 × 12.6 × 3.4, belt 11 across, greave 16 long, bracer 8 long, scroll 12 long; the shield is a 16 across buckler).
  */
 
-import type { ItemCatalog } from '@core/rig';
+import type { ItemCatalog } from '@diorama/rig';
 import { CAMERA, VOLUMES } from '../theme';
 import { CATALOG } from '../gear/catalog';
 import { GEAR_ITEMS } from './gear';

@@ -1,4 +1,4 @@
-import type { GearCatalog, OutfitData } from '@core/rig';
+import type { GearCatalog, OutfitData } from '@diorama/rig';
 import { Field, FieldGroup, FieldLabel, FieldLegend, FieldSet } from '@/components/ui/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useT } from '@/i18n';

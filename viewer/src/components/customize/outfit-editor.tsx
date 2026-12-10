@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import NiceModal from '@ebay/nice-modal-react';
 import type { Announcements, ScreenReaderInstructions } from '@dnd-kit/core';
-import type { GearCatalog, OutfitData, PartInfo } from '@core/rig';
+import type { GearCatalog, OutfitData, PartInfo } from '@diorama/rig';
 import { PlusIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';

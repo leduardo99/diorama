@@ -5,7 +5,7 @@
  * its own font in soul green (`heal-font`), drawn from the same strokes.
  */
 
-import { defineBitmapFont } from '@core';
+import { defineBitmapFont } from '@diorama/core';
 import { drawGlyph, GLYPH, TINTABLE } from './glyphs';
 
 export const damageFont = defineBitmapFont({

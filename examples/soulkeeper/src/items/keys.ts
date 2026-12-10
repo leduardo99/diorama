@@ -13,8 +13,8 @@
  *   steel's own plates; tertiary = the bezel ring, the cap's knob, the faceted gem's glint.
  */
 
-import type { ItemContext, ItemPiece } from '@core/rig';
-import { Blob, Round, Solid, Tube, vec3, visibleArc, type Frame3, type Placed, type StageObject, type Vec3, type VolumeStyle } from '@core/volume';
+import type { ItemContext, ItemPiece } from '@diorama/rig';
+import { Blob, Round, Solid, Tube, vec3, visibleArc, type Frame3, type Placed, type StageObject, type Vec3, type VolumeStyle } from '@diorama/volume';
 import { axisFrame, glint, ring, role } from './util';
 
 /** A bone's knobbly width along a tube: a swell at each end, as a long bone has. */

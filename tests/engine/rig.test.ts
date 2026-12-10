@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Blob, Camera, Frame3, Stage, Tube, add3, dot3, facingYaw, len3, scale3, sub3, vec3, type VolumeStyle } from '../../core/volume/index.js';
+import { Blob, Camera, Frame3, Stage, Tube, add3, dot3, facingYaw, len3, scale3, sub3, vec3, type VolumeStyle } from '@diorama/volume';
 import {
   defineItemIcon,
   validateItems,
@@ -50,9 +50,9 @@ import {
   type LegSpec,
   type Local,
   type SkeletonSpec,
-} from '../../core/rig/index.js';
+} from '@diorama/rig';
 
-console.log('🧪 Starting @core/rig Test Suite...\n');
+console.log('🧪 Starting @diorama/rig Test Suite...\n');
 
 const near = (a: number, b: number, eps: number, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} ${a} ≉ ${b}`);
 const frame = Frame3.facing(vec3(0, 0, 0), facingYaw(1, 8));
@@ -703,4 +703,4 @@ function spider(knee: (side: -1 | 1) => LegSpec['knee'], gait: Partial<GaitSpec>
   console.log('✔ Gear: body frames, slots, held items and outfits passed.');
 }
 
-console.log('\n✨ @core/rig tests passed.\n');
+console.log('\n✨ @diorama/rig tests passed.\n');

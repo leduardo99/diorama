@@ -16,10 +16,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '../../core/rig/index.js';
-import type { Insets as ProducedInsets, UiBox as ProducedBox } from '../../core/ui.js';
-import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '../../core/volume/index.js';
-import { EDGE as PRODUCED_EDGE } from '../../core/volume/index.js';
+import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '@diorama/rig';
+import type { Insets as ProducedInsets, UiBox as ProducedBox } from '@diorama/core';
+import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '@diorama/volume';
+import { EDGE as PRODUCED_EDGE } from '@diorama/volume';
 import { CONTRACT, EDGE, buildLibrary, manifestOf, type AtlasSockets, type CharacterManifest, type EffectCue, type EffectMeta, type Insets, type ItemMeta, type ManifestClip, type NavCell, type PieceClipData, type PieceNavData, type SceneLayoutItem, type SceneNavigation, type SpaceData, type UiBox } from '@diorama/runtime';
 import { fixtureSheets } from './helpers';
 

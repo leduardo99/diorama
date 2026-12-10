@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import type { ScenePieceInfo, SceneryCatalog } from '@core/volume';
+import type { ScenePieceInfo, SceneryCatalog } from '@diorama/volume';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { pieceThumbQuery } from '@/lib/scenery/thumbs';

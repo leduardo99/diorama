@@ -35,25 +35,25 @@ const DOMAINS: Record<Domain, DomainConfig> = {
   geometry: {
     id: 'geometry',
     filename: 'draw-geometry.md',
-    title: '@core/draw - Geometry, Booleans & Placement',
+    title: '@diorama/draw - Geometry, Booleans & Placement',
     description: 'Polygons and compound shapes, CSG booleans, offsets and rounded corners, deformation hooks, anchors, and placement along a path (`scatterAlong`, `attach`).',
   },
   paths: {
     id: 'paths',
     filename: 'draw-paths.md',
-    title: '@core/draw - Paths, Lines & Curves',
+    title: '@diorama/draw - Paths, Lines & Curves',
     description: 'Continuous path generation, PathBuilder fluent chaining, parametric measuring, variable-width ribbons, arc-length queries and path concatenation.',
   },
   styles: {
     id: 'styles',
     filename: 'draw-styles.md',
-    title: '@core/draw - Styles, Strokes & Colors',
+    title: '@diorama/draw - Styles, Strokes & Colors',
     description: "Fill and stroke styles, cel-shading lights, shadows, the two stroke renderers ('ribbon' and 'clean') and color helpers.",
   },
   textures: {
     id: 'textures',
     filename: 'draw-textures.md',
-    title: '@core/draw - Procedural Textures',
+    title: '@diorama/draw - Procedural Textures',
     description: 'Hole-aware procedural fills: Stipple, Hatch and Grit.',
   },
 };
@@ -77,32 +77,32 @@ const ALL = (): boolean => true;
 
 const TARGETS: Target[] = [
   {
-    spec: '@core',
+    spec: '@diorama/core',
     entry: resolve('core/index.ts'),
     groups: [{
       filename: 'core.md',
-      title: '@core - Shared Utilities',
+      title: '@diorama/core - Shared Utilities',
       description: 'Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noise, color helpers, sheet packing, the Bayer dithering matrix and interface assets (`defineNineSlice`, `defineBar`, `defineBitmapFont`, `defineUiImage`).',
       select: ALL,
     }],
   },
   {
-    spec: '@core/volume',
+    spec: '@diorama/volume',
     entry: resolve('core/volume/index.ts'),
     groups: [{
       filename: 'volume.md',
-      title: '@core/volume - 2.5D Volumes, Camera & Facings',
-      description: 'Tilted orthographic camera with one project light, local frames that turn objects to any facing, faceted solids, round volumes, tubes and decals that project into `@core/draw` shapes, and a stage that sorts them back to front. Used for props, scenery, armor pieces and characters exported in several directions.',
+      title: '@diorama/volume - 2.5D Volumes, Camera & Facings',
+      description: 'Tilted orthographic camera with one project light, local frames that turn objects to any facing, faceted solids, round volumes, tubes and decals that project into `@diorama/draw` shapes, and a stage that sorts them back to front. Used for props, scenery, armor pieces and characters exported in several directions.',
       select: ALL,
     }],
   },
   {
-    spec: '@core/rig',
+    spec: '@diorama/rig',
     entry: resolve('core/rig/index.ts'),
     groups: [{
       filename: 'rig.md',
-      title: '@core/rig - Skeletons, Gaits, Clips & Character Sheets',
-      description: 'Procedural characters and creatures for `@core/volume`: skeletons as data (humanoids, quadrupeds, invented bodies), gaits with planted feet and an exported ground speed, two-bone IK, clips built on attack beats, and `defineCharacterAsset`, which renders a project skin in every facing with the clip data in the atlas JSON.',
+      title: '@diorama/rig - Skeletons, Gaits, Clips & Character Sheets',
+      description: 'Procedural characters and creatures for `@diorama/volume`: skeletons as data (humanoids, quadrupeds, invented bodies), gaits with planted feet and an exported ground speed, two-bone IK, clips built on attack beats, and `defineCharacterAsset`, which renders a project skin in every facing with the clip data in the atlas JSON.',
       select: ALL,
     }],
   },
@@ -127,7 +127,7 @@ const TARGETS: Target[] = [
     }],
   },
   {
-    spec: '@core/draw',
+    spec: '@diorama/draw',
     entry: resolve('core/draw/index.ts'),
     groups: (Object.keys(DOMAINS) as Domain[]).map(domainKey => ({
       filename: DOMAINS[domainKey].filename,

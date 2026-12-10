@@ -1,4 +1,4 @@
-import { heightsOf, masksOf, vec3, type SceneItem, type ScenePieceInfo, type SceneRenderer, type SceneryCatalog } from '@core/volume';
+import { heightsOf, masksOf, vec3, type SceneItem, type ScenePieceInfo, type SceneRenderer, type SceneryCatalog } from '@diorama/volume';
 
 /** The edge masks that make a straight run, its ends and a lone post: what a wall painted along a line needs. */
 const RUN_MASKS = [10, 5, 0, 2, 8, 1, 4];

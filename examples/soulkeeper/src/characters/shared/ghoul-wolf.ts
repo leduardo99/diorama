@@ -15,9 +15,9 @@
  * throat glow, sound rings.
  */
 
-import { Path, Polygon, alpha, type Point } from '@core/draw';
-import { partFrame, ringsAlong, type Pose, type Skin } from '@core/rig';
-import { Blob, Decal, Frame3, Round, Solid, Tube, add3, dot3, lerp3, mix3, norm3, scale3, sub3, vec3, type Vec3 } from '@core/volume';
+import { Path, Polygon, alpha, type Point } from '@diorama/draw';
+import { partFrame, ringsAlong, type Pose, type Skin } from '@diorama/rig';
+import { Blob, Decal, Frame3, Round, Solid, Tube, add3, dot3, lerp3, mix3, norm3, scale3, sub3, vec3, type Vec3 } from '@diorama/volume';
 import { GLOWS, PALETTES, RAMPS, STROKES, VOLUMES } from '../../theme';
 
 /** Fur thickness of each leg along its chain (0 = hip, 1 = paw). */

@@ -12,9 +12,9 @@
  *   only chooses how far along between the two each frame is).
  */
 
-import { createRng } from '@core';
-import { Path, Polygon, alpha, type Point, type Shape } from '@core/draw';
-import { Decal, Frame3, Round, Solid, Tube, floorGlow, groundShadow, norm3, pieceRng, scale3, vec3, visibleArc, type PieceContext, type ScenePiece, type VolumeStyle } from '@core/volume';
+import { createRng } from '@diorama/core';
+import { Path, Polygon, alpha, type Point, type Shape } from '@diorama/draw';
+import { Decal, Frame3, Round, Solid, Tube, floorGlow, groundShadow, norm3, pieceRng, scale3, vec3, visibleArc, type PieceContext, type ScenePiece, type VolumeStyle } from '@diorama/volume';
 import { PALETTES, STROKES } from '../theme';
 import { contactShadow, floorShape, ringPoints, scaleTo, soulBurst, soulMotes, toned } from './prop-parts';
 import { RAD, TAU, attitude, clamp01, easeOut, lerp, pitched, playhead, seg, track, type Keys } from './motion';

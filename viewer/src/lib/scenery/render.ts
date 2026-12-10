@@ -1,4 +1,4 @@
-import { drawScene, type SceneData, type SceneRenderer, type SceneryCatalog } from '@core/volume';
+import { drawScene, type SceneData, type SceneRenderer, type SceneryCatalog } from '@diorama/volume';
 import { currentTranslator } from '../../i18n/store';
 import type { Cell, Edge } from './edit';
 

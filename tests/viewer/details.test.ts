@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { DIRECTION_NAMES } from '@core/volume';
+import { DIRECTION_NAMES } from '@diorama/volume';
 import { facingsOf } from '../../server/src/catalog';
 import { createTranslator } from '../../viewer/src/i18n/core';
 import { entryKey, entryOf, groupAnimations, peersOf } from '../../viewer/src/lib/groups';

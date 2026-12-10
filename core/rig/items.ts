@@ -9,8 +9,8 @@
  * Guide 06 of `@core/volume`.
  */
 
-import { defineAsset, type AssetDefinition } from '../asset.js';
-import { createRng } from '../random.js';
+import { defineAsset, type AssetDefinition } from '@diorama/core';
+import { createRng } from '@diorama/core';
 import { Frame3, Stage, vec3, type Camera, type PieceOption, type SceneMaterials, type StageObject, type VolumeStyle } from '../volume/index.js';
 import { drawCharacterFrame } from './character.js';
 import { idle as idleClip } from './clips.js';

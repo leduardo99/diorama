@@ -4,8 +4,8 @@
  * window 46 × 54 at (9, 9) (also in the atlas as `data.window`, where a game puts the portrait).
  */
 
-import { defineUiImage } from '@core';
-import { alpha } from '@core/draw';
+import { defineUiImage } from '@diorama/core';
+import { alpha } from '@diorama/draw';
 import { UI_RAMPS, RAMPS, PALETTES } from '../theme';
 import { fillBox, inset, ring, slabPlate, cutBox, soulRune, stud, INK } from './draw';
 

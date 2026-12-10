@@ -1,4 +1,4 @@
-import type { Slot } from '@core/rig';
+import type { Slot } from '@diorama/rig';
 import type { TFn } from '../../i18n/core';
 
 /** The places of a body, in the order the skeleton lists them is up to the caller; this only names them. */

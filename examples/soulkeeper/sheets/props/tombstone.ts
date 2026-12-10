@@ -1,4 +1,4 @@
-import { defineTileSet } from '@core/volume';
+import { defineTileSet } from '@diorama/volume';
 import { SCENERY } from '../../src/scenery/catalog';
 
 /**

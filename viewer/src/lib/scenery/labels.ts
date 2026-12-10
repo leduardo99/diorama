@@ -1,4 +1,4 @@
-import type { ScenePieceInfo } from '@core/volume';
+import type { ScenePieceInfo } from '@diorama/volume';
 import type { TFn } from '../../i18n/core';
 
 export type PieceGroup = ScenePieceInfo['group'];

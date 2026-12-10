@@ -58,7 +58,7 @@ assert.ok(alone.program.getRootFileNames().some((f) => f.endsWith('src/index.ts'
 const probes: Array<[string, string, RegExp]> = [
   ['src/probe-dom.ts', 'export const title = document.title;\n', /Cannot find name 'document'/],
   ['src/probe-node.ts', "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n", /Cannot find module 'node:fs'/],
-  ['src/probe-core.ts', "import { createRng } from '@core';\nexport const rng = createRng;\n", /Cannot find module '@core'/],
+  ['src/probe-core.ts', "import { createRng } from '@diorama/core';\nexport const rng = createRng;\n", /Cannot find module '@core'/],
 ];
 for (const [path, source, expected] of probes) {
   const probe = compile({ [path]: source });

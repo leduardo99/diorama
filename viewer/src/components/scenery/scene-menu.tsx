@@ -1,4 +1,4 @@
-import type { SceneData, SceneryCatalog } from '@core/volume';
+import type { SceneData, SceneryCatalog } from '@diorama/volume';
 import { ChevronDownIcon, MapIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';

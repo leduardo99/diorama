@@ -1,4 +1,4 @@
-import { directionName, type SpaceHeight } from '@core/volume';
+import { directionName, type SpaceHeight } from '@diorama/volume';
 import { FlipHorizontal2Icon, RotateCcwIcon, RotateCwIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup, ButtonGroupText } from '@/components/ui/button-group';

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import NiceModal from '@ebay/nice-modal-react';
-import { partRequires, type GearCatalog, type OutfitData, type PartInfo, type Slot } from '@core/rig';
+import { partRequires, type GearCatalog, type OutfitData, type PartInfo, type Slot } from '@diorama/rig';
 import { PlusIcon, SearchIcon } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

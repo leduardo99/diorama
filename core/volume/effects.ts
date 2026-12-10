@@ -8,8 +8,8 @@
  * (`defineCharacter({ effects })`, guide 06).
  */
 
-import { defineAsset, type AssetDefinition } from '../asset.js';
-import { createRng } from '../random.js';
+import { defineAsset, type AssetDefinition } from '@diorama/core';
+import { createRng } from '@diorama/core';
 import type { Camera } from './camera.js';
 import { Frame3, facingYaw } from './frame.js';
 import type { PieceOption, SceneMaterials } from './scenery.js';

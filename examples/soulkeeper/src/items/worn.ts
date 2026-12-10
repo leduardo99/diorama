@@ -16,9 +16,9 @@
  * teeth and nose, the rivets, the beads, the stitch dashes.
  */
 
-import { Polygon } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { Blob, Decal, Round, Solid, Tube, vec3, visibleArc, type Placed, type Vec3 } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { Blob, Decal, Round, Solid, Tube, vec3, visibleArc, type Placed, type Vec3 } from '@diorama/volume';
 import { glint, holes, ring, role, stitches, toned } from './util';
 
 /** Where the coiled belt's strap is at `t` (0 to 1, from the buckle round 1.14 turns to the tip): angle and radius on the floor. */

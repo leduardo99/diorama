@@ -1,4 +1,4 @@
-import type { SceneData, ScenePieceInfo, SceneryCatalog, SpaceHeight } from '@core/volume';
+import type { SceneData, ScenePieceInfo, SceneryCatalog, SpaceHeight } from '@diorama/volume';
 import { clampAnchor, edgeOf, moveDoor, moveFigure, moveProp, moveWall, paintLine, pieceOf, removeMany, removeProp, sameEdge, type Cell, type Edge, type Selection } from './edit';
 
 /**

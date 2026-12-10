@@ -7,7 +7,7 @@
  * lists, what an inventory or shop can show, and what the customizer uses as a thumbnail.
  */
 
-import { defineAsset, type AssetDefinition } from '../asset.js';
+import { defineAsset, type AssetDefinition } from '@diorama/core';
 import { drawCharacterFrame } from './character.js';
 import { outfitFromData, partKind, type GearCatalog, type OutfitCharacterInfo, type OutfitData, type Slot } from './gear.js';
 import { idle as idleClip } from './clips.js';

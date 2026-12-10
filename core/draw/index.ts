@@ -32,7 +32,7 @@ export { Stipple } from './textures/stipple.js';
 export { Grit } from './textures/grit.js';
 
 // Color utilities
-export { alpha, lerpColor, parseColor, type RGBA } from '../color.js';
+export { alpha, lerpColor, parseColor, type RGBA } from '@diorama/core/color';
 
 // Core types & options interfaces
 export type {

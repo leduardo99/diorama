@@ -1,4 +1,4 @@
-import { equipPart, isHandSlot, partKind, partRequires, removePiece as removePart, slotsOf, swapBlocker, swapCandidates, swapPiece as swapPart, type GearCatalog, type OutfitEdit, type OutfitData, type PartInfo, type SkeletonSpec, type Slot } from '@core/rig';
+import { equipPart, isHandSlot, partKind, partRequires, removePiece as removePart, slotsOf, swapBlocker, swapCandidates, swapPiece as swapPart, type GearCatalog, type OutfitEdit, type OutfitData, type PartInfo, type SkeletonSpec, type Slot } from '@diorama/rig';
 import { isPaired, partOf, type Piece, type Side } from './edit';
 
 /**

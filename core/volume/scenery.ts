@@ -14,9 +14,9 @@
  * not to the place, so a frame looks the same in the sheet, in `drawScene` and in a game.
  */
 
-import { defineAsset, type AssetDefinition } from '../asset.js';
+import { defineAsset, type AssetDefinition } from '@diorama/core';
 import { alpha } from '../draw/index.js';
-import { createRng } from '../random.js';
+import { createRng } from '@diorama/core';
 import type { Camera } from './camera.js';
 import { Frame3, facingYaw } from './frame.js';
 import { CORNER, EDGE, cornerMask, edgeMask, type Grid } from './grid.js';

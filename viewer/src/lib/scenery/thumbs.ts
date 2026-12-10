@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { createSceneRenderer, type SceneData, type ScenePieceInfo, type SceneRenderer, type SceneryCatalog } from '@core/volume';
+import { createSceneRenderer, type SceneData, type ScenePieceInfo, type SceneRenderer, type SceneryCatalog } from '@diorama/volume';
 import { trimCanvas, type Trimmed } from '../trim';
 import { emptyScene, footprintOf } from './edit';
 import { geometryOf, paintScene } from './render';

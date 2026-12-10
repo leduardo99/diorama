@@ -10,7 +10,7 @@
  */
 
 import { Path, Polygon, StrokeStyle, type Point, type Shape } from '../draw/index.js';
-import { createRng, type Rng } from '../random.js';
+import { createRng, type Rng } from '@diorama/core';
 import type { Camera } from './camera.js';
 import { cornerMaskShape } from './grid.js';
 import type { PieceContext } from './scenery.js';
