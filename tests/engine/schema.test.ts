@@ -4,8 +4,14 @@
  */
 
 import assert from 'node:assert/strict';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { ContractError, readSheet } from '@diorama/runtime';
 import { ALLOWED_CONFIG_KEYS } from '../../apps/cli/project.js';
-import { formatIssues, parseJson, projectConfigSchema, type SchemaIssue } from '@diorama/schema';
+import {
+  benchReportSchema, formatIssues, importMapSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
+  type SchemaIssue,
+} from '@diorama/schema';
 
 console.log('🧪 Checking the JSON schemas ...\n');
 
@@ -64,5 +70,98 @@ assert.deepEqual(Object.keys(projectConfigSchema.shape).sort(), [...ALLOWED_CONF
 assert.deepEqual(formatIssues(FILE, wrong), ['diorama.config.json: scale: expected a number, got a string [schema.wrong-type]']);
 assert.deepEqual(formatIssues(FILE, failed('[]')), ['diorama.config.json: (root): expected an object, got an array [schema.wrong-type]']);
 assert.ok(formatIssues(FILE, adjacent)[0].startsWith('diorama.config.json: outdir: ') && formatIssues(FILE, adjacent)[0].endsWith('[schema.unknown-key]'));
+
+// --- Atlases: every role, strict ---------------------------------------------------------------------------------------
+
+/** Every JSON file under the folders that exist: the runtime's fixtures are committed, the exports are there after `npm run export`. */
+function jsonFiles(dir: string): string[] {
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir, { withFileTypes: true }).flatMap(entry => (entry.isDirectory() ? jsonFiles(join(dir, entry.name)) : entry.name.endsWith('.json') ? [join(dir, entry.name)] : []));
+}
+const read = (file: string): any => JSON.parse(readFileSync(file, 'utf8'));
+const atlasFiles = ['tests/runtime/fixtures', 'examples/soulkeeper/assets', 'tests/fixtures/primitives/assets'].flatMap(jsonFiles);
+assert.ok(atlasFiles.length >= 30, `the committed fixtures are atlases of every role: ${atlasFiles.length}`);
+for (const file of atlasFiles) {
+  const result = validateAtlas(read(file));
+  assert.ok(result.ok, `${file} validates: ${result.ok ? '' : formatIssues(file, result.issues).join('\n')}`);
+}
+const roles = new Set(atlasFiles.filter(f => f.startsWith('tests/runtime/fixtures')).map(f => read(f).meta.data?.role));
+for (const role of ['character', 'gear', 'icon', 'vfx', 'scene', 'ui']) assert.ok(roles.has(role), `the fixtures cover the ${role} role`);
+
+const burst = read('tests/runtime/fixtures/vfx/soul-burst.json');
+const withMeta = (change: Record<string, unknown>) => ({ ...burst, meta: { ...burst.meta, ...change } });
+const issuesOf = (value: unknown): SchemaIssue[] => {
+  const result = validateAtlas(value);
+  assert.equal(result.ok, false);
+  return result.ok ? [] : result.issues;
+};
+const wrongCount = issuesOf(withMeta({ frameCount: '3' }));
+assert.deepEqual(wrongCount.map(i => [i.code, i.path.join('.')]), [['schema.wrong-type', 'meta.frameCount']]);
+const extra = issuesOf(withMeta({ extra: 1 }));
+assert.deepEqual(extra.map(i => [i.code, i.path.join('.')]), [['schema.unknown-key', 'meta.extra']]);
+assert.ok(extra[0].hint.includes('frameCount') && extra[0].hint.includes('Allowed keys'), extra[0].hint);
+assert.deepEqual(issuesOf({ ...burst, extra: 1 }).map(i => [i.code, i.path.join('.')]), [['schema.unknown-key', 'extra']], 'the top level is strict too');
+// Inside meta.data the role tells which fields are allowed, and the path goes to the field.
+const inData = (data: Record<string, unknown>) => issuesOf(withMeta({ data: { ...burst.meta.data, ...data } }));
+assert.deepEqual(inData({ bogus: 1 }).map(i => [i.code, i.path.join('.')]), [['schema.unknown-key', 'meta.data.bogus']]);
+assert.deepEqual(inData({ effect: { ...burst.meta.data.effect, frames: 'x' } }).map(i => [i.code, i.path.join('.')]), [['schema.wrong-type', 'meta.data.effect.frames']]);
+assert.deepEqual(inData({ effect: { ...burst.meta.data.effect, layer: 'sky' } }).map(i => i.code), ['schema.invalid-value']);
+assert.deepEqual(inData({ states: ['a'] }).map(i => i.path.join('.')), ['meta.data.states'], 'a field of another role is refused');
+// A required key left out is `missing`; an empty or odd document is an issue, never an exception.
+const { image: _image, ...noImage } = burst.meta;
+assert.deepEqual(issuesOf({ ...burst, meta: noImage }).map(i => [i.code, i.path.join('.')]), [['schema.missing', 'meta.image']]);
+for (const odd of [undefined, null, [], 'x', 3, {}, { meta: null }, { meta: {}, frames: [] }]) assert.equal(validateAtlas(odd).ok, false, `${JSON.stringify(odd)} is not an atlas`);
+// A sheet whose data has no role of the engine's keeps it open: it is the game's own.
+assert.ok(validateAtlas(withMeta({ data: { role: 'quest-marker', color: 'red' } })).ok);
+assert.ok(validateAtlas(withMeta({ data: { note: 'free' } })).ok);
+assert.equal(validateAtlas(withMeta({ data: { role: 'quest-marker' }, extra: 1 })).ok, false, 'meta stays strict beside it');
+// Packed sheets and group sheets write fields of their own.
+assert.ok(validateAtlas({ meta: { ...burst.meta, trimmed: true, pages: ['a.png', 'a.1.png'] }, frames: { f: { x: 0, y: 0, width: 1, height: 1, page: 1, ox: 2, oy: 3, cellW: 4, cellH: 5 } } }).ok);
+assert.ok(validateAtlas({ meta: { project: 'p', mode: 'grid', itemCount: 2, gap: 1, cols: 2, rows: 1, width: 4, height: 2, scale: 1, format: 'png', image: 'icons-grid.png' }, frames: {} }).ok);
+
+// The runtime reads the same strictness at its top level and in `meta` (it imports no zod), with the same codes.
+const refusal = (json: unknown): ContractError => {
+  try {
+    readSheet('vfx/soul-burst', json);
+  } catch (error) {
+    assert.ok(error instanceof ContractError);
+    return error;
+  }
+  assert.fail('the runtime must refuse this atlas');
+};
+assert.equal(refusal({ ...burst, extra: 1 }).code, 'schema.unknown-key');
+assert.equal(refusal(withMeta({ extra: 1 })).code, 'schema.unknown-key');
+assert.equal(refusal(withMeta({ frameCount: '3' })).code, 'schema.wrong-type');
+assert.ok(refusal(withMeta({ extra: 1 })).hint.includes('extra') && refusal(withMeta({ extra: 1 })).message.startsWith('vfx/soul-burst: '));
+assert.deepEqual(readSheet('vfx/soul-burst', burst).warnings, []);
+const newer = readSheet('vfx/soul-burst', { ...withMeta({ extra: 1, data: { ...burst.meta.data, contract: 2 } }), top: 1 });
+assert.match(newer.warnings[0], /written for contract 2, read as contract 1/, 'an atlas for a newer contract is read with a warning, not refused');
+
+// --- The other files Diorama reads ---------------------------------------------------------------------------------------
+
+/** Accepts the document, and refuses it with one more key at `where`. */
+function strict(schema: Parameters<typeof validate>[1], document: any, where: (string | number)[], name: string): void {
+  assert.deepEqual(validate(document, schema), { ok: true, value: document }, `${name} accepts a real file`);
+  const copy = structuredClone(document);
+  let at = copy;
+  for (const key of where) at = at[key];
+  at.bogus = 1;
+  const refused = validate(copy, schema);
+  assert.ok(!refused.ok, `${name} refuses an unknown key`);
+  if (!refused.ok) assert.deepEqual([refused.issues[0].code, refused.issues[0].path], ['schema.unknown-key', [...where, 'bogus']], name);
+}
+strict(manifestSchema, read('tests/gate/exports-manifest.json'), [], 'the exports manifest');
+strict(lockSchema, { pid: 4242, startedAt: '2026-01-01T00:00:00.000Z', command: 'npm run example -- soulkeeper' }, [], 'the example lock');
+strict(outfitSchema, { base: 'guard', materials: { metal: 'steel' }, pieces: [{ part: 'helm', slot: 'head' }, { part: 'pauldron', slot: 'shoulder', side: -1, options: { size: 2 }, materials: { metal: 'gold' }, id: 'p', on: 'helm', hidden: true }] }, ['pieces', 0], 'an outfit');
+strict(sceneSchema, { cols: 2, rows: 2, floor: [[null, 'stone'], ['stone', null]], walls: [[null, 'wall'], [{ piece: 'wall', variant: 1, height: 'door', options: { a: 1 } }, null]], props: [{ piece: 'crate', col: 0, row: 0, dir: 1, variant: 0, state: 'open', edge: 'N', options: {} }], materials: { wood: 'oak' }, options: { crate: { size: 2 } }, figures: [{ col: 1, row: 1 }] }, ['props', 0], 'a scene');
+strict(importMapSchema, { imports: { phaser: 'https://cdn.example/phaser.js' }, scopes: { 'https://cdn.example/': { a: './a.js' } }, integrity: { 'https://cdn.example/phaser.js': 'sha384-x' } }, [], 'an import map');
+assert.equal(validate({ imports: { phaser: 1 } }, importMapSchema).ok, false, 'an import map maps names to strings');
+strict(trimProofSchema, { sheets: { 'props/cube': { pixels: 'a', atlas: null, size: '2x2' } }, classes: ['props|prop|-|-|0|-|no|no|no|no'] }, ['sheets', 'props/cube'], 'a trim proof');
+strict(benchReportSchema, read('docs/perf/baseline.json'), ['environment'], 'a bench report');
+assert.ok(validate({ name: 'x', version: '1.0.0', engines: { node: '>=26' }, scripts: { a: 'b' }, anything: [1] }, packageEnginesSchema).ok, 'npm\'s package.json is read loosely: only engines, version and dependencies are picked');
+assert.equal(validate({ engines: { node: 26 } }, packageEnginesSchema).ok, false);
+for (const [name, schema] of Object.entries({ manifestSchema, lockSchema, outfitSchema, sceneSchema, importMapSchema, trimProofSchema, benchReportSchema })) {
+  for (const odd of ['', 'null', '[]', '{', '3']) assert.equal(parseJson(odd, schema, name).ok, false, `${name} refuses ${JSON.stringify(odd)} without throwing`);
+}
 
 console.log('✅ schema checks passed');
