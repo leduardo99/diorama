@@ -40,3 +40,7 @@ playwright-report/
 tests/docs/.snippets/
 # Left behind when the cli test stops half way (its throwaway sample, section 3b)
 examples/zz-cli-sample-*/
+
+# The rasterizer spike keeps its own dependencies (scripts/spike-rasterizer/package.json) and writes its report to spike-out/
+scripts/spike-rasterizer/node_modules/
+spike-out/
