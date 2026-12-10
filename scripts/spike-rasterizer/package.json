@@ -3,5 +3,9 @@
   "version": "0.0.0",
   "description": "Phase 1 spike: warm headless Chromium against @napi-rs/canvas on real sheets. Its own dependencies and lockfile, so the repository's install never sees them.",
   "private": true,
-  "type": "module"
+  "type": "module",
+  "dependencies": {
+    "@napi-rs/canvas": "1.2.1",
+    "piscina": "5.4.0"
+  }
 }
