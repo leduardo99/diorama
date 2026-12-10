@@ -1,5 +1,5 @@
 /**
- * Numerals of the HUD's bitmap fonts, drawn with @core/draw paths: each glyph is a few strokes (a path
+ * Numerals of the HUD's bitmap fonts, drawn with @diorama/draw paths: each glyph is a few strokes (a path
  * with a round cap, the thickness of a brush) united into one shape, outlined by the same strokes a
  * little wider, and lit from the upper left in three tones. One set of strokes serves every font
  * (damage in a tintable near-white, healing in soul green); a font only changes the tones.

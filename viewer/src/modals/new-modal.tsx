@@ -31,7 +31,7 @@ const ENGINES: Engine[] = ['volume', 'rig'];
 /** Frames a new asset starts with: a prop is still, a clip of a character is a cycle. */
 const DEFAULT_FRAMES: Record<Engine, string> = { volume: '1', rig: '8' };
 
-/** The skeletons and clips `new-asset --engine rig` can start from (`@core/rig` presets). */
+/** The skeletons and clips `new-asset --engine rig` can start from (`@diorama/rig` presets). */
 const SKELETONS = ['humanoid', 'quadruped'] as const;
 const CLIPS = ['walk', 'run', 'idle', 'attack', 'hit', 'death'] as const;
 /** The clip's file name picks the preset when it is one of CLIPS, else walk. */

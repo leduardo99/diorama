@@ -2,7 +2,7 @@
  * @diorama/phaser compiles on its own: `packages/phaser` with its own tsconfig.json (lib ES2022 and the DOM, no ambient
  * types, strict), in this process, as tests/runtime/standalone.test.ts does for the runtime. Its one path alias is
  * `@diorama/runtime`, and `phaser` resolves to the types Phaser ships. The program may read nothing else: no file of
- * core/, no other package, no Node types. Its package.json depends on the runtime and asks for Phaser as a peer, at the
+ * an engine package, no other package, no Node types. Its package.json depends on the runtime and asks for Phaser as a peer, at the
  * version the repository pins. Paths are compared as real paths: TypeScript reads files through symlinks (a node_modules
  * that is a link, a temp folder under /tmp on macOS) by where they really are.
  */
@@ -72,7 +72,6 @@ assert.ok(alone.program.getRootFileNames().some((f) => f.endsWith('src/index.ts'
 
 // 2. The checks bite: the engine, a Node module or another package does not compile, or is caught reading outside.
 const probes: Array<[string, string, RegExp]> = [
-  ['src/probe-core.ts', "import { createRng } from '@diorama/core';\nexport const rng = createRng;\n", /Cannot find module '@core'/],
   ['src/probe-node.ts', "import { readFileSync, realpathSync } from 'node:fs';\nexport const read = readFileSync;\n", /Cannot find module 'node:fs'/],
   ['src/probe-node-global.ts', 'export const cwd = process.cwd();\n', /Cannot find name 'process'/],
 ];
@@ -86,8 +85,11 @@ assert.equal(compile({ 'src/probe-dom.ts': 'export const title = document.title;
 // A package with its own types, or a relative path out of the package, compiles in TypeScript's eyes: what the program reads catches it.
 const byPackage = compile({ 'src/probe-vite.ts': "import type { Plugin } from 'vite';\nexport type P = Plugin;\n" });
 assert.ok(outsideOf(byPackage.program).some((f) => f.includes(`${sep}node_modules${sep}vite${sep}`)), 'another package is caught by what the program reads');
-const byPath = compile({ 'src/probe-path.ts': "import { EDGE } from '../../../core/volume/grid.js';\nexport const edge = EDGE;\n" });
-assert.ok(outsideOf(byPath.program).some((f) => f.endsWith(`${sep}core${sep}volume${sep}grid.ts`)), 'a relative import out of the package is caught too');
+// An engine package resolves through the workspace link in node_modules and compiles, so the program reads a file of packages/core: caught the same way.
+const byEngine = compile({ 'src/probe-core.ts': "import { createRng } from '@diorama/core';\nexport const rng = createRng;\n" });
+assert.ok(outsideOf(byEngine.program).some((f) => f.endsWith(`${sep}packages${sep}core${sep}src${sep}index.ts`)), 'an engine package is caught by what the program reads');
+const byPath = compile({ 'src/probe-path.ts': "import { EDGE } from '../../../packages/volume/src/grid.js';\nexport const edge = EDGE;\n" });
+assert.ok(outsideOf(byPath.program).some((f) => f.endsWith(`${sep}packages${sep}volume${sep}src${sep}grid.ts`)), 'a relative import out of the package is caught too');
 
 // 3. The package: private, ES modules, its sources as the exports, the runtime as its dependency and Phaser as a peer, pinned
 // to the version the repository installs.

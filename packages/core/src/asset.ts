@@ -1,7 +1,7 @@
 /**
  * Diorama - Core Asset Contract
  *
- * Minimal contract for defining visual assets drawn with @core/draw, @core/volume, @core/rig or plain canvas calls.
+ * Minimal contract for defining visual assets drawn with @diorama/draw, @diorama/volume, @diorama/rig or plain canvas calls.
  */
 
 import { BAYER_4X4 } from './noise.js';

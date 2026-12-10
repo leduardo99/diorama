@@ -1,0 +1,19 @@
+{
+  "name": "@diorama/volume",
+  "version": "0.2.0",
+  "description": "2.5D volumes, the camera and its light, scenery, navigation and effects: what every asset with a consistent projection is built from. Private to the workspace.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "dependencies": {
+    "@diorama/core": "*",
+    "@diorama/draw": "*"
+  }
+}

@@ -91,7 +91,7 @@ function dioramaApiPlugin(): Plugin {
         }
         return [];
       }
-      if (!/^(projects|examples|core|templates|tools)\//.test(rel)) return;
+      if (!/^(projects|examples|templates|tools|packages\/(?:core|draw|volume|rig))\//.test(rel)) return;
       // A project's game (game/, rule 8 of docs/ARCHITECTURE.md) is a page of its own: reload that page, and only that one.
       const game = /^((?:projects|examples)\/[^/]+\/game)\//.exec(rel);
       if (game && client) this.environment.hot.send({ type: 'full-reload', path: `/${game[1]}/index.html` });
@@ -114,16 +114,8 @@ export default defineConfig({
     viewerPathsPlugin(),
     dioramaApiPlugin(),
   ],
-  resolve: {
-    alias: {
-      '@diorama/draw': resolve(__dirname, 'core/draw/index.ts'),
-      '@diorama/volume': resolve(__dirname, 'core/volume/index.ts'),
-      '@diorama/rig': resolve(__dirname, 'core/rig/index.ts'),
-      '@diorama/runtime': resolve(__dirname, 'packages/runtime/src/index.ts'),
-      '@diorama/phaser/sheets': resolve(__dirname, 'packages/phaser/src/sheets.ts'),
-      '@diorama/phaser': resolve(__dirname, 'packages/phaser/src/index.ts'),
-    },
-  },
+  // @diorama/* are the workspace packages (packages/*): node_modules/@diorama/<name> links to each, and their exports name the
+  // TypeScript sources, so Vite needs no alias for them.
   // Pre-bundled when the server starts: a game page (npm run game) and the Phaser test bench import Phaser, and finding it
   // only then would make Vite reload every open page, the viewer's too.
   optimizeDeps: { include: ['phaser'] },

@@ -50,8 +50,10 @@ const GAME_CODE_EXT = ['.ts', '.tsx', '.js', '.mjs'];
 const GAME_EXT = [...GAME_CODE_EXT, '.json', '.html', '.css', '.md'];
 /** The packages a game imports by name (rule 8); everything else it loads is a relative path inside its game/. */
 export const GAME_PACKAGES = ['@diorama/runtime', '@diorama/phaser', '@diorama/phaser/sheets', 'phaser'] as const;
+/** The engine packages: what src/ and sheets/ import, and a game never does (rule 8). */
+export const ENGINE_PACKAGES = Object.values(ENGINE_SPECIFIERS);
 /** The repository's top folders: a bare specifier that starts with one is a path from the root (tsconfig's `baseUrl`), not a package. */
-const REPO_FOLDERS = ['core', 'packages', 'projects', 'examples', 'templates', 'tools', 'viewer', 'tests', 'scripts', 'docs'];
+const REPO_FOLDERS = ['packages', 'projects', 'examples', 'templates', 'tools', 'viewer', 'tests', 'scripts', 'docs'];
 /** A URL with a scheme (`https:`, `data:`, `node:`) or a protocol-relative one (`//cdn...`). */
 const SCHEME = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 /** Pictures: a game has none of its own, it shows the project's exports. */
@@ -206,7 +208,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
     }
   }
 
-  // Sheets: .ts files only, thin, generated ones with their header, importing only from src/ (or @core).
+  // Sheets: .ts files only, thin, generated ones with their header, importing only from src/ (or @diorama/core).
   const sheetsDir = join(projectDir, LAYOUT.sheets);
   const sheetFiles = walkFiles(sheetsDir);
   const sheets: string[] = [];
@@ -277,7 +279,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
       const file = join(base, rel);
       for (const ref of codeReferences(readFileSync(file, 'utf8'), file)) {
         const written = ref.spec ?? ref.prefix;
-        // The engine's old names (@core, @core/volume, ...): the packages replaced them, and a command moves a project over.
+        // The engine's old names (the core alias and its draw, volume and rig subpaths): the packages replaced them, and a command moves a project over.
         if (ref.spec !== null && Object.hasOwn(ENGINE_SPECIFIERS, ref.spec)) {
           error('engine-import', path, `${path} imports "${ref.spec}", an engine name that no longer exists: the engine is now ${ENGINE_SPECIFIERS[ref.spec]}. Run npm run migrate-imports -- ${name} to rewrite the imports of ${name}.`, ref.line);
           continue;
@@ -341,7 +343,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
     const verb = ref.kind === 'glob' ? 'globs' : ref.kind === 'url' ? 'loads' : 'imports';
     const said = `${path} ${verb} ${ref.text}${how}`;
     const { spec } = ref;
-    if (spec !== null && (spec === '@diorama/core' || spec.startsWith('@diorama/core/'))) return `${path} imports "${spec}"${how}: a game never imports the engine (rule 8), ${through}.`;
+    if (spec !== null && ENGINE_PACKAGES.some(name => spec === name || spec.startsWith(`${name}/`))) return `${path} imports "${spec}"${how}: a game never imports the engine (rule 8), ${through}.`;
     if (spec === null) {
       return ref.kind === 'glob'
         ? `${said}: a pattern of import.meta.glob in game/ is a static string that starts with ./ or ../ and stays inside game/ (rule 8). Write the pattern out ('./levels/*.json').`

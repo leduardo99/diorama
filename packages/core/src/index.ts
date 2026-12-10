@@ -3,7 +3,7 @@
  *
  * Shared contracts and utilities: asset definition, deterministic random, seeded noise and the
  * Bayer matrix, color helpers, sheet packing and interface assets (nine-slice, bars, bitmap fonts,
- * images). Drawing lives in `@core/draw`, 2.5D volumes in `@core/volume` and characters in `@core/rig`.
+ * images). Drawing lives in `@diorama/draw`, 2.5D volumes in `@diorama/volume` and characters in `@diorama/rig`.
  */
 
 export * from './asset.js';

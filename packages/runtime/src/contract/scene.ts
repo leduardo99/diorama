@@ -1,4 +1,4 @@
-/** What a scene's sheet says about the scene (`role: 'scene'`, guide 05 of `@core/volume` §3): its grid, layout and navigation. */
+/** What a scene's sheet says about the scene (`role: 'scene'`, guide 05 of `@diorama/volume` §3): its grid, layout and navigation. */
 
 /** Cell edge bits of `SceneNavigation.walls`. */
 export const EDGE = { N: 1, E: 2, S: 4, W: 8 } as const;

@@ -17,7 +17,7 @@ export interface ManifestClip {
   groundSpeed: number;
   events: AtlasEvent[];
   travel?: number[];
-  /** The classes of held parts, by hand, the clip is made for (`core/rig` `ClipWields`); none suits anything. */
+  /** The classes of held parts, by hand, the clip is made for (`@diorama/rig` `ClipWields`); none suits anything. */
   wields?: { main?: string[]; off?: string[] };
   /** False when the clip is made for something the character does not hold: it is left out of `controls` and must not be played. */
   usable?: boolean;

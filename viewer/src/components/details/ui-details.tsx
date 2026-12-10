@@ -214,7 +214,7 @@ function NineSliceDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo &
 }
 
 /**
- * A bar the way a game draws it (core/ui.ts): the back, the fill clipped to the value inside its box (growing the way it grows),
+ * A bar the way a game draws it (packages/core/src/ui.ts): the back, the fill clipped to the value inside its box (growing the way it grows),
  * the cap moved to where the fill ends and clipped to the box, then the frame over them; longer or taller by stretching. The
  * frames are found by the names in `layers`: the cap, when there is one, comes last in the sheet.
  */

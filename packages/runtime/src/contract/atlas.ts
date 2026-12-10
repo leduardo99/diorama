@@ -49,7 +49,7 @@ export interface AtlasFrame extends Rect {
   cellH?: number;
 }
 
-/** What the export measured on a character clip (`@core/rig` `checkClip`), in world units. */
+/** What the export measured on a character clip (`@diorama/rig` `checkClip`), in world units. */
 export interface ClipMotion {
   boneDrift: number;
   footSlide: number | null;
@@ -59,7 +59,7 @@ export interface ClipMotion {
   warnings: string[];
 }
 
-/** One grip check's worst value over a sheet's facings and frames (`@core/rig` `GripMeasure`). */
+/** One grip check's worst value over a sheet's facings and frames (`@diorama/rig` `GripMeasure`). */
 export interface GripMeasure {
   worst: number;
   /** The frame it is in, `<DIR>_<n>` as in `sockets`. */
@@ -70,7 +70,7 @@ export interface GripMeasure {
   of: number;
 }
 
-/** What the export measured on how a character's hands hold what it holds (`@core/rig` `checkGrips`): ratios of the hand, the arm and a palm. */
+/** What the export measured on how a character's hands hold what it holds (`@diorama/rig` `checkGrips`): ratios of the hand, the arm and a palm. */
 export interface ClipGrips {
   gripGap: GripMeasure | null;
   openHandHolding: GripMeasure | null;
@@ -168,7 +168,7 @@ export interface AtlasData {
   maskBits?: Record<string, number>;
   joins?: string[];
   priority?: number;
-  /** The space profile the scenery, scene or effect was drawn in (`@core/volume` `spaceData`). */
+  /** The space profile the scenery, scene or effect was drawn in (`@diorama/volume` `spaceData`). */
   space?: SpaceData;
   /** Scenes (`role: 'scene'`): the grid, where cell (0, 0)'s centre is in the picture (logical px), the layout and the navigation. */
   cols?: number;

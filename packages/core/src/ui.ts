@@ -2,7 +2,7 @@
  * Diorama Core - Interface assets
  *
  * The pieces of a game's HUD and menus as sheets a game engine stretches and composes, drawn with
- * `@core/draw` in the project's style:
+ * `@diorama/draw` in the project's style:
  * - nine-slice panels, buttons and slots (`defineNineSlice`): corners stay, edges and middle stretch;
  *   one row per state (normal, hover, pressed, disabled…);
  * - bars (`defineBar`): back, fill and frame as three frames (and a cap for the fill's cut edge), the
@@ -10,7 +10,7 @@
  * - bitmap fonts (`defineBitmapFont`): one glyph per frame with its advance, for damage numbers and
  *   short labels, with no font file to ship;
  * - plain images (`defineUiImage`): cursors, portrait frames, ornaments, in states.
- * Every atlas says `role: 'ui'` and its `kind`. Guide 06 of `@core/volume`.
+ * Every atlas says `role: 'ui'` and its `kind`. Guide 06 of `@diorama/volume`.
  */
 
 import { defineAsset, type AssetDefinition } from './asset.js';
@@ -133,7 +133,7 @@ export interface BitmapFontOptions {
 }
 
 /**
- * A bitmap font: one glyph per frame, drawn by the project (with `@core/draw` paths, in its style), with each
+ * A bitmap font: one glyph per frame, drawn by the project (with `@diorama/draw` paths, in its style), with each
  * glyph's advance, the baseline and the line height in the atlas (`font`), so a game sets text with
  * it without a font file. Advances are measured while drawing, so a narrow '1' takes less room.
  * Setting text: draw each glyph's cell with its left edge at the pen, then move the pen by the

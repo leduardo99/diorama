@@ -1,4 +1,4 @@
-/** What a scenery piece's sheet says about the piece (guide 05 of `@core/volume`): its states, its clips and how it counts for navigation. */
+/** What a scenery piece's sheet says about the piece (guide 05 of `@diorama/volume`): its states, its clips and how it counts for navigation. */
 
 import type { AtlasEvent } from './atlas.js';
 

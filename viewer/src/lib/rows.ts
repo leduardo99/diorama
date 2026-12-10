@@ -24,7 +24,7 @@ export interface SheetRows {
   rows: Array<{ facing: number; step: number }>;
 }
 
-/** The engine's names of the facings (`DIRECTION_NAMES`, core/volume/frame.ts), which a scenery clip sheet's rows refer to by number. */
+/** The engine's names of the facings (`DIRECTION_NAMES`, packages/volume/src/frame.ts), which a scenery clip sheet's rows refer to by number. */
 export const FACING_NAMES: Readonly<Record<number, readonly string[]>> = {
   1: ['S'],
   4: ['S', 'W', 'N', 'E'],

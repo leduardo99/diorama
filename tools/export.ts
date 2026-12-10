@@ -276,7 +276,7 @@ ${pc.bold('Speed:')}
   developer's 8-core laptop (measured there with npm run export:sample, whole process).
   npm run export -- my-game --changed               # Only the sheets never exported, or older than their code
   --changed exports a sheet whose image is missing or older than the sheet or a local file it imports, however
-  deep (the sheets the viewer marks as stale). The engine (core/) does not count: after changing it, export all.
+  deep (the sheets the viewer marks as stale). The engine (packages/core, draw, volume and rig) does not count: after changing it, export all.
 
 ${pc.bold('Frames and directions:')}
   \`frames\` (with \`fps\` and optional \`animations\`) lay out a strip across; \`directions\` add one row per

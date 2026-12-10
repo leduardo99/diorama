@@ -201,7 +201,7 @@ export async function buildAssetCatalog(repo: string): Promise<AssetFileMeta[]> 
 
       const sheet = isSheetFile(`${base}.ts`) && existsSync(resolve(sheetsDir, `${base}.ts`)) ? `${base}.ts` : null;
       const scan = sheet ? await reach(resolve(sheetsDir, sheet)) : null;
-      // A sheet that reaches neither engine (an interface piece drawn with core/ui.ts) has none.
+      // A sheet that reaches neither engine (an interface piece drawn with packages/core/src/ui.ts) has none.
       const engine = scan ? pickEngine(scan.engines) : null;
 
       const png = ext === 'png' ? await readPngSize(file).catch(() => null) : null;

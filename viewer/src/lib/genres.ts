@@ -2,7 +2,7 @@ import { SPACE_PRESETS, type SpacePresetName } from '@diorama/volume';
 import type { Translator } from '../i18n/core';
 
 /**
- * The kinds of game a new project can start from: the engine's space presets (core/volume/space.ts), in its order, so a
+ * The kinds of game a new project can start from: the engine's space presets (packages/volume/src/space.ts), in its order, so a
  * preset the engine adds shows up in the New dialog. `new-project --genre` writes the chosen one to `src/space.ts`.
  */
 export const GENRES = Object.keys(SPACE_PRESETS) as SpacePresetName[];

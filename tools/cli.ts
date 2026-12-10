@@ -228,7 +228,7 @@ const ENGINES: readonly Engine[] = ['volume', 'rig'];
 /** Export scale of the scaffolds: set in a volume asset's file, the default of defineCharacter for rig. */
 const ASSET_SCALE = 2;
 
-/** Skeletons and clips `--engine rig` can scaffold: `@core/rig` presets, with the cell and pivot that fit each body. */
+/** Skeletons and clips `--engine rig` can scaffold: `@diorama/rig` presets, with the cell and pivot that fit each body. */
 const RIG_SKELETONS = {
   humanoid: { width: 96, height: 112, pivotY: 96 / 112 },
   quadruped: { width: 112, height: 96, pivotY: 72 / 96 },

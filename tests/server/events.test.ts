@@ -35,7 +35,7 @@ function fakeChanges() {
     ['projects/.soulkeeper-copy', undefined],
     ['projects/README.md', undefined],
     ['examples/soulkeeper/assets/x.png', undefined],
-    ['core/volume/stage.ts', undefined],
+    ['packages/volume/src/stage.ts', undefined],
   ];
   for (const [rel, project] of cases) assert.equal(catalogProjectOf(rel), project, rel);
 }

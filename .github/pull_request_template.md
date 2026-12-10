@@ -8,7 +8,7 @@ Closes #
 
 - [ ] `npx tsc --noEmit -p .` and `npx tsc --noEmit -p viewer`
 - [ ] `npm test`
-- [ ] Image gate, if this touches `core/`, the exporter or the sample project in `examples/`: `Image gate` passes in CI, and any image that changes on purpose is declared by committing the corrected `tests/gate/exports-manifest.json` (push, let CI fail, `gh run download <run id> -n exports-manifest`, copy, commit, push); the description says which sheets change and why
+- [ ] Image gate, if this touches `packages/`, the exporter or the sample project in `examples/`: `Image gate` passes in CI, and any image that changes on purpose is declared by committing the corrected `tests/gate/exports-manifest.json` (push, let CI fail, `gh run download <run id> -n exports-manifest`, copy, commit, push); the description says which sheets change and why
 - [ ] Viewer changes seen in `npm run view`, in English and Portuguese (screenshots below)
 - [ ] `npm run docs:api` committed, if a public API or its doc comments changed
 - [ ] Tests and docs updated with the code

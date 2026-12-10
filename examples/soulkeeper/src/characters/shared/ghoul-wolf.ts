@@ -211,7 +211,7 @@ export const ghoulWolf: Skin = (o, pose, kit) => {
   o.add(Round.ellipsoid(partFrame(head.at(11.3, 0, -1.5), head.forward), 1, 1.1, 0.9), VOLUMES.hollow, { on: skull });
 
   // Ears: flat triangles standing on the skull with a dark inside, folding back when the wolf
-  // attacks, howls or is hit. @core/draw shapes are y-down, so the triangle is flipped to point up.
+  // attacks, howls or is hit. @diorama/draw shapes are y-down, so the triangle is flipped to point up.
   const earShape = Polygon.triangle(4.4, 7).flip('y', 0).translate(0, 7 / 3);
   const innerShape = Polygon.triangle(2.4, 4.4).flip('y', 0).translate(0, 4.4 / 3 + 0.4);
   for (const s of [-1, 1]) {

@@ -1,0 +1,18 @@
+{
+  "name": "@diorama/draw",
+  "version": "0.2.0",
+  "description": "Shapes, fills, textures, styles and ops that paint pixels: the lowest drawing layer of Diorama. Private to the workspace.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "dependencies": {
+    "@diorama/core": "*"
+  }
+}

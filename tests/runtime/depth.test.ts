@@ -60,7 +60,7 @@ const guard = { name: 'guard', kind: 'actor' as const, y: standing[10].y, order:
 const order = byKey([...standing, guard]);
 assert.equal(order.indexOf('guard'), order.indexOf(standing[10].name) + 1 + standing.slice(11).filter((s) => s.y === standing[10].y).length, 'an actor level with a piece is drawn after it (and after the pieces at its y)');
 
-// 4. The seeded generator: the same seed, the same draws (Mulberry32, as `@core`'s createRng).
+// 4. The seeded generator: the same seed, the same draws (Mulberry32, as `@diorama/core`'s createRng).
 const a = createRng(7);
 const b = createRng(7);
 const draws = Array.from({ length: 5 }, () => a());

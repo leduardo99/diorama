@@ -213,7 +213,7 @@ try {
   assert.ok(pupHit.code === 0 && pupHit.stdout.includes('--frames was ignored: the character already sets it.') && !pupHit.stdout.includes('--size'), `only --frames is named: ${pupHit.stdout}`);
   rmSync(clipSheet('pup', 'hit'));
   assert.ok(readFileSync(clipSheet('pup', 'bite'), 'utf8').includes("character.sheet('bite')"), 'and gets its sheet');
-  writeFileSync(resolve(charDir('pup'), 'character.ts'), pupChar.replace(/import \{ ([^}]*) \} from '@core\/rig';/, "import { bite, $1 } from '@diorama/rig';").replace('  clips: {\n', '  clips: {\n    bite: bite(skeleton),\n'), 'utf8');
+  writeFileSync(resolve(charDir('pup'), 'character.ts'), pupChar.replace(/import \{ ([^}]*) \} from '@diorama\/rig';/, "import { bite, $1 } from '@diorama/rig';").replace('  clips: {\n', '  clips: {\n    bite: bite(skeleton),\n'), 'utf8');
   assert.equal(run(`npm run --silent new-asset -- ${project} characters/imp/idle --engine rig --size 80x100`).code, 0);
   const imp = readFileSync(resolve(charDir('imp'), 'character.ts'), 'utf8');
   assert.ok(imp.includes('idle: idle(skeleton)') && imp.includes('width: 80') && imp.includes('pivot: { x: 40, y: 86 }'), 'the clip preset follows the file name, and --size scales the pivot with the cell');

@@ -1,13 +1,13 @@
 /**
  * Diorama - public API reference generator.
  *
- * Inspects the four engine entrypoints (`@core`, `@core/draw`, `@core/volume`, `@core/rig`) and the
+ * Inspects the four engine entrypoints (`@diorama/core`, `@diorama/draw`, `@diorama/volume`, `@diorama/rig`) and the
  * packages (`@diorama/runtime`, `@diorama/phaser`) with the TypeScript Compiler API, extracts exported
  * symbols, JSDoc, signatures and types, and writes the single API reference into `docs/api/`:
- * - `core.md`                  `@core`
- * - `draw-geometry.md`, `draw-paths.md`, `draw-styles.md`, `draw-textures.md`  `@core/draw`
- * - `volume.md`                `@core/volume`
- * - `rig.md`                   `@core/rig`
+ * - `core.md`                  `@diorama/core`
+ * - `draw-geometry.md`, `draw-paths.md`, `draw-styles.md`, `draw-textures.md`  `@diorama/draw`
+ * - `volume.md`                `@diorama/volume`
+ * - `rig.md`                   `@diorama/rig`
  * - `runtime.md`               `@diorama/runtime`
  * - `phaser.md`                `@diorama/phaser` (its `sheets` entry is part of the main one)
  *
@@ -30,7 +30,7 @@ interface DomainConfig {
   description: string;
 }
 
-// `@core/draw` is split by competence, because a full draw reference is too large to load at once.
+// `@diorama/draw` is split by competence, because a full draw reference is too large to load at once.
 const DOMAINS: Record<Domain, DomainConfig> = {
   geometry: {
     id: 'geometry',
@@ -78,7 +78,7 @@ const ALL = (): boolean => true;
 const TARGETS: Target[] = [
   {
     spec: '@diorama/core',
-    entry: resolve('core/index.ts'),
+    entry: resolve('packages/core/src/index.ts'),
     groups: [{
       filename: 'core.md',
       title: '@diorama/core - Shared Utilities',
@@ -88,7 +88,7 @@ const TARGETS: Target[] = [
   },
   {
     spec: '@diorama/volume',
-    entry: resolve('core/volume/index.ts'),
+    entry: resolve('packages/volume/src/index.ts'),
     groups: [{
       filename: 'volume.md',
       title: '@diorama/volume - 2.5D Volumes, Camera & Facings',
@@ -98,7 +98,7 @@ const TARGETS: Target[] = [
   },
   {
     spec: '@diorama/rig',
-    entry: resolve('core/rig/index.ts'),
+    entry: resolve('packages/rig/src/index.ts'),
     groups: [{
       filename: 'rig.md',
       title: '@diorama/rig - Skeletons, Gaits, Clips & Character Sheets',
@@ -128,7 +128,7 @@ const TARGETS: Target[] = [
   },
   {
     spec: '@diorama/draw',
-    entry: resolve('core/draw/index.ts'),
+    entry: resolve('packages/draw/src/index.ts'),
     groups: (Object.keys(DOMAINS) as Domain[]).map(domainKey => ({
       filename: DOMAINS[domainKey].filename,
       title: DOMAINS[domainKey].title,

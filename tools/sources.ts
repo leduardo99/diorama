@@ -4,15 +4,15 @@
  * that whole chain. Shared by the viewer's catalog (`server/src/catalog.ts`) and `npm run export -- --changed`;
  * the rule for "out of date" is in `tools/freshness.ts`.
  *
- * Only relative imports are followed, so the engine (`@core/...`) and npm packages do not count: after a change to
- * core/, export everything.
+ * Only relative imports are followed, so the engine (`@diorama/core/...`) and npm packages do not count: after a change to
+ * the engine packages, export everything.
  */
 
 import { existsSync } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 
-/** Which engine draws a sheet: `@core/volume` (props, scenery, effects) or `@core/rig` (characters, gear, items). */
+/** Which engine draws a sheet: `@diorama/volume` (props, scenery, effects) or `@diorama/rig` (characters, gear, items). */
 export type Engine = 'volume' | 'rig';
 
 interface ParsedFile {

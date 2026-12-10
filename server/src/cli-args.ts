@@ -48,7 +48,7 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
     case 'new-project': {
       const args = ['tools/cli.ts', 'new-project', str(body.name, 'name')];
       if (body.style) args.push('--style');
-      // The kind of game: a space preset (core/volume/space.ts), which the script checks, and the character's height.
+      // The kind of game: a space preset (packages/volume/src/space.ts), which the script checks, and the character's height.
       const genre = optional(body.genre, 'genre');
       if (genre) {
         args.push('--genre', genre);

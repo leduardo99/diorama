@@ -1,4 +1,4 @@
-/** What interface sheets say about themselves (`role: 'ui'`, core/ui.ts): insets, fill boxes and bitmap fonts. */
+/** What interface sheets say about themselves (`role: 'ui'`, packages/core/src/ui.ts): insets, fill boxes and bitmap fonts. */
 
 export interface Insets {
   left: number;

@@ -1,6 +1,6 @@
 /**
  * The pieces of their own (guide 06 §2), by item: consumables, keys, materials, currency, relics, and the garments and armor whose
- * gear part is only a shell round a body. Each one is built from `@core/volume` parts in its own file and given its tier, stack and
+ * gear part is only a shell round a body. Each one is built from `@diorama/volume` parts in its own file and given its tier, stack and
  * pose here. Poses lie a long item diagonally (a key's bit to the upper right), stand a tall one up (the greave) and tip a flat
  * one towards the viewer; the icon then fits whatever the item draws.
  *

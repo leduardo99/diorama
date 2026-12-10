@@ -1,7 +1,7 @@
 /**
  * Diorama - Core Noise Utilities
  *
- * A seeded wrapper around simplex-noise (wobbly outlines and displacement in `@core/draw`)
+ * A seeded wrapper around simplex-noise (wobbly outlines and displacement in `@diorama/draw`)
  * and the Bayer matrix used by the 'dither' antialiasing mode of assets.
  */
 

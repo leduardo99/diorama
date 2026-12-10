@@ -64,7 +64,7 @@ export const GLOWS = {
   ground: alpha(PALETTES.ink, 0.45),
 };
 
-/** Flat marks drawn with `@core/draw`: decals on volumes, contact shadows under props. */
+/** Flat marks drawn with `@diorama/draw`: decals on volumes, contact shadows under props. */
 export const SHAPE_STYLES = {
   /** Contact shadow on the floor under props (groundShadow shapes). */
   groundShadow: new ShapeStyle({ fill: GLOWS.ground }),
