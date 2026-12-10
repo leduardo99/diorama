@@ -3,7 +3,7 @@
  * No preset is named: the engine's default profile is enough to exercise the grid.
  */
 
-import { defineSpace } from '@core/volume';
+import { defineSpace } from '@diorama/volume';
 import { CAMERA } from './theme';
 
 /** Height of the standing figure in world units. */

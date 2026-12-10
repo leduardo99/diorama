@@ -1,6 +1,6 @@
 /**
  * The characters that gear items are drawn from. A gear item is a part drawn as a character wears it, body hidden
- * (`@core/rig`'s `defineItemIcon`), so the catalog hands the engine the kit's own characters with two changes that suit loot:
+ * (`@diorama/rig`'s `defineItemIcon`), so the catalog hands the engine the kit's own characters with two changes that suit loot:
  *
  * - the bodies that parts rest on are drawn dark and hollow: a helm sits on a skull in the outfit, and as loot it should show
  *   the inside of the helm and two sparks of soul (the skull's `glow` eyes), not a head;
@@ -17,7 +17,7 @@
  * the blade to the viewer and hangs the lantern in the clear, so the soul accent shows.
  */
 
-import type { CharacterClip, Clip, OutfitCharacterInfo, OutfitData } from '@core/rig';
+import type { CharacterClip, Clip, OutfitCharacterInfo, OutfitData } from '@diorama/rig';
 import { CHARACTERS } from '../gear/catalog';
 
 const clipOf = (entry: CharacterClip): Clip => ('drive' in entry ? entry : entry.clip);

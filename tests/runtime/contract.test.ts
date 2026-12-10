@@ -1,6 +1,6 @@
 /**
- * The producer and the consumer agree on the contract: the engine's types for what it writes into atlases (`@core/rig`'s
- * manifest, clips and cues and the item an icon describes, `@core/volume`'s navigation, the effect fields it copies from an
+ * The producer and the consumer agree on the contract: the engine's types for what it writes into atlases (`@diorama/rig`'s
+ * manifest, clips and cues and the item an icon describes, `@diorama/volume`'s navigation, the effect fields it copies from an
  * `EffectInfo` and its space profile) can be assigned to the runtime's types for what it reads; and the other way, every field
  * the runtime's types name is one the engine's types still name, for the types listed in `Checks` (top-level fields, plus the
  * manifest's camera and controls, a clip's wields and the navigation's doors and interactables), so a rename on either side
@@ -16,10 +16,10 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '../../core/rig/index.js';
-import type { Insets as ProducedInsets, UiBox as ProducedBox } from '../../core/ui.js';
-import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '../../core/volume/index.js';
-import { EDGE as PRODUCED_EDGE } from '../../core/volume/index.js';
+import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '@diorama/rig';
+import type { Insets as ProducedInsets, UiBox as ProducedBox } from '@diorama/core';
+import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '@diorama/volume';
+import { EDGE as PRODUCED_EDGE } from '@diorama/volume';
 import { CONTRACT, EDGE, buildLibrary, manifestOf, type AtlasSockets, type CharacterManifest, type EffectCue, type EffectMeta, type Insets, type ItemMeta, type ManifestClip, type NavCell, type PieceClipData, type PieceNavData, type SceneLayoutItem, type SceneNavigation, type SpaceData, type UiBox } from '@diorama/runtime';
 import { fixtureSheets } from './helpers';
 
@@ -40,14 +40,14 @@ export type Checks = [
   Expect<Assignable<ProducedCell, NavCell>>,
   Expect<Assignable<ProducedManifest['controls'], CharacterManifest['controls']>>,
   Expect<Assignable<ProducedManifest['effects'], NonNullable<CharacterManifest['effects']>>>,
-  // `defineEffectAsset` copies these from the effect's info into `meta.data.effect` (`core/volume/effects.ts`).
+  // `defineEffectAsset` copies these from the effect's info into `meta.data.effect` (`packages/volume/src/effects.ts`).
   Expect<Assignable<Pick<EffectInfo, 'id' | 'label' | 'kind' | 'frames' | 'size' | 'follows'>, Pick<EffectMeta, 'id' | 'label' | 'kind' | 'frames' | 'size' | 'follows'>>>,
   Expect<Assignable<NonNullable<EffectInfo['layer']>, EffectMeta['layer']>>,
   Expect<Assignable<NonNullable<EffectInfo['directions']>, EffectMeta['directions']>>,
   Expect<Assignable<NonNullable<EffectInfo['events']>, NonNullable<EffectMeta['events']>>>,
   Expect<Assignable<NonNullable<EffectInfo['travel']>, NonNullable<EffectMeta['travel']>>>,
   Expect<Assignable<ReturnType<typeof spaceData>, SpaceData>>,
-  // `defineItemIcon` writes this as `meta.data.item` (`core/rig/items.ts`).
+  // `defineItemIcon` writes this as `meta.data.item` (`packages/rig/src/items.ts`).
   Expect<Assignable<ItemIconData, ItemMeta>>,
   // The other direction: every field the runtime reads is still written under that name.
   Expect<Named<ProducedManifest, CharacterManifest>>,
@@ -61,7 +61,7 @@ export type Checks = [
   Expect<Named<ProducedNavigation['doors'][number], SceneNavigation['doors'][number]>>,
   Expect<Named<ProducedNavigation['interactables'][number], SceneNavigation['interactables'][number]>>,
   Expect<Named<ReturnType<typeof spaceData>, SpaceData>>,
-  // A clip's socket table (`meta.data.sockets`), a UI sheet's insets and boxes (`core/ui.ts`), and a scenery piece's nav and
+  // A clip's socket table (`meta.data.sockets`), a UI sheet's insets and boxes (`packages/core/src/ui.ts`), and a scenery piece's nav and
   // clips (the exporter adds each clip's `sheet`), both ways.
   Expect<Assignable<SocketTable, AtlasSockets>>,
   Expect<Named<SocketTable, AtlasSockets>>,

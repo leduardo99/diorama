@@ -7,8 +7,8 @@
  * follows the trunk in a hit and flops towards the floor in a death.
  */
 
-import type { Part } from '@core/rig';
-import { Tube, type Placed, type Vec3 } from '@core/volume';
+import type { Part } from '@diorama/rig';
+import { Tube, type Placed, type Vec3 } from '@diorama/volume';
 import { headFrame } from './heads';
 import { role } from './util';
 

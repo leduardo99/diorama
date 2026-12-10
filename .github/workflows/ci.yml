@@ -35,7 +35,7 @@ jobs:
       - name: Type check
         run: |
           npx tsc --noEmit -p .
-          npx tsc --noEmit -p viewer
+          npx tsc --noEmit -p apps/viewer
       - name: Tests
         run: npm test
 

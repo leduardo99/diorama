@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Camera, defineSpace, emptyScene, sceneNavigation, validateScene, type SceneData, type SceneryCatalog } from '../../core/volume/index.js';
+import { Camera, defineSpace, emptyScene, sceneNavigation, validateScene, type SceneData, type SceneryCatalog } from '@diorama/volume';
 import { EDGE, canStep, cellAt, findPath, flightStop, moveIn, projectionOf, toFloor, toScreen, type Grid, type SceneNavigation } from '@diorama/runtime';
 import { fixtureSheets, near } from './helpers';
 

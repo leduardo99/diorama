@@ -1,12 +1,12 @@
 /**
- * The item catalog of Soulkeeper (guide 06 of @core/volume): `ITEMS`, exported for `npm run item-icons`.
+ * The item catalog of Soulkeeper (guide 06 of @diorama/volume): `ITEMS`, exported for `npm run item-icons`.
  *
  * - **Rarities** (`rarity.ts`): common (iron grey), uncommon (bone), rare (steel blue), epic (violet) and legendary (soul
  *   green, the only tier that burns the project's accent). Every color is a theme token. The tier lives in the icon's frame and
  *   ground only; the item keeps its own colors.
  * - **Icon**: 48 logical px (96 exported), 5 px of room round the item. The ground is a dark slot with a soft glow of the tier's
  *   color; the frame is a thin bevelled border (light from the upper left) with a small corner gem for epic and legendary,
- *   both drawn with `@core/draw` in `rarity.ts`.
+ *   both drawn with `@diorama/draw` in `rarity.ts`.
  * - **Gear items** (`gear.ts`): parts of the gear kit drawn as a character wears them, body hidden: the guard's, the captain's
  *   and Malvek's own pieces (and one dye: a crimson coat from the captain's cloth). `loot.ts` hands the engine
  *   these characters with the bodies the parts rest on drawn dark and hollow (a helm shows its inside and two soul eyes) and
@@ -30,7 +30,7 @@
  * life size (tome 9.4 × 12.6 × 3.4, belt 11 across, greave 16 long, bracer 8 long, scroll 12 long; the shield is a 16 across buckler).
  */
 
-import type { ItemCatalog } from '@core/rig';
+import type { ItemCatalog } from '@diorama/rig';
 import { CAMERA, VOLUMES } from '../theme';
 import { CATALOG } from '../gear/catalog';
 import { GEAR_ITEMS } from './gear';

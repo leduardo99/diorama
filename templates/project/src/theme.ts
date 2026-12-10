@@ -7,8 +7,8 @@
  * PALETTES -> RAMPS -> STROKES -> CONTOUR and CAMERA -> VOLUMES, and SHAPE_STYLES for flat marks.
  */
 
-import { ShapeStyle, StrokeStyle, alpha, lerpColor } from '@core/draw';
-import { Camera, type VolumeStyle } from '@core/volume';
+import { ShapeStyle, StrokeStyle, alpha, lerpColor } from '@diorama/draw';
+import { Camera, type VolumeStyle } from '@diorama/volume';
 
 /** Named colors. Each material has a lit, a base and a dark step that differ clearly in value. */
 export const PALETTES = {
@@ -64,7 +64,7 @@ export const GLOWS = {
   ground: alpha(PALETTES.ink, 0.45),
 };
 
-/** Flat marks drawn with `@core/draw`: decals on volumes, contact shadows under props. */
+/** Flat marks drawn with `@diorama/draw`: decals on volumes, contact shadows under props. */
 export const SHAPE_STYLES = {
   /** Contact shadow on the floor under props (groundShadow shapes). */
   groundShadow: new ShapeStyle({ fill: GLOWS.ground }),

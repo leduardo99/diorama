@@ -1,6 +1,6 @@
 ---
 name: diorama-volume
-description: Create 2.5D assets with `@core/volume` in Diorama — props, scenery pieces, living scenery (doors, chests, levers), equipment parts, effects, item icons, HUD pieces, and anything that must match the project's 3/4 camera or be exported in several facings (directions). Use when an asset needs volume, a consistent camera and light across a set, or rows per direction; use diorama for the general production rules, diorama-kits for sets driven by a catalog.
+description: Create 2.5D assets with `@diorama/volume` in Diorama — props, scenery pieces, living scenery (doors, chests, levers), equipment parts, effects, item icons, HUD pieces, and anything that must match the project's 3/4 camera or be exported in several facings (directions). Use when an asset needs volume, a consistent camera and light across a set, or rows per direction; use diorama for the general production rules, diorama-kits for sets driven by a catalog.
 ---
 
 # 2.5D volumes in Diorama
@@ -25,9 +25,9 @@ This skill covers how to plan, build and check volume assets. It does not repeat
 
 ## When to use volume
 
-- Props, scenery, equipment, effects, icons and the skins of characters are all built on `@core/volume`. Use it when the asset has depth in the game's 3/4 view, must match other 2.5D assets, or needs more than one facing.
-- Animated bodies with a skeleton (characters and creatures) are `@core/rig`; read `diorama-rig` for them. Their skins and equipment are still volume parts.
-- Flat art that is not part of the world (a nine-slice panel, a bar, a cursor, a bitmap font) is drawn with `@core/draw` through the HUD helpers of guide 06. The test: if it stands in the world, turns with the camera or casts light and shadow, it is a volume; if it is a screen element or a mark lying flat, it is drawn. Volume parts are `@core/draw` shapes, so its styles and textures still apply.
+- Props, scenery, equipment, effects, icons and the skins of characters are all built on `@diorama/volume`. Use it when the asset has depth in the game's 3/4 view, must match other 2.5D assets, or needs more than one facing.
+- Animated bodies with a skeleton (characters and creatures) are `@diorama/rig`; read `diorama-rig` for them. Their skins and equipment are still volume parts.
+- Flat art that is not part of the world (a nine-slice panel, a bar, a cursor, a bitmap font) is drawn with `@diorama/draw` through the HUD helpers of guide 06. The test: if it stands in the world, turns with the camera or casts light and shadow, it is a volume; if it is a screen element or a mark lying flat, it is drawn. Volume parts are `@diorama/draw` shapes, so its styles and textures still apply.
 
 ## Before the first volume asset of a project
 

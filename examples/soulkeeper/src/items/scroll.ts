@@ -7,10 +7,10 @@
  * and its tails, the seal, the torn hem, the roll's own shading; tertiary = the rows of runes, the finials, the seal's ward.
  */
 
-import { Path, Polygon, alpha, type Shape } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { itemRng } from '@core/rig';
-import { Decal, Round, Solid, Tube, vec3, visibleArc, type Vec3 } from '@core/volume';
+import { Path, Polygon, alpha, type Shape } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { itemRng } from '@diorama/rig';
+import { Decal, Round, Solid, Tube, vec3, visibleArc, type Vec3 } from '@diorama/volume';
 import { axisFrame, role } from './util';
 
 /** Length of the roll between its rods, and its radius. */

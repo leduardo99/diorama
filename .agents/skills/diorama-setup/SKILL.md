@@ -37,7 +37,7 @@ npx tsc --noEmit -p viewer
 ```
 
 - `npm test` runs every suite under `tests/`: the engine (core, volume, rig and the dependency boundaries of [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md)), the documentation (the snippets of the skills and guides compile, and every link and path they name exists), the runtime (`@diorama/runtime` on synthetic sheets and on frozen conformance data), the Phaser package, the viewer's logic and the commands. The command checks create temporary projects under `projects/`, export them through Chromium, and remove them afterwards (a viewer that is open will show them come and go). A passing run therefore confirms that the exporter and the review commands render.
-- The two `tsc` commands report errors from every folder they cover, including `projects/` and `examples/`. Errors in `core/`, `tools/`, `templates/` and `viewer/` mean the setup is broken. Errors in `projects/` are not caused by setup and are not blocking.
+- The two `tsc` commands report errors from every folder they cover, including `projects/` and `examples/`. Errors in `packages/`, `apps/cli/`, `templates/` and `apps/viewer/` mean the setup is broken. Errors in `projects/` are not caused by setup and are not blocking.
 
 ## 4. Open the viewer
 
@@ -57,7 +57,7 @@ The viewer always uses port 5173 and fails when it is taken, instead of serving 
 | `npm run export` fails before writing a file | Chromium is missing | Run `npm run doctor` first, then the install command. The exporter does not need port 5173: it reuses a running viewer or starts its own server. |
 | `npm run view` fails because the port is taken | Another viewer (the user's, or another checkout's) runs on 5173 | Use it, or pick another port as above. Do not kill it. |
 | `npm test` fails in `tests/docs/docs.test.ts` | A guide or skill has a fenced `ts` block that is too long or does not compile, a link that points nowhere, a backticked path that does not exist, a script that is not in `package.json`, or a name the docs must not use | Fix the block, the link, the path or the name; the message says which file and line. Do not add `docs:allow-long` to hide a block. |
-| `npm test` fails in `tests/engine/boundary.test.ts` | An import crosses a boundary of the architecture (for example `volume` importing `rig`, or the viewer reaching into `core/`) | Move the code to the side of the arrow it belongs to; the message names the file and the import. |
+| `npm test` fails in `tests/engine/boundary.test.ts` | An import crosses a boundary of the architecture (for example `volume` importing `rig`, or the viewer reaching into `packages/`) | Move the code to the side of the arrow it belongs to; the message names the file and the import. |
 | `npm run check -- <project>` fails after the type check | The project breaks a layout rule (a file at the root, an underscore, a sheet with drawing code...) or a determinism rule (`Math.random`, `Date`, a raw `#hex` color outside `src/theme.ts`) | Do what the message says; it names the file (and the line) and where to move it or what to use instead. |
 | `npm run export` stops with "type error(s), so nothing was exported" | The project's code does not type check | Fix the errors it lists (`npm run check -- <project>` shows them too). `--force` exports anyway, for experiments only. |
 | `npm run docs:api` changes files in `docs/api/` after setup | The API changed in source, and the generated reference was not updated | Commit the regenerated files. They are generated and must not be edited by hand. |

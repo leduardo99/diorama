@@ -15,7 +15,7 @@
  * tabard, sash tail, belt, greaves, bracers, baldric; tertiary = teeth, rivets, runes, buckle skull, plume strands.
  */
 
-import type { OutfitData } from '@core/rig';
+import type { OutfitData } from '@diorama/rig';
 
 /** Length of the captain's blade (the guard's is 24): the drawing, the smear and the sockets all read this. */
 export const CAPTAIN_BLADE = 32;

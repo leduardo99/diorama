@@ -1,0 +1,16 @@
+{
+  "name": "@diorama/core",
+  "version": "0.2.0",
+  "description": "What every Diorama asset shares: the asset definition, seeded random and noise, color helpers, sheet packing and interface assets. Private to the workspace.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./random": "./src/random.ts",
+    "./noise": "./src/noise.ts",
+    "./color": "./src/color.ts"
+  },
+  "files": ["src"],
+  "sideEffects": false
+}

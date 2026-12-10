@@ -6,7 +6,7 @@
  * death, dodge) and every piece of the gear kit works on it unchanged.
  */
 
-import { defineSkeleton, humanoid, type Local, type SkeletonSpec } from '@core/rig';
+import { defineSkeleton, humanoid, type Local, type SkeletonSpec } from '@diorama/rig';
 
 const LEGS = 1.06;
 const ARMS = 1.1;

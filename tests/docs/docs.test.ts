@@ -35,7 +35,7 @@ const docFiles = [
   resolve('docs/guides/README.md'),
   ...guideDir('docs/guides/volume'),
   ...guideDir('docs/guides/rig'),
-  resolve('core/draw/README.md'),
+  resolve('packages/draw/README.md'),
   resolve('packages/runtime/README.md'),
   resolve('packages/phaser/README.md'),
   resolve('projects/README.md'),
@@ -111,7 +111,7 @@ for (const snippet of snippets) {
   }
 }
 
-// Typecheck every snippet against the repo's own tsconfig, so `@core` paths resolve.
+// Typecheck every snippet against the repo's own tsconfig, so `@diorama/core` paths resolve.
 rmSync(SNIPPET_DIR, { recursive: true, force: true });
 mkdirSync(SNIPPET_DIR, { recursive: true });
 try {
@@ -139,7 +139,7 @@ try {
 // ---------------------------------------------------------------------------------------------
 // Links and paths. Every markdown file of the repository (the third-party skills in .claude/ and
 // node_modules aside) must link only to files and headings that exist, and a backticked path that
-// starts at the repository root (`docs/api/volume.md`, `core/draw/`) must exist too.
+// starts at the repository root (`docs/api/volume.md`, `packages/draw/`) must exist too.
 // ---------------------------------------------------------------------------------------------
 
 /** Text outside fenced code blocks, with the line numbers kept; fences hold trees and commands, not claims. */
@@ -179,7 +179,7 @@ function anchorsOf(file: string): Set<string> {
 }
 
 /** Top-level names a backticked path can start with. */
-const REPO_ROOTS = ['.agents', '.claude', 'core', 'docs', 'packages', 'tools', 'scripts', 'templates', 'tests', 'viewer', 'examples', 'projects'];
+const REPO_ROOTS = ['.agents', '.claude', 'apps', 'core', 'docs', 'packages', 'server', 'tools', 'scripts', 'templates', 'tests', 'viewer', 'examples', 'projects'];
 const REPO_FILES = new Set(['README.md', 'LICENSE', 'THIRD_PARTY.md', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'index.html', 'dev.sh', 'dev.bat', 'components.json']);
 
 /**
@@ -235,7 +235,7 @@ for (const file of markdown) {
 
 /** Files whose words reach an agent. Other markdown (the generated API reference, issue templates) is not checked here. */
 const teaching = [
-  ...['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/ARCHITECTURE.md', 'viewer/AGENTS.md', 'projects/README.md', 'core/draw/README.md', '.github/pull_request_template.md'].map(name => resolve(name)),
+  ...['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/ARCHITECTURE.md', 'apps/viewer/AGENTS.md', 'projects/README.md', '.github/pull_request_template.md'].map(name => resolve(name)),
   ...markdownFiles(resolve('docs/guides')),
   ...markdownFiles(resolve('.agents/skills')),
   ...markdownFiles(resolve('packages')).filter(file => file.endsWith('README.md')),

@@ -27,8 +27,8 @@
  * scene chooses it per cell.
  */
 
-import { Polygon, alpha } from '@core/draw';
-import { Decal, EDGE, Frame3, Round, Solid, Tube, floorGlow, groundShadow, pieceRng, vec3, type PieceClip, type PieceContext, type ScenePiece, type SceneMaterials, type StageObject, type VolumeStyle } from '@core/volume';
+import { Polygon, alpha } from '@diorama/draw';
+import { Decal, EDGE, Frame3, Round, Solid, Tube, floorGlow, groundShadow, pieceRng, vec3, type PieceClip, type PieceContext, type ScenePiece, type SceneMaterials, type StageObject, type VolumeStyle } from '@diorama/volume';
 import { STROKES } from '../theme';
 import { SPACE } from '../space';
 import { boxAt, castShadow, glowFlame, groundPatch, mixTone, role, runeShape, soulMark } from './util';

@@ -9,8 +9,8 @@
  * size of its parts against the contour (1.25 px) and the inner lines (about 0.9 px), which stay the same on every icon.
  */
 
-import { Polygon, alpha, lerpColor, type Point } from '@core/draw';
-import { Frame3, Solid, add3, cross3, dot3, len3, norm3, polygonNormal, scale3, sub3, vec3, type Camera, type Face, type Placed, type SceneMaterials, type StageObject, type Vec3, type VolumeStyle } from '@core/volume';
+import { Polygon, alpha, lerpColor, type Point } from '@diorama/draw';
+import { Frame3, Solid, add3, cross3, dot3, len3, norm3, polygonNormal, scale3, sub3, vec3, type Camera, type Face, type Placed, type SceneMaterials, type StageObject, type Vec3, type VolumeStyle } from '@diorama/volume';
 import { PALETTES } from '../theme';
 
 /**

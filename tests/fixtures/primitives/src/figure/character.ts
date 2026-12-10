@@ -7,8 +7,8 @@
  * the idle clip and the 8 facings through the image gate, not to look like anything.
  */
 
-import { alpha } from '@core/draw';
-import { defineCharacter, humanoid, idle, mannequinSkin } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { defineCharacter, humanoid, idle, mannequinSkin } from '@diorama/rig';
 import { CAMERA, PALETTES, VOLUMES } from '../theme';
 
 const skeleton = humanoid();

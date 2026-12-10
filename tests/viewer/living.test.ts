@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { validateCatalog, validateScene, emptyScene, type SceneData } from '../../core/volume';
-import { FIXTURE_SCENE, FIXTURE_SCENERY } from '../../viewer/src/lib/scenery/fixture';
-import { groundOf } from '../../viewer/src/lib/scenery/background';
+import { validateCatalog, validateScene, emptyScene, type SceneData } from '@diorama/volume';
+import { FIXTURE_SCENE, FIXTURE_SCENERY } from '../../apps/viewer/src/lib/scenery/fixture';
+import { groundOf } from '../../apps/viewer/src/lib/scenery/background';
 import {
   BODY_RADIUS, WORLD_SCALE, clipFrames, constrain, drawnItem, flightStop, loopOf, mappingOf, play, playing, spawnPoint, standable, startLive, stateOf, stepLive, strike, toView, toWorld, transitionFrom, transitionTarget, usableFrom, use,
-} from '../../viewer/src/lib/scenery/living';
+} from '../../apps/viewer/src/lib/scenery/living';
 
 console.log('🧪 Checking the living scene (states and clips, doors, navigation, collision, interaction, depth order)...\n');
 

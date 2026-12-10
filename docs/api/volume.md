@@ -1,8 +1,8 @@
-# @core/volume - 2.5D Volumes, Camera & Facings
+# @diorama/volume - 2.5D Volumes, Camera & Facings
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 
-Tilted orthographic camera with one project light, local frames that turn objects to any facing, faceted solids, round volumes, tubes and decals that project into `@core/draw` shapes, and a stage that sorts them back to front. Used for props, scenery, armor pieces and characters exported in several directions.
+Tilted orthographic camera with one project light, local frames that turn objects to any facing, faceted solids, round volumes, tubes and decals that project into `@diorama/draw` shapes, and a stage that sorts them back to front. Used for props, scenery, armor pieces and characters exported in several directions.
 
 ## Table of Contents
 
@@ -272,7 +272,7 @@ new Solid(faces: Face[]): Solid
 ### `Round`
 
 A round volume (body, head, barrel, column, pot, rock) whose silhouette is the hull of
-its cross-sections. It is painted like a `@core/draw` shape with cel shading whose highlight
+its cross-sections. It is painted like a `@diorama/draw` shape with cel shading whose highlight
 sits on the side of the project light.
 
 **Constructor:**
@@ -314,7 +314,7 @@ new Round(sections: Section[], caps?: Face[]): Round
 ### `Tube`
 
 A tapered tube through world points (limbs, ropes, horns, handles, branches): the
-projected spline becomes a `@core/draw` ribbon of the given width. `width` is the full width of the
+projected spline becomes a `@diorama/draw` ribbon of the given width. `width` is the full width of the
 tube (not the radius), in world units, which are logical px at camera scale 1: a number, a
 `{ start, end }` pair for a taper, or a function of `t` (0 at the first point, 1 at the last).
 
@@ -376,7 +376,7 @@ new Blob(parts: (Round | Tube)[]): Blob
 
 ### `Decal`
 
-A `@core/draw` shape laid on a surface (emblem, keyhole, rune, plank seam, window): the
+A `@diorama/draw` shape laid on a surface (emblem, keyhole, rune, plank seam, window): the
 shape's x runs along `u` and its y along `v` from `origin`. Hidden when the surface
 faces away from the camera. Styled with a plain `ShapeStyle`.
 
@@ -469,7 +469,7 @@ new StageObject(owner: Stage, camera: Camera, order: number, options?: ObjectOpt
 - `.hidden<T>(place: () => T): T`
   Places the parts that `place` adds without drawing them: they are still there for other parts to rest `on` (a helm on a skull that an inventory icon does not show), but add no pixels, no contour and no footprint.
 - `.custom(at: Vec3, draw: (ctx: CanvasRenderingContext2D, cam: Camera) => void, options?: Omit<StageOptions, "layer">): this`
-  Adds a custom drawing (a flame, glow or smear drawn with `@core/draw`) sorted inside the object at the depth of a world point.
+  Adds a custom drawing (a flame, glow or smear drawn with `@diorama/draw`) sorted inside the object at the depth of a world point.
 - `.key(): number`
   Depth of where the object stands, used to sort it against other objects.
 - `.draw(ctx: CanvasRenderingContext2D): void`
@@ -1395,7 +1395,7 @@ interface ShadeRamp {
 
 ### `VolumeStyle`
 
-How a volume is painted: a material ramp plus the `@core/draw` styling of its outline and surfaces.
+How a volume is painted: a material ramp plus the `@diorama/draw` styling of its outline and surfaces.
 
 ```ts
 interface VolumeStyle {

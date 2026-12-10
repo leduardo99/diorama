@@ -1,5 +1,5 @@
 /**
- * Numerals of the HUD's bitmap fonts, drawn with @core/draw paths: each glyph is a few strokes (a path
+ * Numerals of the HUD's bitmap fonts, drawn with @diorama/draw paths: each glyph is a few strokes (a path
  * with a round cap, the thickness of a brush) united into one shape, outlined by the same strokes a
  * little wider, and lit from the upper left in three tones. One set of strokes serves every font
  * (damage in a tintable near-white, healing in soul green); a font only changes the tones.
@@ -8,7 +8,7 @@
  * down from the top of the digit); the brush's half width is added around it.
  */
 
-import { Path, lerpColor, type Point, type Shape } from '@core/draw';
+import { Path, lerpColor, type Point, type Shape } from '@diorama/draw';
 import { PALETTES } from '../theme';
 
 /** Glyph metrics (logical px). */

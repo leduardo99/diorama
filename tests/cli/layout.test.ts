@@ -1,5 +1,5 @@
 /**
- * Rule 8 of docs/ARCHITECTURE.md as tools/layout.ts checks it, in this process (`checkLayout`, what `npm run layout` and
+ * Rule 8 of docs/ARCHITECTURE.md as apps/cli/layout.ts checks it, in this process (`checkLayout`, what `npm run layout` and
  * `npm run check` print): in a project's game/, every module specifier and URL of its code, CSS and pages is one of the
  * packages a game uses or a relative path that stays inside game/, and a dynamic import or a glob is a static string that
  * starts with ./ or ../; src/ and sheets/ never import a game, however the specifier reaches it (resolved as TypeScript
@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { checkLayout, GAME_PACKAGES } from '../../tools/layout.js';
+import { checkLayout, GAME_PACKAGES } from '../../apps/cli/layout.js';
 
 console.log('🧪 Checking rule 8 (a game imports only its own files and the packages; src/ never imports a game)...\n');
 
@@ -92,7 +92,7 @@ try {
   breaks('game/deep.ts', "import Scene from 'phaser/src/scene/Scene';\nexport const s = Scene;\n", ['imports "phaser/src/scene/Scene", which is not a package a game uses', 'Import the package by its name'], 'a deep import into a package');
   breaks('game/other-package.ts', "import { z } from 'zod';\nexport const schema = z;\n", ['imports "zod", which is not a package a game uses', 'a game uses no other package'], 'another package');
   breaks('game/node.ts', "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n", ['imports "node:fs", which is not a package a game uses', 'a game runs in the browser'], 'a node: module');
-  breaks('game/engine-sub.ts', "import { Polygon } from '@core/draw';\nexport const p = Polygon;\n", ['game/engine-sub.ts imports "@core/draw": a game never imports the engine (rule 8)'], 'the engine by a subpath');
+  breaks('game/engine-sub.ts', "import { Polygon } from '@diorama/draw';\nexport const p = Polygon;\n", ['game/engine-sub.ts imports "@diorama/draw": a game never imports the engine (rule 8)'], 'the engine by a subpath');
   breaks('game/required.js', "const theme = require('../src/theme');\nmodule.exports = theme;\n", ['imports "../src/theme" with require() (src/theme): game/ imports only its own files and packages (rule 8)'], 'require() of src/');
   breaks('game/typed.ts', "export type Ink = typeof import('../src/theme').INK;\n", ['imports "../src/theme" with a type\'s import() (src/theme)'], 'a type\'s import() of src/');
   breaks('game/referenced.ts', '/// <reference path="../src/theme.ts" />\nexport {};\n', ['loads "../src/theme.ts" with /// <reference path> (src/theme.ts): game/ loads only its own files (rule 8)'], 'a triple-slash reference to src/');
@@ -134,7 +134,7 @@ try {
   breaks('src/other.ts', `import { LEVEL } from 'projects/${other}/game/level';\nexport const l = LEVEL;\n`, [`imports "projects/${other}/game/level" from projects/${other}/game/ (rule 8: src/ never imports a game)`], 'src/ importing another project\'s game');
   breaks('sheets/levels.ts', `export { LEVEL as default } from 'projects/${name}/game/level';\n`, [`sheets/levels.ts imports "projects/${name}/game/level" from game/ (rule 8: sheets/ never imports the game)`], 'a sheet importing the game through baseUrl');
   // The engine and the packages are not games.
-  write(dir, 'src/fine.ts', "import { createRng } from '@core';\nimport { depthKey } from '@diorama/runtime';\nexport const both = [createRng, depthKey];\n");
+  write(dir, 'src/fine.ts', "import { createRng } from '@diorama/core';\nimport { depthKey } from '@diorama/runtime';\nexport const both = [createRng, depthKey];\n");
   assert.deepEqual(errorsOf(), [], 'src/ may import the engine and the packages');
 
   // 6. The sample follows the rule.

@@ -12,8 +12,8 @@
  * The clips that only the guard uses (the dodges, the jump, Soul Cleave) stay in `guard/`.
  */
 
-import { EVENTS, bell, defineClip, easeInCubic, hit, restFeet, smooth, solvePose, track, type ArmDrive, type Clip, type Drive, type HitOptions, type Local, type SkeletonSpec } from '@core/rig';
-import { Frame3, vec3 } from '@core/volume';
+import { EVENTS, bell, defineClip, easeInCubic, hit, restFeet, smooth, solvePose, track, type ArmDrive, type Clip, type Drive, type HitOptions, type Local, type SkeletonSpec } from '@diorama/rig';
+import { Frame3, vec3 } from '@diorama/volume';
 import { swordMix } from './sword-angle';
 
 // ----------------------------------------------------------------------------------------------

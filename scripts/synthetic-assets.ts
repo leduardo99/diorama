@@ -51,7 +51,7 @@ const cubePng = join(FIXTURE, 'assets/props/cube.png');
 const cubeJson = join(FIXTURE, 'assets/props/cube.json');
 if (!existsSync(cubePng) || !existsSync(cubeJson)) {
   console.error('Exporting tests/fixtures/primitives first (its props/cube is the picture of every asset) ...');
-  execFileSync(process.execPath, ['--import', 'tsx', 'tools/export.ts', 'tests/fixtures/primitives'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, ['--import', 'tsx', 'apps/cli/export.ts', 'tests/fixtures/primitives'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 const width = Math.max(4, String(count).length);
@@ -66,8 +66,8 @@ writeFileSync(
   join(out, 'src/piece.ts'),
   `/** The one drawing every synthetic sheet re-exports: a box in the first material of the theme. */
 
-import { defineAsset } from '@core';
-import { Frame3, Solid, Stage, vec3 } from '@core/volume';
+import { defineAsset } from '@diorama/core';
+import { Frame3, Solid, Stage, vec3 } from '@diorama/volume';
 import { CAMERA, VOLUMES } from './theme';
 
 const PROP = { width: 96, height: 96, scale: 2, directions: 8, pivot: { x: 48, y: 72 }, data: { role: 'prop' } } as const;

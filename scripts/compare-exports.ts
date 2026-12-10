@@ -13,7 +13,7 @@
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { join, relative, resolve, sep } from 'node:path';
-import { findProject } from '../tools/project.js';
+import { findProject } from '../apps/cli/project.js';
 
 const args = process.argv.slice(2);
 const flag = (name: string) => {

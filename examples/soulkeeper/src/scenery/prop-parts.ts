@@ -14,9 +14,9 @@
  * frame's origin and never need a position of the placement.
  */
 
-import { Path, Polygon, alpha, type Point, type Shape } from '@core/draw';
-import type { Rng } from '@core';
-import { Blob, Decal, Frame3, Round, Tube, groundShadow, vec3, type Camera, type Placed, type PieceContext, type StageObject, type Vec3, type VolumeStyle } from '@core/volume';
+import { Path, Polygon, alpha, type Point, type Shape } from '@diorama/draw';
+import type { Rng } from '@diorama/core';
+import { Blob, Decal, Frame3, Round, Tube, groundShadow, vec3, type Camera, type Placed, type PieceContext, type StageObject, type Vec3, type VolumeStyle } from '@diorama/volume';
 import { GLOWS, PALETTES } from '../theme';
 import { SPACE } from '../space';
 import { paintEmber } from '../gear/fire';

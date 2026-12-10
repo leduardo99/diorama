@@ -27,7 +27,7 @@ The packages are source in this repository, reached through the `@diorama/runtim
 `game/` is optional and apart from the rest of the project: a page (`game/index.html`) and its code and data, written by you and versioned like `src/`. Rule 8 of [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md#rules) keeps it that way, and `npm run check -- <project>` enforces it:
 
 - It holds code and data only (`.ts`, `.tsx`, `.js`, `.mjs`, `.json`, `.html`, `.css`, `.md`). **No images**: its pictures come from `assets/`, loaded through the packages (`this.diorama.load(path, { assets: '../assets/' })`, since the page is in `game/`).
-- Everything it imports or loads is a relative path that stays inside `game/`, or one of `@diorama/runtime`, `@diorama/phaser`, `@diorama/phaser/sheets` and `phaser`. Never `@core`, `../src`, `../sheets`, an alias, a root path or a URL with a scheme; the message says what to write instead.
+- Everything it imports or loads is a relative path that stays inside `game/`, or one of `@diorama/runtime`, `@diorama/phaser`, `@diorama/phaser/sheets` and `phaser`. Never `@diorama/core`, `../src`, `../sheets`, an alias, a root path or a URL with a scheme; the message says what to write instead.
 - `src/` and `sheets/` never import the game, and nothing else in the project depends on it.
 - The type check includes `game/`. The determinism lint does not: a game exports nothing and reads the clock and rolls dice by design.
 

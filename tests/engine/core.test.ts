@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { defineBar, defineBitmapFont, defineNineSlice, defineUiImage } from '../../core/ui.js';
+import { defineBar, defineBitmapFont, defineNineSlice, defineUiImage } from '@diorama/core';
 import {
   Point,
   Shape,
@@ -10,9 +10,9 @@ import {
   attach,
   scatterAlong,
   type Transformable,
-} from '../../core/draw/index.js';
+} from '@diorama/draw';
 
-console.log('🧪 Starting @core/draw & Interface Assets Test Suite...\n');
+console.log('🧪 Starting @diorama/draw & Interface Assets Test Suite...\n');
 
 // ----------------------------------------------------
 // 1. Defending Against Point Aliasing (Bug B1)

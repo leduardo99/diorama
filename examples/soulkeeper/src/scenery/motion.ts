@@ -15,7 +15,7 @@
  * - **no `Math.random`**: anything that varies from one thing to the next (a spark, a shard) comes from its index.
  */
 
-import { Frame3, add3, cross3, dot3, norm3, scale3, type Vec3 } from '@core/volume';
+import { Frame3, add3, cross3, dot3, norm3, scale3, type Vec3 } from '@diorama/volume';
 
 /** A full turn, in radians. */
 export const TAU = Math.PI * 2;

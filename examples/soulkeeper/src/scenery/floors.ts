@@ -17,8 +17,8 @@
  *   kept away from the tile's border, so the neighbouring tile never has to continue it.
  */
 
-import { Path, Polygon, alpha, type Point } from '@core/draw';
-import type { ScenePiece } from '@core/volume';
+import { Path, Polygon, alpha, type Point } from '@diorama/draw';
+import type { ScenePiece } from '@diorama/volume';
 import { SPACE } from '../space';
 import { blob, castShadow, floorTile, hairline, mixTone, role, type Tile } from './util';
 

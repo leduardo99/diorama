@@ -8,8 +8,8 @@
  * plays. Sockets: the automatic `head` and `center` only.
  */
 
-import { alpha } from '@core/draw';
-import { humanoid, idle, locomotion, type OutfitCharacterInfo } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { humanoid, idle, locomotion, type OutfitCharacterInfo } from '@diorama/rig';
 import { CAMERA, PALETTES } from '../../theme';
 
 const skeleton = humanoid();

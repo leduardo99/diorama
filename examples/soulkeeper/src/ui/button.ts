@@ -4,8 +4,8 @@
  * bevel inverts, the face sinks); disabled (flat, faded to the surface tones).
  */
 
-import { defineNineSlice } from '@core';
-import { alpha, lerpColor } from '@core/draw';
+import { defineNineSlice } from '@diorama/core';
+import { alpha, lerpColor } from '@diorama/draw';
 import { UI_RAMPS, RAMPS, PALETTES } from '../theme';
 import { fillBox, inset, ring, slabPlate, type Tones } from './draw';
 

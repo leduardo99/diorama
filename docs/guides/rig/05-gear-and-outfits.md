@@ -1,4 +1,4 @@
-# Gear and outfits (`@core/rig`)
+# Gear and outfits (`@diorama/rig`)
 
 **Purpose.** Build armor, weapons, garments and effects once, as parts, and dress any character with them. A soldier and its officer can share a helm in two materials; a new character is a new list of parts. The engine gives the mechanics: where a part sits on a pose, mirroring, held items, materials by role, composition, outfits as data and a catalog for editors. The parts themselves are the project's art and live in its kit.
 
@@ -96,7 +96,7 @@ For example, a helm exports its dome geometry, so a crest can rest on it without
 
 Editors read this. Whenever you add or change a part, update its `PartInfo` in the same change: an option missing from the catalog cannot be edited, and a wrong default changes saved outfits.
 
-**Editing outfits.** Editors and games change an outfit with the same rules (`@core/rig`):
+**Editing outfits.** Editors and games change an outfit with the same rules (`@diorama/rig`):
 - `slotsOf(skeleton)`: the slots a skeleton has, with sides (a wolf has no arm slots);
 - `swapCandidates(catalog, outfit, index)`: the parts that can take a piece's place: same kind, fitting its slot, the same `equip` (or, without one, the same group and the same `requires`);
 - `swapPiece(outfit, catalog, index, part)`: the part in the piece's place. It keeps the side, `id` and host, the piece's materials for the roles the part reads, and the options it shares (clamped). The add-ons that do not accept the new part go (a crest when a helm becomes a crown); the pieces resting on it without `requires` stay on it (a belt on a tunic that becomes a tabard). It throws rather than leave two pieces in one equipment slot or one hand: a part whose `equip` another piece holds on that side, or a held part the hands cannot take (`swapBlocker(catalog, outfit, index, part)` names the piece in the way, so an editor can say "taken by the helm"; `equipPart` replaces it);

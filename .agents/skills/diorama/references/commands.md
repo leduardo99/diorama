@@ -18,7 +18,7 @@ Run commands from the repository root. `npm run <command> -- --help` prints the 
 | Check one project | `npm run check -- <project> [--strict] [--json]`. The type check (`src/`, `sheets/` and `game/`), then the layout rules, then the determinism lint. `--strict` also fails on sheets without an export and assets without a sheet: the gate after an export. |
 | Check the layout alone | `npm run layout -- <project> [--strict] [--json]` |
 | Export official assets | `npm run export -- <project> [subpath...] [options]`. A `subpath` is a sheet under `sheets/`, without `.ts`, or a folder of them (`characters/hero/`); several can be given. The project's type check runs first and a type error stops the export; `--force` skips it for experiments. |
-| Export only what changed | `npm run export -- <project> [subpath] --changed`. The sheets whose image is missing or older than the sheet or a local file it imports, however deep: the ones the viewer marks as stale. The engine (`core/`) does not count: after changing it, export everything. A theme edit makes every sheet stale. |
+| Export only what changed | `npm run export -- <project> [subpath] --changed`. The sheets whose image is missing or older than the sheet or a local file it imports, however deep: the ones the viewer marks as stale. The engine packages (`packages/core`, `draw`, `volume` and `rig`) do not count: after changing them, export everything. A theme edit makes every sheet stale. |
 | Export with a JSON summary | `npm run --silent export -- <project> [subpath] [options] --json` |
 | Export a mockup (never overwrites official files) | `npm run export -- <project> <subpath> --mockup` |
 | List projects and assets | `npm run list -- [project] [--json]` |
@@ -50,4 +50,4 @@ Mirroring: `--out-dir` or `outDir` in `<project>/diorama.config.json` copies off
 | Bring the sample in as a project | `npm run example [-- <sample>] [--force] [--no-export] [--changed] [--jobs N]`. Copies it from `examples/` to `projects/` and exports it; run again, it keeps your copy and exports what changed. |
 | Check the environment | `npm run doctor` |
 
-Repository work (changing Diorama itself, see [AGENTS.md](../../../../AGENTS.md)): `npm run docs:api` regenerates `docs/api/` after changing exported symbols in `core/`, `npm test` runs every test suite (`npm run test:docs` one of them), and `npm run export:sample`, `npm run check:sample` and `npm run compare-exports` are the export proof.
+Repository work (changing Diorama itself, see [AGENTS.md](../../../../AGENTS.md)): `npm run docs:api` regenerates `docs/api/` after changing exported symbols in `packages/`, `npm test` runs every test suite (`npm run test:docs` one of them), and `npm run export:sample`, `npm run check:sample` and `npm run compare-exports` are the export proof.

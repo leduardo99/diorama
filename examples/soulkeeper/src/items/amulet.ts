@@ -11,9 +11,9 @@
  * its splinter, the bail, the hanging drop; tertiary = the rivets, the links' alternate turns, the splinter's facets.
  */
 
-import { Polygon, alpha } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { Decal, Round, Solid, Tube, add3, cross3, dot3, norm3, scale3, sub3, vec3, type Vec3 } from '@core/volume';
+import { Polygon, alpha } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { Decal, Round, Solid, Tube, add3, cross3, dot3, norm3, scale3, sub3, vec3, type Vec3 } from '@diorama/volume';
 import { glint, ring, role } from './util';
 
 /** The coffin's outline, x across and y up: a head, shoulders, a tapering body and a foot (units, around the pendant's middle). */

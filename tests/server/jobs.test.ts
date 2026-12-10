@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { EventHub } from '../../server/src/events';
-import { FINISHED_KEPT, JobQueue, parseProgressLine, type CommandResult, type JobRequest } from '../../server/src/jobs';
-import type { JobProgress, ServerEvent } from '../../server/src/contract';
-import { runCommand } from '../../server/src/app';
+import { EventHub } from '../../apps/server/src/events';
+import { FINISHED_KEPT, JobQueue, parseProgressLine, type CommandResult, type JobRequest } from '../../apps/server/src/jobs';
+import type { JobProgress, ServerEvent } from '../../apps/server/src/contract';
+import { runCommand } from '../../apps/server/src/app';
 
 console.log('🧪 Checking the job queue of server/ (one job per project, one export at a time, events)...\n');
 
@@ -111,7 +111,7 @@ const states = (queue: JobQueue) => Object.fromEntries(queue.list().map((j) => [
 // event carries never changes afterwards.
 {
   const { runner, queue, events } = setup();
-  const sub = queue.submit({ command: 'export', project: 'a', subpaths: ['props/'], args: ['tools/export.ts'] });
+  const sub = queue.submit({ command: 'export', project: 'a', subpaths: ['props/'], args: ['apps/cli/export.ts'] });
   await settle();
   runner.calls[0].onProgress({ done: 1, total: 2, current: 'props/crate' });
   runner.calls[0].onProgress({ done: 2, total: 2, current: 'props/lamp' });
@@ -152,7 +152,7 @@ const states = (queue: JobQueue) => Object.fromEntries(queue.list().map((j) => [
   assert.notEqual(queue.get(waiting.job.id)!.state, 'failed', 'the list is a copy');
 }
 
-// 7. The progress lines of --progress (tools/export.ts), and nothing else.
+// 7. The progress lines of --progress (apps/cli/export.ts), and nothing else.
 assert.deepEqual(parseProgressLine('{"diorama":"progress","done":3,"total":12,"sheet":"props/crate"}'), { done: 3, total: 12, current: 'props/crate' });
 assert.equal(parseProgressLine('  ✔ props/crate.png (2x, 4 KB) 120ms'), undefined, 'a human line is output');
 assert.equal(parseProgressLine('{"diorama":"progress","done":"3"}'), undefined, 'a line without numbers is not progress');

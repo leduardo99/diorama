@@ -30,8 +30,8 @@
  * one namespace (`<id>--open`), so a clip named like a state (the door's own `open`) would never be written.
  */
 
-import { Polygon, alpha, type Shape } from '@core/draw';
-import { Decal, Frame3, Round, Solid, Tube, pieceRng, scale3, vec3, type PieceClip, type PieceContext, type ScenePiece, type StageObject, type VolumeStyle } from '@core/volume';
+import { Polygon, alpha, type Shape } from '@diorama/draw';
+import { Decal, Frame3, Round, Solid, Tube, pieceRng, scale3, vec3, type PieceClip, type PieceContext, type ScenePiece, type StageObject, type VolumeStyle } from '@diorama/volume';
 import { PALETTES, STROKES } from '../theme';
 import { SPACE } from '../space';
 import { lerp, playhead, track, type Keys } from './motion';

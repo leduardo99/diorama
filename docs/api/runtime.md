@@ -884,7 +884,7 @@ interface AtlasData {
   maskBits?: Record<string, number>;
   joins?: string[];
   priority?: number;
-  /** The space profile the scenery, scene or effect was drawn in (`@core/volume` `spaceData`). */
+  /** The space profile the scenery, scene or effect was drawn in (`@diorama/volume` `spaceData`). */
   space?: SpaceData;
   /** Scenes (`role: 'scene'`): the grid, where cell (0, 0)'s centre is in the picture (logical px), the layout and the navigation. */
   cols?: number;
@@ -970,7 +970,7 @@ interface AtlasSockets {
 
 ### `ClipGrips`
 
-What the export measured on how a character's hands hold what it holds (`@core/rig` `checkGrips`): ratios of the hand, the arm and a palm.
+What the export measured on how a character's hands hold what it holds (`@diorama/rig` `checkGrips`): ratios of the hand, the arm and a palm.
 
 ```ts
 interface ClipGrips {
@@ -988,7 +988,7 @@ interface ClipGrips {
 
 ### `ClipMotion`
 
-What the export measured on a character clip (`@core/rig` `checkClip`), in world units.
+What the export measured on a character clip (`@diorama/rig` `checkClip`), in world units.
 
 ```ts
 interface ClipMotion {
@@ -1003,7 +1003,7 @@ interface ClipMotion {
 
 ### `GripMeasure`
 
-One grip check's worst value over a sheet's facings and frames (`@core/rig` `GripMeasure`).
+One grip check's worst value over a sheet's facings and frames (`@diorama/rig` `GripMeasure`).
 
 ```ts
 interface GripMeasure {
@@ -1105,7 +1105,7 @@ interface ManifestClip {
   groundSpeed: number;
   events: AtlasEvent[];
   travel?: number[];
-  /** The classes of held parts, by hand, the clip is made for (`core/rig` `ClipWields`); none suits anything. */
+  /** The classes of held parts, by hand, the clip is made for (`@diorama/rig` `ClipWields`); none suits anything. */
   wields?: { main?: string[] | undefined; off?: string[] | undefined; };
   /** False when the clip is made for something the character does not hold: it is left out of `controls` and must not be played. */
   usable?: boolean;
@@ -1358,7 +1358,7 @@ interface FontMeta {
 
 ### `Insets`
 
-What interface sheets say about themselves (`role: 'ui'`, core/ui.ts): insets, fill boxes and bitmap fonts.
+What interface sheets say about themselves (`role: 'ui'`, packages/core/src/ui.ts): insets, fill boxes and bitmap fonts.
 
 ```ts
 interface Insets {

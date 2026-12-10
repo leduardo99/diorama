@@ -11,9 +11,9 @@
  * the glint on the iris.
  */
 
-import { Path, Polygon, type Shape } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { Decal, Round, Solid, Tube, visibleArc, vec3, type Frame3, type Placed, type Vec3 } from '@core/volume';
+import { Path, Polygon, type Shape } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { Decal, Round, Solid, Tube, visibleArc, vec3, type Frame3, type Placed, type Vec3 } from '@diorama/volume';
 import { glint, ring, role } from './util';
 
 const W = 9.4;

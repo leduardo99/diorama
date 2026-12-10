@@ -5,8 +5,8 @@
  * Never hardcode raw hex colors or stroke settings in asset files.
  */
 
-import { StrokeStyle, ShapeStyle, Stipple, alpha, lerpColor } from '@core/draw';
-import { Camera, type VolumeStyle } from '@core/volume';
+import { StrokeStyle, ShapeStyle, Stipple, alpha, lerpColor } from '@diorama/draw';
+import { Camera, type VolumeStyle } from '@diorama/volume';
 
 export const PALETTES = {
   bg: '#14121a',

@@ -1,4 +1,4 @@
-# @core - Shared Utilities
+# @diorama/core - Shared Utilities
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 
@@ -196,7 +196,7 @@ function defineBar(o: BarOptions): AssetDefinition
 
 ### `defineBitmapFont`
 
-A bitmap font: one glyph per frame, drawn by the project (with `@core/draw` paths, in its style), with each
+A bitmap font: one glyph per frame, drawn by the project (with `@diorama/draw` paths, in its style), with each
 glyph's advance, the baseline and the line height in the atlas (`font`), so a game sets text with
 it without a font file. Advances are measured while drawing, so a narrow '1' takes less room.
 Setting text: draw each glyph's cell with its left edge at the pen, then move the pen by the

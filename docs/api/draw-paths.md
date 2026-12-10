@@ -1,4 +1,4 @@
-# @core/draw - Paths, Lines & Curves
+# @diorama/draw - Paths, Lines & Curves
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 

@@ -19,8 +19,8 @@
  * so the cut goes over the top and not around the side) and `charge` (0..1).
  */
 
-import { EVENTS, beat, defineClip, restFeet, solvePose, spawnEvent, track, type ArmDrive, type Beat, type Clip, type Drive, type Local, type SkeletonSpec } from '@core/rig';
-import { Frame3, vec3 } from '@core/volume';
+import { EVENTS, beat, defineClip, restFeet, solvePose, spawnEvent, track, type ArmDrive, type Beat, type Clip, type Drive, type Local, type SkeletonSpec } from '@diorama/rig';
+import { Frame3, vec3 } from '@diorama/volume';
 import { REST_ALPHA, REST_SIDE, bladeAngle } from '../../shared/sword-angle';
 
 export const CLEAVE_FRAMES = 14;

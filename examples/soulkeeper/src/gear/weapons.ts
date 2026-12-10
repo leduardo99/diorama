@@ -1,21 +1,21 @@
 /**
  * Weapons: the notched sword with soul runes, and the reaper's scythe with its caged soul lantern.
  *
- * A held weapon never reads the skeleton by itself: `held` (from `@core/rig`) lays it along the
+ * A held weapon never reads the skeleton by itself: `held` (from `@diorama/rig`) lays it along the
  * clip's `extra.weaponYaw` / `extra.weaponPitch` (`offWeaponYaw` / `offWeaponPitch` in the left
  * hand, so a second weapon keeps its rest unless a clip swings it), rests it on the floor in a death
  * and keeps the tip above the floor. `swordHeld` is that call with the sword's numbers, shared by the drawing,
  * the effects (`weaponSmear`, `chargedEdge`, `groundShockwave` in `effects.ts`) and the
  * character's sockets, so they all agree on where the blade is.
  *
- * Each weapon says how it is held (`SWORD_HOLD`, `SCYTHE_HOLD`, `spearHold`: a `Hold` of `@core/rig`)
+ * Each weapon says how it is held (`SWORD_HOLD`, `SCYTHE_HOLD`, `spearHold`: a `Hold` of `@diorama/rig`)
  * and passes it to its `held` call, so its grip sits in the palm of the hand, and the catalog gives the
  * same call as the part's `wield.held`, so the hand parts on that side close on it (`ctx.grip`).
  */
 
-import { Polygon } from '@core/draw';
-import { held, partFrame, weaponChannel, type Held, type Hold, type Part, type Pose, type SkeletonSpec } from '@core/rig';
-import { Decal, Frame3, Solid, Round, Tube, UP, add3, cross3, dot3, len3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import { held, partFrame, weaponChannel, type Held, type Hold, type Part, type Pose, type SkeletonSpec } from '@diorama/rig';
+import { Decal, Frame3, Solid, Round, Tube, UP, add3, cross3, dot3, len3, norm3, scale3, sub3, vec3, visibleArc, type Vec3 } from '@diorama/volume';
 import { paintFlame } from './fire';
 import { axisFrame, halo, role, tones, type NoOptions } from './util';
 

@@ -5,15 +5,37 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { getRequestListener } from '@hono/node-server';
 import { existsSync } from 'node:fs';
 import { resolve, extname, join, relative, sep } from 'node:path';
-import { createApp, isApiPath } from './server/src/app';
-import type { ChangeSource } from './server/src/events';
-import { LAYOUT, PROJECT_ROOTS, listProjects } from './tools/project';
+import { createApp, isApiPath } from './apps/server/src/app';
+import type { ChangeSource } from './apps/server/src/events';
+import { LAYOUT, PROJECT_ROOTS, listProjects } from './apps/cli/project';
 
 // "@/..." resolves to the viewer sources. Added by a plugin so the shared resolve.alias block stays as it is.
 function viewerPathsPlugin(): Plugin {
   return {
     name: 'viewer-paths',
-    config: () => ({ resolve: { alias: { '@': resolve(__dirname, 'viewer/src') } } }),
+    config: () => ({ resolve: { alias: { '@': resolve(__dirname, 'apps/viewer/src') } } }),
+  };
+}
+
+// The viewer's files live in apps/viewer/ but its public address is /viewer/ (the router's basepath, the redirect page at the
+// root): Vite names an HTML output by its path from the root, so the build moves it to viewer/index.html. Its script and style
+// URLs are absolute (/assets/...), so the page does not care where it sits.
+function viewerBuildPathPlugin(): Plugin {
+  return {
+    name: 'viewer-build-path',
+    apply: 'build',
+    // After Vite's own HTML plugin has emitted the page.
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const page = bundle['apps/viewer/index.html'];
+        if (page) {
+          page.fileName = 'viewer/index.html';
+          delete bundle['apps/viewer/index.html'];
+          bundle[page.fileName] = page;
+        }
+      },
+    },
   };
 }
 
@@ -21,16 +43,16 @@ function dioramaApiPlugin(): Plugin {
   return {
     name: 'diorama-api',
     configureServer(server) {
-      // The repository root: the viewer's projects live in projects/ (tools/project.ts, VIEWER_ROOTS); the samples in
+      // The repository root: the viewer's projects live in projects/ (apps/cli/project.ts, VIEWER_ROOTS); the samples in
       // examples/ are not listed, and npm run example copies one in.
       const repo = server.config.root;
 
-      // The viewer is a single-page app under /viewer/: deep links must reach its index.html,
-      // not the redirect page at the repository root that Vite would fall back to.
+      // The viewer is a single-page app served under /viewer/ while its files live in apps/viewer/: the address and its deep
+      // links must reach apps/viewer/index.html, not the redirect page at the repository root that Vite would fall back to.
       server.middlewares.use((req, _res, next) => {
         const path = (req.url ?? '').split('?')[0];
-        if (path.startsWith('/viewer/') && !extname(path) && !path.startsWith('/viewer/@') && String(req.headers.accept ?? '').includes('text/html')) {
-          req.url = '/viewer/index.html';
+        if (path === '/viewer/' || path === '/viewer/index.html' || (path.startsWith('/viewer/') && !extname(path) && !path.startsWith('/viewer/@') && String(req.headers.accept ?? '').includes('text/html'))) {
+          req.url = '/apps/viewer/index.html';
         }
         next();
       });
@@ -91,7 +113,7 @@ function dioramaApiPlugin(): Plugin {
         }
         return [];
       }
-      if (!/^(projects|examples|core|templates|tools)\//.test(rel)) return;
+      if (!/^(projects|examples|templates|apps\/cli|tests\/fixtures|packages\/(?:core|draw|volume|rig))\//.test(rel)) return;
       // A project's game (game/, rule 8 of docs/ARCHITECTURE.md) is a page of its own: reload that page, and only that one.
       const game = /^((?:projects|examples)\/[^/]+\/game)\//.exec(rel);
       if (game && client) this.environment.hot.send({ type: 'full-reload', path: `/${game[1]}/index.html` });
@@ -106,25 +128,17 @@ export default defineConfig({
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,
-      routesDirectory: './viewer/src/routes',
-      generatedRouteTree: './viewer/src/routeTree.gen.ts',
+      routesDirectory: './apps/viewer/src/routes',
+      generatedRouteTree: './apps/viewer/src/routeTree.gen.ts',
     }),
     react(),
     tailwindcss(),
     viewerPathsPlugin(),
+    viewerBuildPathPlugin(),
     dioramaApiPlugin(),
   ],
-  resolve: {
-    alias: {
-      '@core/draw': resolve(__dirname, 'core/draw/index.ts'),
-      '@core/volume': resolve(__dirname, 'core/volume/index.ts'),
-      '@core/rig': resolve(__dirname, 'core/rig/index.ts'),
-      '@core': resolve(__dirname, 'core/index.ts'),
-      '@diorama/runtime': resolve(__dirname, 'packages/runtime/src/index.ts'),
-      '@diorama/phaser/sheets': resolve(__dirname, 'packages/phaser/src/sheets.ts'),
-      '@diorama/phaser': resolve(__dirname, 'packages/phaser/src/index.ts'),
-    },
-  },
+  // @diorama/* are the workspace packages (packages/*): node_modules/@diorama/<name> links to each, and their exports name the
+  // TypeScript sources, so Vite needs no alias for them.
   // Pre-bundled when the server starts: a game page (npm run game) and the Phaser test bench import Phaser, and finding it
   // only then would make Vite reload every open page, the viewer's too.
   optimizeDeps: { include: ['phaser'] },
@@ -132,7 +146,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        viewer: resolve(__dirname, 'viewer/index.html'),
+        viewer: resolve(__dirname, 'apps/viewer/index.html'),
       },
     },
   },

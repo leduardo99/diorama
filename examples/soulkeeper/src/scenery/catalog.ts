@@ -48,7 +48,7 @@
  * list it here with a group, roles and defaults, then run `npm run scenery-items -- soulkeeper`.
  */
 
-import type { PieceOption, SceneryCatalog, ScenePieceInfo } from '@core/volume';
+import type { PieceOption, SceneryCatalog, ScenePieceInfo } from '@diorama/volume';
 import { VOLUMES } from '../theme';
 import { SPACE } from '../space';
 import { FLOOR_LOOKS, FLOOR_PRIORITY, FLOOR_VARIANTS, boneGravel, cryptFlags, graveDirt, moss } from './floors';

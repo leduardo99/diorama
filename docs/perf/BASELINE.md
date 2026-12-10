@@ -18,7 +18,7 @@ against it.
 | Project | the trimmed sample, 45 sheets (`npm run export:sample`) |
 | Runs | 6 per row, the first dropped: every figure is the **median of 5** |
 
-Each run removes the project's `assets/` and runs `node --import tsx tools/export.ts <project> --timings`. Wall time
+Each run removes the project's `assets/` and runs `node --import tsx apps/cli/export.ts <project> --timings`. Wall time
 is the whole process. Peak RSS is the highest sum of the resident memory of the exporter, Vite and every Chromium
 process, sampled every 100 ms; a page shared by two processes counts twice, so it reads high against what the kernel
 holds. The cgroup peak is the kernel's `memory.peak` of the container: it cannot be reset there, so it is the highest

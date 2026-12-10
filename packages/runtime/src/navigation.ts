@@ -1,5 +1,5 @@
 /**
- * Moving on a scene's navigation (`meta.data.navigation` of a scene sheet, guide 05 of `@core/volume` §3): a step on the
+ * Moving on a scene's navigation (`meta.data.navigation` of a scene sheet, guide 05 of `@diorama/volume` §3): a step on the
  * grid, a path, the cell a floor point stands in, free movement that slides along walls, and where something flying is
  * stopped. Floor points are world units, cell (0, 0) centred on the origin.
  */

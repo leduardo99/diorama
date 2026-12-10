@@ -22,8 +22,8 @@
  * and a block that fell out.
  */
 
-import { Polygon, alpha, type Shape } from '@core/draw';
-import { Decal, EDGE, Frame3, Solid, groundShadow, pieceRng, vec3, type ScenePiece } from '@core/volume';
+import { Polygon, alpha, type Shape } from '@diorama/draw';
+import { Decal, EDGE, Frame3, Solid, groundShadow, pieceRng, vec3, type ScenePiece } from '@diorama/volume';
 import { PALETTES, SHAPE_STYLES } from '../theme';
 import { SPACE } from '../space';
 import { WALL, bandCourse, blockPitch, courseCount, crackShape, equalBlocks, jointOnBorder, lattice, wallStyles, type Strip } from './walls';

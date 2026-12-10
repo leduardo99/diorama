@@ -8,7 +8,7 @@
  * The skin flares the eyes and the fire crown and gapes the jaw from `hurt`.
  */
 
-import { defineClip, hit, type Clip, type Drive, type HitOptions, type SkeletonSpec } from '@core/rig';
+import { defineClip, hit, type Clip, type Drive, type HitOptions, type SkeletonSpec } from '@diorama/rig';
 import { SCYTHE_REST_PITCH, SCYTHE_REST_YAW } from '../../../gear';
 import { holdArms, lerp } from '../hold';
 

@@ -10,9 +10,9 @@
  * the stack's thickness; tertiary = the ring of beads, the milled edge, the skull's sockets and teeth.
  */
 
-import { Polygon, type Shape } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { Decal, Frame3, Round, Tube, add3, cross3, norm3, scale3, vec3, type Placed, type StageObject, type Vec3, type VolumeStyle } from '@core/volume';
+import { Polygon, type Shape } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { Decal, Frame3, Round, Tube, add3, cross3, norm3, scale3, vec3, type Placed, type StageObject, type Vec3, type VolumeStyle } from '@diorama/volume';
 import { axisFrame, matte, ring, role } from './util';
 
 /** Radius and thickness of a coin. */

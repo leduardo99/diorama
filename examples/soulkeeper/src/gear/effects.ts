@@ -14,10 +14,10 @@
  * fire) and `blade` (the pale edge of the smear). Give them the same `length` as the weapon.
  */
 
-import { createRng } from '@core';
-import { Path, alpha } from '@core/draw';
-import { easeOutCubic, slotFrame, type Part, type Pose, type SkeletonSpec } from '@core/rig';
-import { add3, scale3, sub3, vec3, type Vec3 } from '@core/volume';
+import { createRng } from '@diorama/core';
+import { Path, alpha } from '@diorama/draw';
+import { easeOutCubic, slotFrame, type Part, type Pose, type SkeletonSpec } from '@diorama/rig';
+import { add3, scale3, sub3, vec3, type Vec3 } from '@diorama/volume';
 import { paintEmber, paintFlame } from './fire';
 import { clamp01, halo, role, tones } from './util';
 import { SWORD_BLADE, SWORD_HILT, scytheHeld, swordHeld } from './weapons';

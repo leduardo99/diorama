@@ -31,9 +31,9 @@
  * - `lips` (optional): the closed mouth, a band of the lips' tone instead of a dark line.
  */
 
-import { Polygon } from '@core/draw';
-import { bump, outfit, partFrame, type OutfitPiece, type OutfitSpec, type Part } from '@core/rig';
-import { Blob, Decal, Round, Tube, add3, dot3, norm3, scale3, sub3, vec3, type Vec3 } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import { bump, outfit, partFrame, type OutfitPiece, type OutfitSpec, type Part } from '@diorama/rig';
+import { Blob, Decal, Round, Tube, add3, dot3, norm3, scale3, sub3, vec3, type Vec3 } from '@diorama/volume';
 import { headFrame } from './heads';
 import { trunkScale } from './torso';
 import { armOf, clamp01, closedHand, legOf, role, scaleOf, tones, type NoOptions } from './util';

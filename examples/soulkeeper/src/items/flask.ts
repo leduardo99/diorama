@@ -11,9 +11,9 @@
  * the lip ring; tertiary = bubbles, the glint, the bone bead, the carved ward on the glass.
  */
 
-import { Polygon, alpha, lerpColor } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { Blob, Decal, Round, Tube, visibleArc, vec3 } from '@core/volume';
+import { Polygon, alpha, lerpColor } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { Blob, Decal, Round, Tube, visibleArc, vec3 } from '@diorama/volume';
 import { STROKES } from '../theme';
 import { glint, role } from './util';
 

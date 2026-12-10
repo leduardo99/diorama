@@ -11,22 +11,12 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
-      "@core": ["core/index.ts"],
-      "@core/draw": ["core/draw/index.ts"],
-      "@core/volume": ["core/volume/index.ts"],
-      "@core/rig": ["core/rig/index.ts"],
-      "@diorama/runtime": ["packages/runtime/src/index.ts"],
-      "@diorama/phaser": ["packages/phaser/src/index.ts"],
-      "@diorama/phaser/sheets": ["packages/phaser/src/sheets.ts"],
-      "@/*": ["viewer/src/*"]
+      "@/*": ["apps/viewer/src/*"]
     }
   },
   "include": [
-    "core/**/*",
     "packages/**/*",
-    "tools/**/*",
-    "server/**/*",
-    "viewer/**/*",
+    "apps/**/*",
     "templates/**/*",
     "projects/**/*",
     "examples/**/*",

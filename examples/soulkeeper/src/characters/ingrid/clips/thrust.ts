@@ -14,7 +14,7 @@
  * itself for the blow).
  */
 
-import { EVENTS, beat, defineClip, restFeet, type Beat, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { EVENTS, beat, defineClip, restFeet, type Beat, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 import { SPEAR_REST_PITCH, SPEAR_REST_YAW } from '../../../gear';
 import { ELBOW_L, ELBOW_R, HAND_L, HAND_R } from '../hold';
 

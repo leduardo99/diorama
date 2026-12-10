@@ -9,7 +9,7 @@
  * burn low as the body falls.
  */
 
-import { defineClip, smooth, track, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { defineClip, smooth, track, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 import { SCYTHE_REST_AIM, SCYTHE_REST_PITCH, SCYTHE_REST_YAW } from '../../../gear';
 import { humanoidDeath } from '../../shared/humanoid-clips';
 import { clamp01 } from '../hold';

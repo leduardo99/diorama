@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
-import { createRng } from '../../core/random.js';
-import { lintSource } from '../../tools/lint.js';
+import { createRng } from '@diorama/core/random';
+import { lintSource } from '../../apps/cli/lint.js';
 
 console.log('🧪 Checking that the engine is deterministic ...\n');
 
@@ -60,7 +60,7 @@ function scanFiles(dir: string, exts = ['.ts', '.tsx']): string[] {
   return results;
 }
 
-const ENGINE_FOLDERS = ['core', 'packages/runtime/src', 'packages/phaser/src'];
+const ENGINE_FOLDERS = ['packages/core/src', 'packages/draw/src', 'packages/volume/src', 'packages/rig/src', 'packages/runtime/src', 'packages/phaser/src'];
 const engineFiles = ENGINE_FOLDERS.flatMap(folder => scanFiles(folder));
 assert.ok(engineFiles.length > 50, 'the scan finds the engine and both packages');
 

@@ -1,7 +1,7 @@
 /**
- * Rarity tiers and the slot art of the item icons (guide 06 of @core/volume): the dark ground with a soft glow of the
+ * Rarity tiers and the slot art of the item icons (guide 06 of @diorama/volume): the dark ground with a soft glow of the
  * tier's color under the item, and the thin bevelled frame over it, with a small gem in the corner of the two top tiers.
- * Both are drawn with `@core/draw` in the icon's logical pixels (48 × 48 by default) and take every color from the theme.
+ * Both are drawn with `@diorama/draw` in the icon's logical pixels (48 × 48 by default) and take every color from the theme.
  *
  * Tiers are metals, as the rest of the game's palette is: iron grey, bone, steel blue and a dusk violet; only the legendary
  * burns soul green, so the accent keeps marking what is important. The item keeps its own colors, the tier lives here only.
@@ -10,8 +10,8 @@
  * sit in shade, so the slot reads as a raised border round a sunken ground.
  */
 
-import { Polygon, StrokeStyle, alpha, lerpColor } from '@core/draw';
-import type { IconBox, ItemInfo, Rarity } from '@core/rig';
+import { Polygon, StrokeStyle, alpha, lerpColor } from '@diorama/draw';
+import type { IconBox, ItemInfo, Rarity } from '@diorama/rig';
 import { PALETTES, STROKES } from '../theme';
 
 /** The tiers, from the plainest up. Labels are the game's UI copy. */

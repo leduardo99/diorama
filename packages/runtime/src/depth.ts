@@ -1,6 +1,6 @@
 /**
  * One depth key for everything that is sorted on a scene, so a host can hand it to its renderer (`setDepth`, a sort key).
- * It follows the order of the viewer's Playground (`viewer/src/components/playground/scene.tsx`) on a grid of a sixteenth
+ * It follows the order of the viewer's Playground (`apps/viewer/src/components/playground/scene.tsx`) on a grid of a sixteenth
  * of a px: the ground first, then `layer: 'ground'` effects (both under every key), then standing items, actors and air
  * effects by the screen y of their floor point. On one level a standing item comes first (and standing items keep their
  * layout order), then the actors, then the air effects; `order` keeps the order of things of one kind. The Playground
