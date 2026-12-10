@@ -325,7 +325,7 @@ export default character.sheet('${rig.key}');
 }
 
 /**
- * The roles a volume sheet can say (`data.role`), as the viewer sorts them (viewer/src/lib/asset-role.ts): a prop,
+ * The roles a volume sheet can say (`data.role`), as the viewer sorts them (apps/viewer/src/lib/asset-role.ts): a prop,
  * the scenery kit's pieces, an effect, an item icon or a HUD piece. Characters and gear take theirs from the rig, and
  * scenes from new-scene. tests/cli/cli.test.ts checks that the viewer knows each one.
  */

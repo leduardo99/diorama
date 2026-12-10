@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { DIRECTION_NAMES } from '@diorama/volume';
-import { facingsOf } from '../../server/src/catalog';
-import { createTranslator } from '../../viewer/src/i18n/core';
-import { entryKey, entryOf, groupAnimations, peersOf } from '../../viewer/src/lib/groups';
-import type { AssetFileMeta } from '../../viewer/src/lib/types';
-import { assetDomId, isMenuTriggerKey, stopMenuTriggerKey } from '../../viewer/src/lib/use-asset-selection';
-import { digitRow, FACING_NAMES, framesLabel, keyedAxis, rowWith, sheetRows, stepLabel, stepRow, type RowsMeta } from '../../viewer/src/lib/rows';
+import { facingsOf } from '../../apps/server/src/catalog';
+import { createTranslator } from '../../apps/viewer/src/i18n/core';
+import { entryKey, entryOf, groupAnimations, peersOf } from '../../apps/viewer/src/lib/groups';
+import type { AssetFileMeta } from '../../apps/viewer/src/lib/types';
+import { assetDomId, isMenuTriggerKey, stopMenuTriggerKey } from '../../apps/viewer/src/lib/use-asset-selection';
+import { digitRow, FACING_NAMES, framesLabel, keyedAxis, rowWith, sheetRows, stepLabel, stepRow, type RowsMeta } from '../../apps/viewer/src/lib/rows';
 
 console.log('🧪 Checking the Details window (a sheet\'s rows by what they are: facings, variants, states, heights; what [ and ] step through)...\n');
 

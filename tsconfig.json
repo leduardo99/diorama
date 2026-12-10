@@ -11,14 +11,12 @@
     "forceConsistentCasingInFileNames": true,
     "baseUrl": ".",
     "paths": {
-      "@/*": ["viewer/src/*"]
+      "@/*": ["apps/viewer/src/*"]
     }
   },
   "include": [
     "packages/**/*",
     "apps/**/*",
-    "server/**/*",
-    "viewer/**/*",
     "templates/**/*",
     "projects/**/*",
     "examples/**/*",

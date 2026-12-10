@@ -1,6 +1,6 @@
 /**
  * `npm run server` runs the API alone: the same Hono app the `diorama-api` plugin mounts inside the
- * dev server (server/src/app.ts, vite.config.ts), without the viewer's pages. Local only, on
+ * dev server (apps/server/src/app.ts, vite.config.ts), without the viewer's pages. Local only, on
  * `localhost`, port 5180 unless `--port <n>` says another. Its events follow projects/ through `fs.watch`.
  */
 

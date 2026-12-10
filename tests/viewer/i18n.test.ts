@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
-import { createTranslator, DEFAULT_LANG, isLang, LANG_NAMES, LANGS, placeholdersOf, stringsOf } from '../../viewer/src/i18n/core';
-import { langStore, LANG_STORAGE_KEY, readStoredLang, setLang } from '../../viewer/src/i18n/store';
+import { createTranslator, DEFAULT_LANG, isLang, LANG_NAMES, LANGS, placeholdersOf, stringsOf } from '../../apps/viewer/src/i18n/core';
+import { langStore, LANG_STORAGE_KEY, readStoredLang, setLang } from '../../apps/viewer/src/i18n/store';
 
 console.log('🧪 Checking the interface languages (both dictionaries agree, formats follow the language, nothing is left hard-coded, one word per term)...\n');
 
@@ -132,12 +132,12 @@ setLang('en');
 assert.equal(html.lang, 'en', 'the language still applies when it cannot be remembered');
 assert.deepEqual(LANGS.map((lang) => LANG_NAMES[lang]), ['English', 'Português (Brasil)']);
 assert.ok(LANGS.every(isLang) && !isLang('fr') && !isLang(undefined));
-assert.match(readFileSync('viewer/index.html', 'utf8'), /<html lang="en"/, 'the page starts in the default language');
+assert.match(readFileSync('apps/viewer/index.html', 'utf8'), /<html lang="en"/, 'the page starts in the default language');
 
-// 7. No Portuguese is left in the interface code. JSX text and string literals of viewer/src (outside src/i18n) must not read
+// 7. No Portuguese is left in the interface code. JSX text and string literals of apps/viewer/src (outside src/i18n) must not read
 //    as Portuguese: accented letters, or words only Portuguese has. Comments are free to quote it. What is legitimately content
 //    (a name a project gave) goes in ALLOWED, with the reason.
-const ROOT = 'viewer/src';
+const ROOT = 'apps/viewer/src';
 const ALLOWED = new Map<string, string>([
   // 'file:line text' -> why it is not interface text
 ]);

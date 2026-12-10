@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { folderTree, searchFolders } from '../../viewer/src/lib/folders';
+import { folderTree, searchFolders } from '../../apps/viewer/src/lib/folders';
 
 console.log('🧪 Checking the folder picker of the Assets filters (tree order, counts, depth, search by path)...\n');
 

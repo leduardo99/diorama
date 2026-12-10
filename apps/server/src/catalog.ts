@@ -11,10 +11,10 @@
 import { existsSync, statSync } from 'node:fs';
 import { open, readFile, readdir, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
-import { IMAGE_RE } from '../../apps/cli/freshness';
-import { isExtraPage, pageFile } from '../../apps/cli/trim';
-import { LAYOUT, VIEWER_ROOTS, isSheetFile, listProjects, walkFiles } from '../../apps/cli/project';
-import { createSourceReader, type Engine } from '../../apps/cli/sources';
+import { IMAGE_RE } from '../../cli/freshness';
+import { isExtraPage, pageFile } from '../../cli/trim';
+import { LAYOUT, VIEWER_ROOTS, isSheetFile, listProjects, walkFiles } from '../../cli/project';
+import { createSourceReader, type Engine } from '../../cli/sources';
 
 export type { Engine };
 

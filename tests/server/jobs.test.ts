@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { EventHub } from '../../server/src/events';
-import { FINISHED_KEPT, JobQueue, parseProgressLine, type CommandResult, type JobRequest } from '../../server/src/jobs';
-import type { JobProgress, ServerEvent } from '../../server/src/contract';
-import { runCommand } from '../../server/src/app';
+import { EventHub } from '../../apps/server/src/events';
+import { FINISHED_KEPT, JobQueue, parseProgressLine, type CommandResult, type JobRequest } from '../../apps/server/src/jobs';
+import type { JobProgress, ServerEvent } from '../../apps/server/src/contract';
+import { runCommand } from '../../apps/server/src/app';
 
 console.log('🧪 Checking the job queue of server/ (one job per project, one export at a time, events)...\n');
 

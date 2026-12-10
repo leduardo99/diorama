@@ -1,0 +1,8 @@
+{
+  "name": "@diorama/server",
+  "version": "0.2.0",
+  "description": "The viewer's API on Hono: routes, the job queue, the event stream. Private to the workspace; `npm run server` runs it alone and the Vite dev server mounts it.",
+  "private": true,
+  "license": "MIT",
+  "type": "module"
+}

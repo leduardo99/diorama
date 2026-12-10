@@ -13,10 +13,10 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
-import { LAYOUT, VIEWER_ROOTS, findProject, type ProjectRef, type ProjectRoot } from '../../apps/cli/project';
-import { PathError, newTrashId, pruneEmptyDirs, safeProjectName, safeTrashId, trashRoot } from '../../apps/cli/trash';
+import { LAYOUT, VIEWER_ROOTS, findProject, type ProjectRef, type ProjectRoot } from '../../cli/project';
+import { PathError, newTrashId, pruneEmptyDirs, safeProjectName, safeTrashId, trashRoot } from '../../cli/trash';
 
-export { PathError, deleteProject, restoreProject, safeProjectName, safeTrashId, type ProjectTrashResult } from '../../apps/cli/trash';
+export { PathError, deleteProject, restoreProject, safeProjectName, safeTrashId, type ProjectTrashResult } from '../../cli/trash';
 
 export type Area = 'assets' | 'sheets';
 export type FileKind = 'image' | 'atlas' | 'sheet';

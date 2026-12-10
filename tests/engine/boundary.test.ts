@@ -96,7 +96,7 @@ for (const workspace of WORKSPACES) {
 /** The repository path (no extension) a specifier lands on, or undefined for a package that is not ours. */
 function target(file: string, spec: string): string | undefined {
   if (spec in ENTRYPOINTS) return ENTRYPOINTS[spec];
-  if (spec.startsWith('@/')) return `viewer/src/${spec.slice(2)}`;
+  if (spec.startsWith('@/')) return `apps/viewer/src/${spec.slice(2)}`;
   if (!spec.startsWith('.')) return undefined;
   return posix.normalize(posix.join(posix.dirname(rel(file)), spec)).replace(/\.(js|ts|tsx)$/, '');
 }
@@ -166,7 +166,7 @@ const outsideEngine = [
   ...scanFiles('templates'),
   ...scanFiles('tests/fixtures'),
   ...scanFiles('apps/cli'),
-  ...scanFiles('viewer'),
+  ...scanFiles('apps/viewer'),
 ];
 
 for (const file of outsideEngine) {
@@ -282,12 +282,12 @@ for (const file of [...outsideEngine, ...scanFiles('tests'), ...scanFiles('scrip
 
 // ---------------------------------------------------------------------------------------------
 // 4. The server: it imports its own files and apps/cli/ alone, and nothing imports it but
-//    vite.config.ts, its own tests and the viewer — which imports server/src/contract.ts alone,
+//    vite.config.ts, its own tests and the viewer — which imports apps/server/src/contract.ts alone,
 //    and with `import type` only, so none of the server ships in the viewer's bundle
 //    (docs/ARCHITECTURE.md).
 // ---------------------------------------------------------------------------------------------
 
-const CONTRACT = 'server/src/contract';
+const CONTRACT = 'apps/server/src/contract';
 
 /** True only when every occurrence of `spec` in `file` is an `import type` or `export type` statement. */
 function typeOnlyImport(file: string, spec: string): boolean {
@@ -298,12 +298,12 @@ function typeOnlyImport(file: string, spec: string): boolean {
   return typed.length === any.length;
 }
 
-const serverFiles = scanFiles('server');
+const serverFiles = scanFiles('apps/server');
 for (const file of serverFiles) {
   for (const spec of specifiersOf(file)) {
     const landed = target(file, spec);
-    if (landed && !inside(landed, 'server') && !inside(landed, 'apps/cli')) {
-      report(`${rel(file)} imports "${spec}" (${landed}): server/ imports its own files and apps/cli/ alone (packages like hono aside).`);
+    if (landed && !inside(landed, 'apps/server') && !inside(landed, 'apps/cli')) {
+      report(`${rel(file)} imports "${spec}" (${landed}): apps/server/ imports its own files and apps/cli/ alone (packages like hono aside).`);
     }
   }
 }
@@ -312,7 +312,7 @@ const outsideServer = [
   ...scanFiles('packages'),
   ...scanFiles('apps/cli'),
   ...scanFiles('scripts'),
-  ...scanFiles('viewer'),
+  ...scanFiles('apps/viewer'),
   ...scanFiles('templates'),
   ...scanFiles('examples'),
   ...scanFiles('projects'),
@@ -322,13 +322,13 @@ const outsideServer = [
 for (const file of outsideServer) {
   for (const spec of specifiersOf(file)) {
     const landed = target(file, spec);
-    if (!landed || !inside(landed, 'server')) continue;
+    if (!landed || !inside(landed, 'apps/server')) continue;
     const allowedImport =
       rel(file) === 'vite.config.ts' ||
       inside(rel(file), 'tests') ||
-      (inside(rel(file), 'viewer') && landed === CONTRACT && typeOnlyImport(file, spec));
+      (inside(rel(file), 'apps/viewer') && landed === CONTRACT && typeOnlyImport(file, spec));
     if (!allowedImport) {
-      report(`${rel(file)} imports "${spec}" (${landed}): nothing imports server/ but vite.config.ts, tests/ and the viewer (server/src/contract.ts, with import type alone).`);
+      report(`${rel(file)} imports "${spec}" (${landed}): nothing imports apps/server/ but vite.config.ts, tests/ and the viewer (apps/server/src/contract.ts, with import type alone).`);
     }
   }
 }
@@ -341,8 +341,8 @@ const everythingButTests = [
   ...scanFiles('packages'),
   ...scanFiles('apps/cli'),
   ...scanFiles('scripts'),
-  ...scanFiles('server'),
-  ...scanFiles('viewer'),
+  ...scanFiles('apps/server'),
+  ...scanFiles('apps/viewer'),
   ...scanFiles('templates'),
   ...scanFiles('examples'),
   ...scanFiles('projects'),
@@ -400,9 +400,9 @@ assert.deepEqual(
   'draw may take every subpath of @diorama/core and not the barrel',
 );
 assert.equal(target(resolve('packages/draw/src/shapes/shape.ts'), '../../../volume/src/camera.js'), 'packages/volume/src/camera', 'a relative import resolves to its repository path');
-assert.equal(target(resolve('viewer/src/a.ts'), '@diorama/rig'), 'packages/rig/src/index', 'a package name resolves to its entry file');
-assert.equal(target(resolve('viewer/src/a.ts'), '@diorama/core/random'), 'packages/core/src/random', 'and a subpath to its file');
-assert.equal(target(resolve('viewer/src/a.ts'), '@diorama/core/internal'), undefined, 'an unexported subpath resolves to nothing');
+assert.equal(target(resolve('apps/viewer/src/a.ts'), '@diorama/rig'), 'packages/rig/src/index', 'a package name resolves to its entry file');
+assert.equal(target(resolve('apps/viewer/src/a.ts'), '@diorama/core/random'), 'packages/core/src/random', 'and a subpath to its file');
+assert.equal(target(resolve('apps/viewer/src/a.ts'), '@diorama/core/internal'), undefined, 'an unexported subpath resolves to nothing');
 assert.equal(layerOf('packages/volume/src/camera'), 'volume');
 assert.equal(layerOf('packages/core/src/random'), 'core');
 assert.equal(layerOf('packages/runtime/src/actor'), undefined);
@@ -411,26 +411,26 @@ assert.equal(layerOfSpec('@diorama/core/random'), 'core');
 assert.equal(layerOfSpec('@diorama/runtime'), undefined);
 assert.equal(layerOfSpec('draw'), undefined);
 assert.ok(specifiersOf(resolve('packages/core/src/index.ts')).includes('./asset.js'), 'the scanner reads the specifiers of a file');
-assert.ok(LAYERS.every(layer => scanFiles(`packages/${layer}`).length >= 1) && scanFiles('viewer').length > 20, 'the scanner finds the engine and the viewer');
+assert.ok(LAYERS.every(layer => scanFiles(`packages/${layer}`).length >= 1) && scanFiles('apps/viewer').length > 20, 'the scanner finds the engine and the viewer');
 assert.ok(scanFiles('packages/draw').length > 15 && scanFiles('packages/rig').length > 10, 'the engine packages hold their files');
 assert.ok(runtimeFiles.length > 10 && runtimeFiles.some(f => rel(f) === `${RUNTIME}/src/index.ts`), 'the scanner finds the runtime');
-assert.equal(target(resolve('viewer/src/a.ts'), '@diorama/runtime'), 'packages/runtime/src/index', 'a package resolves to its entry file');
+assert.equal(target(resolve('apps/viewer/src/a.ts'), '@diorama/runtime'), 'packages/runtime/src/index', 'a package resolves to its entry file');
 assert.equal(target(resolve('examples/x/game/main.ts'), '@diorama/phaser/sheets'), 'packages/phaser/src/sheets', 'a package entry by its subpath too');
 assert.ok(phaserFiles.length > 5 && phaserFiles.some(f => rel(f) === `${PHASER}/src/index.ts`), 'the scanner finds @diorama/phaser');
 assert.ok(specifiersOf(resolve(`${PHASER}/src/plugin.ts`)).includes('phaser'), 'and reads its imports of phaser');
 assert.deepEqual(specifiersOf(resolve(SHEETS_ENTRY)), ['@diorama/runtime'], 'the scanner reads the sheets entry');
 assert.equal(target(resolve(`${RUNTIME}/src/actor.ts`), './frames.js'), `${RUNTIME}/src/frames`);
 assert.ok(specifiersOf(resolve(`${RUNTIME}/src/index.ts`)).every(spec => spec.startsWith('./')), 'the runtime\'s entry re-exports its own modules');
-assert.ok(pathIntoPackage(resolve('viewer/src/probe-path.ts'), '../../packages/runtime/src/actor.js'), 'a path into packages/ from the viewer is refused');
+assert.ok(pathIntoPackage(resolve('apps/viewer/src/probe-path.ts'), '../../../packages/runtime/src/actor.js'), 'a path into packages/ from the viewer is refused');
 assert.ok(pathIntoPackage(resolve('tests/runtime/probe.test.ts'), '../../packages/runtime/src/index.js'), 'from a test too, even to the entry file');
-assert.ok(pathIntoPackage(resolve('apps/cli/probe.ts'), '../packages/runtime/src/actor.js'), 'a tool may not reach inside a package');
-assert.ok(pathIntoPackage(resolve('apps/cli/probe.ts'), '../packages/volume/src/space.js'), 'nor read an engine file by its path');
-assert.equal(pathIntoPackage(resolve('viewer/src/probe-path.ts'), '@diorama/runtime'), null, 'the name is the way in');
+assert.ok(pathIntoPackage(resolve('apps/cli/probe.ts'), '../../packages/runtime/src/actor.js'), 'a tool may not reach inside a package');
+assert.ok(pathIntoPackage(resolve('apps/cli/probe.ts'), '../../packages/volume/src/space.js'), 'nor read an engine file by its path');
+assert.equal(pathIntoPackage(resolve('apps/viewer/src/probe-path.ts'), '@diorama/runtime'), null, 'the name is the way in');
 assert.equal(pathIntoPackage(resolve(`${RUNTIME}/src/actor.ts`), './frames.js'), null, 'a package\'s own files are its own business');
 assert.deepEqual(specifiersOf(resolve('tests/engine/boundary.test.ts')).filter(spec => spec.startsWith('.')), [], 'comments and strings do not count as imports');
-assert.ok(serverFiles.length >= 4 && serverFiles.some(f => rel(f) === 'server/src/app.ts'), 'the scanner finds the server');
-assert.equal(typeOnlyImport(resolve('viewer/src/lib/types.ts'), '../../../server/src/contract'), true, 'the viewer reads the contract by type alone');
-assert.equal(typeOnlyImport(resolve('vite.config.ts'), './server/src/app'), false, 'the dev server imports the app itself');
+assert.ok(serverFiles.length >= 4 && serverFiles.some(f => rel(f) === 'apps/server/src/app.ts'), 'the scanner finds the server');
+assert.equal(typeOnlyImport(resolve('apps/viewer/src/lib/types.ts'), '../../../server/src/contract'), true, 'the viewer reads the contract by type alone');
+assert.equal(typeOnlyImport(resolve('vite.config.ts'), './apps/server/src/app'), false, 'the dev server imports the app itself');
 
 assert.equal(problems.length, 0, `Boundary problems:\n${problems.map(p => `  - ${p}`).join('\n')}`);
 

@@ -1,4 +1,4 @@
-import { isOutOfDate } from '../../../apps/cli/freshness';
+import { isOutOfDate } from '../../../cli/freshness';
 import type { Translator } from '../i18n/core';
 import type { AssetFileMeta, ProjectMeta } from './types';
 

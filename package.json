@@ -11,7 +11,7 @@
   ],
   "scripts": {
     "view": "vite",
-    "server": "tsx server/src/main.ts",
+    "server": "tsx apps/server/src/main.ts",
     "build": "vite build",
     "export": "tsx apps/cli/export.ts",
     "export:sample": "tsx apps/cli/export.ts examples/soulkeeper",

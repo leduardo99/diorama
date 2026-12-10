@@ -3,7 +3,7 @@ import type { GearCatalog, OutfitData, PartInfo } from '@diorama/rig';
 import {
   addPiece, canMove, hostCandidates, isPaired, movePiece, optionValue, partsBySlot, pieceKeys, removePiece, reorderPiece, rolesOf,
   setBase, setHost, setMaterial, setOption, setPieceMaterial, setSide, setSlot, splitRoles,
-} from '../../viewer/src/lib/outfit/edit';
+} from '../../apps/viewer/src/lib/outfit/edit';
 
 console.log('🧪 Checking the customizer\'s outfit edits (add, remove, order, hosts, options, materials)...\n');
 

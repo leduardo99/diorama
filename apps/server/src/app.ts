@@ -1,7 +1,7 @@
 /**
  * The viewer's API: a Hono app answering the `/__api/*` routes. In development the `diorama-api`
  * plugin mounts it inside Vite's dev server (`getRequestListener`, vite.config.ts), so `npm run view`
- * stays one command and one process; `npm run server` (server/src/main.ts) runs it alone.
+ * stays one command and one process; `npm run server` (apps/server/src/main.ts) runs it alone.
  *
  * `createApp` builds the app from options with no module-level state, so each test builds its own
  * (the commands it runs, its queue of jobs, its events). What it serves are the projects of `projects/`
@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { EXAMPLE_LOCK, lockHolder } from '../../apps/cli/lock';
+import { EXAMPLE_LOCK, lockHolder } from '../../cli/lock';
 import { cliArgs, jobTarget } from './cli-args';
 import type { Job, JobProgress } from './contract';
 import { EventHub, watchCatalog, type ChangeSource } from './events';

@@ -5,15 +5,15 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { getRequestListener } from '@hono/node-server';
 import { existsSync } from 'node:fs';
 import { resolve, extname, join, relative, sep } from 'node:path';
-import { createApp, isApiPath } from './server/src/app';
-import type { ChangeSource } from './server/src/events';
+import { createApp, isApiPath } from './apps/server/src/app';
+import type { ChangeSource } from './apps/server/src/events';
 import { LAYOUT, PROJECT_ROOTS, listProjects } from './apps/cli/project';
 
 // "@/..." resolves to the viewer sources. Added by a plugin so the shared resolve.alias block stays as it is.
 function viewerPathsPlugin(): Plugin {
   return {
     name: 'viewer-paths',
-    config: () => ({ resolve: { alias: { '@': resolve(__dirname, 'viewer/src') } } }),
+    config: () => ({ resolve: { alias: { '@': resolve(__dirname, 'apps/viewer/src') } } }),
   };
 }
 
@@ -25,12 +25,12 @@ function dioramaApiPlugin(): Plugin {
       // examples/ are not listed, and npm run example copies one in.
       const repo = server.config.root;
 
-      // The viewer is a single-page app under /viewer/: deep links must reach its index.html,
-      // not the redirect page at the repository root that Vite would fall back to.
+      // The viewer is a single-page app served under /viewer/ while its files live in apps/viewer/: the address and its deep
+      // links must reach apps/viewer/index.html, not the redirect page at the repository root that Vite would fall back to.
       server.middlewares.use((req, _res, next) => {
         const path = (req.url ?? '').split('?')[0];
-        if (path.startsWith('/viewer/') && !extname(path) && !path.startsWith('/viewer/@') && String(req.headers.accept ?? '').includes('text/html')) {
-          req.url = '/viewer/index.html';
+        if (path === '/viewer/index.html' || (path.startsWith('/viewer/') && !extname(path) && !path.startsWith('/viewer/@') && String(req.headers.accept ?? '').includes('text/html'))) {
+          req.url = '/apps/viewer/index.html';
         }
         next();
       });
@@ -106,8 +106,8 @@ export default defineConfig({
     tanstackRouter({
       target: 'react',
       autoCodeSplitting: true,
-      routesDirectory: './viewer/src/routes',
-      generatedRouteTree: './viewer/src/routeTree.gen.ts',
+      routesDirectory: './apps/viewer/src/routes',
+      generatedRouteTree: './apps/viewer/src/routeTree.gen.ts',
     }),
     react(),
     tailwindcss(),
@@ -123,7 +123,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
-        viewer: resolve(__dirname, 'viewer/index.html'),
+        viewer: resolve(__dirname, 'apps/viewer/index.html'),
       },
     },
   },

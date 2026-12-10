@@ -1,0 +1,8 @@
+{
+  "name": "@diorama/viewer",
+  "version": "0.2.0",
+  "description": "The viewer: a React single-page app for browsing, editing and exporting projects. Private to the workspace; Vite serves it at /viewer/ from the repository root.",
+  "private": true,
+  "license": "MIT",
+  "type": "module"
+}

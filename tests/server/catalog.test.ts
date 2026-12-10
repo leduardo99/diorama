@@ -2,12 +2,12 @@ import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { buildAssetCatalog, buildProjectCatalog } from '../../server/src/catalog';
-import { createTranslator } from '../../viewer/src/i18n/core';
-import { characterLabel, detailsTitle, readableName, roleDetail, roleOf } from '../../viewer/src/lib/asset-role';
-import { exportTarget, isStale, pendingExports, progressPercent, projectTotals } from '../../viewer/src/lib/export-state';
-import { clipsOf, groupAnimations } from '../../viewer/src/lib/groups';
-import type { AssetFileMeta, AtlasInfo } from '../../viewer/src/lib/types';
+import { buildAssetCatalog, buildProjectCatalog } from '../../apps/server/src/catalog';
+import { createTranslator } from '../../apps/viewer/src/i18n/core';
+import { characterLabel, detailsTitle, readableName, roleDetail, roleOf } from '../../apps/viewer/src/lib/asset-role';
+import { exportTarget, isStale, pendingExports, progressPercent, projectTotals } from '../../apps/viewer/src/lib/export-state';
+import { clipsOf, groupAnimations } from '../../apps/viewer/src/lib/groups';
+import type { AssetFileMeta, AtlasInfo } from '../../apps/viewer/src/lib/types';
 
 console.log('🧪 Checking the viewer catalog (projects/ only, export state, engines, kits, scenes and games)...\n');
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { API_ROUTES, createApp, isApiPath, type CommandResult, type CommandRunner } from '../../server/src/app';
+import { API_ROUTES, createApp, isApiPath, type CommandResult, type CommandRunner } from '../../apps/server/src/app';
 import { EXAMPLE_LOCK } from '../../apps/cli/lock';
 
 console.log('🧪 Checking the API routes of server/ (the same statuses and bodies the plugin answered)...\n');

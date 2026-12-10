@@ -31,7 +31,7 @@ export class EventHub {
 /**
  * Where file changes come from: a function that calls `listener` with the absolute path of each file or folder
  * added, changed or removed, and returns a function that stops it. In the dev server it is Vite's watcher; run
- * alone, `fs.watch` on projects/ (server/src/main.ts).
+ * alone, `fs.watch` on projects/ (apps/server/src/main.ts).
  */
 export type ChangeSource = (listener: (path: string) => void) => () => void;
 

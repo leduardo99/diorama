@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { liftAt, rowOfHeading, toScreen, type CharacterManifest, type EffectCue } from '@diorama/runtime';
-import { advance, newActor, startClip, type Actor, type ClipEvent } from '../../viewer/src/lib/playground/actor';
-import { buildLibrary } from '../../viewer/src/lib/playground/library';
-import { effectSheetOf, floorY, playCues, stepFx, type EffectSheet, type Fx, type FxWorld } from '../../viewer/src/lib/playground/vfx';
-import type { AssetFileMeta } from '../../viewer/src/lib/types';
-import { viewOfFx } from '../../viewer/src/lib/playground/view';
+import { advance, newActor, startClip, type Actor, type ClipEvent } from '../../apps/viewer/src/lib/playground/actor';
+import { buildLibrary } from '../../apps/viewer/src/lib/playground/library';
+import { effectSheetOf, floorY, playCues, stepFx, type EffectSheet, type Fx, type FxWorld } from '../../apps/viewer/src/lib/playground/vfx';
+import type { AssetFileMeta } from '../../apps/viewer/src/lib/types';
+import { viewOfFx } from '../../apps/viewer/src/lib/playground/view';
 import { DIRS, clipSheet as sheetOf, effectAtlas } from '../runtime/helpers';
 
 console.log('🧪 Checking effects in the playground\'s view (the runtime\'s cues in actor units: sockets, flight shrunk by the tilt, lift, the view\'s edge, the floor)...\n');

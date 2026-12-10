@@ -363,7 +363,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
     if (ref.kind === 'module' && !relativeSpec && !spec.startsWith('/') && !SCHEME.test(spec)) {
       const first = spec.split('/')[0];
       const hint = spec.startsWith('@/')
-        ? '@/ is the viewer\'s alias (viewer/src/): a game never imports the viewer.'
+        ? '@/ is the viewer\'s alias (apps/viewer/src/): a game never imports the viewer.'
         : REPO_FOLDERS.includes(first)
           ? 'The repository\'s tsconfig.json reads it as a path from the repository\'s root (its baseUrl): reach your own files by a relative path inside game/, the packages by their names.'
           : first === 'phaser' || first === '@diorama'

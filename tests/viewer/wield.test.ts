@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { checkWield, type CharacterClip, type GearCatalog, type OutfitData, type PartInfo } from '@diorama/rig';
-import { createTranslator } from '../../viewer/src/i18n/core';
-import { candidatesFor, placeOf, swapPiece } from '../../viewer/src/lib/outfit/slots';
-import { classNameOf, wieldReport } from '../../viewer/src/lib/outfit/wield';
+import { createTranslator } from '../../apps/viewer/src/i18n/core';
+import { candidatesFor, placeOf, swapPiece } from '../../apps/viewer/src/lib/outfit/slots';
+import { classNameOf, wieldReport } from '../../apps/viewer/src/lib/outfit/wield';
 import { CATALOG, CHARACTERS } from '../../examples/soulkeeper/src/gear/catalog';
 
 console.log('🧪 Checking what a character holds and the clips made for it (the report, the real kit)...\n');

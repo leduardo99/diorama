@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clipToAdd, exportFailureText, exportTypeErrors } from '../../viewer/src/lib/export-errors';
+import { clipToAdd, exportFailureText, exportTypeErrors } from '../../apps/viewer/src/lib/export-errors';
 
 console.log('🧪 Checking how the viewer reads a failed export (type errors it cannot --force, other tails)...\n');
 

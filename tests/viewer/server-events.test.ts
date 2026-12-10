@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { CATALOG_KEYS, createJobTracker, queryUpdatesFor } from '../../viewer/src/lib/server-events';
-import { failedSheets } from '../../viewer/src/lib/export-errors';
-import type { Job, JobProgress } from '../../viewer/src/lib/types';
+import { CATALOG_KEYS, createJobTracker, queryUpdatesFor } from '../../apps/viewer/src/lib/server-events';
+import { failedSheets } from '../../apps/viewer/src/lib/export-errors';
+import type { Job, JobProgress } from '../../apps/viewer/src/lib/types';
 
 console.log('🧪 Checking how the viewer follows the server\'s events (queries, jobs, failed sheets)...\n');
 

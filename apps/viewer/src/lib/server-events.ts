@@ -3,7 +3,7 @@ import type { ExampleRun } from './api';
 import type { Job, JobProgress, ServerEvent } from './types';
 
 /**
- * The server's events (`GET /__api/events`, server/src/contract.ts): one `EventSource` for the whole app, opened in
+ * The server's events (`GET /__api/events`, apps/server/src/contract.ts): one `EventSource` for the whole app, opened in
  * main.tsx. They keep the catalog's queries fresh and tell each job the viewer started how it goes, so nothing polls
  * the server. Nothing is replayed, so every (re)connection refetches the catalog and asks for the jobs still awaited.
  */

@@ -1,5 +1,5 @@
 /**
- * The commands the viewer runs as jobs (`POST /__api/jobs`, server/src/app.ts): a request from the "New" dialog, the customizer, the
+ * The commands the viewer runs as jobs (`POST /__api/jobs`, apps/server/src/app.ts): a request from the "New" dialog, the customizer, the
  * scene painter, an export or "Try the sample" becomes an apps/cli/ script and its arguments (the layout of
  * docs/ARCHITECTURE.md: new-asset writes src/ + sheets/, new-scene src/scenes/ + sheets/scenes/, gear-items sheets/gear/,
  * new-outfit-character src/characters/<name>/ + sheets/characters/<name>/; export takes paths relative to sheets/; example

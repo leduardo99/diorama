@@ -12,7 +12,7 @@ interface Item {
 }
 
 /**
- * The viewer's Playground draw loop (viewer/src/components/playground/scene.tsx): the actors and the air effects sorted by
+ * The viewer's Playground draw loop (apps/viewer/src/components/playground/scene.tsx): the actors and the air effects sorted by
  * y (actors first at equal y, a stable sort), merged into the standing items in layout order, each standing item drawn
  * after everything strictly above it.
  */

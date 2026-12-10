@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { createTranslator, LANGS } from '../../viewer/src/i18n/core';
+import { createTranslator, LANGS } from '../../apps/viewer/src/i18n/core';
 import {
   readTourMemory, rememberTour, sectionOfStop, shouldOfferTour, skipFrom, targetSelector, TOUR_STORAGE_KEY, tourStops, type TourStop,
-} from '../../viewer/src/lib/tour';
+} from '../../apps/viewer/src/lib/tour';
 
 console.log('🧪 Checking the tour of a project page (which stops apply, where each is shown, what the browser remembers)...\n');
 
@@ -68,7 +68,7 @@ function sourceFiles(dir: string): string[] {
   });
 }
 const marked = new Set<string>();
-for (const file of sourceFiles('viewer/src')) {
+for (const file of sourceFiles('apps/viewer/src')) {
   for (const m of readFileSync(file, 'utf8').matchAll(/data-tour=(?:"([\w-]+)"|\{[^}]*?'([\w-]+)'[^}]*\})/g)) marked.add(m[1] ?? m[2]);
 }
 assert.deepEqual([...new Set(everyStop.map((s) => s.target))].filter((target) => !marked.has(target)), [], 'every target is marked in the code');

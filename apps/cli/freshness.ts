@@ -1,5 +1,5 @@
 /**
- * Diorama - when an export is out of date. Shared by the viewer (its stale badge, `viewer/src/lib/export-state.ts`)
+ * Diorama - when an export is out of date. Shared by the viewer (its stale badge, `apps/viewer/src/lib/export-state.ts`)
  * and `npm run export -- <project> --changed`, so both agree on which sheets need exporting.
  *
  * No Node imports: the viewer's browser code imports this file. What a sheet reaches (the newest modification time

@@ -179,7 +179,7 @@ function anchorsOf(file: string): Set<string> {
 }
 
 /** Top-level names a backticked path can start with. */
-const REPO_ROOTS = ['.agents', '.claude', 'core', 'docs', 'packages', 'tools', 'scripts', 'templates', 'tests', 'viewer', 'examples', 'projects'];
+const REPO_ROOTS = ['.agents', '.claude', 'apps', 'core', 'docs', 'packages', 'server', 'tools', 'scripts', 'templates', 'tests', 'viewer', 'examples', 'projects'];
 const REPO_FILES = new Set(['README.md', 'LICENSE', 'THIRD_PARTY.md', 'package.json', 'package-lock.json', 'tsconfig.json', 'vite.config.ts', 'index.html', 'dev.sh', 'dev.bat', 'components.json']);
 
 /**
@@ -235,7 +235,7 @@ for (const file of markdown) {
 
 /** Files whose words reach an agent. Other markdown (the generated API reference, issue templates) is not checked here. */
 const teaching = [
-  ...['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/ARCHITECTURE.md', 'viewer/AGENTS.md', 'projects/README.md', '.github/pull_request_template.md'].map(name => resolve(name)),
+  ...['README.md', 'AGENTS.md', 'CONTRIBUTING.md', 'docs/ARCHITECTURE.md', 'apps/viewer/AGENTS.md', 'projects/README.md', '.github/pull_request_template.md'].map(name => resolve(name)),
   ...markdownFiles(resolve('docs/guides')),
   ...markdownFiles(resolve('.agents/skills')),
   ...markdownFiles(resolve('packages')).filter(file => file.endsWith('README.md')),

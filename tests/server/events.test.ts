@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { createApp, type CommandRunner } from '../../server/src/app';
-import { EventHub, catalogProjectOf, watchCatalog, type ChangeSource } from '../../server/src/events';
-import type { ServerEvent } from '../../server/src/contract';
+import { createApp, type CommandRunner } from '../../apps/server/src/app';
+import { EventHub, catalogProjectOf, watchCatalog, type ChangeSource } from '../../apps/server/src/events';
+import type { ServerEvent } from '../../apps/server/src/contract';
 import { EXAMPLE_LOCK } from '../../apps/cli/lock';
 
 console.log('🧪 Checking the events of server/ (catalog.changed, example.changed, the SSE stream)...\n');
