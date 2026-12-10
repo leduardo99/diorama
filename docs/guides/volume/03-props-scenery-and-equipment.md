@@ -1,4 +1,4 @@
-# Props, Scenery and Equipment (`@core/volume`)
+# Props, Scenery and Equipment (`@diorama/volume`)
 
 **Purpose.** How each kind of 2.5D asset is planned so a whole project reads as one game: shared scale, modular scenery, and equipment pieces (worn, carried or held) reused between characters and icons.
 
