@@ -23,7 +23,7 @@ import { DeleteAssetsModal } from '@/modals/delete-assets-modal';
 import { NewModal } from '@/modals/new-modal';
 import { AssetGrid } from './asset-grid';
 import { AssetTable } from './asset-table';
-import { AssetToolbar, gridSizes, type GridSize } from './asset-toolbar';
+import { AssetToolbar, gridSizes, gridSizeSchema, type GridSize } from './asset-toolbar';
 import { ExportBanner } from './export-banner';
 import { DetailsDialog } from './details/details-dialog';
 
@@ -34,7 +34,7 @@ export function AssetsView() {
   const navigate = assetsRoute.useNavigate();
   const { data: allAssets } = useSuspenseQuery(assetsQuery);
   const { data: projects } = useSuspenseQuery(projectsQuery);
-  const [gridSize, setGridSize] = usePref<GridSize>('grid.size', 'm');
+  const [gridSize, setGridSize] = usePref<GridSize>('grid.size', 'm', gridSizeSchema);
   const scrollRef = useRef<HTMLDivElement>(null);
   const { columns, cardWidth } = useGridColumns(scrollRef, gridSizes[gridSize]);
 

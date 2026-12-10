@@ -6,9 +6,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import type { z } from 'zod';
 import { ContractError, readSheet } from '@diorama/runtime';
-import type { ServerEvent } from '../../apps/server/src/contract.js';
 import { ALLOWED_CONFIG_KEYS } from '../../apps/cli/project.js';
 import {
   benchReportSchema, formatIssues, recentListSchema, serverEventSchema, importMapSchema, jsonValueSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
@@ -171,13 +169,8 @@ for (const [name, schema] of Object.entries({ manifestSchema, lockSchema, outfit
 assert.deepEqual(parseJson('{"b":1,"a":[1,null]}', jsonValueSchema, 'any.json'), { ok: true, value: { b: 1, a: [1, null] } }, 'any JSON, key order kept');
 assert.equal(parseJson('', jsonValueSchema, 'any.json').ok, false);
 
-// The viewer's JSON: the server's events (SSE) and what it keeps in the browser. The schema and the server's contract
-// types must fit both ways, so neither can drift without a compile error (`npx tsc --noEmit -p .` compiles this file).
-type Assignable<A, B> = [A] extends [B] ? true : false;
-type Expect<T extends true> = T;
-type Parsed = z.infer<typeof serverEventSchema>;
-export type ServerEventFit = [Expect<Assignable<Parsed, ServerEvent>>, Expect<Assignable<ServerEvent, Parsed>>];
-
+// The viewer's JSON: the server's events (SSE) and what it keeps in the browser. The schema and the server's `ServerEvent` type
+// are held to each other both ways in tests/runtime/contract.test.ts, which compiles itself.
 const sampleJob = { id: 'job-1', command: 'export', project: 'demo', subpaths: [], state: 'queued', queuedAt: '2026-01-01T00:00:00.000Z' };
 const sampleEvents: unknown[] = [
   { event: 'job.queued', data: { job: sampleJob } },

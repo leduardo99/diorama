@@ -17,7 +17,8 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import type { z } from 'zod';
-import type { atlasDataSchema, atlasSchema } from '@diorama/schema';
+import type { atlasDataSchema, atlasSchema, serverEventSchema } from '@diorama/schema';
+import type { ServerEvent } from '../../apps/server/src/contract.js';
 import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '@diorama/rig';
 import type { Insets as ProducedInsets, UiBox as ProducedBox } from '@diorama/core';
 import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '@diorama/volume';
@@ -40,6 +41,8 @@ type Expect<T extends true> = T;
 /** What `@diorama/schema` says an exported atlas is (its strict schema, by role). */
 type SchemaAtlas = z.infer<typeof atlasSchema>;
 type SchemaData = z.infer<typeof atlasDataSchema>;
+/** What the schema says a server event is, read by the viewer; `ServerEvent` is what the server sends (`apps/server/src/contract.ts`). */
+type SchemaEvent = z.infer<typeof serverEventSchema>;
 
 export type Checks = [
   Expect<Assignable<ProducedManifest, CharacterManifest>>,
@@ -91,6 +94,10 @@ export type Checks = [
   Expect<Named<SchemaAtlas['meta'], AtlasMeta>>,
   Expect<Named<SchemaAtlas['frames'][string], AtlasFrame>>,
   Expect<NamedByAny<SchemaData, AtlasData>>,
+  // The viewer's strict schema of the server's events and the server's contract type fit both ways: an event or a field added on one side
+  // and not the other fails here.
+  Expect<Assignable<SchemaEvent, ServerEvent>>,
+  Expect<Assignable<ServerEvent, SchemaEvent>>,
 ];
 
 // The check bites: a type the runtime cannot read is refused.

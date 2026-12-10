@@ -9,7 +9,7 @@ import type { EffectMeta } from '@/lib/atlas';
 import { effectKind, roleOf } from '@/lib/asset-role';
 import { basename, stripExtension } from '@/lib/format';
 import type { AssetFileMeta } from '@/lib/types';
-import { usePref } from '@/lib/use-pref';
+import { usePref, boolPref } from '@/lib/use-pref';
 import { Section } from './inspector';
 import type { Player } from './use-player';
 
@@ -29,7 +29,7 @@ const TILT = 48;
 export function useVfx(player: Player, directionIndex: number) {
   const { atlas } = player;
   const effect: EffectMeta | null = atlas?.meta.data?.role === 'vfx' ? (atlas.meta.data.effect ?? null) : null;
-  const [ring, setRing] = usePref<boolean>('details.vfx.ring', true);
+  const [ring, setRing] = usePref<boolean>('details.vfx.ring', true, boolPref);
   const [flying, setFlying] = useState(false);
   const scale = atlas?.meta.scale ?? 1;
   const speed = effect?.travel?.speed;
