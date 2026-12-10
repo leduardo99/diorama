@@ -39,14 +39,15 @@ jobs:
 
       # The sample's sheets render inside the pinned container: an unmeasured warm-up, then 3 measured runs per backend, the napi
       # backend on 2 worker threads, Chromium on its default lanes and on --jobs 2, for the whole list, for each direction (painted,
-      # 2.5D) and for each sheet on its own.
+      # 2.5D) and for each sheet on its own. The subject stays plain `napi`, so the official measurement is reproducible; the
+      # `napi-batched` experiment (docs/perf/rasterizer-decision.md, addendum) runs beside it with --also.
       - name: Spike
         run: |
           mkdir -p spike-out
           docker run --rm --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host \
             -v "$PWD:/w" -w /w -e PLAYWRIGHT_BROWSERS_PATH=/w/.pw-browsers \
             spike-image \
-            npx tsx scripts/spike-rasterizer/run.ts --backend napi-batched --compare chromium --also napi --runs 3 --workers 2 --jobs-matrix --groups --out spike-out \
+            npx tsx scripts/spike-rasterizer/run.ts --backend napi --compare chromium --also napi-batched --runs 3 --workers 2 --jobs-matrix --groups --out spike-out \
               --pinning "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255" \
               --runner "ubuntu-latest (${ImageOS:-unknown} ${ImageVersion:-unknown})"
 
