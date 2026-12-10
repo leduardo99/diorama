@@ -64,6 +64,14 @@ Rebuild each list:
 - `sample`: `npm run example` copies the sample into `projects/soulkeeper` and exports it there.
 - `synthetic-1000`: `npx tsx scripts/synthetic-assets.ts --count 1000 --out projects/bench-1000`; the output is byte-identical on every run.
 
+## Runner differences
+
+A hosted runner is one of several CPUs, and the CPU moves the wall time more than the 20% threshold. This baseline ran on an
+AMD EPYC 7763. The bench of the pull request that added it (4 runs) ran on an AMD EPYC 9V45 and took 31.2 s with the default
+lanes, 33% less than the 46.3 s here, with a similar peak RSS (2055 MB, 11% more). So a warning against this baseline is a
+hint to look at the run's CPU model in its `bench-report` before it is a reason to look at the change: a faster runner can
+hide a slowdown, and a slower one can show one that is not there.
+
 ## Reading it and rerunning it
 
 Every pull request that can change an export or the viewer runs the `Bench` workflow in the same container and compares
