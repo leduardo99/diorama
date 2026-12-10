@@ -306,9 +306,10 @@ const pieceShape = {
   grid: optional(F.grid),
   rows: optional(z.union([F.rowsCount, F.rowsHeights, F.rowsPieces])),
 };
-const SCENERY_ROLES = ['prop', 'door', 'wall', 'tile', 'fence', 'decal'] as const;
+// 'floor' is the role of a floor piece's state and clip sheets (its tile sheet says 'tile'): the engine writes both.
+const SCENERY_ROLES = ['prop', 'door', 'wall', 'tile', 'floor', 'fence', 'decal'] as const;
 const pieceVariant = <R extends (typeof SCENERY_ROLES)[number]>(role: R) => z.strictObject({ role: z.literal(role), ...pieceShape });
-const pieceData = [pieceVariant('prop'), pieceVariant('door'), pieceVariant('wall'), pieceVariant('tile'), pieceVariant('fence'), pieceVariant('decal')] as const;
+const pieceData = [pieceVariant('prop'), pieceVariant('door'), pieceVariant('wall'), pieceVariant('tile'), pieceVariant('floor'), pieceVariant('fence'), pieceVariant('decal')] as const;
 
 /** A scene's picture (`role: 'scene'`). */
 const sceneData = z.strictObject({

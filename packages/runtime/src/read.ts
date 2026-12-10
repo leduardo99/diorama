@@ -134,9 +134,9 @@ function checkAtlas(path: SheetPath, json: object, meta: object): void {
  */
 export function readSheet<A extends SheetRef = SheetRef>(ref: A | SheetPath, json: unknown): Sheet<A> {
   const asset = refOf(ref);
-  if (!json || typeof json !== 'object' || Array.isArray(json)) throw new ContractError(asset.path, 'an atlas is a JSON object with `meta` and `frames`');
+  if (!json || typeof json !== 'object' || Array.isArray(json)) throw new ContractError(asset.path, 'an atlas is a JSON object with `meta` and `frames`', 'schema.wrong-type');
   const { meta, frames } = json as { meta?: unknown; frames?: unknown };
-  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw new ContractError(asset.path, 'the atlas has no `meta` object');
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) throw new ContractError(asset.path, 'the atlas has no `meta` object', !meta ? 'schema.missing' : 'schema.wrong-type');
   const named = !!frames && typeof frames === 'object' && !Array.isArray(frames);
   const atlas = (named ? json : { ...json, frames: {} }) as Atlas;
   const warnings: string[] = [];

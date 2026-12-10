@@ -101,7 +101,7 @@ export type RefusedItem = Expect<Assignable<ItemIconData, { gear?: { part: strin
 // @ts-expect-error a producer that drops a field the runtime reads (here the optional `pivot`) is caught, though it is still assignable
 export type RefusedRename = Expect<Named<Omit<ProducedManifest, 'pivot'>, CharacterManifest>>;
 // @ts-expect-error the same for a union: a schema that drops a field of the data the runtime reads (here `effect`) is caught
-export type RefusedData = Expect<NamedByAny<Omit<SchemaData & { role: 'vfx' }, 'effect'>, AtlasData>>;
+export type RefusedData = Expect<NamedByAny<Exclude<SchemaData, { role: 'vfx' }> | Omit<Extract<SchemaData, { role: 'vfx' }>, 'effect'>, AtlasData>>;
 
 console.log('🧪 Checking that the engine\'s contract types fit the runtime\'s (manifest, clips, cues, navigation, effects, space, items, sockets, UI, scenery pieces) and the exported files read...\n');
 
