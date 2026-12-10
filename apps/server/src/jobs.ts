@@ -7,6 +7,7 @@
  * Every change of a job is an event of the hub (`job.queued`, `job.started`, `job.progress`, `job.finished`).
  */
 
+import { parseJson, progressLineSchema } from '@diorama/schema';
 import type { EventHub } from './events';
 import type { Job, JobCommand, JobProgress } from './contract';
 
@@ -148,11 +149,8 @@ export class JobQueue {
 /** The JSON line `--progress` prints for a finished sheet (apps/cli/export.ts), or undefined for any other line. */
 export function parseProgressLine(line: string): JobProgress | undefined {
   if (!line.startsWith('{"diorama":"progress"')) return undefined;
-  try {
-    const value = JSON.parse(line) as { done?: unknown; total?: unknown; sheet?: unknown };
-    if (typeof value.done !== 'number' || typeof value.total !== 'number') return undefined;
-    return { done: value.done, total: value.total, ...(typeof value.sheet === 'string' ? { current: value.sheet } : {}) };
-  } catch {
-    return undefined;
-  }
+  const read = parseJson(line, progressLineSchema, 'progress line');
+  if (!read.ok) return undefined;
+  const { done, total, sheet } = read.value;
+  return { done, total, ...(sheet !== undefined ? { current: sheet } : {}) };
 }

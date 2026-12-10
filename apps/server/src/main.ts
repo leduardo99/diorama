@@ -3,13 +3,13 @@
  * dev server (apps/server/src/app.ts, vite.config.ts), without the viewer's pages. Local only: it listens on
  * `127.0.0.1`, port 5180 unless `--port <n>` says another, and every request passes the guard (Host, Origin and the
  * per-run token, apps/server/src/guard.ts). It has no pages to hand the token to: scripts read it from
- * `.diorama/api-<port>.token` and send it as `Authorization: Bearer`. Its events follow projects/ through `fs.watch`.
+ * `.diorama/api-<port>.token` and send it as `Authorization: Bearer`. Its events follow projects/ through the workspace's watch.
  */
 
-import { existsSync, watch } from 'node:fs';
-import { join, relative, resolve, sep } from 'node:path';
+import { relative, resolve, sep } from 'node:path';
 import type { ChangeSource } from './events';
 import { listen } from './listen';
+import { SERVER_POLICY, createWorkspace } from './workspace';
 
 const USAGE = 'Usage: npm run server -- [--port <n>]';
 const args = process.argv.slice(2);
@@ -34,14 +34,15 @@ if (!Number.isInteger(port) || port <= 0 || port > 65535) {
 }
 
 const root = resolve('.');
-const projects = join(root, 'projects');
-// fs.watch names a path relative to the folder it watches, and says only that something there changed.
+const workspace = createWorkspace(root, SERVER_POLICY);
+// The workspace names each change by its absolute path; it says only that something under projects/ changed.
 const changes: ChangeSource = (listener) => {
-  if (!existsSync(projects)) return () => {};
-  const watcher = watch(projects, { recursive: true }, (_event, name) => {
-    if (name) listener(join(projects, name.toString()));
-  });
-  return () => watcher.close();
+  try {
+    return workspace.watch('projects', listener);
+  } catch {
+    // No projects/ yet: nothing to follow.
+    return () => {};
+  }
 };
 
 try {

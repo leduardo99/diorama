@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { API_ROUTES, createApp, isApiPath, type CommandResult, type CommandRunner } from '../../apps/server/src/app';
 import { EXAMPLE_LOCK } from '../../apps/cli/lock';
 
@@ -93,15 +93,15 @@ try {
 
     const missing = await app.request(`/__api/asset-files?project=${project}`);
     assert.equal(missing.status, 400);
-    assert.deepEqual(await missing.json(), { ok: false, error: 'Path is empty.' });
+    assert.deepEqual(await missing.json(), { ok: false, error: 'The path is empty.', code: 'workspace.bad-path' });
 
     const traversal = await app.request(`/__api/asset-files?project=${project}&subpath=..%2Fescape.png`);
     assert.equal(traversal.status, 400);
-    assert.equal((await traversal.json()).ok, false);
+    assert.equal((await traversal.json()).code, 'workspace.bad-path', 'a path is turned into an id before the disk is asked');
 
     const ghost = await app.request(`/__api/asset-files?project=ghost&subpath=props/crate.png`);
     assert.equal(ghost.status, 400);
-    assert.deepEqual(await ghost.json(), { ok: false, error: 'Project "ghost" does not exist in projects/.' });
+    assert.deepEqual(await ghost.json(), { ok: false, error: 'Project "ghost" does not exist in projects/.', code: 'workspace.bad-id' });
   }
 
   // 4. /__api/delete writes: 405 without POST, 400 without JSON, 400 for a refused path, and moves
@@ -114,19 +114,29 @@ try {
     }
     const form = await app.request('/__api/delete', post('project=demo', 'application/x-www-form-urlencoded'));
     assert.equal(form.status, 400);
-    assert.deepEqual(await form.json(), { ok: false, error: 'Content-Type must be application/json.' });
+    assert.deepEqual(await form.json(), { ok: false, error: 'request body: Content-Type must be application/json.', code: 'schema.not-json', path: [], hint: 'Content-Type must be application/json.' });
 
     const badJson = await app.request('/__api/delete', post('not json {'));
     assert.equal(badJson.status, 400);
-    assert.deepEqual(await badJson.json(), { ok: false, error: 'Body is not valid JSON.' });
+    const notJson = (await badJson.json()) as { code: string; path: unknown[]; hint: string };
+    assert.deepEqual([notJson.code, notJson.path], ['schema.not-json', []], 'a body that is no JSON says so, with a code, a path and a hint');
+    assert.match(notJson.hint, /not valid JSON/);
 
     const empty = await app.request('/__api/delete', post({}));
     assert.equal(empty.status, 400);
-    assert.deepEqual(await empty.json(), { ok: false, error: 'Path is empty.' });
+    const missing = (await empty.json()) as { code: string; path: unknown[] };
+    assert.deepEqual([missing.code, missing.path], ['schema.missing', ['project']], 'a body without its fields names the first one');
+
+    // Test 6: a field the route does not take is refused, and nothing moves.
+    const extra = await app.request('/__api/delete', post({ project, subpath: 'props/crate.png', extra: 1 }));
+    assert.equal(extra.status, 400);
+    assert.equal(((await extra.json()) as { code: string }).code, 'schema.unknown-key');
+    const wrongType = await app.request('/__api/delete', post({ project, subpath: 'props/crate.png', deleteSheet: 'yes' }));
+    assert.equal(((await wrongType.json()) as { code: string }).code, 'schema.wrong-type');
 
     const escape = await app.request('/__api/delete', post({ project, subpath: '../escape.png' }));
     assert.equal(escape.status, 400);
-    assert.equal((await escape.json()).ok, false);
+    assert.equal(((await escape.json()) as { code: string }).code, 'workspace.bad-path');
     assert.ok(existsSync(join(dir, 'assets/props/crate.png')), 'a refused delete moves nothing');
 
     const res = await app.request('/__api/delete', post({ project, subpath: 'props/crate.png' }));
@@ -149,14 +159,24 @@ try {
 
     const nothing = await app.request('/__api/restore', post({ project, trashId: 'missing' }));
     assert.equal(nothing.status, 400);
-    assert.deepEqual(await nothing.json(), { ok: false, error: 'Nothing in the trash with id missing.' });
+    assert.deepEqual(await nothing.json(), { ok: false, error: 'Nothing in the trash with id missing.', code: 'workspace.not-found' });
+
+    // Test 7: a trash id is a name, never a path.
+    for (const trashId of ['../../x', '..', 'a/b', '', '.hidden']) {
+      const bad = await app.request('/__api/restore', post({ project, trashId }));
+      assert.equal(bad.status, 400, `trash id ${JSON.stringify(trashId)}`);
+      assert.equal(((await bad.json()) as { code: string }).code, 'workspace.bad-id');
+    }
 
     const forged = join(root, '.diorama-trash', 'assets', project, 'forged');
     mkdirSync(forged, { recursive: true });
     writeFileSync(join(forged, 'manifest.json'), 'not json {');
     const broken = await app.request('/__api/restore', post({ project, trashId: 'forged' }));
-    assert.equal(broken.status, 500, 'anything but a PathError is a 500');
-    assert.equal((await broken.json()).ok, false);
+    assert.equal(broken.status, 400, 'a manifest that is no JSON is a 400 with the schema code, not a 500 (Test 9)');
+    assert.equal(((await broken.json()) as { code: string }).code, 'schema.not-json');
+    writeFileSync(join(forged, 'manifest.json'), JSON.stringify({ project, subpath: 'x.png', files: [], extra: true }));
+    const strict = await app.request('/__api/restore', post({ project, trashId: 'forged' }));
+    assert.equal(((await strict.json()) as { code: string }).code, 'schema.unknown-key', 'the manifest is read strictly too');
     rmSync(forged, { recursive: true, force: true });
   }
 
@@ -165,7 +185,7 @@ try {
     assert.equal((await app.request('/__api/delete-project')).status, 405);
     const ghost = await app.request('/__api/delete-project', post({ project: 'ghost' }));
     assert.equal(ghost.status, 400);
-    assert.deepEqual(await ghost.json(), { ok: false, error: 'Project "ghost" does not exist in projects/.' });
+    assert.deepEqual(await ghost.json(), { ok: false, error: 'Project "ghost" does not exist in projects/.', code: 'workspace.bad-id' });
 
     const res = await app.request('/__api/delete-project', post({ project }));
     assert.equal(res.status, 200);
@@ -199,13 +219,19 @@ try {
   {
     const form = await app.request('/__api/jobs', post('x=1', 'application/x-www-form-urlencoded'));
     assert.equal(form.status, 400);
-    assert.deepEqual(await form.json(), { ok: false, error: 'Content-Type must be application/json.' });
+    assert.equal(((await form.json()) as { code: string }).code, 'schema.not-json');
     const noCommand = await app.request('/__api/jobs', post({}));
     assert.equal(noCommand.status, 400);
-    assert.match((await noCommand.json()).error, /^command must be/);
+    assert.match(((await noCommand.json()) as { code: string }).code, /^schema\./);
+    const unknown = await app.request('/__api/jobs', post({ command: 'rm' }));
+    assert.equal(unknown.status, 400, 'a command that is not one of the jobs is refused');
     const outfit = await app.request('/__api/jobs', post({ command: 'new-outfit-character', project, name: 'x', from: 'y', outfit: {} }));
     assert.equal(outfit.status, 400);
-    assert.deepEqual(await outfit.json(), { ok: false, error: 'outfit must be an object with a pieces list.' });
+    const badOutfit = (await outfit.json()) as { code: string; path: unknown[] };
+    assert.deepEqual([badOutfit.code, badOutfit.path[0]], ['schema.missing', 'outfit'], 'an outfit that is no outfit is refused with its path');
+    // The viewer's "New" dialog posts its whole form with the command: the fields of other tabs are not an error.
+    const form2 = await app.request('/__api/jobs', post({ command: 'gear-items', project, name: '', exportNow: true, skeleton: 'humanoid', frames: '1' }));
+    assert.equal(form2.status, 202, 'the fields a command does not read are let through');
 
     const finished = async (id: string) => {
       for (let i = 0; i < 200; i++) {
@@ -231,6 +257,27 @@ try {
     const failedJob = await finished(bad.job.id);
     assert.deepEqual([failedJob.state, failedJob.output], ['failed', 'failed hard'], 'a failed command is a failed job, with its output');
     onRun = undefined;
+
+    // Test 8: an outfit travels as a file under .diorama/jobs/ for as long as the job runs, never in the system's temporary folder.
+    {
+      const tmpBefore = readdirSync(tmpdir()).filter((name) => name.startsWith('diorama-outfit-') || name.startsWith('diorama-scene-')).length;
+      const outfit = { materials: {}, pieces: [] };
+      let seen: { file: string; text: string } | undefined;
+      onRun = async () => {
+        const args = calls[calls.length - 1].args;
+        const file = args[args.indexOf('--outfit') + 1];
+        seen = { file, text: readFileSync(file, 'utf8') };
+        return { ok: true, output: 'made' };
+      };
+      const made = (await (await app.request('/__api/jobs', post({ command: 'new-outfit-character', project, name: 'squire', from: 'knight', outfit }))).json()) as { job: { id: string } };
+      await finished(made.job.id);
+      assert.ok(seen, 'the command ran with the outfit file');
+      assert.ok(seen.file.startsWith(join(root, '.diorama', 'jobs') + sep), `the payload is under .diorama/jobs/: ${seen.file}`);
+      assert.deepEqual(JSON.parse(seen.text), outfit);
+      assert.equal(existsSync(seen.file), false, 'the file is removed when the job ends');
+      assert.equal(readdirSync(tmpdir()).filter((name) => name.startsWith('diorama-outfit-') || name.startsWith('diorama-scene-')).length, tmpBefore, 'nothing is left in the temporary folder');
+      onRun = undefined;
+    }
 
     let release: (result: CommandResult) => void;
     onRun = () => new Promise((r) => { release = r; });
@@ -306,9 +353,11 @@ try {
     assert.equal((await app.request(`/__api/jobs/${job.id}`, { method: 'DELETE' })).status, 405);
     assert.equal((await app.request('/__api/jobs', { method: 'PUT' })).status, 405);
 
-    const bad = await app.request('/__api/jobs', post({ command: 'export', project: '../x' }));
-    assert.equal(bad.status, 400);
-    assert.deepEqual(await bad.json(), { ok: false, error: 'project must be the name of a project in projects/.' });
+    for (const project of ['../x', 'examples/soulkeeper', '.hidden', 'ghost']) {
+      const bad = await app.request('/__api/jobs', post({ command: 'export', project }));
+      assert.equal(bad.status, 400, `${project} is no project of projects/`);
+      assert.equal(((await bad.json()) as { code: string }).code, 'workspace.bad-id');
+    }
     const form = await app.request('/__api/jobs', post('x=1', 'application/x-www-form-urlencoded'));
     assert.equal(form.status, 400, 'POST takes JSON alone');
 
