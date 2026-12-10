@@ -38,11 +38,19 @@ export interface Sheet<A extends SheetRef = SheetRef> {
   warnings: string[];
 }
 
-/** A file that is not an atlas the runtime can read: the message names its path. */
+/**
+ * What was wrong with a file the runtime cannot read, in the codes `@diorama/schema` reports (declared here, the runtime
+ * imports nothing): an unknown key, a value of another type, a required key left out, text that is not JSON.
+ */
+export type ContractCode = 'schema.unknown-key' | 'schema.wrong-type' | 'schema.missing' | 'schema.invalid-value' | 'schema.not-json' | 'schema.empty';
+
+/** A file that is not an atlas the runtime can read: the message names its path, `code` says what is wrong and `hint` how to fix it. */
 export class ContractError extends Error {
   constructor(
     readonly path: SheetPath,
     message: string,
+    readonly code: ContractCode = 'schema.wrong-type',
+    readonly hint: string = message,
   ) {
     super(`${path}: ${message}`);
     this.name = 'ContractError';
@@ -85,6 +93,40 @@ function kindOf(atlas: Atlas): SheetKind {
   return isCharacter(atlas) ? 'character' : 'sprite';
 }
 
+/** The keys of an atlas and of its `meta`, with the kind of value each holds (the fields of the contract's `Atlas` and `AtlasMeta`). */
+const TOP_KEYS = ['meta', 'frames'] as const;
+type Kind = 'string' | 'number' | 'boolean' | 'object' | 'array';
+const META_KINDS: Record<string, Kind> = {
+  project: 'string', mode: 'string', frameCount: 'number', directions: 'array', directionFacings: 'array', directionOrder: 'string', pivot: 'object', data: 'object',
+  frameWidth: 'number', frameHeight: 'number', fps: 'number', width: 'number', height: 'number', scale: 'number', format: 'string', image: 'string', animations: 'object',
+  trimmed: 'boolean', pages: 'array', itemCount: 'number', gap: 'number', cols: 'number', rows: 'number',
+};
+
+const kindOfValue = (value: unknown): string => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
+const article = (kind: string) => (/^[aeiou]/.test(kind) ? `an ${kind}` : `a ${kind}`);
+
+/**
+ * The strictness of `@diorama/schema` that reaches games: an atlas of this runtime's contract has no key at its top level
+ * or in `meta` that the contract does not name, and each `meta` field holds the kind of value the contract says. Deeper
+ * checks are the exporter's, which refuses to write an atlas the strict schema rejects.
+ */
+function checkAtlas(path: SheetPath, json: object, meta: object): void {
+  for (const key of Object.keys(json)) {
+    if (!(TOP_KEYS as readonly string[]).includes(key)) throw new ContractError(path, `${key}: unknown key "${key}". Allowed keys: ${TOP_KEYS.join(', ')}`, 'schema.unknown-key', `unknown key "${key}". Allowed keys: ${TOP_KEYS.join(', ')}`);
+  }
+  for (const [key, value] of Object.entries(meta)) {
+    const kind = META_KINDS[key];
+    if (!kind) {
+      const hint = `unknown key "${key}". Allowed keys: ${Object.keys(META_KINDS).join(', ')}`;
+      throw new ContractError(path, `meta.${key}: ${hint}`, 'schema.unknown-key', hint);
+    }
+    if (value !== undefined && kindOfValue(value) !== kind) {
+      const hint = `expected ${article(kind)}, got ${article(kindOfValue(value))}`;
+      throw new ContractError(path, `meta.${key}: ${hint}`, 'schema.wrong-type', hint);
+    }
+  }
+}
+
 /**
  * Reads an exported atlas JSON. Throws a `ContractError` naming the path when it is not an atlas (not an object, or no
  * `meta` object). Cells that are not listed by name (no `frames`, or `frames` in another shape, such as the array of
@@ -99,8 +141,11 @@ export function readSheet<A extends SheetRef = SheetRef>(ref: A | SheetPath, jso
   const atlas = (named ? json : { ...json, frames: {} }) as Atlas;
   const warnings: string[] = [];
   if (frames !== undefined && !named) warnings.push(`${asset.path}: \`frames\` is not an object of cells by name: the cells are taken from the grid`);
-  const contract = atlas.meta.data?.contract;
+  const data = (meta as { data?: unknown }).data;
+  const contract = data !== null && typeof data === 'object' ? (data as { contract?: unknown }).contract : undefined;
   if (typeof contract === 'number' && contract > CONTRACT) warnings.push(`${asset.path}: written for contract ${contract}, read as contract ${CONTRACT}`);
+  // An atlas written for a newer contract may carry keys this runtime does not know: it is read, with the warning above.
+  else checkAtlas(asset.path, json, meta);
   return { asset, atlas, kind: kindOf(atlas), size: { width: atlas.meta.width ?? 0, height: atlas.meta.height ?? 0 }, warnings };
 }
 

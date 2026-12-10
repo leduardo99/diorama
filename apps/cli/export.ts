@@ -43,7 +43,7 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import pc from 'picocolors';
-import { parseJson, projectConfigSchema, type ProjectConfig } from '@diorama/schema';
+import { formatIssues, parseAtlas, parseJson, projectConfigSchema, validateAtlasData, type ProjectConfig } from '@diorama/schema';
 import { IMAGE_EXTENSIONS, isOutOfDate } from './freshness.js';
 import { LAYOUT, REVIEW, findProject, isSheetFile, missingProject, walkFiles } from './project.js';
 import { createSourceReader } from './sources.js';
@@ -560,6 +560,12 @@ async function exportSingleAsset(
     }
   }
 
+  // The data the asset declares for the game is checked too, so a bad declaration leaves no output behind.
+  if (meta.data) {
+    const declared = validateAtlasData(meta.data);
+    if (!declared.ok) throw new SheetError(`the sheet's \`data\` does not fit the atlas:\n${formatIssues(task.sourceRelPath, declared.issues).join('\n')}`);
+  }
+
   await page.setViewportSize({
     width: Math.max(100, Math.ceil(width)),
     height: Math.max(100, Math.ceil(height)),
@@ -685,7 +691,7 @@ async function exportSingleAsset(
         },
         frames,
       };
-      await writeFile(jsonOutputPath, JSON.stringify(atlasPayload, null, 2), 'utf-8');
+      await writeAtlas(jsonOutputPath, atlasPayload, (lines) => new SheetError(lines));
       jsonRelPath = relative(assetsDir, jsonOutputPath).replace(/\\/g, '/');
     }
   }
@@ -710,6 +716,17 @@ async function exportSingleAsset(
     renderMs,
     writeMs: elapsed - renderMs,
   };
+}
+
+/**
+ * Writes an atlas, once the strict schema accepts what is about to be written (the text itself is what is checked, so a
+ * value JSON would change, a NaN, fails here): no exported atlas carries a field the schema does not know.
+ */
+async function writeAtlas(file: string, atlas: unknown, error: (lines: string) => Error): Promise<void> {
+  const text = JSON.stringify(atlas, null, 2);
+  const checked = parseAtlas(text, basename(file));
+  if (!checked.ok) throw error(`the atlas ${relative(process.cwd(), file).replace(/\\/g, '/')} does not fit the schema, so it was not written:\n${checked.lines.join('\n')}`);
+  await writeFile(file, text, 'utf-8');
 }
 
 /** Removes the pages after `keep` of a sheet (`idle.1.png`...) that an earlier, longer trimmed export left. */
@@ -866,7 +883,7 @@ async function exportGroupSheet(
         frames,
       };
 
-      await writeFile(jsonOutputPath, JSON.stringify(atlasPayload, null, 2), 'utf-8');
+      await writeAtlas(jsonOutputPath, atlasPayload, (lines) => new Error(lines));
       jsonRelPath = relative(assetsDir, jsonOutputPath).replace(/\\/g, '/');
     }
 

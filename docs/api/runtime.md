@@ -101,6 +101,7 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
   - [`FontMeta`](#fontmeta)
   - [`Insets`](#insets)
   - [`UiBox`](#uibox)
+  - [`ContractCode`](#contractcode)
   - [`Sheet`](#sheet)
   - [`SheetKind`](#sheetkind)
   - [`SheetPath`](#sheetpath)
@@ -132,11 +133,11 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
 
 ### `ContractError`
 
-A file that is not an atlas the runtime can read: the message names its path.
+A file that is not an atlas the runtime can read: the message names its path, `code` says what is wrong and `hint` how to fix it.
 
 **Constructor:**
 ```ts
-new ContractError(path: string, message: string): ContractError
+new ContractError(path: string, message: string, code?: ContractCode, hint?: string): ContractError
 ```
 
 ---
@@ -895,6 +896,8 @@ interface AtlasData {
   walls?: string;
   layout?: SceneLayoutItem[];
   navigation?: SceneNavigation;
+  /** Role → material name overrides the scene was drawn with, when it had any. */
+  materials?: Record<string, string>;
 }
 ```
 
@@ -919,6 +922,8 @@ interface AtlasFrame {
   logical?: Rect;
   direction?: string;
   frame?: number;
+  /** Packed sheets with more than one page: the index of the page (`meta.pages`) the frame is on. */
+  page?: number;
   /** Packed sheets: the trimmed frame's offset inside its untrimmed cell, and the cell's size (exported px). */
   ox?: number;
   oy?: number;
@@ -954,6 +959,14 @@ interface AtlasMeta {
   format?: string;
   image?: string;
   animations?: Record<string, number[]>;
+  /** Packed sheets (`--trim`): the frames are cut to their drawn pixels and packed in pages; `pages` names the image files when there is more than one. */
+  trimmed?: boolean;
+  pages?: string[];
+  /** Grid and compact sheets of a folder (`mode: 'grid' | 'compact'`): how many sheets it holds, the gap between them and its columns and rows. */
+  itemCount?: number;
+  gap?: number;
+  cols?: number;
+  rows?: number;
 }
 ```
 
@@ -1380,6 +1393,15 @@ interface UiBox {
   w: number;
   h: number;
 }
+```
+
+### `ContractCode`
+
+What was wrong with a file the runtime cannot read, in the codes `@diorama/schema` reports (declared here, the runtime
+imports nothing): an unknown key, a value of another type, a required key left out, text that is not JSON.
+
+```ts
+type ContractCode = "schema.unknown-key" | "schema.wrong-type" | "schema.missing" | "schema.invalid-value" | "schema.not-json" | "schema.empty"
 ```
 
 ### `Sheet`

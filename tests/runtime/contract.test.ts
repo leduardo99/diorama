@@ -16,11 +16,13 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import type { z } from 'zod';
+import type { atlasDataSchema, atlasSchema } from '@diorama/schema';
 import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '@diorama/rig';
 import type { Insets as ProducedInsets, UiBox as ProducedBox } from '@diorama/core';
 import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '@diorama/volume';
 import { EDGE as PRODUCED_EDGE } from '@diorama/volume';
-import { CONTRACT, EDGE, buildLibrary, manifestOf, type AtlasSockets, type CharacterManifest, type EffectCue, type EffectMeta, type Insets, type ItemMeta, type ManifestClip, type NavCell, type PieceClipData, type PieceNavData, type SceneLayoutItem, type SceneNavigation, type SpaceData, type UiBox } from '@diorama/runtime';
+import { CONTRACT, EDGE, buildLibrary, manifestOf, type AtlasSockets, type CharacterManifest, type EffectCue, type EffectMeta, type Insets, type Atlas, type AtlasData, type AtlasFrame, type AtlasMeta, type ItemMeta, type ManifestClip, type NavCell, type PieceClipData, type PieceNavData, type SceneLayoutItem, type SceneNavigation, type SpaceData, type UiBox } from '@diorama/runtime';
 import { fixtureSheets } from './helpers';
 
 /** Compile-time assertions: `Expect<Assignable<A, B>>` fails to compile unless a value of type A can be used as a B. */
@@ -30,7 +32,14 @@ type Assignable<A, B> = [A] extends [B] ? true : false;
  * passes when core renames or drops a field the runtime marks optional, since a missing optional field still fits.
  */
 type Named<Produced, Runtime> = [Exclude<keyof Runtime, keyof Produced>] extends [never] ? true : false;
+/** `Named` for a union: every field the runtime reads is named by some branch (a `keyof` of a union is only the keys they share). */
+type AllKeys<T> = T extends unknown ? keyof T : never;
+type NamedByAny<Produced, Runtime> = [Exclude<keyof Runtime, AllKeys<Produced>>] extends [never] ? true : false;
 type Expect<T extends true> = T;
+
+/** What `@diorama/schema` says an exported atlas is (its strict schema, by role). */
+type SchemaAtlas = z.infer<typeof atlasSchema>;
+type SchemaData = z.infer<typeof atlasDataSchema>;
 
 export type Checks = [
   Expect<Assignable<ProducedManifest, CharacterManifest>>,
@@ -73,6 +82,15 @@ export type Checks = [
   Expect<Named<PieceNav, PieceNavData>>,
   Expect<Assignable<PieceClip, PieceClipData>>,
   Expect<Named<PieceClip, Omit<PieceClipData, 'sheet'>>>,
+  // The strict schema of the atlas (packages/schema/src/atlas.ts) and the runtime's types fit both ways: a field added on one side and
+  // not the other fails here. Every role's data is an `AtlasData`, and the schema names every field the runtime reads.
+  Expect<Assignable<SchemaAtlas, Atlas>>,
+  Expect<Assignable<SchemaAtlas['meta'], AtlasMeta>>,
+  Expect<Assignable<SchemaData, AtlasData>>,
+  Expect<Assignable<SchemaAtlas['frames'][string], AtlasFrame>>,
+  Expect<Named<SchemaAtlas['meta'], AtlasMeta>>,
+  Expect<Named<SchemaAtlas['frames'][string], AtlasFrame>>,
+  Expect<NamedByAny<SchemaData, AtlasData>>,
 ];
 
 // The check bites: a type the runtime cannot read is refused.
@@ -82,6 +100,8 @@ export type Refused = Expect<Assignable<Omit<ProducedManifest, 'clips'>, Charact
 export type RefusedItem = Expect<Assignable<ItemIconData, { gear?: { part: string } }>>;
 // @ts-expect-error a producer that drops a field the runtime reads (here the optional `pivot`) is caught, though it is still assignable
 export type RefusedRename = Expect<Named<Omit<ProducedManifest, 'pivot'>, CharacterManifest>>;
+// @ts-expect-error the same for a union: a schema that drops a field of the data the runtime reads (here `effect`) is caught
+export type RefusedData = Expect<NamedByAny<Omit<SchemaData & { role: 'vfx' }, 'effect'>, AtlasData>>;
 
 console.log('🧪 Checking that the engine\'s contract types fit the runtime\'s (manifest, clips, cues, navigation, effects, space, items, sockets, UI, scenery pieces) and the exported files read...\n');
 

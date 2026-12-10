@@ -42,6 +42,8 @@ export interface AtlasFrame extends Rect {
   logical?: Rect;
   direction?: string;
   frame?: number;
+  /** Packed sheets with more than one page: the index of the page (`meta.pages`) the frame is on. */
+  page?: number;
   /** Packed sheets: the trimmed frame's offset inside its untrimmed cell, and the cell's size (exported px). */
   ox?: number;
   oy?: number;
@@ -179,6 +181,8 @@ export interface AtlasData {
   walls?: string;
   layout?: SceneLayoutItem[];
   navigation?: SceneNavigation;
+  /** Role → material name overrides the scene was drawn with, when it had any. */
+  materials?: Record<string, string>;
 }
 
 /** The layout of a sheet: its mode, frames, facings (rows) and their yaws, pivot, fps and export scale, and `data`. */
@@ -200,6 +204,14 @@ export interface AtlasMeta {
   format?: string;
   image?: string;
   animations?: Record<string, number[]>;
+  /** Packed sheets (`--trim`): the frames are cut to their drawn pixels and packed in pages; `pages` names the image files when there is more than one. */
+  trimmed?: boolean;
+  pages?: string[];
+  /** Grid and compact sheets of a folder (`mode: 'grid' | 'compact'`): how many sheets it holds, the gap between them and its columns and rows. */
+  itemCount?: number;
+  gap?: number;
+  cols?: number;
+  rows?: number;
 }
 
 /** An exported atlas JSON. */

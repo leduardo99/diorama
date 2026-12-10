@@ -9,7 +9,7 @@ import { join } from 'node:path';
 import { ContractError, readSheet } from '@diorama/runtime';
 import { ALLOWED_CONFIG_KEYS } from '../../apps/cli/project.js';
 import {
-  benchReportSchema, formatIssues, importMapSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
+  benchReportSchema, formatIssues, importMapSchema, jsonValueSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
   type SchemaIssue,
 } from '@diorama/schema';
 
@@ -85,8 +85,10 @@ for (const file of atlasFiles) {
   const result = validateAtlas(read(file));
   assert.ok(result.ok, `${file} validates: ${result.ok ? '' : formatIssues(file, result.issues).join('\n')}`);
 }
-const roles = new Set(atlasFiles.filter(f => f.startsWith('tests/runtime/fixtures')).map(f => read(f).meta.data?.role));
-for (const role of ['character', 'gear', 'icon', 'vfx', 'scene', 'ui']) assert.ok(roles.has(role), `the fixtures cover the ${role} role`);
+const roles = new Set(atlasFiles.map(f => read(f).meta.data?.role));
+for (const role of ['character', 'icon', 'vfx', 'scene', 'ui']) assert.ok(roles.has(role), `the fixtures cover the ${role} role`);
+// The sample's export (when it is there) adds the gear and the scenery roles.
+if (existsSync('examples/soulkeeper/assets')) for (const role of ['gear', 'prop', 'door', 'wall', 'tile', 'fence', 'decal']) assert.ok(roles.has(role), `the sample's export covers the ${role} role`);
 
 const burst = read('tests/runtime/fixtures/vfx/soul-burst.json');
 const withMeta = (change: Record<string, unknown>) => ({ ...burst, meta: { ...burst.meta, ...change } });
@@ -163,5 +165,8 @@ assert.equal(validate({ engines: { node: 26 } }, packageEnginesSchema).ok, false
 for (const [name, schema] of Object.entries({ manifestSchema, lockSchema, outfitSchema, sceneSchema, importMapSchema, trimProofSchema, benchReportSchema })) {
   for (const odd of ['', 'null', '[]', '{', '3']) assert.equal(parseJson(odd, schema, name).ok, false, `${name} refuses ${JSON.stringify(odd)} without throwing`);
 }
+
+assert.deepEqual(parseJson('{"b":1,"a":[1,null]}', jsonValueSchema, 'any.json'), { ok: true, value: { b: 1, a: [1, null] } }, 'any JSON, key order kept');
+assert.equal(parseJson('', jsonValueSchema, 'any.json').ok, false);
 
 console.log('✅ schema checks passed');

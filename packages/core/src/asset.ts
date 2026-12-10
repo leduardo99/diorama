@@ -105,7 +105,9 @@ export interface AssetDefinitionInput {
   pivot?: { x: number; y: number };
   /**
    * Extra data for the game, written to the atlas JSON as `meta.data` (JSON-serializable):
-   * for example a character clip's ground speed, duration and events.
+   * for example a character clip's ground speed, duration and events. With a `role` of the engine's
+   * ('prop', 'tile', 'ui'...) the export refuses a field that role does not have (the error names it);
+   * data with no such role is the game's own and is written as it is.
    */
   data?: Record<string, unknown>;
   /** Output format: 'png' (default) or 'jpeg' */
