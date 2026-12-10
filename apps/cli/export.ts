@@ -43,8 +43,9 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import pc from 'picocolors';
+import { formatIssues, parseAtlas, parseJson, projectConfigSchema, validateAtlasData, type ProjectConfig } from '@diorama/schema';
 import { IMAGE_EXTENSIONS, isOutOfDate } from './freshness.js';
-import { ALLOWED_CONFIG_KEYS, LAYOUT, REVIEW, findProject, isSheetFile, missingProject, walkFiles } from './project.js';
+import { LAYOUT, REVIEW, findProject, isSheetFile, missingProject, walkFiles } from './project.js';
 import { createSourceReader } from './sources.js';
 import { serverOn } from './dev-server.js';
 import { typeCheckProject } from './typecheck.js';
@@ -559,6 +560,12 @@ async function exportSingleAsset(
     }
   }
 
+  // The data the asset declares for the game is checked too, so a bad declaration leaves no output behind.
+  if (meta.data) {
+    const declared = validateAtlasData(meta.data);
+    if (!declared.ok) throw new SheetError(`the sheet's \`data\` does not fit the atlas:\n${formatIssues(task.sourceRelPath, declared.issues).join('\n')}`);
+  }
+
   await page.setViewportSize({
     width: Math.max(100, Math.ceil(width)),
     height: Math.max(100, Math.ceil(height)),
@@ -684,7 +691,7 @@ async function exportSingleAsset(
         },
         frames,
       };
-      await writeFile(jsonOutputPath, JSON.stringify(atlasPayload, null, 2), 'utf-8');
+      await writeAtlas(jsonOutputPath, atlasPayload, (lines) => new SheetError(lines));
       jsonRelPath = relative(assetsDir, jsonOutputPath).replace(/\\/g, '/');
     }
   }
@@ -709,6 +716,17 @@ async function exportSingleAsset(
     renderMs,
     writeMs: elapsed - renderMs,
   };
+}
+
+/**
+ * Writes an atlas, once the strict schema accepts what is about to be written (the text itself is what is checked, so a
+ * value JSON would change, a NaN, fails here): no exported atlas carries a field the schema does not know.
+ */
+async function writeAtlas(file: string, atlas: unknown, error: (lines: string) => Error): Promise<void> {
+  const text = JSON.stringify(atlas, null, 2);
+  const checked = parseAtlas(text, basename(file));
+  if (!checked.ok) throw error(`the atlas ${relative(process.cwd(), file).replace(/\\/g, '/')} does not fit the schema, so it was not written:\n${checked.lines.join('\n')}`);
+  await writeFile(file, text, 'utf-8');
 }
 
 /** Removes the pages after `keep` of a sheet (`idle.1.png`...) that an earlier, longer trimmed export left. */
@@ -865,7 +883,7 @@ async function exportGroupSheet(
         frames,
       };
 
-      await writeFile(jsonOutputPath, JSON.stringify(atlasPayload, null, 2), 'utf-8');
+      await writeAtlas(jsonOutputPath, atlasPayload, (lines) => new Error(lines));
       jsonRelPath = relative(assetsDir, jsonOutputPath).replace(/\\/g, '/');
     }
 
@@ -923,23 +941,16 @@ async function main() {
   // Review renders never share a folder with official outputs.
   const assetsDir = args.mockup ? resolve(projectDir, LAYOUT.review, REVIEW.mockups) : resolve(projectDir, LAYOUT.assets);
 
-  // Load optional diorama.config.json from projectDir
+  // Load optional diorama.config.json from projectDir: every key is checked (apps/cli stops on an unknown key or a wrong type).
   const configFile = resolve(projectDir, 'diorama.config.json');
-  let projectConfig: Record<string, any> = {};
+  let projectConfig: ProjectConfig = {};
   if (existsSync(configFile)) {
-    try {
-      projectConfig = JSON.parse(await readFile(configFile, 'utf-8'));
-    } catch (e: any) {
-      console.warn(pc.yellow(`Warning: Could not parse ${configFile}: ${e.message}`));
+    const parsed = parseJson(await readFile(configFile, 'utf-8'), projectConfigSchema, `${ref.rel}/diorama.config.json`);
+    if (!parsed.ok) {
+      for (const line of parsed.lines) console.error(pc.red(line));
+      process.exit(1);
     }
-  }
-
-  const unknownKeys = Object.keys(projectConfig).filter((k) => !(ALLOWED_CONFIG_KEYS as readonly string[]).includes(k));
-  if (unknownKeys.length > 0) {
-    console.error(
-      pc.red(`Error: ${configFile} has unknown keys: ${unknownKeys.join(', ')}. Allowed: ${ALLOWED_CONFIG_KEYS.join(', ')}.`)
-    );
-    process.exit(1);
+    projectConfig = parsed.value;
   }
 
   // Review renders never mirror to an external folder: they are not game assets.

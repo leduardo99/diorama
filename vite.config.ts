@@ -5,7 +5,7 @@ import { tanstackRouter } from '@tanstack/router-plugin/vite';
 import { getRequestListener } from '@hono/node-server';
 import { existsSync } from 'node:fs';
 import { resolve, extname, join, relative, sep } from 'node:path';
-import { createApp, isApiPath } from './apps/server/src/app';
+import type { createApp as CreateApp, isApiPath as IsApiPath } from './apps/server/src/app';
 import type { ChangeSource } from './apps/server/src/events';
 import { LAYOUT, PROJECT_ROOTS, listProjects } from './apps/cli/project';
 
@@ -42,7 +42,11 @@ function viewerBuildPathPlugin(): Plugin {
 function dioramaApiPlugin(): Plugin {
   return {
     name: 'diorama-api',
-    configureServer(server) {
+    async configureServer(server) {
+      // The API is loaded by Vite's own module loader, not imported at the top of this file: Vite runs this file through Node,
+      // which cannot resolve the `.js` specifiers inside the workspace packages (`@diorama/schema`, which the commands read
+      // JSON through), so a static import here would stop `npm run view` and `npx vite` before they start.
+      const { createApp, isApiPath } = (await server.ssrLoadModule('/apps/server/src/app.ts')) as { createApp: typeof CreateApp; isApiPath: typeof IsApiPath };
       // The repository root: the viewer's projects live in projects/ (apps/cli/project.ts, VIEWER_ROOTS); the samples in
       // examples/ are not listed, and npm run example copies one in.
       const repo = server.config.root;

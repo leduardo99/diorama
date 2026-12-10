@@ -46,6 +46,8 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { pathToFileURL } from 'node:url';
 import { decodePng as decodePngFile, encodePng, type Decoded } from './png';
 import pc from 'picocolors';
+import { outfitSchema, parseJson, sceneSchema } from '@diorama/schema';
+import { readAtlasFile } from './atlas-file.js';
 import { IMAGE_RE } from './freshness.js';
 import { FIRST_PIECE, KIT_KINDS, kitFiles, readKitTheme, type KitKind, type KitTheme } from './kits.js';
 import { serverOn } from './dev-server.js';
@@ -72,6 +74,22 @@ function fail(message: string, hint?: string): never {
   console.error(pc.red(`Error: ${message}`));
   if (hint) console.error(pc.gray(hint));
   process.exit(1);
+}
+
+const atlasesReported = new Set<string>();
+
+/**
+ * An exported atlas read through the strict schema, as loosely typed JSON for the measuring code below. A file that does not
+ * fit prints its issues once (each `<file>: <path>: <hint> [<code>]`) and reads as no atlas, as an unreadable one always did.
+ */
+function atlasOf(file: string): any {
+  const read = readAtlasFile(file);
+  if (read.ok) return read.atlas;
+  if (!atlasesReported.has(file)) {
+    atlasesReported.add(file);
+    for (const line of read.lines) console.error(pc.yellow(line));
+  }
+  return undefined;
 }
 
 const VALUE_FLAGS = ['engine', 'size', 'frames', 'fps', 'directions', 'out', 'zoom', 'bg', 'rows', 'skeleton', 'clip', 'with', 'from', 'outfit', 'scene', 'on', 'genre', 'character', 'port', 'jobs'];
@@ -786,7 +804,8 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   let cells: Json | undefined;
   if (existsSync(atlasFile)) {
     try {
-      const atlas = JSON.parse(readFileSync(atlasFile, 'utf8'));
+      const atlas = atlasOf(atlasFile);
+      if (!atlas) throw new Error('not an atlas that fits the schema');
       const frames = Object.entries((atlas.frames ?? {}) as Record<string, { x: number; y: number; width: number; height: number }>);
       const pivot = atlas.meta?.pivot as { x: number; y: number } | undefined;
       const touching: string[] = [];
@@ -854,7 +873,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   // Other states and clips (an open lid, a broken stump, a swinging leaf) are judged on the default state's sheet only.
   let otherLook = false;
   try {
-    const d = existsSync(file.replace(/\.png$/i, '.json')) ? JSON.parse(readFileSync(file.replace(/\.png$/i, '.json'), 'utf8')).meta?.data : undefined;
+    const d = existsSync(file.replace(/\.png$/i, '.json')) ? atlasOf(file.replace(/\.png$/i, '.json'))?.meta?.data : undefined;
     otherLook = !!d?.clip || (Array.isArray(d?.states) && d.state !== d.states[0]);
   } catch {
     otherLook = false;
@@ -872,7 +891,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   let tileSheet = false;
   try {
     const atlasPath = file.replace(/\.png$/i, '.json');
-    const role = quality && existsSync(atlasPath) ? JSON.parse(readFileSync(atlasPath, 'utf8')).meta?.data?.role : undefined;
+    const role = quality && existsSync(atlasPath) ? atlasOf(atlasPath)?.meta?.data?.role : undefined;
     tileSheet = role === 'tile';
     if (quality && role === 'gear') {
       // A gear part alone is one or two materials by design: its values, tones and accent are
@@ -910,7 +929,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   try {
     const atlasPath = file.replace(/\.png$/i, '.json');
     if (existsSync(atlasPath)) {
-      const data = JSON.parse(readFileSync(atlasPath, 'utf8')).meta?.data;
+      const data = atlasOf(atlasPath)?.meta?.data;
       motion = data?.motion;
       grips = data?.grips;
       clipData = { loop: data?.loop, groundSpeed: data?.groundSpeed, events: data?.events };
@@ -1137,7 +1156,9 @@ function readContactSheet(target: string): ContactSheet {
   const rowAliases: Record<string, string> = {};
   const atlasFile = file.replace(/\.png$/i, '.json');
   if (existsSync(atlasFile)) {
-    const atlas = JSON.parse(readFileSync(atlasFile, 'utf8'));
+    const read = readAtlasFile(atlasFile);
+    if (!read.ok) fail(`${basename(atlasFile)} does not fit the atlas schema:\n${read.lines.join('\n')}`);
+    const atlas: any = read.atlas;
     if (Array.isArray(atlas.meta?.directions)) directionNames = atlas.meta.directions.map(String);
     const states = atlas.meta?.data?.states;
     if (Array.isArray(states)) states.forEach((state: unknown, i: number) => directionNames[i] && (rowAliases[String(state).toLowerCase()] = directionNames[i]));
@@ -1421,12 +1442,9 @@ async function newOutfitCharacter(positionals: string[], flags: Record<string, s
   const outfitPath = typeof flags['outfit'] === 'string' ? resolve(String(flags['outfit'])) : fail('--outfit <file.json> is required.');
   const catalogFile = kitCatalog(project, 'gear', 'gear catalog (see docs/guides/rig/05-gear-and-outfits.md)');
   if (!existsSync(outfitPath)) fail(`outfit file not found: ${flags['outfit']}`);
-  let outfitData: unknown;
-  try {
-    outfitData = JSON.parse(readFileSync(outfitPath, 'utf8'));
-  } catch (err) {
-    fail(`the outfit file is not valid JSON: ${(err as Error).message}`);
-  }
+  const parsedOutfit = parseJson(readFileSync(outfitPath, 'utf8'), outfitSchema, String(flags['outfit']));
+  if (!parsedOutfit.ok) fail(`the outfit file does not fit the outfit schema:\n${parsedOutfit.lines.join('\n')}`);
+  const outfitData: unknown = parsedOutfit.value;
   const mod = (await import(pathToFileURL(catalogFile).href)) as { CATALOG?: import('@diorama/rig').GearCatalog; CHARACTERS?: import('@diorama/rig').OutfitCharacterInfo[] };
   if (!mod.CATALOG || !mod.CHARACTERS) fail('src/gear/catalog.ts must export CATALOG and CHARACTERS.');
   const base = mod.CHARACTERS.find(c => c.id === from);
@@ -1676,12 +1694,9 @@ async function newScene(positionals: string[], flags: Record<string, string | tr
   const scenePath = typeof flags['scene'] === 'string' ? resolve(String(flags['scene'])) : fail('--scene <file.json> is required.');
   if (!existsSync(scenePath)) fail(`scene file not found: ${flags['scene']}`);
   const catalogFile = kitCatalog(project, 'scenery', 'scenery catalog');
-  let data: unknown;
-  try {
-    data = JSON.parse(readFileSync(scenePath, 'utf8'));
-  } catch (err) {
-    fail(`the scene file is not valid JSON: ${(err as Error).message}`);
-  }
+  const parsedScene = parseJson(readFileSync(scenePath, 'utf8'), sceneSchema, String(flags['scene']));
+  if (!parsedScene.ok) fail(`the scene file does not fit the scene schema:\n${parsedScene.lines.join('\n')}`);
+  const data: unknown = parsedScene.value;
   const mod = (await import(pathToFileURL(catalogFile).href)) as { SCENERY?: import('@diorama/volume').SceneryCatalog };
   if (!mod.SCENERY) fail('src/scenery/catalog.ts must export SCENERY.');
   const { validateScene, validateCatalog } = await import('@diorama/volume');

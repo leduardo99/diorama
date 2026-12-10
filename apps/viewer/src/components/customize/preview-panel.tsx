@@ -13,7 +13,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useT } from '@/i18n';
 import { buildSkin, clipOf, directionLabel, framesOf, paintFrame } from '@/lib/outfit/render';
-import { usePref } from '@/lib/use-pref';
+import { usePref, scalePref } from '@/lib/use-pref';
 import { DirectionStrip } from './direction-strip';
 
 const ZOOMS = ['1', '2', '3'] as const;
@@ -54,7 +54,7 @@ export function PreviewPanel({ character, catalog, outfit, unusable }: Props) {
   const [playing, setPlaying] = useState(true);
   const [frame, setFrame] = useState(0);
   const [direction, setDirection] = useState(0);
-  const [zoom, setZoom] = usePref<number>('customize.zoom', 2);
+  const [zoom, setZoom] = usePref<number>('customize.zoom', 2, scalePref);
   const [drawError, setDrawError] = useState<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [compare, setCompare] = useState(false);

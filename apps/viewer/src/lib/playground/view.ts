@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import { DEFAULT_TILT, projectionOf, toFloor, toScreen, type Actor as RuntimeActor, type Character, type Fx as RuntimeFx, type Projection, type SheetRef, type Vec2 } from '@diorama/runtime';
 import { stripExtension } from '../format';
 import type { AssetFileMeta } from '../types';
@@ -166,6 +167,8 @@ export const ZOOMS = [1, 2, 3, 4] as const;
 export type Zoom = 'fit' | (typeof ZOOMS)[number];
 /** The zoom with no scene to fit, and the one a first visit starts at. */
 export const DEFAULT_ZOOM = 2;
+/** What a stored zoom must be to be used: "fit" or one of `ZOOMS`. */
+export const zoomSchema = z.custom<Zoom>((value) => value === 'fit' || (ZOOMS as readonly unknown[]).includes(value));
 /** Screen px kept round a fitted scene, as the Details window keeps round a frame. */
 const FIT_MARGIN = 48;
 

@@ -30,6 +30,9 @@ A sheet exported with `--trim` is packed instead of laid out in rows: each frame
 | `meta.trimmed`, `meta.pages` | Set on a trimmed sheet (`--trim`). `meta.pages` lists its page files when there is more than one; `meta.width` and `meta.height` are then the first page's size. |
 | `frames[…].ox`, `oy`, `cellW`, `cellH` | A trimmed frame: its piece is `x`, `y`, `width`, `height` on its page; draw it at (`ox`, `oy`) inside a cell of `cellW` × `cellH`, and place that cell as an untrimmed one (the pivot is in the cell). |
 | `frames[…].page` | The page that holds a trimmed frame, as an index of `meta.pages`; absent when the sheet has one page. |
+| `meta.itemCount`, `meta.gap`, `meta.cols`, `meta.rows` | A grid or compact sheet of a folder (`--grid`, `--compact`, `meta.mode` `grid` or `compact`): how many sheets it holds, the gap between them and its columns and rows. |
+
+The export writes only the fields of this contract. It checks each atlas against the strict schema of `@diorama/schema` before writing it, and refuses one with a key the contract does not name or a value of another type: the message says the field's path, what is wrong and a code (`schema.unknown-key`, `schema.wrong-type`, `schema.missing`, `schema.invalid-value`). A sheet whose `data` has no role of the engine's keeps the game's own fields in `meta.data` unchecked. The runtime refuses the same mistakes at the top level and in `meta` of an atlas of its own contract, with a `ContractError` that carries the `code` and a `hint`, and only warns on an atlas written for a newer contract.
 
 ## 3. Clip data (`meta.data`)
 

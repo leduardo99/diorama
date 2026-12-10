@@ -13,6 +13,7 @@
 import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { isDeepStrictEqual } from 'node:util';
 import { join, relative, resolve, sep } from 'node:path';
+import { jsonValueSchema, parseJson } from '@diorama/schema';
 import { findProject } from '../apps/cli/project.js';
 
 const args = process.argv.slice(2);
@@ -82,7 +83,9 @@ let same = 0;
 for (const file of a.filter(f => inAfter.has(f))) {
   const x = readFileSync(join(before, file));
   const y = readFileSync(join(after, file));
-  const equal = file.endsWith('.json') ? isDeepStrictEqual(JSON.parse(x.toString('utf8')), JSON.parse(y.toString('utf8'))) : x.equals(y);
+  // A JSON file is equal when its document is (the spacing of the text is not the export); anything else, byte for byte.
+  const atlases = file.endsWith('.json') ? [parseJson(x.toString('utf8'), jsonValueSchema, file), parseJson(y.toString('utf8'), jsonValueSchema, file)] : undefined;
+  const equal = atlases?.[0].ok && atlases[1].ok ? isDeepStrictEqual(atlases[0].value, atlases[1].value) : x.equals(y);
   if (equal) same++;
   else differ.push(file);
 }

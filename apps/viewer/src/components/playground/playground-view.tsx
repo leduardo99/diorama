@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { keepPreviousData, useQueries, useQuery, useSuspenseQuery } from '@tanstack/react-query';
 import { Gamepad2Icon, GamepadIcon } from 'lucide-react';
+import { recentListSchema } from '@diorama/schema';
 import { SidePanelLayout } from '@/components/side-panel-layout';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -11,13 +12,13 @@ import { playgroundRoute } from '@/lib/routes';
 import { listEntries, pushRecent, sceneToPlay } from '@/lib/playground/catalog';
 import { buildLibrary, type Armed } from '@/lib/playground/library';
 import type { HudInfo } from '@/lib/playground/actor';
-import { DEFAULT_ZOOM, fitZoom, type Zoom } from '@/lib/playground/view';
+import { DEFAULT_ZOOM, fitZoom, zoomSchema, type Zoom } from '@/lib/playground/view';
 import { Rich, useT } from '@/i18n';
 import { projectUrl } from '@/lib/project-paths';
 import { isModalOpen, isTyping, useWindowKeydown } from '@/lib/hotkeys';
 import { isKey } from '@/lib/playground/keys';
 import { useSheetImages } from '@/lib/playground/use-sheet-images';
-import { usePref } from '@/lib/use-pref';
+import { boolPref, readPref, textPref, usePref } from '@/lib/use-pref';
 import type { Atlas } from '@/lib/atlas';
 import { Palette } from './palette';
 import { Hud } from './hud';
@@ -57,22 +58,22 @@ export function PlaygroundView() {
     if (linkedPlayer) takeCharacter(linkedPlayer.id);
   }, [linkedPlayer?.id]);
   // The zoom chosen: a number, or "fit" (the whole scene in view), which is worked out below from the scene and the box it is drawn in.
-  const [zoomChoice, setZoom] = usePref<Zoom>('playground.zoom', DEFAULT_ZOOM);
-  const [shadow, setShadow] = usePref<boolean>('playground.shadow', true);
-  const [anchor, setAnchor] = usePref<boolean>('playground.anchor', false);
-  const [bounds, setBounds] = usePref<boolean>('playground.bounds', false);
-  const [sockets, setSockets] = usePref<boolean>('playground.sockets', false);
+  const [zoomChoice, setZoom] = usePref<Zoom>('playground.zoom', DEFAULT_ZOOM, zoomSchema);
+  const [shadow, setShadow] = usePref<boolean>('playground.shadow', true, boolPref);
+  const [anchor, setAnchor] = usePref<boolean>('playground.anchor', false, boolPref);
+  const [bounds, setBounds] = usePref<boolean>('playground.bounds', false, boolPref);
+  const [sockets, setSockets] = usePref<boolean>('playground.sockets', false, boolPref);
   // The HUD's event row leaves out the strides (`step:<leg>`), which fire on every step, unless asked.
-  const [stepEvents, setStepEvents] = usePref<boolean>('playground.stepEvents', false);
+  const [stepEvents, setStepEvents] = usePref<boolean>('playground.stepEvents', false, boolPref);
   // Where characters can go in the scene (its navigation), drawn over everything.
-  const [navigation, setNavigation] = usePref<boolean>('playground.navigation', false);
+  const [navigation, setNavigation] = usePref<boolean>('playground.navigation', false, boolPref);
   // Not remembered between visits: a slow or paused scene left behind would look like a broken one.
   const [speed, setSpeed] = useState(1);
   const { data: projects } = useSuspenseQuery(projectsQuery);
   const meta = projects.find((p) => p.name === project);
   // `?fixture=true` stands the built-in kit's scene behind the actors, to try the scenery without a project kit that has one.
   const scenes = fixture ? [FIXTURE_SCENE_NAME] : meta?.hasSceneryKit ? meta.scenes : [];
-  const [chosenScene, setChosenScene] = usePref<string>(`playground.scene.${project}`, '');
+  const [chosenScene, setChosenScene] = usePref<string>(`playground.scene.${project}`, '', textPref);
   /** A chosen scene opens fitted: the whole of it in view. A scene remembered from the last visit keeps the zoom stored with it. */
   const chooseScene = (name: string) => {
     setChosenScene(name);
@@ -116,15 +117,9 @@ export function PlaygroundView() {
   const sceneRef = useRef<SceneHandle>(null);
   const anchorRef = useRef<HTMLDivElement>(null);
   const entries = useMemo(() => listEntries(library), [library]);
-  const [recentJson, setRecentJson] = usePref<string>(`playground.recent.${project}`, '[]');
-  const recent = useMemo<string[]>(() => {
-    try {
-      const parsed: unknown = JSON.parse(recentJson);
-      return Array.isArray(parsed) ? parsed.filter((k): k is string => typeof k === 'string') : [];
-    } catch {
-      return [];
-    }
-  }, [recentJson]);
+  const [recentJson, setRecentJson] = usePref<string>(`playground.recent.${project}`, '[]', textPref);
+  // A stored list that is not a list of keys (an older version, a hand edit) reads as empty, with no message.
+  const recent = useMemo<string[]>(() => readPref(recentJson, [], recentListSchema), [recentJson]);
 
   useWindowKeydown((e) => {
     if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target) || isModalOpen()) return;

@@ -1,4 +1,5 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
+import { formatIssues, jsonValueSchema, parseJson, serverEventSchema, validate, type SchemaIssue } from '@diorama/schema';
 import type { ExampleRun } from './api';
 import type { Job, JobProgress, ServerEvent } from './types';
 
@@ -10,6 +11,18 @@ import type { Job, JobProgress, ServerEvent } from './types';
 
 /** The names the server sends, in `ServerEvent`'s order. */
 const EVENT_NAMES: ServerEvent['event'][] = ['job.queued', 'job.started', 'job.progress', 'job.finished', 'catalog.changed', 'example.changed'];
+
+/**
+ * Reads one Server-Sent Events message (`name` is the SSE event's name, `text` its data) as a `ServerEvent`, or says why it
+ * is none: `{ event }` or `{ issues }`, never an exception. It is the one door an event comes through: what the server sends
+ * is checked by the same strict schema as everything else Diorama reads, and the caller applies only what passed.
+ */
+export function readServerEvent(name: string, text: string): { event: ServerEvent } | { issues: SchemaIssue[] } {
+  const data = parseJson(text, jsonValueSchema, `event ${name}`);
+  if (!data.ok) return { issues: data.issues };
+  const checked = validate({ event: name, data: data.value }, serverEventSchema);
+  return checked.ok ? { event: checked.value } : { issues: checked.issues };
+}
 
 /** What an event changes in the query cache: queries to refetch, and the sample's run when it is known. */
 export interface QueryUpdates {
@@ -124,7 +137,9 @@ export function connectServerEvents(queryClient: QueryClient, onLost: (id: strin
   };
   for (const name of EVENT_NAMES) {
     source.addEventListener(name, (message) => {
-      apply({ event: name, data: JSON.parse((message as MessageEvent<string>).data) } as ServerEvent);
+      const read = readServerEvent(name, (message as MessageEvent<string>).data);
+      if ('event' in read) apply(read.event);
+      else console.warn(formatIssues(`event ${name}`, read.issues).join('\n'));
     });
   }
   source.addEventListener('open', () => {

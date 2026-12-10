@@ -21,7 +21,7 @@ import { brushOf, type PieceGroup, type Tool } from '@/lib/scenery/labels';
 import { fitZoom, geometryOf, stepZoom, ZOOMS, type Zoom } from '@/lib/scenery/render';
 import { createCanvasStatus } from '@/lib/scenery/status';
 import { useHistory } from '@/lib/scenery/use-history';
-import { usePref } from '@/lib/use-pref';
+import { usePref, boolPref } from '@/lib/use-pref';
 import { SaveSceneModal } from '@/modals/save-scene-modal';
 import { DrawReadout, HoverReadout } from './canvas-readout';
 import { SceneCanvas, type Brush } from './scene-canvas';
@@ -99,10 +99,10 @@ function Painter({ project, catalog, fixture, sceneNames }: { project: string; c
   const [visible, setVisible] = useState<Record<Layer, boolean>>({ floor: true, walls: true, props: true });
   // Every scene opens fitted to the canvas; − / + leave Fit until it is chosen again. Not remembered: a zoom that suits one scene and window is wrong for the next.
   const [zoomChoice, setZoom] = useState<Zoom>('fit');
-  const [grid, setGrid] = usePref<boolean>('scenery.grid', true);
+  const [grid, setGrid] = usePref<boolean>('scenery.grid', true, boolPref);
   // Where characters can go (the engine's navigation), drawn over the scene.
-  const [navigation, setNavigation] = usePref<boolean>('scenery.navigation', false);
-  const [panelOpen, setPanelOpen] = usePref<boolean>('scenery.panel', true);
+  const [navigation, setNavigation] = usePref<boolean>('scenery.navigation', false, boolPref);
+  const [panelOpen, setPanelOpen] = usePref<boolean>('scenery.panel', true, boolPref);
   // What the canvas reports at every pointer move or drawing lives outside this component's state: it would re-render it.
   const [status] = useState(createCanvasStatus);
   const drawError = useSelector(status, (s) => s.error);

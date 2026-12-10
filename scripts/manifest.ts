@@ -13,6 +13,7 @@
 
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { manifestSchema, parseJson } from '@diorama/schema';
 import { type ExportsManifest, diffSets, formatManifest, hashAssets } from '../apps/cli/sheet-hash.js';
 
 function fail(message: string): never {
@@ -76,12 +77,9 @@ if (resolve(manifestFile) === resolve(outFile)) fail('--out must not be the --ma
 let committed: ExportsManifest = { version: 1, platform, sets: {} };
 let missing = false;
 if (existsSync(manifestFile)) {
-  try {
-    committed = JSON.parse(readFileSync(manifestFile, 'utf8'));
-  } catch (error) {
-    fail(`${manifestFile}: ${(error as Error).message}`);
-  }
-  if (committed?.version !== 1 || typeof committed.sets !== 'object' || !committed.sets) fail(`${manifestFile} is not a version 1 manifest.`);
+  const read = parseJson(readFileSync(manifestFile, 'utf8'), manifestSchema, manifestFile);
+  if (!read.ok) fail(`${manifestFile} is not a version 1 manifest:\n${read.lines.join('\n')}`);
+  committed = read.value;
   if (committed.platform !== platform) {
     console.warn(`Warning: ${manifestFile} was made on ${committed.platform} and this is ${platform}. Chromium-rendered sheets are expected to differ here, so differences below may be the platform and not the change.`);
   }
