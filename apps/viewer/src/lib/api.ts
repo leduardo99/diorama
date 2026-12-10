@@ -4,6 +4,9 @@ import { AUTH_RELOAD_KEY, authRecovery, readLastReload } from './auth-reload';
 import { jobs, type JobHooks } from './server-events';
 import type { AssetFileMeta, DeletePlan, DeleteResult, Job, ProjectMeta } from './types';
 
+/** Set once the page is on its way to a reload, so calls that fail together do not read it as a second refusal. */
+let reloading = false;
+
 /**
  * The API refused the page's token (401): the server restarted and its new token is not in this tab's cookie yet. Reloads the
  * page once to fetch it (the caller never settles, the page is going away); a 401 that comes back within seconds of that
@@ -11,6 +14,7 @@ import type { AssetFileMeta, DeletePlan, DeleteResult, Job, ProjectMeta } from '
  * viewer's other storage, but with none the reload could not be remembered, so it is never done.
  */
 function unauthorized(): Promise<never> {
+  if (reloading) return new Promise<never>(() => {});
   let last: number | null = null;
   let remembered = false;
   const now = Date.now();
@@ -24,6 +28,7 @@ function unauthorized(): Promise<never> {
     // Storage blocked: no way to tell a restart from a loop, so the message is shown.
   }
   if (remembered) {
+    reloading = true;
     location.reload();
     return new Promise<never>(() => {});
   }
