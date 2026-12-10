@@ -43,8 +43,9 @@ import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import pc from 'picocolors';
+import { parseJson, projectConfigSchema, type ProjectConfig } from '@diorama/schema';
 import { IMAGE_EXTENSIONS, isOutOfDate } from './freshness.js';
-import { ALLOWED_CONFIG_KEYS, LAYOUT, REVIEW, findProject, isSheetFile, missingProject, walkFiles } from './project.js';
+import { LAYOUT, REVIEW, findProject, isSheetFile, missingProject, walkFiles } from './project.js';
 import { createSourceReader } from './sources.js';
 import { serverOn } from './dev-server.js';
 import { typeCheckProject } from './typecheck.js';
@@ -923,23 +924,16 @@ async function main() {
   // Review renders never share a folder with official outputs.
   const assetsDir = args.mockup ? resolve(projectDir, LAYOUT.review, REVIEW.mockups) : resolve(projectDir, LAYOUT.assets);
 
-  // Load optional diorama.config.json from projectDir
+  // Load optional diorama.config.json from projectDir: every key is checked (apps/cli stops on an unknown key or a wrong type).
   const configFile = resolve(projectDir, 'diorama.config.json');
-  let projectConfig: Record<string, any> = {};
+  let projectConfig: ProjectConfig = {};
   if (existsSync(configFile)) {
-    try {
-      projectConfig = JSON.parse(await readFile(configFile, 'utf-8'));
-    } catch (e: any) {
-      console.warn(pc.yellow(`Warning: Could not parse ${configFile}: ${e.message}`));
+    const parsed = parseJson(await readFile(configFile, 'utf-8'), projectConfigSchema, `${ref.rel}/diorama.config.json`);
+    if (!parsed.ok) {
+      for (const line of parsed.lines) console.error(pc.red(line));
+      process.exit(1);
     }
-  }
-
-  const unknownKeys = Object.keys(projectConfig).filter((k) => !(ALLOWED_CONFIG_KEYS as readonly string[]).includes(k));
-  if (unknownKeys.length > 0) {
-    console.error(
-      pc.red(`Error: ${configFile} has unknown keys: ${unknownKeys.join(', ')}. Allowed: ${ALLOWED_CONFIG_KEYS.join(', ')}.`)
-    );
-    process.exit(1);
+    projectConfig = parsed.value;
   }
 
   // Review renders never mirror to an external folder: they are not game assets.

@@ -4,6 +4,7 @@
  */
 
 import assert from 'node:assert/strict';
+import { ALLOWED_CONFIG_KEYS } from '../../apps/cli/project.js';
 import { formatIssues, parseJson, projectConfigSchema, type SchemaIssue } from '@diorama/schema';
 
 console.log('🧪 Checking the JSON schemas ...\n');
@@ -55,6 +56,9 @@ const ordered = failed('{"zeta":1,"scale":"a","alpha":2,"gap":-1}');
 assert.deepEqual(ordered.map(i => i.path[0]), ['zeta', 'scale', 'alpha', 'gap']);
 assert.deepEqual(failed('{"gap":-1,"scale":"a"}').map(i => i.path[0]), ['gap', 'scale']);
 assert.deepEqual(failed('{"scale":"a","gap":-1}').map(i => i.path[0]), ['scale', 'gap']);
+
+// The keys the CLI lists as allowed are the schema's.
+assert.deepEqual(Object.keys(projectConfigSchema.shape).sort(), [...ALLOWED_CONFIG_KEYS].sort());
 
 // What the command prints.
 assert.deepEqual(formatIssues(FILE, wrong), ['diorama.config.json: scale: expected a number, got a string [schema.wrong-type]']);

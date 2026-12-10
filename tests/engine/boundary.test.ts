@@ -258,6 +258,19 @@ for (const file of phaserFiles) {
     }
   }
 }
+// @diorama/schema reads and checks JSON for every package and app, so it imports zod and its own files and nothing else
+// (no engine package, no other package, no node: modules).
+const SCHEMA = 'packages/schema';
+const schemaFiles = scanFiles(SCHEMA);
+for (const file of schemaFiles) {
+  for (const spec of specifiersOf(file)) {
+    const landed = target(file, spec);
+    const own = spec.startsWith('.') && landed !== undefined && inside(landed, SCHEMA);
+    if (!own && spec !== 'zod') {
+      report(`${rel(file)} imports "${spec}"${landed ? ` (${landed})` : ''}: @diorama/schema imports only its own files and zod (no engine package, no other package, no node: modules).`);
+    }
+  }
+}
 const SHEETS_ENTRY = `${PHASER}/src/sheets.ts`;
 for (const spec of specifiersOf(resolve(SHEETS_ENTRY))) {
   if (spec !== '@diorama/runtime') report(`${SHEETS_ENTRY} imports "${spec}": @diorama/phaser/sheets runs without Phaser (in node, in the tests), so it imports only @diorama/runtime.`);
@@ -416,6 +429,7 @@ assert.ok(scanFiles('packages/draw').length > 15 && scanFiles('packages/rig').le
 assert.ok(runtimeFiles.length > 10 && runtimeFiles.some(f => rel(f) === `${RUNTIME}/src/index.ts`), 'the scanner finds the runtime');
 assert.equal(target(resolve('apps/viewer/src/a.ts'), '@diorama/runtime'), 'packages/runtime/src/index', 'a package resolves to its entry file');
 assert.equal(target(resolve('examples/x/game/main.ts'), '@diorama/phaser/sheets'), 'packages/phaser/src/sheets', 'a package entry by its subpath too');
+assert.ok(schemaFiles.length >= 3 && schemaFiles.some(f => rel(f) === `${SCHEMA}/src/index.ts`), 'the scanner finds @diorama/schema');
 assert.ok(phaserFiles.length > 5 && phaserFiles.some(f => rel(f) === `${PHASER}/src/index.ts`), 'the scanner finds @diorama/phaser');
 assert.ok(specifiersOf(resolve(`${PHASER}/src/plugin.ts`)).includes('phaser'), 'and reads its imports of phaser');
 assert.deepEqual(specifiersOf(resolve(SHEETS_ENTRY)), ['@diorama/runtime'], 'the scanner reads the sheets entry');
