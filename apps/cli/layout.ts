@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
-import { parseJson, projectConfigSchema } from '@diorama/schema';
+import { atlasModeSchema, parseJson, projectConfigSchema } from '@diorama/schema';
 import { ALLOWED_CONFIG_KEYS, GENERATED_SHEETS, LAYOUT, OS_METADATA, isSheetFile, walkFiles, type GeneratedFolder } from './project.js';
 import { codeReferences, cssReferences, htmlReferences, type Reference } from './references.js';
 import { ENGINE_SPECIFIERS } from './codemod.js';
@@ -396,13 +396,11 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
   const sheetSet = new Set(sheets);
   const groupSheets = new Set<string>();
   for (const rel of assets.filter(r => r.endsWith('.json'))) {
-    try {
-      const mode = JSON.parse(readFileSync(join(assetsDir, rel), 'utf8'))?.meta?.mode;
-      // `export --grid` / `--compact` writes a group sheet next to its folder's assets: it has no sheet of its own.
-      if (mode === 'grid' || mode === 'compact') groupSheets.add(rel.replace(/\.json$/, ''));
-    } catch {
-      // An unreadable atlas is reported below like any other orphan, if it has no sheet.
-    }
+    // Only `meta.mode` is read, loosely: the layout rules hold for the atlases of older exports too (`export` and `inspect` say what a strict atlas is missing).
+    const read = parseJson(readFileSync(join(assetsDir, rel), 'utf8'), atlasModeSchema, rel);
+    // `export --grid` / `--compact` writes a group sheet next to its folder's assets: it has no sheet of its own.
+    // An unreadable atlas is reported below like any other orphan, if it has no sheet.
+    if (read.ok && (read.value.meta?.mode === 'grid' || read.value.meta?.mode === 'compact')) groupSheets.add(rel.replace(/\.json$/, ''));
   }
   const exported = new Set<string>();
   for (const rel of assets) {

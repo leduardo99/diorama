@@ -577,7 +577,7 @@ export const stripes = defineAsset({
   // The hint needs an atlas whose clip stands still, ends where it starts and has loop false.
   // Scratch files of the test live in review/ (the project's scratch place).
   const loopy = (data: object) => {
-    writeFileSync(resolve(projectDir, 'review', 'temp', 'loopy.json'), JSON.stringify({ frames: {}, meta: { data } }), 'utf8');
+    writeFileSync(resolve(projectDir, 'review', 'temp', 'loopy.json'), JSON.stringify({ frames: {}, meta: { mode: 'strip', width: 32, height: 32, scale: 1, format: 'png', image: 'loopy.png', data } }), 'utf8');
     return run(`npm run --silent inspect -- projects/${project}/review/temp/loopy.png`);
   };
   mkdirSync(resolve(projectDir, 'review', 'temp'), { recursive: true });
