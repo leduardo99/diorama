@@ -1,0 +1,255 @@
+/**
+ * The rasterizer spike (FND-08, D-22..D-25): the same real sheets of the trimmed sample rendered by warm headless Chromium
+ * (the exporter) and by `@napi-rs/canvas`, with wall time, peak memory, determinism, per-sheet pixel differences and a
+ * side-by-side image. It measures and recommends; no backend switches (D-25), and nothing here is imported by the engine.
+ *
+ *   tsx scripts/spike-rasterizer/run.ts --backend <chromium|napi> [--compare <chromium|napi>] [--sheets <a,b,...>]
+ *                                      [--runs <n>] [--workers <n>] [--jobs-matrix] [--pinning <text>] [--runner <text>] --out <dir>
+ *
+ *   --backend <name>   The backend measured (the subject).
+ *   --compare <name>   A second backend whose renders the subject's are compared with (the reference). The same name twice
+ *                      measures the harness against itself: two separate Chromium renders must differ in 0 pixels.
+ *   --sheets <list>    Comma-separated sheets of the sample, as paths under sheets/ without the extension. Default: the six
+ *                      spike sheets (ui/dialog-panel, vfx/soul-burst, props/tombstone, scenery/crypt-wall,
+ *                      characters/guard/walk, characters/spider/walk): painted-style (draw only) and 2.5D (volume, rig).
+ *   --runs <n>         Measured runs per backend (default 3), after one unmeasured warm-up run that is also checked for
+ *                      determinism. Wall time and memory are medians of the measured runs.
+ *   --workers <n>      Worker threads of the napi backend (default 2). Determinism is checked across all of them.
+ *   --jobs-matrix      Also run the exporter with `--jobs 2`, the lanes of the pinned machine, as `chromium-jobs2`.
+ *   --pinning, --runner  How the machine was pinned and the runner's name, written into the report's environment.
+ *   --out <dir>        Where the report and the renders go: <dir>/report.json, <dir>/<series>/run-<n>/, <dir>/side-by-side/.
+ *
+ * Numbers from a laptop only prove the harness works (D-03): the official ones come from CI, in the pinned container
+ * (docs/perf/ci-environment.md). The report holds renders and numbers of the trimmed sample and nothing of a user's projects/.
+ */
+
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { chromium } from 'playwright';
+import { canonicalJson, hashPixels } from '../../apps/cli/sheet-hash.js';
+import { median } from '../bench.js';
+import { type RenderBackend, type RenderResult, backendNamed } from './backends.js';
+import { compareAtlas, comparePng, sideBySide } from './compare.js';
+import { ROOT, environmentOf, openCgroupPeak, round } from './measure.js';
+
+const DEFAULT_SHEETS = ['ui/dialog-panel', 'vfx/soul-burst', 'props/tombstone', 'scenery/crypt-wall', 'characters/guard/walk', 'characters/spider/walk'];
+
+function fail(message: string): never {
+  console.error(`Error: ${message}`);
+  process.exit(2);
+}
+
+function parse(argv: string[]): Map<string, string> {
+  const values = ['--backend', '--compare', '--sheets', '--runs', '--workers', '--pinning', '--runner', '--out'];
+  const switches = ['--jobs-matrix'];
+  const given = new Map<string, string>();
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (switches.includes(arg)) given.set(arg, 'true');
+    else if (values.includes(arg)) {
+      const value = argv[++i];
+      if (value === undefined || value.startsWith('--')) fail(`${arg} needs a value.`);
+      given.set(arg, value);
+    } else fail(`unknown option "${arg}". The usage is at the top of scripts/spike-rasterizer/run.ts.`);
+  }
+  return given;
+}
+
+interface RunRecord {
+  wallMs: number;
+  peakRssMb: number;
+  cgroupPeakMb: number | null;
+  /** Per sheet: the decoded-RGBA hash and the canonical-atlas hash of this run's output. */
+  hashes: Record<string, { pixels: string; atlas: string | null }>;
+  result: RenderResult;
+  dir: string;
+  warmup: boolean;
+}
+
+interface Series {
+  id: string;
+  backend: RenderBackend['name'];
+  options: { workers?: number; jobs?: number | null };
+  records: RunRecord[];
+}
+
+const sheetFile = (dir: string, sheet: string, ext: 'png' | 'json') => resolve(dir, `${sheet}.${ext}`);
+
+function hashesOf(dir: string, sheets: string[]): RunRecord['hashes'] {
+  const out: RunRecord['hashes'] = {};
+  for (const sheet of sheets) {
+    let atlas: string | null = null;
+    try {
+      atlas = canonicalJson(JSON.parse(readFileSync(sheetFile(dir, sheet, 'json'), 'utf8')));
+    } catch {
+      // A sheet of one cell and no data has no atlas.
+    }
+    out[sheet] = { pixels: hashPixels(readFileSync(sheetFile(dir, sheet, 'png'))).pixels, atlas };
+  }
+  return out;
+}
+
+async function runSeries(id: string, backend: RenderBackend, sheets: string[], runs: number, workers: number, jobs: number | undefined, outDir: string, cgroup: ReturnType<typeof openCgroupPeak>): Promise<Series> {
+  const records: RunRecord[] = [];
+  // Run 0 is the warm-up: unmeasured (it fills the disk caches and Vite's and tsx's compiled files), but its renders are
+  // hashed with the others, so determinism covers one render more.
+  for (let i = 0; i <= runs; i++) {
+    const dir = resolve(outDir, id, `run-${i}`);
+    mkdirSync(dir, { recursive: true });
+    const result = await backend.render(sheets, dir, { workers, jobs, cgroup });
+    records.push({ wallMs: result.wallMs, peakRssMb: result.peakRssMb, cgroupPeakMb: result.cgroupPeakMb, hashes: hashesOf(dir, sheets), result, dir, warmup: i === 0 });
+    console.error(`  ${id} run ${i === 0 ? '0 (warm-up)' : `${i}/${runs}`}: ${(result.wallMs / 1000).toFixed(1)} s, peak ${result.peakRssMb} MB`);
+  }
+  return { id, backend: backend.name, options: { workers: backend.name === 'napi' ? workers : undefined, jobs: backend.name === 'chromium' ? (jobs ?? null) : undefined }, records };
+}
+
+const medianOrNull = (values: Array<number | null | undefined>): number | null => {
+  const present = values.filter((v): v is number => typeof v === 'number');
+  return present.length ? round(median(present)) : null;
+};
+
+function summarize(series: Series, sheets: string[]) {
+  const measured = series.records.filter((r) => !r.warmup);
+  const sheetsReport: Record<string, { deterministic: boolean; pixelHash: string; renders: number; renderMs?: number; threads?: number[] }> = {};
+  for (const sheet of sheets) {
+    const pixelHashes = new Set(series.records.map((r) => `${r.hashes[sheet].pixels}|${r.hashes[sheet].atlas}`));
+    const renderMs = medianOrNull(measured.map((r) => r.result.renderMs?.[sheet]));
+    const threads = [...new Set(series.records.map((r) => r.result.threads?.[sheet]).filter((t): t is number => typeof t === 'number'))].sort((a, b) => a - b);
+    sheetsReport[sheet] = {
+      deterministic: pixelHashes.size === 1,
+      pixelHash: series.records[0].hashes[sheet].pixels,
+      renders: series.records.length,
+      ...(renderMs !== null ? { renderMs } : {}),
+      ...(threads.length ? { threads } : {}),
+    };
+  }
+  const phaseNames = [...new Set(measured.flatMap((r) => Object.keys(r.result.phases ?? {})))];
+  return {
+    backend: series.backend,
+    ...series.options,
+    measuredRuns: measured.length,
+    warmupRuns: 1,
+    wallMs: Math.round(median(measured.map((r) => r.wallMs))),
+    /** chromium: the same without the exporter's type check of the sample (about 2 s here, 8 s on a busy laptop), which no rasterizer does. */
+    ...(series.backend === 'chromium' ? { wallMsWithoutTypecheck: Math.round(median(measured.map((r) => r.wallMs - (r.result.phases?.typecheck ?? 0)))) } : {}),
+    peakRssMb: round(median(measured.map((r) => r.peakRssMb))),
+    cgroupPeakMb: medianOrNull(measured.map((r) => r.cgroupPeakMb)),
+    ...(series.backend === 'chromium'
+      ? { lanes: measured[0]?.result.lanes ?? null, phases: Object.fromEntries(phaseNames.map((p) => [p, Math.round(median(measured.map((r) => r.result.phases?.[p] ?? 0)))])) }
+      : { startupMs: medianOrNull(measured.map((r) => r.result.startupMs)) }),
+    /** Every render of every run, the warm-up included, hashed to the same pixels and atlas. */
+    deterministic: Object.values(sheetsReport).every((s) => s.deterministic),
+    renders: series.records.length,
+    sheets: sheetsReport,
+    runValues: series.records.map((r) => ({ warmup: r.warmup, wallMs: r.wallMs, peakRssMb: r.peakRssMb, cgroupPeakMb: r.cgroupPeakMb })),
+  };
+}
+
+async function main(): Promise<void> {
+  const given = parse(process.argv.slice(2));
+  const subjectName = given.get('--backend');
+  if (!subjectName) fail('--backend is required (chromium or napi).');
+  const referenceName = given.get('--compare');
+  const out = given.get('--out');
+  if (!out) fail('--out is required.');
+  const outDir = resolve(ROOT, out);
+  const whole = (flag: string, fallback: number) => {
+    const value = given.has(flag) ? Number(given.get(flag)) : fallback;
+    if (!Number.isInteger(value) || value < 1) fail(`${flag} must be a whole number of 1 or more.`);
+    return value;
+  };
+  const runs = whole('--runs', 3);
+  const workers = whole('--workers', 2);
+  const sheets = (given.get('--sheets') ?? DEFAULT_SHEETS.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
+  if (!sheets.length) fail('--sheets names no sheet.');
+
+  const subject = await backendNamed(subjectName);
+  const reference = referenceName ? await backendNamed(referenceName) : undefined;
+
+  let chromiumVersion: string | null = null;
+  if ([subject, reference].some((b) => b?.name === 'chromium')) {
+    const probe = await chromium.launch({ headless: true });
+    chromiumVersion = probe.version();
+    await probe.close();
+  }
+  const environment = environmentOf({ chromium: chromiumVersion, pinning: given.get('--pinning') ?? 'none', runner: given.get('--runner') ?? null });
+  const cgroup = openCgroupPeak();
+
+  console.error(`Spike: ${sheets.length} sheet${sheets.length === 1 ? '' : 's'}, ${subject.name}${reference ? ` against ${reference.name}` : ''}, ${runs} measured run${runs === 1 ? '' : 's'} after a warm-up`);
+  const series: Series[] = [];
+  const subjectId = subject.name;
+  series.push(await runSeries(subjectId, subject, sheets, runs, workers, undefined, outDir, cgroup));
+  let referenceId: string | undefined;
+  if (reference) {
+    referenceId = reference.name === subject.name ? `${reference.name}-reference` : reference.name;
+    series.push(await runSeries(referenceId, reference, sheets, runs, workers, undefined, outDir, cgroup));
+  }
+  if (given.has('--jobs-matrix') && [subject, reference].some((b) => b?.name === 'chromium')) {
+    series.push(await runSeries('chromium-jobs2', (subject.name === 'chromium' ? subject : reference)!, sheets, runs, workers, 2, outDir, cgroup));
+  }
+  cgroup.close();
+
+  const backends = Object.fromEntries(series.map((s) => [s.id, summarize(s, sheets)]));
+
+  // The comparison uses the last measured run of each side: every run of a deterministic backend holds the same pixels.
+  const comparison: Record<string, unknown> = {};
+  if (referenceId) {
+    const lastOf = (id: string) => series.find((s) => s.id === id)!.records.at(-1)!.dir;
+    const subjectDir = lastOf(subjectId);
+    const referenceDir = lastOf(referenceId);
+    for (const sheet of sheets) {
+      const a = readFileSync(sheetFile(subjectDir, sheet, 'png'));
+      const b = readFileSync(sheetFile(referenceDir, sheet, 'png'));
+      const pixels = comparePng(a, b);
+      const atlas = compareAtlas(sheetFile(subjectDir, sheet, 'json'), sheetFile(referenceDir, sheet, 'json'));
+      const image = sideBySide(a, b);
+      const imagePath = resolve(outDir, 'side-by-side', `${sheet}.png`);
+      mkdirSync(dirname(imagePath), { recursive: true });
+      writeFileSync(imagePath, image.png);
+      comparison[sheet] = {
+        ...pixels,
+        atlasMatch: atlas.match,
+        hasAtlas: atlas.hasAtlas,
+        sideBySide: `side-by-side/${sheet}.png`,
+        sideBySideLayout: image.layout === 'row' ? 'subject | reference | differences (magenta)' : 'subject over reference over differences (magenta)',
+        sideBySideSize: `${image.width}x${image.height}`,
+      };
+    }
+  }
+
+  const report = {
+    schema: 1,
+    createdAt: new Date().toISOString(),
+    sheets,
+    runs,
+    subject: subjectId,
+    reference: referenceId ?? null,
+    environment,
+    backends,
+    comparison,
+  };
+  mkdirSync(outDir, { recursive: true });
+  writeFileSync(resolve(outDir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
+
+  // A table for the log (the report has everything).
+  console.log('\nBackends (median of the measured runs)');
+  for (const [id, b] of Object.entries(backends)) {
+    console.log(`  ${id.padEnd(18)} wall ${(b.wallMs / 1000).toFixed(1).padStart(6)} s   peak RSS ${String(b.peakRssMb).padStart(8)} MB   deterministic ${b.deterministic} (${b.renders} renders)`);
+  }
+  if (referenceId) {
+    console.log('\nSheets: differing pixels, share of drawn pixels, largest channel delta');
+    for (const sheet of sheets) {
+      const c = comparison[sheet] as ReturnType<typeof comparePng> & { atlasMatch: boolean };
+      console.log(`  ${sheet.padEnd(26)} ${c.sizeMismatch ? `SIZE ${c.sizeA} vs ${c.sizeB}` : `${String(c.differingPixels).padStart(8)} px  ${(c.differingOfDrawnShare * 100).toFixed(3).padStart(8)} %  max ${String(c.maxDelta).padStart(3)}`}  atlas ${c.atlasMatch ? 'same' : 'DIFFERENT'}`);
+    }
+  }
+  console.log(`\nReport: ${resolve(outDir, 'report.json')}`);
+}
+
+main().then(
+  () => process.exit(0),
+  (error) => {
+    console.error(`Error: ${(error as Error).message}`);
+    process.exit(1);
+  },
+);
