@@ -18,6 +18,8 @@ export const SAMPLE = 'examples/soulkeeper';
 export interface RenderOptions {
   /** Worker threads of the napi backend. */
   workers: number;
+  /** 0 for the warm-up, then 1, 2, ...: the napi backend rotates its sheet list by it, so a sheet meets another thread. */
+  run: number;
   /** Lanes (`--jobs`) of the exporter; undefined is its own default. */
   jobs?: number;
   cgroup: CgroupPeak;
@@ -76,8 +78,28 @@ export const chromiumBackend: RenderBackend = {
   },
 };
 
+export const napiBackend: RenderBackend = {
+  name: 'napi',
+  async render(sheets, outDir, { workers, run, cgroup }) {
+    const args = ['--import', 'tsx', 'scripts/spike-rasterizer/render-napi.ts', '--out', outDir, '--workers', String(workers), '--rotate', String(run), ...sheets];
+    const measured = await runMeasured(args, cgroup);
+    if (measured.code !== 0) fail(`the napi render of ${sheets.join(', ')} exited with ${measured.code}:\n${(measured.stderr + measured.stdout).split('\n').slice(-25).join('\n')}`);
+    const line = measured.stdout.split('\n').find((l) => l.startsWith('{"spike":"napi"'));
+    if (!line) fail(`the napi render printed no report:\n${measured.stdout.slice(-500)}`);
+    const printed = JSON.parse(line) as { startupMs: number; sheets: Record<string, { renderMs: number; threadId: number }> };
+    const renderMs: Record<string, number> = {};
+    const threads: Record<string, number> = {};
+    for (const [sheet, value] of Object.entries(printed.sheets)) {
+      renderMs[sheet] = value.renderMs;
+      threads[sheet] = value.threadId;
+    }
+    return { wallMs: measured.wallMs, peakRssMb: measured.peakRssMb, cgroupPeakMb: measured.cgroupPeakMb, renderMs, threads, startupMs: printed.startupMs };
+  },
+};
+
 /** The backend of a name. The napi backend is loaded only when asked for: its packages live in scripts/spike-rasterizer/node_modules. */
 export async function backendNamed(name: string): Promise<RenderBackend> {
   if (name === 'chromium') return chromiumBackend;
-  fail(`unknown backend "${name}": use chromium.`);
+  if (name === 'napi') return napiBackend;
+  fail(`unknown backend "${name}": use chromium or napi.`);
 }

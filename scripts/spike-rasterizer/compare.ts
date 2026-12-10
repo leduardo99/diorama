@@ -83,12 +83,55 @@ export function comparePng(a: Buffer, b: Buffer): PixelComparison {
   };
 }
 
-/** Does the atlas next to each render say the same? Missing on both sides counts as the same (a sheet without an atlas). */
-export function compareAtlas(fileA: string, fileB: string): { match: boolean; hasAtlas: boolean; hashA: string | null; hashB: string | null } {
-  const read = (file: string): string | null => (existsSync(file) ? canonicalJson(JSON.parse(readFileSync(file, 'utf8'))) : null);
+export interface AtlasComparison {
+  /** Byte-for-byte the same canonical JSON (a sheet with no atlas on either side counts as the same). */
+  match: boolean;
+  hasAtlas: boolean;
+  /** The same keys, strings and array lengths, with every number within `ATLAS_TOLERANCE` of its twin: only float noise differs. */
+  matchWithinTolerance: boolean;
+  /** The largest difference between two numbers at the same place, relative to the larger of the two. */
+  maxRelativeNumberDelta: number;
+  /** Where the atlases differ beyond the tolerance (at most 5), `path: a | b`. */
+  differences: string[];
+}
+
+/** Two numbers closer than this, relative to their size, are the same number as far as a layout goes (double-precision noise is about 1e-16). */
+export const ATLAS_TOLERANCE = 1e-9;
+
+/** Does the atlas next to each render say the same? Exactly, and up to float noise: the engine's maths runs in Node here and in Chromium there. */
+export function compareAtlas(fileA: string, fileB: string): AtlasComparison {
+  const read = (file: string): unknown => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
   const a = read(fileA);
   const b = read(fileB);
-  return { match: a === b, hasAtlas: a !== null || b !== null, hashA: a, hashB: b };
+  const differences: string[] = [];
+  let maxRelative = 0;
+  const walk = (x: unknown, y: unknown, path: string) => {
+    if (typeof x === 'number' && typeof y === 'number') {
+      const scale = Math.max(Math.abs(x), Math.abs(y));
+      const relative = scale === 0 ? 0 : Math.abs(x - y) / scale;
+      if (relative > maxRelative) maxRelative = relative;
+      if (relative > ATLAS_TOLERANCE && differences.length < 5) differences.push(`${path}: ${x} | ${y}`);
+    } else if (Array.isArray(x) && Array.isArray(y)) {
+      if (x.length !== y.length && differences.length < 5) differences.push(`${path}: ${x.length} items | ${y.length} items`);
+      for (let i = 0; i < Math.min(x.length, y.length); i++) walk(x[i], y[i], `${path}[${i}]`);
+    } else if (x && y && typeof x === 'object' && typeof y === 'object') {
+      const objectX = x as Record<string, unknown>;
+      const objectY = y as Record<string, unknown>;
+      for (const key of new Set([...Object.keys(objectX), ...Object.keys(objectY)])) {
+        if (!(key in objectX) || !(key in objectY)) {
+          if (differences.length < 5) differences.push(`${path}/${key}: ${key in objectX ? 'only in the first' : 'only in the second'}`);
+        } else walk(objectX[key], objectY[key], `${path}/${key}`);
+      }
+    } else if (x !== y && differences.length < 5) differences.push(`${path}: ${JSON.stringify(x)} | ${JSON.stringify(y)}`);
+  };
+  walk(a, b, '');
+  return {
+    match: (a === null && b === null) || (a !== null && b !== null && canonicalJson(a) === canonicalJson(b)),
+    hasAtlas: a !== null || b !== null,
+    matchWithinTolerance: differences.length === 0,
+    maxRelativeNumberDelta: Number(maxRelative.toPrecision(3)),
+    differences,
+  };
 }
 
 // --- the side-by-side image ---------------------------------------------------------------------------------------------

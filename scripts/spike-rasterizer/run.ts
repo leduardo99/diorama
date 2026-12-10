@@ -96,7 +96,7 @@ async function runSeries(id: string, backend: RenderBackend, sheets: string[], r
   for (let i = 0; i <= runs; i++) {
     const dir = resolve(outDir, id, `run-${i}`);
     mkdirSync(dir, { recursive: true });
-    const result = await backend.render(sheets, dir, { workers, jobs, cgroup });
+    const result = await backend.render(sheets, dir, { workers, run: i, jobs, cgroup });
     records.push({ wallMs: result.wallMs, peakRssMb: result.peakRssMb, cgroupPeakMb: result.cgroupPeakMb, hashes: hashesOf(dir, sheets), result, dir, warmup: i === 0 });
     console.error(`  ${id} run ${i === 0 ? '0 (warm-up)' : `${i}/${runs}`}: ${(result.wallMs / 1000).toFixed(1)} s, peak ${result.peakRssMb} MB`);
   }
@@ -210,6 +210,9 @@ async function main(): Promise<void> {
         ...pixels,
         atlasMatch: atlas.match,
         hasAtlas: atlas.hasAtlas,
+        atlasMatchWithinTolerance: atlas.matchWithinTolerance,
+        atlasMaxRelativeNumberDelta: atlas.maxRelativeNumberDelta,
+        atlasDifferences: atlas.differences,
         sideBySide: `side-by-side/${sheet}.png`,
         sideBySideLayout: image.layout === 'row' ? 'subject | reference | differences (magenta)' : 'subject over reference over differences (magenta)',
         sideBySideSize: `${image.width}x${image.height}`,
@@ -239,8 +242,8 @@ async function main(): Promise<void> {
   if (referenceId) {
     console.log('\nSheets: differing pixels, share of drawn pixels, largest channel delta');
     for (const sheet of sheets) {
-      const c = comparison[sheet] as ReturnType<typeof comparePng> & { atlasMatch: boolean };
-      console.log(`  ${sheet.padEnd(26)} ${c.sizeMismatch ? `SIZE ${c.sizeA} vs ${c.sizeB}` : `${String(c.differingPixels).padStart(8)} px  ${(c.differingOfDrawnShare * 100).toFixed(3).padStart(8)} %  max ${String(c.maxDelta).padStart(3)}`}  atlas ${c.atlasMatch ? 'same' : 'DIFFERENT'}`);
+      const c = comparison[sheet] as ReturnType<typeof comparePng> & { atlasMatch: boolean; atlasMatchWithinTolerance: boolean };
+      console.log(`  ${sheet.padEnd(26)} ${c.sizeMismatch ? `SIZE ${c.sizeA} vs ${c.sizeB}` : `${String(c.differingPixels).padStart(8)} px  ${(c.differingOfDrawnShare * 100).toFixed(3).padStart(8)} %  max ${String(c.maxDelta).padStart(3)}`}  atlas ${c.atlasMatch ? 'same' : c.atlasMatchWithinTolerance ? 'same up to float noise' : 'DIFFERENT'}`);
     }
   }
   console.log(`\nReport: ${resolve(outDir, 'report.json')}`);
