@@ -16,6 +16,8 @@
  *                      determinism. Wall time and memory are medians of the measured runs.
  *   --workers <n>      Worker threads of the napi backend (default 2). Determinism is checked across all of them.
  *   --jobs-matrix      Also run the exporter with `--jobs 2`, the lanes of the pinned machine, as `chromium-jobs2`.
+ *   --groups           Also measure each direction on its own (D-24: `painted` is the sheets of ui/ and vfx/, `2.5d` is the rest) and
+ *                      each sheet on its own, for every backend: `measurements` in the report. Each set gets its own warm-up and runs.
  *   --pinning, --runner  How the machine was pinned and the runner's name, written into the report's environment.
  *   --out <dir>        Where the report and the renders go: <dir>/report.json, <dir>/<series>/run-<n>/, <dir>/side-by-side/.
  *
@@ -23,7 +25,7 @@
  * (docs/perf/ci-environment.md). The report holds renders and numbers of the trimmed sample and nothing of a user's projects/.
  */
 
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { canonicalJson, hashPixels } from '../../apps/cli/sheet-hash.js';
@@ -41,7 +43,7 @@ function fail(message: string): never {
 
 function parse(argv: string[]): Map<string, string> {
   const values = ['--backend', '--compare', '--sheets', '--runs', '--workers', '--pinning', '--runner', '--out'];
-  const switches = ['--jobs-matrix'];
+  const switches = ['--jobs-matrix', '--groups'];
   const given = new Map<string, string>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -89,7 +91,7 @@ function hashesOf(dir: string, sheets: string[]): RunRecord['hashes'] {
   return out;
 }
 
-async function runSeries(id: string, backend: RenderBackend, sheets: string[], runs: number, workers: number, jobs: number | undefined, outDir: string, cgroup: ReturnType<typeof openCgroupPeak>): Promise<Series> {
+async function runSeries(id: string, backend: RenderBackend, sheets: string[], runs: number, workers: number, jobs: number | undefined, outDir: string, cgroup: ReturnType<typeof openCgroupPeak>, keep = true): Promise<Series> {
   const records: RunRecord[] = [];
   // Run 0 is the warm-up: unmeasured (it fills the disk caches and Vite's and tsx's compiled files), but its renders are
   // hashed with the others, so determinism covers one render more.
@@ -99,6 +101,8 @@ async function runSeries(id: string, backend: RenderBackend, sheets: string[], r
     const result = await backend.render(sheets, dir, { workers, run: i, jobs, cgroup });
     records.push({ wallMs: result.wallMs, peakRssMb: result.peakRssMb, cgroupPeakMb: result.cgroupPeakMb, hashes: hashesOf(dir, sheets), result, dir, warmup: i === 0 });
     console.error(`  ${id} run ${i === 0 ? '0 (warm-up)' : `${i}/${runs}`}: ${(result.wallMs / 1000).toFixed(1)} s, peak ${result.peakRssMb} MB`);
+    // The sets measured only for their numbers leave no files behind: the hashes are taken, and the artifact stays small.
+    if (!keep) rmSync(dir, { recursive: true, force: true });
   }
   return { id, backend: backend.name, options: { workers: backend.name === 'napi' ? workers : undefined, jobs: backend.name === 'chromium' ? (jobs ?? null) : undefined }, records };
 }
@@ -145,6 +149,23 @@ function summarize(series: Series, sheets: string[]) {
   };
 }
 
+/** D-24: the painted direction is the sheets that draw with the draw API alone (the interface and the effects); the rest is 2.5D. */
+const directionOf = (sheet: string): 'painted' | '2.5d' => (/^(ui|vfx)\//.test(sheet) ? 'painted' : '2.5d');
+
+/** The numbers of one measured set, small enough to sit in `measurements`. */
+function compact(series: Series, sheets: string[]) {
+  const s = summarize(series, sheets);
+  return {
+    wallMs: s.wallMs,
+    ...('wallMsWithoutTypecheck' in s ? { wallMsWithoutTypecheck: s.wallMsWithoutTypecheck } : {}),
+    peakRssMb: s.peakRssMb,
+    cgroupPeakMb: s.cgroupPeakMb,
+    deterministic: s.deterministic,
+    renders: s.renders,
+    measuredRuns: s.measuredRuns,
+  };
+}
+
 async function main(): Promise<void> {
   const given = parse(process.argv.slice(2));
   const subjectName = given.get('--backend');
@@ -187,9 +208,30 @@ async function main(): Promise<void> {
   if (given.has('--jobs-matrix') && [subject, reference].some((b) => b?.name === 'chromium')) {
     series.push(await runSeries('chromium-jobs2', (subject.name === 'chromium' ? subject : reference)!, sheets, runs, workers, 2, outDir, cgroup));
   }
+  const measurements: Record<string, unknown> = {};
+  if (given.has('--groups')) {
+    const painted = sheets.filter((sheet) => directionOf(sheet) === 'painted');
+    const volumetric = sheets.filter((sheet) => directionOf(sheet) === '2.5d');
+    const sets: Array<[string, string[]]> = [
+      ...(painted.length ? ([['painted', painted]] as Array<[string, string[]]>) : []),
+      ...(volumetric.length ? ([['2.5d', volumetric]] as Array<[string, string[]]>) : []),
+      ...sheets.map((sheet): [string, string[]] => [`sheet:${sheet}`, [sheet]]),
+    ];
+    const measured = [...new Set([subject, ...(reference ? [reference] : [])])];
+    for (const [label, list] of sets) {
+      const entry: Record<string, unknown> = { sheets: list };
+      for (const backend of measured) {
+        const set = await runSeries(`groups/${label.replace(/[^a-z0-9.]+/gi, '-')}/${backend.name}`, backend, list, runs, workers, undefined, outDir, cgroup, false);
+        entry[backend.name] = compact(set, list);
+      }
+      measurements[label] = entry;
+    }
+  }
   cgroup.close();
 
   const backends = Object.fromEntries(series.map((s) => [s.id, summarize(s, sheets)]));
+  // The whole list first, so `measurements` reads the same with or without --groups: every set, then each backend's numbers.
+  const everything = { sheets, ...Object.fromEntries(series.map((s) => [s.id, compact(s, sheets)])) };
 
   // The comparison uses the last measured run of each side: every run of a deterministic backend holds the same pixels.
   const comparison: Record<string, unknown> = {};
@@ -202,7 +244,10 @@ async function main(): Promise<void> {
       const b = readFileSync(sheetFile(referenceDir, sheet, 'png'));
       const pixels = comparePng(a, b);
       const atlas = compareAtlas(sheetFile(subjectDir, sheet, 'json'), sheetFile(referenceDir, sheet, 'json'));
-      const image = sideBySide(a, b);
+      // Left the Chromium render whichever backend is measured, so every image reads the same way.
+      const chromiumFirst = reference?.name === 'chromium' && subject.name !== 'chromium';
+      const image = chromiumFirst ? sideBySide(b, a) : sideBySide(a, b);
+      const names = chromiumFirst ? [referenceId, subjectId] : [subjectId, referenceId];
       const imagePath = resolve(outDir, 'side-by-side', `${sheet}.png`);
       mkdirSync(dirname(imagePath), { recursive: true });
       writeFileSync(imagePath, image.png);
@@ -214,7 +259,7 @@ async function main(): Promise<void> {
         atlasMaxRelativeNumberDelta: atlas.maxRelativeNumberDelta,
         atlasDifferences: atlas.differences,
         sideBySide: `side-by-side/${sheet}.png`,
-        sideBySideLayout: image.layout === 'row' ? 'subject | reference | differences (magenta)' : 'subject over reference over differences (magenta)',
+        sideBySideLayout: image.layout === 'row' ? `${names[0]} | ${names[1]} | differences (magenta)` : `${names[0]} over ${names[1]} over differences (magenta)`,
         sideBySideSize: `${image.width}x${image.height}`,
       };
     }
@@ -229,6 +274,7 @@ async function main(): Promise<void> {
     reference: referenceId ?? null,
     environment,
     backends,
+    measurements: { all: everything, ...measurements },
     comparison,
   };
   mkdirSync(outDir, { recursive: true });
