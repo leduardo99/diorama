@@ -351,7 +351,7 @@ async function ensureServer(
   // Reuse the viewer's dev server only when it is this checkout's: whatever else answers on its port (another program,
   // or the viewer of another clone or an older tool) would render other code.
   const viewer = await serverOn(5173);
-  if (viewer.kind === 'ours') return { origin: 'http://localhost:5173', stop: async () => {} };
+  if (viewer.kind === 'ours') return { origin: 'http://127.0.0.1:5173', stop: async () => {} };
   if (viewer.kind !== 'none') {
     const who = viewer.kind === 'diorama' ? `the viewer of another checkout (${viewer.root})` : 'another program';
     console.error(pc.dim(`  Port 5173 is ${who}: exporting with a server of its own.`));
@@ -360,6 +360,8 @@ async function ensureServer(
   const rootDir = resolve(process.cwd());
   const server: ViteDevServer = await createServer({
     root: rootDir,
+    // The exporter's own server has no API and no token: the runner pages never call it (vite.config.ts, mode 'export').
+    mode: 'export',
     server: {
       port: 5199,
       host: '127.0.0.1',

@@ -9,6 +9,7 @@ import { createApp } from '../../apps/server/src/app';
 import { allowedHosts, checkRequest, guard } from '../../apps/server/src/guard';
 import { listen } from '../../apps/server/src/listen';
 import { cookieName, createRunToken, readRunToken, tokenFile } from '../../apps/cli/api-token';
+import { serverOn } from '../../apps/cli/dev-server';
 
 console.log('🧪 Checking the local API guard ...\n');
 
@@ -219,6 +220,114 @@ try {
       child.kill('SIGKILL');
       rmSync(file, { force: true });
     }
+  }
+
+  // ---- The dev server of vite.config.ts: the guard is its first middleware, whatever the route ----
+  {
+    const { createLogger, createServer: createVite } = await import('vite');
+    const cacheDir = mkdtempSync(join(tmpdir(), 'diorama-security-vite-'));
+    const logged: string[] = [];
+    const logger = createLogger('info');
+    for (const level of ['info', 'warn', 'warnOnce', 'error'] as const) logger[level] = (message: string) => { logged.push(message); };
+    logger.clearScreen = () => {};
+    // The dev server's own output (the logger above and any direct write) is kept, to prove the token is nowhere in it.
+    const written: string[] = [];
+    const [out, err] = [process.stdout.write.bind(process.stdout), process.stderr.write.bind(process.stderr)];
+    const spy = (write: typeof process.stdout.write): typeof process.stdout.write => ((chunk: unknown, ...rest: unknown[]) => { written.push(String(chunk)); return (write as (...a: unknown[]) => boolean)(chunk, ...rest); }) as typeof process.stdout.write;
+    process.stdout.write = spy(out);
+    process.stderr.write = spy(err);
+    const html = { accept: 'text/html,application/xhtml+xml' };
+    // The first bytes of the answer are enough: an event stream never ends.
+    const statusOf = (port: number, path: string, headers: Record<string, string>) =>
+      new Promise<number>((done, fail) => {
+        const req = request({ host: '127.0.0.1', port, path, headers }, (res) => { done(res.statusCode ?? 0); req.destroy(); });
+        req.on('error', (e: NodeJS.ErrnoException) => (e.code === 'ECONNRESET' ? undefined : fail(e)));
+        req.setTimeout(10000, () => req.destroy(new Error('timed out')));
+        req.end();
+      });
+
+    let seenToken = '';
+    const port = await freePort();
+    const vite = await createVite({ root: REPO, cacheDir, customLogger: logger, server: { port, strictPort: true, hmr: false, watch: null } });
+    try {
+      await vite.listen();
+      const address = vite.httpServer?.address() as { address: string; port: number };
+      assert.equal(address.address, '127.0.0.1', 'the dev server is bound to 127.0.0.1');
+      assert.equal(address.port, port);
+      assert.notEqual(vite.config.server.allowedHosts, true, 'Vite\'s own host check stays on (never allowedHosts: true)');
+      assert.equal(vite.config.server.host, '127.0.0.1');
+      const file = tokenFile(REPO, port);
+      assert.ok(existsSync(file), 'the token file is written when the server listens');
+      if (!isWindows) assert.equal(statSync(file).mode & 0o777, 0o600);
+      const token = readRunToken(REPO, port)!;
+      seenToken = token;
+      const host = { host: `127.0.0.1:${port}` };
+
+      // A foreign Host is refused on the pages, on Vite's own files, on the API and on the event stream.
+      for (const path of ['/', '/viewer/', '/viewer/p/demo', '/@vite/client', '/apps/viewer/src/main.tsx', '/__api/projects', '/__api/server', '/__api/events', '/__api/jobs', '/packages/phaser/demo']) {
+        for (const evil of ['evil.example', `evil.example:${port}`, `localhost.evil.example:${port}`, `127.0.0.1:${port + 1}`]) {
+          const reply = await send(port, path, { host: evil, ...html, ...bearer(token) });
+          assert.equal(reply.status, 403, `Host ${evil} on ${path} is refused (DNS rebinding)`);
+          assert.ok(!reply.headers['set-cookie'], 'a refused request is given no cookie');
+        }
+      }
+      assert.equal(await statusOf(port, '/__api/events', { host: 'evil.example', ...bearer(token) }), 403, 'the event stream refuses a foreign Host');
+      // A foreign Origin is refused everywhere too.
+      for (const path of ['/viewer/', '/@vite/client', '/__api/projects']) {
+        assert.equal((await send(port, path, { ...host, origin: 'http://evil.example', ...html, ...bearer(token) })).status, 403, `a foreign Origin on ${path}`);
+      }
+
+      // The page: allowed Host, no token needed, and the cookie comes with it.
+      const page = await send(port, '/viewer/', { ...host, ...html });
+      assert.equal(page.status, 200, `the viewer's page loads (${page.body.slice(0, 120)})`);
+      const cookies = [page.headers['set-cookie'] ?? []].flat();
+      assert.equal(cookies.length, 1, 'one cookie');
+      assert.equal(cookies[0], `diorama_api_${port}=${token}; HttpOnly; SameSite=Strict; Path=/__api`, 'HttpOnly, SameSite=Strict, only for the API\'s paths');
+      assert.ok((await send(port, '/', { ...host, ...html })).headers['set-cookie'], 'the redirect page gives it too');
+      assert.ok(!(await send(port, '/@vite/client', host)).headers['set-cookie'], 'a script is given no cookie');
+      const cookie = `diorama_api_${port}=${token}`;
+
+      // The API: the token is a cookie or a Bearer header, never a URL.
+      assert.equal((await send(port, '/__api/projects', host)).status, 401, 'no token');
+      assert.equal((await send(port, `/__api/projects?token=${token}`, host)).status, 401, 'the token in a URL is ignored');
+      assert.equal((await send(port, '/__api/projects', { ...host, cookie })).status, 200, 'the cookie');
+      assert.equal((await send(port, '/__api/projects', { ...host, ...bearer(token) })).status, 200, 'the token file\'s token as a Bearer header');
+      assert.equal((await send(port, '/__api/projects', { ...host, cookie: `diorama_api_${port + 1}=${token}` })).status, 401, 'the cookie of another port');
+      assert.equal((await send(port, '/__api/server', { ...host, cookie })).status, 200);
+      assert.equal((await send(port, '/__api/server', host)).status, 401, '/__api/server is behind the token');
+      assert.equal((await send(port, '/__api/jobs', { ...host, origin: 'http://evil.example', cookie }, 'POST')).status, 403, 'a cross-site POST of a job is refused even with the cookie');
+      assert.equal(await statusOf(port, '/__api/events', host), 401, 'the event stream wants the token');
+      assert.equal(await statusOf(port, '/__api/events', { ...host, cookie }), 200, 'and opens with the cookie, as EventSource sends it');
+      assert.equal(await statusOf(port, '/__api/events', { host: `localhost:${port}`, origin: `http://localhost:${port}`, cookie }), 200, 'localhost is the same server');
+      assert.ok(!(await send(port, '/__api/projects', { ...host, cookie, ...html })).headers['set-cookie'], 'an API answer sets no cookie');
+
+      // A command reuses the running server through the token file (the exporter and `npm run game` do).
+      assert.deepEqual(await serverOn(port, REPO), { kind: 'ours' }, 'serverOn reads the token file and finds this checkout\'s server');
+      assert.equal((await serverOn(port, tmpdir())).kind, 'other', 'with no token file of its own, a guarded server is not readable');
+
+      // The exporter's own dev server (mode export) mounts no API and writes no token.
+      const exportPort = await freePort();
+      const exporter = await createVite({ root: REPO, mode: 'export', cacheDir, customLogger: logger, server: { port: exportPort, host: '127.0.0.1', strictPort: true, hmr: false, watch: null } });
+      try {
+        await exporter.listen();
+        assert.ok(!existsSync(tokenFile(REPO, exportPort)), 'mode export writes no token file');
+        const api = await send(exportPort, '/__api/projects', { host: `127.0.0.1:${exportPort}`, accept: 'application/json', ...bearer(token) });
+        assert.equal(api.status, 404, 'mode export answers 404 on the API');
+        assert.ok(!api.body.includes('"name"'), 'and serves no catalog');
+        assert.equal((await send(exportPort, '/@vite/client', { host: 'evil.example' })).status, 403, 'Vite\'s own host check still refuses a foreign Host there');
+      } finally {
+        await exporter.close();
+      }
+    } finally {
+      process.stdout.write = out;
+      process.stderr.write = err;
+      await vite.close();
+      rmSync(cacheDir, { recursive: true, force: true });
+    }
+    assert.ok(!existsSync(tokenFile(REPO, port)), 'the token file is gone once the dev server is closed');
+    const everything = [...logged, ...written].join('\n');
+    assert.ok(seenToken.length >= 43, 'the dev server\'s token was read');
+    assert.ok(!everything.includes(seenToken), 'the token is nowhere in the dev server\'s output');
   }
 } finally {
   rmSync(root, { recursive: true, force: true });
