@@ -6,10 +6,12 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { z } from 'zod';
 import { ContractError, readSheet } from '@diorama/runtime';
+import type { ServerEvent } from '../../apps/server/src/contract.js';
 import { ALLOWED_CONFIG_KEYS } from '../../apps/cli/project.js';
 import {
-  benchReportSchema, formatIssues, importMapSchema, jsonValueSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
+  benchReportSchema, formatIssues, recentListSchema, serverEventSchema, importMapSchema, jsonValueSchema, lockSchema, manifestSchema, outfitSchema, packageEnginesSchema, parseJson, projectConfigSchema, sceneSchema, trimProofSchema, validate, validateAtlas,
   type SchemaIssue,
 } from '@diorama/schema';
 
@@ -168,5 +170,43 @@ for (const [name, schema] of Object.entries({ manifestSchema, lockSchema, outfit
 
 assert.deepEqual(parseJson('{"b":1,"a":[1,null]}', jsonValueSchema, 'any.json'), { ok: true, value: { b: 1, a: [1, null] } }, 'any JSON, key order kept');
 assert.equal(parseJson('', jsonValueSchema, 'any.json').ok, false);
+
+// The viewer's JSON: the server's events (SSE) and what it keeps in the browser. The schema and the server's contract
+// types must fit both ways, so neither can drift without a compile error (`npx tsc --noEmit -p .` compiles this file).
+type Assignable<A, B> = [A] extends [B] ? true : false;
+type Expect<T extends true> = T;
+type Parsed = z.infer<typeof serverEventSchema>;
+export type ServerEventFit = [Expect<Assignable<Parsed, ServerEvent>>, Expect<Assignable<ServerEvent, Parsed>>];
+
+const sampleJob = { id: 'job-1', command: 'export', project: 'demo', subpaths: [], state: 'queued', queuedAt: '2026-01-01T00:00:00.000Z' };
+const sampleEvents: unknown[] = [
+  { event: 'job.queued', data: { job: sampleJob } },
+  { event: 'job.started', data: { job: { ...sampleJob, state: 'running', startedAt: 't1', progress: { done: 0, total: 3 } } } },
+  { event: 'job.progress', data: { id: 'job-1', progress: { done: 1, total: 3, current: 'props/crate' } } },
+  { event: 'job.finished', data: { job: { ...sampleJob, state: 'succeeded', finishedAt: 't2', output: 'ok' } } },
+  { event: 'catalog.changed', data: { projects: ['demo'] } },
+  { event: 'example.changed', data: { running: true, startedAt: 't3' } },
+  { event: 'example.changed', data: { running: false } },
+];
+for (const event of sampleEvents) assert.deepEqual(validate(event, serverEventSchema), { ok: true, value: event }, `a server event is read: ${JSON.stringify(event)}`);
+const refusedEvent = (event: unknown, code: string, path: (string | number)[]) => {
+  const result = validate(event, serverEventSchema);
+  assert.equal(result.ok, false, `${JSON.stringify(event)} must be refused`);
+  if (!result.ok) assert.deepEqual([result.issues[0].code, result.issues[0].path], [code, path], JSON.stringify(event));
+};
+refusedEvent({ event: 'job.progress', data: { id: 'job-1', progress: { done: 1, total: 3 }, extra: 1 } }, 'schema.unknown-key', ['data', 'extra']);
+refusedEvent({ event: 'job.progress', data: { id: 'job-1', progress: { done: '1', total: 3 } } }, 'schema.wrong-type', ['data', 'progress', 'done']);
+refusedEvent({ event: 'job.queued', data: { job: { ...sampleJob, command: 'rm-rf' } } }, 'schema.invalid-value', ['data', 'job', 'command']);
+refusedEvent({ event: 'job.started', data: { job: { ...sampleJob, state: 'paused' } } }, 'schema.invalid-value', ['data', 'job', 'state']);
+refusedEvent({ event: 'catalog.changed', data: {} }, 'schema.missing', ['data', 'projects']);
+refusedEvent({ event: 'job.gone', data: {} }, 'schema.invalid-value', ['event']);
+for (const odd of [null, [], 3, 'job.queued', {}]) assert.equal(validate(odd, serverEventSchema).ok, false, `${JSON.stringify(odd)} is no server event`);
+
+// The playground's recent list: the keys of the pieces last placed.
+assert.equal(validate(['crate', 'door'], recentListSchema).ok, true);
+assert.equal(validate([], recentListSchema).ok, true);
+for (const odd of [{}, 'crate', [1], [['a']], [null], null]) assert.equal(validate(odd, recentListSchema).ok, false, `${JSON.stringify(odd)} is no recent list`);
+const badRecent = validate(['a', 2], recentListSchema);
+assert.ok(!badRecent.ok && badRecent.issues[0].code === 'schema.wrong-type' && badRecent.issues[0].path[0] === 1, 'a wrong entry is named by its index');
 
 console.log('✅ schema checks passed');

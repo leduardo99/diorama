@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { CATALOG_KEYS, createJobTracker, queryUpdatesFor } from '../../apps/viewer/src/lib/server-events';
+import { CATALOG_KEYS, createJobTracker, queryUpdatesFor, readServerEvent } from '../../apps/viewer/src/lib/server-events';
 import { failedSheets } from '../../apps/viewer/src/lib/export-errors';
 import type { Job, JobProgress } from '../../apps/viewer/src/lib/types';
 
@@ -71,5 +71,25 @@ assert.deepEqual(failedSheets([
   'Summary: 1 output, 2 failed',
 ].join('\n')), ['props/lamp', 'gear/helm']);
 assert.deepEqual(failedSheets('Error: demo has 2 type error(s), so nothing was exported:'), [], 'a refusal names no sheet');
+
+// 6. What the viewer applies is what passed the schema: an SSE message is read as `{ event, data }`, and anything else
+// comes back as the issues (the caller drops it), never as an exception.
+{
+  const read = readServerEvent('job.progress', '{"id":"job-1","progress":{"done":1,"total":2}}');
+  assert.deepEqual(read, { event: { event: 'job.progress', data: { id: 'job-1', progress: { done: 1, total: 2 } } } });
+  assert.deepEqual(readServerEvent('catalog.changed', '{"projects":["demo"]}'), { event: { event: 'catalog.changed', data: { projects: ['demo'] } } });
+  const refused = (name: string, text: string, code: string) => {
+    const result = readServerEvent(name, text);
+    assert.ok('issues' in result, `${name} ${JSON.stringify(text)} is dropped`);
+    if ('issues' in result) assert.equal(result.issues[0].code, code, `${name} ${JSON.stringify(text)}`);
+  };
+  refused('job.progress', '{"id":"job-1","progress":{"done":1,"total":2},"extra":true}', 'schema.unknown-key');
+  refused('job.progress', '{"id":"job-1","progress":{"done":"1","total":2}}', 'schema.wrong-type');
+  refused('job.progress', '{"id":"job-1"', 'schema.not-json');
+  refused('job.progress', '', 'schema.empty');
+  refused('job.progress', 'null', 'schema.wrong-type');
+  refused('catalog.changed', '{}', 'schema.missing');
+  refused('job.vanished', '{}', 'schema.invalid-value');
+}
 
 console.log('✅ Server event checks passed');
