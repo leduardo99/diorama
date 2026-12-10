@@ -1,4 +1,4 @@
-# Holding items (`@core/rig`)
+# Holding items (`@diorama/rig`)
 
 **Purpose.** Make a character's hands hold what it holds: the handle in the palm, the fingers closed on it, the other hand on a two-handed item, and a wrist that bends no further than a wrist can. The engine gives the rules as data, places the item, moves the second arm and checks the result in every facing and frame. How a fist looks is the kit's style.
 
@@ -110,7 +110,7 @@ A change in the left column changes every project; a change in the right one is 
 - `angle`: the handle against the hand's axis in degrees, 65 for a power grip. `reverse`: the head end comes out of the little finger's side.
 
 ```ts
-import type { Hold } from '@core/rig';
+import type { Hold } from '@diorama/rig';
 
 export const LONGSWORD: Hold = { kind: 'two-hand-blade', handle: { length: 12, radius: 0.9 }, grip: 0.85, second: [0, 0.3] };
 ```
@@ -124,7 +124,7 @@ export const LONGSWORD: Hold = { kind: 'two-hand-blade', handle: { length: 12, r
 **4. Register it in the catalog.** `outfitFromData` reads `wield.held` to give the hand parts their grip. `hands: 2` also moves the other arm onto the second grip.
 
 ```ts
-import { held, weaponChannel, type Hold, type WieldInfo } from '@core/rig';
+import { held, weaponChannel, type Hold, type WieldInfo } from '@diorama/rig';
 const SWORD: Hold = { kind: 'one-hand-blade', handle: { length: 4.4, radius: 0.75 } };
 const wield: WieldInfo = { class: 'blade', hold: SWORD, held: (pose, skeleton, p) => held(pose, skeleton, p.side > 0 ? 'armR' : 'armL', { length: 26, hold: SWORD, channel: weaponChannel(p.side) }) };
 ```
@@ -134,21 +134,21 @@ The arm names are the humanoid's; a part for any skeleton finds the arm by `side
 **A two-handed item** says `hands: 2`, and its hold has a `second` grip, its own or its kind's (`two-hand-blade`, `axe`, `spear`, `staff`, `polearm`, `scythe`, `crossbow` and `two-hand-tool` have one). Its `wield.held` places it with that hold, as above: the engine reads the second grip from the item `held` returns, not from `wield.hold`.
 
 ```ts
-import type { WieldInfo } from '@core/rig';
+import type { WieldInfo } from '@diorama/rig';
 const wield: Pick<WieldInfo, 'class' | 'hands' | 'hold'> = { class: 'polearm', hands: 2, hold: { kind: 'staff' } };
 ```
 
 A clip lets the other hand go with the `extra.secondGrip` channel, from 1 (holding) to 0 (free), keyed like any channel:
 
 ```ts
-import { bump } from '@core/rig';
+import { bump } from '@diorama/rig';
 const extra = (t: number) => ({ secondGrip: 1 - bump(t, 0.2, 0.4) });
 ```
 
 **An item on the forearm** (a shield) has no handle in the hand to place. Give `wield.grip` the hand's grip instead, with `palmGrip`. Its `behind` is the board's outward normal.
 
 ```ts
-import { palmGrip, type WieldInfo } from '@core/rig';
+import { palmGrip, type WieldInfo } from '@diorama/rig';
 const arm = (side: -1 | 1) => (side > 0 ? 'armR' : 'armL');
 const grip: WieldInfo['grip'] = (pose, skeleton, p) => [palmGrip(pose, skeleton, arm(p.side), { axis: pose.frame.right, radius: 0.9, behind: pose.frame.forward })];
 ```
@@ -156,7 +156,7 @@ const grip: WieldInfo['grip'] = (pose, skeleton, p) => [palmGrip(pose, skeleton,
 **A character drawn by code** (a `skin` and no outfit as data) lists what it holds in `OutfitSpec.holds`, and passes the same list to `defineCharacter({ grips: { holds } })` so its sheets are checked. A character defined from an outfit as data needs neither: `outfitHolds` and `gripSubject` read the catalog.
 
 ```ts
-import type { OutfitHold, OutfitSpec } from '@core/rig';
+import type { OutfitHold, OutfitSpec } from '@diorama/rig';
 const spec = (held: OutfitHold['held']): Pick<OutfitSpec, 'holds'> => ({ holds: [{ side: 1, held }] });
 ```
 
@@ -186,7 +186,7 @@ For a kit's hand part:
 Adding a closed hand to a part that already draws an open one takes a wrapper that passes the part's options on:
 
 ```ts
-import type { Grip, Part, PartContext } from '@core/rig';
+import type { Grip, Part, PartContext } from '@diorama/rig';
 export const withFist = <O>(open: Part<O>, closed: (ctx: PartContext, grip: Grip, options: O) => void): Part<O> => (ctx, options) => (ctx.grip ? closed(ctx, ctx.grip, options) : open(ctx, options));
 ```
 
@@ -221,7 +221,7 @@ The numbers read: the palm is on the grip everywhere (`gap 0`); the left hand is
 A test or a tool calls the checks directly, and a player reads the block from the atlas:
 
 ```ts
-import { checkGrips, gripSubject, type Clip, type GearCatalog, type OutfitData, type SkeletonSpec } from '@core/rig';
+import { checkGrips, gripSubject, type Clip, type GearCatalog, type OutfitData, type SkeletonSpec } from '@diorama/rig';
 export const gripErrors = (skeleton: SkeletonSpec, clip: Clip, outfit: OutfitData, catalog: GearCatalog) => checkGrips(skeleton, clip, gripSubject(outfit, catalog)).errors;
 ```
 

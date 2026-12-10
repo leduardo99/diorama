@@ -13,7 +13,7 @@ body:
     id: scope
     attributes:
       label: Scope
-      description: What changes, and where (packages/, tools/, viewer/, the sample, docs). What is out of scope.
+      description: What changes, and where (packages/, apps/cli, apps/server, apps/viewer, the sample, docs). What is out of scope.
     validations:
       required: true
   - type: textarea

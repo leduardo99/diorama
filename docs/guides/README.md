@@ -2,11 +2,11 @@
 
 How to use each module of the engine, and when. A guide explains the choices the engine cannot make for you; the exact signatures are in the generated [API reference](../api/), and the layout of a project is in [ARCHITECTURE.md](../ARCHITECTURE.md). The skills in `.agents/skills/` read these guides for you: start from [`diorama`](../../.agents/skills/diorama/SKILL.md).
 
-## `@core/draw`: the drawing layer
+## `@diorama/draw`: the drawing layer
 
-[`core/draw/README.md`](../../core/draw/README.md) stays with its module. Geometry, paths, styles and procedural textures; volumes, effects and the HUD draw with them. Reference: [geometry](../api/draw-geometry.md), [paths](../api/draw-paths.md), [styles](../api/draw-styles.md), [textures](../api/draw-textures.md).
+[`packages/draw/README.md`](../../packages/draw/README.md) stays with its module. Geometry, paths, styles and procedural textures; volumes, effects and the HUD draw with them. Reference: [geometry](../api/draw-geometry.md), [paths](../api/draw-paths.md), [styles](../api/draw-styles.md), [textures](../api/draw-textures.md).
 
-## `@core/volume`: props, scenery, effects, items and the HUD
+## `@diorama/volume`: props, scenery, effects, items and the HUD
 
 | Guide | Read it to |
 | :--- | :--- |
@@ -19,7 +19,7 @@ How to use each module of the engine, and when. A guide explains the choices the
 
 Reference: [volume](../api/volume.md), and [core](../api/core.md) for the HUD helpers.
 
-## `@core/rig`: characters and creatures
+## `@diorama/rig`: characters and creatures
 
 | Guide | Read it to |
 | :--- | :--- |

@@ -78,7 +78,7 @@ Prove the look on two assets before making more. A look that fails on a prop and
 npm run new-asset -- my-game props/crate --engine volume --directions 4
 ```
 
-`new-asset` writes the drawing in `projects/my-game/src/props/crate.ts` and its sheet in `projects/my-game/sheets/props/crate.ts`, which only re-exports it. The template places the camera at the pivot and declares `frame`, the local frame turned by `facing`, and leaves the stage empty. Replace the comment before `stage.draw(ctx)` with one `stage.object()` holding the volume, a material from `VOLUMES` (import `Solid` from `@core/volume` next to `Frame3`, `Stage` and `vec3`, and `VOLUMES` from `../theme` next to `CAMERA`):
+`new-asset` writes the drawing in `projects/my-game/src/props/crate.ts` and its sheet in `projects/my-game/sheets/props/crate.ts`, which only re-exports it. The template places the camera at the pivot and declares `frame`, the local frame turned by `facing`, and leaves the stage empty. Replace the comment before `stage.draw(ctx)` with one `stage.object()` holding the volume, a material from `VOLUMES` (import `Solid` from `@diorama/volume` next to `Frame3`, `Stage` and `vec3`, and `VOLUMES` from `../theme` next to `CAMERA`):
 
 ```
 const crate = stage.object();

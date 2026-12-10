@@ -6,7 +6,7 @@ Closes #
 
 ## Checks I ran
 
-- [ ] `npx tsc --noEmit -p .` and `npx tsc --noEmit -p viewer`
+- [ ] `npx tsc --noEmit -p .` and `npx tsc --noEmit -p apps/viewer`
 - [ ] `npm test`
 - [ ] Image gate, if this touches `packages/`, the exporter or the sample project in `examples/`: `Image gate` passes in CI, and any image that changes on purpose is declared by committing the corrected `tests/gate/exports-manifest.json` (push, let CI fail, `gh run download <run id> -n exports-manifest`, copy, commit, push); the description says which sheets change and why
 - [ ] Viewer changes seen in `npm run view`, in English and Portuguese (screenshots below)

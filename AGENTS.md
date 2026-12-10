@@ -5,12 +5,12 @@ Diorama makes 2.5D game assets as code: AI coding agents write TypeScript, and t
 ## Two kinds of work
 
 - **Making assets in a project** (`projects/<name>/`, yours, not versioned). Follow the skills in [.agents/skills/](.agents/skills/): plain Markdown that you read by path, because no agent loads them by itself. Start with `diorama-setup` (the environment) and `diorama` (the workflow), then `diorama-style` for a new project's look, `diorama-volume`, `diorama-rig` or `diorama-kits` for the asset at hand, `diorama-review` to check it and `diorama-game` to play it. Check your work with `npm run check -- <project>`, `npm run inspect` and contact sheets. Never create assets in `examples/`. Nothing here goes through a pull request.
-- **Changing Diorama itself**: the engine (`core/`), the packages (`packages/`), the commands (`tools/`), the viewer (`viewer/`), the sample project (`examples/`), the docs. Use the workflow below.
+- **Changing Diorama itself**: the engine and the players of its files (`packages/`), the commands and the exporter (`apps/cli`), the API (`apps/server`), the viewer (`apps/viewer`), the sample project (`examples/`), the docs. Use the workflow below.
 
 ## Read before you write
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): what every folder is for, the dependency rules and the project layout rules. The tests enforce them.
-- The guide or README of the area you touch: [docs/guides/](docs/guides/README.md), [core/draw/README.md](core/draw/README.md), [packages/runtime/README.md](packages/runtime/README.md), [packages/phaser/README.md](packages/phaser/README.md), and for the viewer [viewer/AGENTS.md](viewer/AGENTS.md), which has its own conventions.
+- The guide or README of the area you touch: [docs/guides/](docs/guides/README.md), [packages/draw/README.md](packages/draw/README.md), [packages/runtime/README.md](packages/runtime/README.md), [packages/phaser/README.md](packages/phaser/README.md), and for the viewer [apps/viewer/AGENTS.md](apps/viewer/AGENTS.md), which has its own conventions.
 - The issue you are working on, with its comments.
 
 ## The workflow
@@ -33,15 +33,15 @@ Diorama makes 2.5D game assets as code: AI coding agents write TypeScript, and t
 
    | You touched | Run |
    | :--- | :--- |
-   | Anything | `npx tsc --noEmit -p .`, `npx tsc --noEmit -p viewer`, `npm test` |
-   | `core/`, `tools/export.ts`, the runner, or the sample project in `examples/` | The image gate below |
+   | Anything | `npx tsc --noEmit -p .`, `npx tsc --noEmit -p apps/viewer`, `npm test` |
+   | `packages/`, `apps/cli/export.ts`, the runner, or the sample project in `examples/` | The image gate below |
    | The sample's files | `npm run check:sample`, after `npm run export:sample` |
    | The viewer's interface | Look at it in `npm run view`, in English and Portuguese, and put screenshots in the pull request |
    | `packages/phaser` | `npm run test:phaser`, and the test bench at `/packages/phaser/demo/` |
    | A public API or its doc comments | `npm run docs:api`, and commit the regenerated `docs/api/` |
    | Docs | `npm run test:docs` (links, paths, snippets, script names, and that skills and guides do not name the sample) |
 
-   **The image gate.** A change must not alter generated images unless that is its point, and CI enforces it. The `Image gate` job, part of the required `Types and tests` check, exports the synthetic fixtures (`tests/fixtures/primitives`) on every pull request, and the sample too when the change touches `packages/`, `apps/`, `examples/`, `core/`, `tools/`, `server/`, `package.json`, `package-lock.json` or `.github/workflows/`. It hashes every sheet and compares the hashes with the committed `tests/gate/exports-manifest.json`. When they differ, the job fails and lists the changed, added and removed sheets of each set.
+   **The image gate.** A change must not alter generated images unless that is its point, and CI enforces it. The `Image gate` job, part of the required `Types and tests` check, exports the synthetic fixtures (`tests/fixtures/primitives`) on every pull request, and the sample too when the change touches `packages/`, `apps/`, `examples/`, `package.json`, `package-lock.json` or `.github/workflows/`. It hashes every sheet and compares the hashes with the committed `tests/gate/exports-manifest.json`. When they differ, the job fails and lists the changed, added and removed sheets of each set.
    - **The committed manifest diff is the only declaration of an intended image change.** CI never accepts a change by itself: no job commits or updates the manifest, so a changed image reaches `main` only through a manifest diff that you committed and a reviewer saw. Say in the pull request which sheets change and why.
    - **A Mac cannot produce the hashes.** Chromium draws slightly differently on each platform, so the manifest is made on linux-x64 and only CI makes it. The loop, to declare an intended change:
      1. Push the branch and let `Image gate` fail.
