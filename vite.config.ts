@@ -17,6 +17,28 @@ function viewerPathsPlugin(): Plugin {
   };
 }
 
+// The viewer's files live in apps/viewer/ but its public address is /viewer/ (the router's basepath, the redirect page at the
+// root): Vite names an HTML output by its path from the root, so the build moves it to viewer/index.html. Its script and style
+// URLs are absolute (/assets/...), so the page does not care where it sits.
+function viewerBuildPathPlugin(): Plugin {
+  return {
+    name: 'viewer-build-path',
+    apply: 'build',
+    // After Vite's own HTML plugin has emitted the page.
+    generateBundle: {
+      order: 'post',
+      handler(_options, bundle) {
+        const page = bundle['apps/viewer/index.html'];
+        if (page) {
+          page.fileName = 'viewer/index.html';
+          delete bundle['apps/viewer/index.html'];
+          bundle[page.fileName] = page;
+        }
+      },
+    },
+  };
+}
+
 function dioramaApiPlugin(): Plugin {
   return {
     name: 'diorama-api',
@@ -29,7 +51,7 @@ function dioramaApiPlugin(): Plugin {
       // links must reach apps/viewer/index.html, not the redirect page at the repository root that Vite would fall back to.
       server.middlewares.use((req, _res, next) => {
         const path = (req.url ?? '').split('?')[0];
-        if (path === '/viewer/index.html' || (path.startsWith('/viewer/') && !extname(path) && !path.startsWith('/viewer/@') && String(req.headers.accept ?? '').includes('text/html'))) {
+        if (path === '/viewer/' || path === '/viewer/index.html' || (path.startsWith('/viewer/') && !extname(path) && !path.startsWith('/viewer/@') && String(req.headers.accept ?? '').includes('text/html'))) {
           req.url = '/apps/viewer/index.html';
         }
         next();
@@ -112,6 +134,7 @@ export default defineConfig({
     react(),
     tailwindcss(),
     viewerPathsPlugin(),
+    viewerBuildPathPlugin(),
     dioramaApiPlugin(),
   ],
   // @diorama/* are the workspace packages (packages/*): node_modules/@diorama/<name> links to each, and their exports name the
