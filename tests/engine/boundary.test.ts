@@ -444,7 +444,8 @@ assert.equal(pathIntoPackage(resolve(`${RUNTIME}/src/actor.ts`), './frames.js'),
 assert.deepEqual(specifiersOf(resolve('tests/engine/boundary.test.ts')).filter(spec => spec.startsWith('.')), [], 'comments and strings do not count as imports');
 assert.ok(serverFiles.length >= 4 && serverFiles.some(f => rel(f) === 'apps/server/src/app.ts'), 'the scanner finds the server');
 assert.equal(typeOnlyImport(resolve('apps/viewer/src/lib/types.ts'), '../../../server/src/contract'), true, 'the viewer reads the contract by type alone');
-assert.equal(typeOnlyImport(resolve('vite.config.ts'), './apps/server/src/app'), false, 'the dev server imports the app itself');
+assert.equal(typeOnlyImport(resolve('tests/server/jobs.test.ts'), '../../apps/server/src/app'), false, 'a value import is no type-only import');
+assert.equal(typeOnlyImport(resolve('vite.config.ts'), './apps/server/src/app'), true, 'the dev server loads the app through Vite, so its config only names the types');
 
 assert.equal(problems.length, 0, `Boundary problems:\n${problems.map(p => `  - ${p}`).join('\n')}`);
 
