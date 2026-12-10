@@ -1,9 +1,40 @@
+import { toast } from 'sonner';
 import { currentTranslator } from '../i18n/store';
+import { AUTH_RELOAD_KEY, authRecovery, readLastReload } from './auth-reload';
 import { jobs, type JobHooks } from './server-events';
 import type { AssetFileMeta, DeletePlan, DeleteResult, Job, ProjectMeta } from './types';
 
+/**
+ * The API refused the page's token (401): the server restarted and its new token is not in this tab's cookie yet. Reloads the
+ * page once to fetch it (the caller never settles, the page is going away); a 401 that comes back within seconds of that
+ * reload stops here with `errors.apiUnauthorized` instead of looping (lib/auth-reload.ts). Storage is best-effort like the
+ * viewer's other storage, but with none the reload could not be remembered, so it is never done.
+ */
+function unauthorized(): Promise<never> {
+  let last: number | null = null;
+  let remembered = false;
+  const now = Date.now();
+  try {
+    last = readLastReload(sessionStorage.getItem(AUTH_RELOAD_KEY));
+    if (authRecovery(now, last) === 'reload') {
+      sessionStorage.setItem(AUTH_RELOAD_KEY, String(now));
+      remembered = true;
+    }
+  } catch {
+    // Storage blocked: no way to tell a restart from a loop, so the message is shown.
+  }
+  if (remembered) {
+    location.reload();
+    return new Promise<never>(() => {});
+  }
+  const message = currentTranslator().t('errors.apiUnauthorized');
+  toast.error(message, { id: 'api-unauthorized', duration: Infinity });
+  return Promise.reject(new Error(message));
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
+  if (res.status === 401) return unauthorized();
   const body = await res.json().catch(() => null);
   if (!res.ok) throw new Error(body?.error ?? body?.output ?? currentTranslator().t('errors.request', { status: res.status }));
   return body as T;
@@ -54,6 +85,7 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload),
     });
+    if (res.status === 401) return unauthorized();
     const body = await res.json().catch(() => null);
     if (res.status === 409 && body?.running) return { ok: false, running: true, output: body.error ?? '' };
     if (!res.ok) throw new Error(body?.error ?? currentTranslator().t('errors.request', { status: res.status }));

@@ -345,6 +345,7 @@ export const ptBR: Shape<typeof en> = {
     loadFile: 'Não foi possível carregar {url}.',
     readFile: 'Não foi possível ler {path}.',
     jobLost: 'O servidor reiniciou enquanto isto rodava. Confira o projeto e tente de novo.',
+    apiUnauthorized: 'O servidor local não aceitou esta página. Recarregue-a pelo endereço que o terminal mostrou.',
   },
   toasts: {
     restored: 'Restaurado',

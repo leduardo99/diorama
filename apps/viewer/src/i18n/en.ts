@@ -347,6 +347,7 @@ export const en = {
     loadFile: 'Could not load {url}.',
     readFile: 'Could not read {path}.',
     jobLost: 'The server restarted while this ran. Check the project and try again.',
+    apiUnauthorized: 'The local server did not accept this page. Reload it from the address the terminal printed.',
   },
   toasts: {
     restored: 'Restored',
