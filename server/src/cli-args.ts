@@ -1,6 +1,6 @@
 /**
  * The commands the viewer runs as jobs (`POST /__api/jobs`, server/src/app.ts): a request from the "New" dialog, the customizer, the
- * scene painter, an export or "Try the sample" becomes a tools/ script and its arguments (the layout of
+ * scene painter, an export or "Try the sample" becomes an apps/cli/ script and its arguments (the layout of
  * docs/ARCHITECTURE.md: new-asset writes src/ + sheets/, new-scene src/scenes/ + sheets/scenes/, gear-items sheets/gear/,
  * new-outfit-character src/characters/<name>/ + sheets/characters/<name>/; export takes paths relative to sheets/; example
  * copies the sample into projects/ and exports it there).
@@ -23,7 +23,7 @@ function exportSubpaths(body: any): string[] {
 /** The commands the jobs run (`POST /__api/jobs`). */
 export const CLI_COMMANDS = ['new-project', 'new-asset', 'new-kit', 'new-outfit-character', 'new-scene', 'gear-items', 'export', 'example'] as const;
 
-/** The kits `new-kit` starts (tools/kits.ts): the viewer's empty project offers the scenery and gear ones. */
+/** The kits `new-kit` starts (apps/cli/kits.ts): the viewer's empty project offers the scenery and gear ones. */
 export const KITS = ['scenery', 'gear', 'vfx', 'items'] as const;
 
 /**
@@ -46,7 +46,7 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
   };
   switch (body?.command) {
     case 'new-project': {
-      const args = ['tools/cli.ts', 'new-project', str(body.name, 'name')];
+      const args = ['apps/cli/cli.ts', 'new-project', str(body.name, 'name')];
       if (body.style) args.push('--style');
       // The kind of game: a space preset (packages/volume/src/space.ts), which the script checks, and the character's height.
       const genre = optional(body.genre, 'genre');
@@ -60,14 +60,14 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
     case 'new-kit': {
       const kit = str(body.kit, 'kit');
       if (!(KITS as readonly string[]).includes(kit)) throw new Error(`kit must be ${KITS.join(', ')}.`);
-      return ['tools/cli.ts', 'new-kit', project(body.project), kit];
+      return ['apps/cli/cli.ts', 'new-kit', project(body.project), kit];
     }
     case 'new-asset': {
       // The subpath is sheets/<subpath>.ts (kebab-case names joined by "/"); the drawing goes in src/.
       const engine = str(body.engine, 'engine');
       if (engine !== 'volume' && engine !== 'rig') throw new Error('engine must be volume or rig.');
       const args = [
-        'tools/cli.ts', 'new-asset', project(body.project), str(body.subpath, 'subpath'),
+        'apps/cli/cli.ts', 'new-asset', project(body.project), str(body.subpath, 'subpath'),
         `--engine=${engine}`,
         `--frames=${str(body.frames, 'frames')}`,
       ];
@@ -87,20 +87,20 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
     }
     case 'gear-items': {
       // One sheet (sheets/gear/<part>.ts) per part of the project's gear catalog (it keeps the ones already there).
-      const args = ['tools/cli.ts', 'gear-items', project(body.project)];
+      const args = ['apps/cli/cli.ts', 'gear-items', project(body.project)];
       if (body.force) args.push('--force');
       return args;
     }
     case 'new-scene': {
       if (!outfitFile) throw new Error('scene is required.');
-      const args = ['tools/cli.ts', 'new-scene', project(body.project), str(body.name, 'name'), '--scene', outfitFile];
+      const args = ['apps/cli/cli.ts', 'new-scene', project(body.project), str(body.name, 'name'), '--scene', outfitFile];
       if (body.force) args.push('--force');
       return args;
     }
     case 'new-outfit-character': {
       if (!outfitFile) throw new Error('outfit is required.');
       const args = [
-        'tools/cli.ts', 'new-outfit-character', project(body.project), str(body.name, 'name'),
+        'apps/cli/cli.ts', 'new-outfit-character', project(body.project), str(body.name, 'name'),
         '--from', str(body.from, 'from'), '--outfit', outfitFile,
       ];
       if (body.force) args.push('--force');
@@ -109,7 +109,7 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
     case 'export': {
       // Subpaths are relative to sheets/: none exports the whole project, a trailing "/" exports a folder, and several
       // export in one run (one headless browser for all of them).
-      const args = ['tools/export.ts', project(body.project), ...exportSubpaths(body)];
+      const args = ['apps/cli/export.ts', project(body.project), ...exportSubpaths(body)];
       if (body.sheet === 'grid' || body.sheet === 'compact') {
         args.push(`--${body.sheet}`);
         const gap = optional(body.gap, 'gap');
@@ -124,7 +124,7 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
     case 'example':
       // Copies examples/soulkeeper to projects/soulkeeper and exports it there. Never --force from the viewer: an existing
       // copy is the user's, and the command only exports what changed in it.
-      return ['tools/cli.ts', 'example'];
+      return ['apps/cli/cli.ts', 'example'];
     default:
       throw new Error(`command must be ${CLI_COMMANDS.slice(0, -1).join(', ')} or ${CLI_COMMANDS[CLI_COMMANDS.length - 1]}.`);
   }
@@ -132,7 +132,7 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
 
 /**
  * The name in projects/ a request's command writes to, and what an export exports: the job's project and subpaths
- * (contract.ts). Call it after `cliArgs` has accepted the body. `example` brings in the sample `tools/cli.ts` copies by
+ * (contract.ts). Call it after `cliArgs` has accepted the body. `example` brings in the sample `apps/cli/cli.ts` copies by
  * default, which lands in projects/ under its own name.
  */
 export function jobTarget(body: any): { project: string; subpaths: string[] } {
@@ -141,5 +141,5 @@ export function jobTarget(body: any): { project: string; subpaths: string[] } {
   return { project, subpaths: body.command === 'export' ? exportSubpaths(body) : [] };
 }
 
-/** The project `npm run example` brings in when it names no sample (`DEFAULT_SAMPLE` in tools/cli.ts). */
+/** The project `npm run example` brings in when it names no sample (`DEFAULT_SAMPLE` in apps/cli/cli.ts). */
 export const EXAMPLE_PROJECT = 'soulkeeper';

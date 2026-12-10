@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { resolve, extname, join, relative, sep } from 'node:path';
 import { createApp, isApiPath } from './server/src/app';
 import type { ChangeSource } from './server/src/events';
-import { LAYOUT, PROJECT_ROOTS, listProjects } from './tools/project';
+import { LAYOUT, PROJECT_ROOTS, listProjects } from './apps/cli/project';
 
 // "@/..." resolves to the viewer sources. Added by a plugin so the shared resolve.alias block stays as it is.
 function viewerPathsPlugin(): Plugin {
@@ -21,7 +21,7 @@ function dioramaApiPlugin(): Plugin {
   return {
     name: 'diorama-api',
     configureServer(server) {
-      // The repository root: the viewer's projects live in projects/ (tools/project.ts, VIEWER_ROOTS); the samples in
+      // The repository root: the viewer's projects live in projects/ (apps/cli/project.ts, VIEWER_ROOTS); the samples in
       // examples/ are not listed, and npm run example copies one in.
       const repo = server.config.root;
 
@@ -91,7 +91,7 @@ function dioramaApiPlugin(): Plugin {
         }
         return [];
       }
-      if (!/^(projects|examples|templates|tools|packages\/(?:core|draw|volume|rig))\//.test(rel)) return;
+      if (!/^(projects|examples|templates|apps\/cli|tests\/fixtures|packages\/(?:core|draw|volume|rig))\//.test(rel)) return;
       // A project's game (game/, rule 8 of docs/ARCHITECTURE.md) is a page of its own: reload that page, and only that one.
       const game = /^((?:projects|examples)\/[^/]+\/game)\//.exec(rel);
       if (game && client) this.environment.hot.send({ type: 'full-reload', path: `/${game[1]}/index.html` });

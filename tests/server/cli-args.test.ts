@@ -23,16 +23,16 @@ assert.deepEqual(Object.keys(requests).sort(), [...CLI_COMMANDS].sort(), 'every 
 const built = Object.fromEntries(CLI_COMMANDS.map((command) => [command, cliArgs(requests[command], outfitFile)])) as Record<(typeof CLI_COMMANDS)[number], string[]>;
 // The commands that work on a project: the project is the argument right after the command, as projects/<name>.
 for (const command of ['new-asset', 'new-kit', 'new-outfit-character', 'new-scene', 'gear-items'] as const) {
-  assert.deepEqual(built[command].slice(0, 3), ['tools/cli.ts', command, `projects/${project}`], `${command} names projects/${project}: ${built[command].join(' ')}`);
+  assert.deepEqual(built[command].slice(0, 3), ['apps/cli/cli.ts', command, `projects/${project}`], `${command} names projects/${project}: ${built[command].join(' ')}`);
 }
-assert.deepEqual(built.export.slice(0, 2), ['tools/export.ts', `projects/${project}`], `export names projects/${project}: ${built.export.join(' ')}`);
+assert.deepEqual(built.export.slice(0, 2), ['apps/cli/export.ts', `projects/${project}`], `export names projects/${project}: ${built.export.join(' ')}`);
 for (const [command, args] of Object.entries(built)) {
   assert.ok(!args.some((arg) => arg === project || arg.startsWith('examples/')), `${command} never names a project bare or a sample: ${args.join(' ')}`);
 }
 // new-project only ever creates projects/<name>; example copies the sample to projects/soulkeeper, never with --force
 // from the viewer (an existing copy is the user's), whatever the request says.
-assert.deepEqual(built['new-project'], ['tools/cli.ts', 'new-project', 'my-game', '--style']);
-assert.deepEqual(built.example, ['tools/cli.ts', 'example']);
+assert.deepEqual(built['new-project'], ['apps/cli/cli.ts', 'new-project', 'my-game', '--style']);
+assert.deepEqual(built.example, ['apps/cli/cli.ts', 'example']);
 assert.deepEqual(built['new-scene'].slice(3), ['crypt', '--scene', outfitFile, '--force'], 'the scene travels as the file the handler saved');
 assert.deepEqual(built.export.slice(2), ['gear/', '--grid', '--gap=8']);
 
@@ -43,20 +43,20 @@ for (const bad of ['examples/soulkeeper', 'projects/soulkeeper', '../soulkeeper'
   }
 }
 assert.throws(() => cliArgs({ ...requests['new-asset'], subpath: '--force' }), /cannot start with "-"/, 'a value cannot be a flag');
-assert.deepEqual(cliArgs({ command: 'export', project, subpaths: ['props/crate', 'gear/'] }), ['tools/export.ts', `projects/${project}`, 'props/crate', 'gear/'], 'an export of several sheets is one run');
+assert.deepEqual(cliArgs({ command: 'export', project, subpaths: ['props/crate', 'gear/'] }), ['apps/cli/export.ts', `projects/${project}`, 'props/crate', 'gear/'], 'an export of several sheets is one run');
 assert.throws(() => cliArgs({ command: 'export', project, subpaths: ['props/crate', '--force'] }), /cannot start with "-"/, 'no subpath of the list can be a flag');
 assert.throws(() => cliArgs({ ...requests['new-scene'] }), /scene is required/, 'a scene needs the file the handler saved');
 assert.throws(() => cliArgs({ command: 'rm' }), /command must be/, 'an unknown command is refused');
 
 // The kind of game of a new project: --genre with the preset (the script checks it), and the height with it.
-assert.deepEqual(cliArgs({ command: 'new-project', name: 'my-game', genre: 'tactics', character: '64' }), ['tools/cli.ts', 'new-project', 'my-game', '--genre', 'tactics', '--character', '64']);
-assert.deepEqual(cliArgs({ command: 'new-project', name: 'my-game', genre: 'jrpg' }), ['tools/cli.ts', 'new-project', 'my-game', '--genre', 'jrpg'], 'the default height is the script\'s');
-assert.deepEqual(cliArgs({ command: 'new-project', name: 'my-game', genre: '', character: '64' }), ['tools/cli.ts', 'new-project', 'my-game'], 'no kind of game yet: no profile, and no height without one');
+assert.deepEqual(cliArgs({ command: 'new-project', name: 'my-game', genre: 'tactics', character: '64' }), ['apps/cli/cli.ts', 'new-project', 'my-game', '--genre', 'tactics', '--character', '64']);
+assert.deepEqual(cliArgs({ command: 'new-project', name: 'my-game', genre: 'jrpg' }), ['apps/cli/cli.ts', 'new-project', 'my-game', '--genre', 'jrpg'], 'the default height is the script\'s');
+assert.deepEqual(cliArgs({ command: 'new-project', name: 'my-game', genre: '', character: '64' }), ['apps/cli/cli.ts', 'new-project', 'my-game'], 'no kind of game yet: no profile, and no height without one');
 assert.throws(() => cliArgs({ command: 'new-project', name: 'my-game', genre: '--force' }), /cannot start with "-"/, 'the genre cannot be a flag');
 assert.throws(() => cliArgs({ command: 'new-project', name: 'my-game', genre: 'jrpg', character: '-5' }), /cannot start with "-"/, 'nor the height');
 
 // new-kit starts one of the kits in a project of projects/.
-assert.deepEqual(cliArgs({ command: 'new-kit', project, kit: 'scenery' }), ['tools/cli.ts', 'new-kit', `projects/${project}`, 'scenery']);
+assert.deepEqual(cliArgs({ command: 'new-kit', project, kit: 'scenery' }), ['apps/cli/cli.ts', 'new-kit', `projects/${project}`, 'scenery']);
 assert.throws(() => cliArgs({ command: 'new-kit', project, kit: 'weapons' }), /kit must be scenery, gear, vfx, items/, 'only the kits new-kit knows');
 assert.throws(() => cliArgs({ command: 'new-kit', project: '../x', kit: 'gear' }), /project must be the name/, 'and only in a project of projects/');
 

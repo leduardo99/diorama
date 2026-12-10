@@ -8,7 +8,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
-import { findProject } from '../../tools/project.js';
+import { findProject } from '../../apps/cli/project.js';
 
 console.log('🧪 Checking the synthetic fixtures ...\n');
 

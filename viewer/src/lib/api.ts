@@ -27,7 +27,7 @@ export interface CliResult {
   job?: Job;
 }
 
-/** Whether `npm run example` is bringing the sample in: from the viewer, a terminal or another server (tools/lock.ts). */
+/** Whether `npm run example` is bringing the sample in: from the viewer, a terminal or another server (apps/cli/lock.ts). */
 export interface ExampleRun {
   running: boolean;
   startedAt?: string;

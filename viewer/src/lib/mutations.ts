@@ -97,7 +97,7 @@ export function useDeleteProject() {
   });
 }
 
-/** Runs tools/cli.ts or tools/export.ts as a job; the New dialog shows the output itself. */
+/** Runs apps/cli/cli.ts or apps/cli/export.ts as a job; the New dialog shows the output itself. */
 export function useCli() {
   const refresh = useRefreshCatalog();
   return useMutation({
@@ -149,7 +149,7 @@ export const SAMPLE_PROJECT = 'soulkeeper';
 export const SAMPLE_COMMAND = 'npm run example';
 
 /**
- * Brings the sample in: `example` copies it into projects/ and exports it there (tools/cli.ts), then the project opens
+ * Brings the sample in: `example` copies it into projects/ and exports it there (apps/cli/cli.ts), then the project opens
  * if the user is still on the start page (they may have opened another project meanwhile; the toast offers it then).
  * The callbacks live on the hook: the empty state that starts it may be gone when it ends. A failed run leaves its
  * output in `data` for the empty state to show; a run refused because another one goes on (`running`) is no failure:
@@ -193,7 +193,7 @@ function exportToastHooks(toastId: string | number, project: string, t: Translat
 }
 
 /**
- * Re-runs tools/export.ts for one asset, as a job. The callbacks live on the hook, not on mutate():
+ * Re-runs apps/cli/export.ts for one asset, as a job. The callbacks live on the hook, not on mutate():
  * the menu that triggers this unmounts as soon as it closes, and mutate-level callbacks die with it.
  */
 export function useReexport() {

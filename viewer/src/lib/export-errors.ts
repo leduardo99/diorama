@@ -1,6 +1,6 @@
 /**
- * Reading the commands' output for what the viewer shows: a failed export's (tools/export.ts), and the step
- * `new-asset` asks for when it adds a clip to a character that already exists (tools/cli.ts).
+ * Reading the commands' output for what the viewer shows: a failed export's (apps/cli/export.ts), and the step
+ * `new-asset` asks for when it adds a clip to a character that already exists (apps/cli/cli.ts).
  *
  * The export runs the project's type check first and refuses on errors, printing
  * "Error: <project> has N type error(s), so nothing was exported:", the errors in tsc's
@@ -39,7 +39,7 @@ export function clipToAdd(output: string): string | undefined {
 }
 
 /**
- * The sheets an export reported as failed (`✖ <sheet> FAILED: <message>`, tools/export.ts): the export goes on past
+ * The sheets an export reported as failed (`✖ <sheet> FAILED: <message>`, apps/cli/export.ts): the export goes on past
  * them, so the others are on disk. Empty when none did, or when it failed before rendering (a type check refusal).
  */
 export function failedSheets(output: string): string[] {

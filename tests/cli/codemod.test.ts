@@ -3,12 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { ENGINE_SPECIFIERS, migrateHtml, migrateMarkdown, migrateSource } from '../../tools/codemod';
+import { ENGINE_SPECIFIERS, migrateHtml, migrateMarkdown, migrateSource } from '../../apps/cli/codemod';
 
 console.log('🧪 Checking the import codemod ...\n');
 
 // The old names of the engine are written out here on purpose: they are the codemod's inputs. This file and
-// tools/codemod.ts are the only code that keeps them (`npm run migrate-imports` over the repository skips both).
+// apps/cli/codemod.ts are the only code that keeps them (`npm run migrate-imports` over the repository skips both).
 
 // Test 1: one import, one change.
 {
@@ -116,7 +116,7 @@ assert.equal(migrateSource('a.mjs', "import { a } from '@core';").text, "import 
 const ROOT = resolve('.');
 const scratch = mkdtempSync(join(tmpdir(), 'diorama-codemod-'));
 const cli = (args: string[], cwd = ROOT) => {
-  const result = spawnSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'tools', 'cli.ts'), ...args], {
+  const result = spawnSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'apps', 'cli', 'cli.ts'), ...args], {
     cwd,
     encoding: 'utf8',
     env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined },

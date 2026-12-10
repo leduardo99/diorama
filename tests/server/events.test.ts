@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { createApp, type CommandRunner } from '../../server/src/app';
 import { EventHub, catalogProjectOf, watchCatalog, type ChangeSource } from '../../server/src/events';
 import type { ServerEvent } from '../../server/src/contract';
-import { EXAMPLE_LOCK } from '../../tools/lock';
+import { EXAMPLE_LOCK } from '../../apps/cli/lock';
 
 console.log('🧪 Checking the events of server/ (catalog.changed, example.changed, the SSE stream)...\n');
 
@@ -141,7 +141,7 @@ try {
   assert.deepEqual(jobEvents[0].data.job.subpaths, ['props/']);
   assert.deepEqual(jobEvents[2].data, { id: job.id, progress: { done: 1, total: 2, current: 'props/crate' } });
   assert.equal(jobEvents[4].data.job.state, 'succeeded');
-  assert.equal(jobEvents[4].data.job.output, 'ran tools/export.ts projects/demo props/ --progress', 'a job of POST /__api/jobs exports with --progress');
+  assert.equal(jobEvents[4].data.job.output, 'ran apps/cli/export.ts projects/demo props/ --progress', 'a job of POST /__api/jobs exports with --progress');
 
   // catalog.changed reaches the stream.
   changes.fire(join(root, 'projects', 'demo', 'assets', 'props', 'crate.png'));

@@ -165,7 +165,7 @@ const outsideEngine = [
   ...scanFiles('examples'),
   ...scanFiles('templates'),
   ...scanFiles('tests/fixtures'),
-  ...scanFiles('tools'),
+  ...scanFiles('apps/cli'),
   ...scanFiles('viewer'),
 ];
 
@@ -210,7 +210,7 @@ for (const from of LAYERS) {
       const to = layerOfSpec(spec);
       if (!to) {
         if (spec.startsWith('@diorama/')) report(`${rel(file)} imports "${spec}": the engine never imports the packages that play its files (core <- draw <- volume <- rig only).`);
-        else if (/^(tools|scripts|viewer|projects|examples|tests)\//.test(spec)) report(`${rel(file)} imports "${spec}": the engine never imports tools, viewer, projects, examples or tests.`);
+        else if (/^(apps|scripts|projects|examples|tests)\//.test(spec)) report(`${rel(file)} imports "${spec}": the engine never imports apps, scripts, projects, examples or tests.`);
         continue;
       }
       if (to === from) continue;
@@ -281,7 +281,7 @@ for (const file of [...outsideEngine, ...scanFiles('tests'), ...scanFiles('scrip
 }
 
 // ---------------------------------------------------------------------------------------------
-// 4. The server: it imports its own files and tools/ alone, and nothing imports it but
+// 4. The server: it imports its own files and apps/cli/ alone, and nothing imports it but
 //    vite.config.ts, its own tests and the viewer — which imports server/src/contract.ts alone,
 //    and with `import type` only, so none of the server ships in the viewer's bundle
 //    (docs/ARCHITECTURE.md).
@@ -302,15 +302,15 @@ const serverFiles = scanFiles('server');
 for (const file of serverFiles) {
   for (const spec of specifiersOf(file)) {
     const landed = target(file, spec);
-    if (landed && !inside(landed, 'server') && !inside(landed, 'tools')) {
-      report(`${rel(file)} imports "${spec}" (${landed}): server/ imports its own files and tools/ alone (packages like hono aside).`);
+    if (landed && !inside(landed, 'server') && !inside(landed, 'apps/cli')) {
+      report(`${rel(file)} imports "${spec}" (${landed}): server/ imports its own files and apps/cli/ alone (packages like hono aside).`);
     }
   }
 }
 
 const outsideServer = [
   ...scanFiles('packages'),
-  ...scanFiles('tools'),
+  ...scanFiles('apps/cli'),
   ...scanFiles('scripts'),
   ...scanFiles('viewer'),
   ...scanFiles('templates'),
@@ -339,7 +339,7 @@ for (const file of outsideServer) {
 
 const everythingButTests = [
   ...scanFiles('packages'),
-  ...scanFiles('tools'),
+  ...scanFiles('apps/cli'),
   ...scanFiles('scripts'),
   ...scanFiles('server'),
   ...scanFiles('viewer'),
@@ -406,7 +406,7 @@ assert.equal(target(resolve('viewer/src/a.ts'), '@diorama/core/internal'), undef
 assert.equal(layerOf('packages/volume/src/camera'), 'volume');
 assert.equal(layerOf('packages/core/src/random'), 'core');
 assert.equal(layerOf('packages/runtime/src/actor'), undefined);
-assert.equal(layerOf('tools/cli'), undefined);
+assert.equal(layerOf('apps/cli/cli'), undefined);
 assert.equal(layerOfSpec('@diorama/core/random'), 'core');
 assert.equal(layerOfSpec('@diorama/runtime'), undefined);
 assert.equal(layerOfSpec('draw'), undefined);
@@ -423,8 +423,8 @@ assert.equal(target(resolve(`${RUNTIME}/src/actor.ts`), './frames.js'), `${RUNTI
 assert.ok(specifiersOf(resolve(`${RUNTIME}/src/index.ts`)).every(spec => spec.startsWith('./')), 'the runtime\'s entry re-exports its own modules');
 assert.ok(pathIntoPackage(resolve('viewer/src/probe-path.ts'), '../../packages/runtime/src/actor.js'), 'a path into packages/ from the viewer is refused');
 assert.ok(pathIntoPackage(resolve('tests/runtime/probe.test.ts'), '../../packages/runtime/src/index.js'), 'from a test too, even to the entry file');
-assert.ok(pathIntoPackage(resolve('tools/probe.ts'), '../packages/runtime/src/actor.js'), 'a tool may not reach inside a package');
-assert.ok(pathIntoPackage(resolve('tools/probe.ts'), '../packages/volume/src/space.js'), 'nor read an engine file by its path');
+assert.ok(pathIntoPackage(resolve('apps/cli/probe.ts'), '../packages/runtime/src/actor.js'), 'a tool may not reach inside a package');
+assert.ok(pathIntoPackage(resolve('apps/cli/probe.ts'), '../packages/volume/src/space.js'), 'nor read an engine file by its path');
 assert.equal(pathIntoPackage(resolve('viewer/src/probe-path.ts'), '@diorama/runtime'), null, 'the name is the way in');
 assert.equal(pathIntoPackage(resolve(`${RUNTIME}/src/actor.ts`), './frames.js'), null, 'a package\'s own files are its own business');
 assert.deepEqual(specifiersOf(resolve('tests/engine/boundary.test.ts')).filter(spec => spec.startsWith('.')), [], 'comments and strings do not count as imports');

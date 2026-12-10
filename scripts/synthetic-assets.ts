@@ -51,7 +51,7 @@ const cubePng = join(FIXTURE, 'assets/props/cube.png');
 const cubeJson = join(FIXTURE, 'assets/props/cube.json');
 if (!existsSync(cubePng) || !existsSync(cubeJson)) {
   console.error('Exporting tests/fixtures/primitives first (its props/cube is the picture of every asset) ...');
-  execFileSync(process.execPath, ['--import', 'tsx', 'tools/export.ts', 'tests/fixtures/primitives'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+  execFileSync(process.execPath, ['--import', 'tsx', 'apps/cli/export.ts', 'tests/fixtures/primitives'], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
 }
 
 const width = Math.max(4, String(count).length);

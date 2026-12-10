@@ -1,7 +1,7 @@
 /**
  * Diorama - what a file of a project loads: every module specifier and URL in its code, its CSS and its HTML, found the
  * way the tools that load them read them (TypeScript's parser for code, a tokenizer for HTML), for the layout rules
- * (tools/layout.ts, rule 8). Comments never count; strings that are only data (a URL handed to fetch or to Phaser's loader
+ * (apps/cli/layout.ts, rule 8). Comments never count; strings that are only data (a URL handed to fetch or to Phaser's loader
  * at run time) are not references.
  */
 

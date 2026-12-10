@@ -10,7 +10,7 @@ export const GENRES = Object.keys(SPACE_PRESETS) as SpacePresetName[];
 /** A new project that has not chosen yet: no `--genre`, so no `src/space.ts`. */
 export const GENRE_LATER = 'later';
 
-/** The default height of a standing character, in world units (`new-project --character`, tools/cli.ts). */
+/** The default height of a standing character, in world units (`new-project --character`, apps/cli/cli.ts). */
 export const DEFAULT_CHARACTER = '80';
 
 /** What a preset sets, said in the reader's language: each size against the character's height, and where walls stand. */

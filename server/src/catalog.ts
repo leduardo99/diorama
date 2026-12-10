@@ -2,7 +2,7 @@
  * Builds the catalog the viewer reads from /__api/assets and /__api/projects:
  * every exported image with its atlas summary, sheet and engine.
  *
- * Projects come from `projects/` alone (tools/project.ts, `VIEWER_ROOTS`): the samples in `examples/` ship with Diorama
+ * Projects come from `projects/` alone (apps/cli/project.ts, `VIEWER_ROOTS`): the samples in `examples/` ship with Diorama
  * and are not the app's to browse or edit; `npm run example` copies one into `projects/`. A project is `src/` (code),
  * `sheets/` (one file per exported sheet), `assets/` (the exports) and `review/` (scratch: the viewer never reads it).
  * An export lands at its sheet's own path, so `assets/a/b.png` comes from `sheets/a/b.ts`.
@@ -11,10 +11,10 @@
 import { existsSync, statSync } from 'node:fs';
 import { open, readFile, readdir, stat } from 'node:fs/promises';
 import { extname, join, resolve } from 'node:path';
-import { IMAGE_RE } from '../../tools/freshness';
-import { isExtraPage, pageFile } from '../../tools/trim';
-import { LAYOUT, VIEWER_ROOTS, isSheetFile, listProjects, walkFiles } from '../../tools/project';
-import { createSourceReader, type Engine } from '../../tools/sources';
+import { IMAGE_RE } from '../../apps/cli/freshness';
+import { isExtraPage, pageFile } from '../../apps/cli/trim';
+import { LAYOUT, VIEWER_ROOTS, isSheetFile, listProjects, walkFiles } from '../../apps/cli/project';
+import { createSourceReader, type Engine } from '../../apps/cli/sources';
 
 export type { Engine };
 
@@ -163,7 +163,7 @@ async function readAtlasInfo(file: string, key: string): Promise<AtlasInfo | nul
 }
 
 // --- what a sheet reaches -------------------------------------------------------------------------------------------
-// The engine and the freshness of an export follow the whole chain of local imports of its sheet (tools/sources.ts,
+// The engine and the freshness of an export follow the whole chain of local imports of its sheet (apps/cli/sources.ts,
 // shared with `npm run export -- --changed`).
 
 /** A sheet that reaches both is a rig one: characters and gear are built from volumes. */
@@ -188,7 +188,7 @@ export async function buildAssetCatalog(repo: string): Promise<AssetFileMeta[]> 
     const assetsDir = join(dir, LAYOUT.assets);
     const sheetsDir = join(dir, LAYOUT.sheets);
     for (const subpath of walkFiles(assetsDir)) {
-      // A trimmed sheet's extra pages (`idle.1.png`) belong to its first page's asset (tools/trim.ts).
+      // A trimmed sheet's extra pages (`idle.1.png`) belong to its first page's asset (apps/cli/trim.ts).
       if (!IMAGE_RE.test(subpath) || isExtraPage(subpath, (rel) => existsSync(resolve(assetsDir, rel)))) continue;
       const file = resolve(assetsDir, subpath);
       const ext = extname(file).toLowerCase().slice(1);

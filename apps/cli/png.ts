@@ -1,6 +1,6 @@
 /**
  * PNG in and out without a dependency: 8-bit RGB and RGBA, not interlaced, which is what the export writes. `inspect`
- * and `contact` read sheets with it, and the trimmed export (tools/trim.ts) writes its pages with it.
+ * and `contact` read sheets with it, and the trimmed export (apps/cli/trim.ts) writes its pages with it.
  */
 
 import { deflateSync, inflateSync } from 'node:zlib';

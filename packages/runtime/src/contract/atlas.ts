@@ -1,5 +1,5 @@
 /**
- * The atlas JSON every Diorama sheet is exported with (`tools/export.ts`): the cells of its picture (`frames`), its layout
+ * The atlas JSON every Diorama sheet is exported with (`apps/cli/export.ts`): the cells of its picture (`frames`), its layout
  * (`meta`) and, in `meta.data`, what a player needs to know about it. docs/guides/rig/04-atlas-contract.md is the contract.
  */
 

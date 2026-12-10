@@ -1,5 +1,5 @@
 /**
- * Rule 8 of docs/ARCHITECTURE.md as tools/layout.ts checks it, in this process (`checkLayout`, what `npm run layout` and
+ * Rule 8 of docs/ARCHITECTURE.md as apps/cli/layout.ts checks it, in this process (`checkLayout`, what `npm run layout` and
  * `npm run check` print): in a project's game/, every module specifier and URL of its code, CSS and pages is one of the
  * packages a game uses or a relative path that stays inside game/, and a dynamic import or a glob is a static string that
  * starts with ./ or ../; src/ and sheets/ never import a game, however the specifier reaches it (resolved as TypeScript
@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { checkLayout, GAME_PACKAGES } from '../../tools/layout.js';
+import { checkLayout, GAME_PACKAGES } from '../../apps/cli/layout.js';
 
 console.log('🧪 Checking rule 8 (a game imports only its own files and the packages; src/ never imports a game)...\n');
 

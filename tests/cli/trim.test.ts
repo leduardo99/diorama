@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { inflateSync } from 'node:zlib';
-import { decodePng, encodePng } from '../../tools/png';
-import { PIECE_GAP, drawnBounds, isExtraPage, pageFile, trimSheet, type Cell } from '../../tools/trim';
+import { decodePng, encodePng } from '../../apps/cli/png';
+import { PIECE_GAP, drawnBounds, isExtraPage, pageFile, trimSheet, type Cell } from '../../apps/cli/trim';
 
-console.log('🧪 Checking the trimmed export (tools/trim.ts) and the PNG codec (tools/png.ts)...\n');
+console.log('🧪 Checking the trimmed export (apps/cli/trim.ts) and the PNG codec (apps/cli/png.ts)...\n');
 
 /** A sheet of `cols` × `rows` cells of `size` px, each with an opaque `w` × `h` block at (`x`, `y`) of its cell. */
 function sheet(cols: number, rows: number, size: number, block: (index: number) => { x: number; y: number; w: number; h: number } | null) {

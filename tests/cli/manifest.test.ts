@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { encodePng } from '../../tools/png.js';
-import { canonicalJson, hashPixels } from '../../tools/sheet-hash.js';
+import { encodePng } from '../../apps/cli/png.js';
+import { canonicalJson, hashPixels } from '../../apps/cli/sheet-hash.js';
 
 console.log('🧪 Checking the export manifest ...\n');
 

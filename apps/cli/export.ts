@@ -4,9 +4,9 @@
  *
  * Renders the sheets of a project (every `.ts` file under <project>/sheets/: `defineAsset`, and the
  * volume, rig, scenery, effect, item and HUD assets built on it) in headless Chromium through
- * tools/runner.html, and writes each one into <project>/assets/ at the same path, as a PNG (or JPEG)
+ * apps/cli/runner.html, and writes each one into <project>/assets/ at the same path, as a PNG (or JPEG)
  * with its atlas JSON: frames across, directions down, pivot and `meta.data`. The project is found by
- * name in projects/, then examples/ (tools/project.ts).
+ * name in projects/, then examples/ (apps/cli/project.ts).
  *
  * Usage:
  *   npm run export -- <project> [subpath...] [options]
@@ -15,20 +15,20 @@
  *   npm run export -- my-game props/crate
  *   npm run export -- my-game characters/goblin/
  *
- * Group sheet (tools/sheet-runner.html):
+ * Group sheet (apps/cli/sheet-runner.html):
  *   npm run export -- my-game icons/ --grid --gap=8
  *   npm run export -- my-game icons/ --compact --gap=12 --sheet-name=icons
  *
  * Review render (<project>/review/mockups/, never assets/; used by scenery-test):
  *   npm run export -- my-game props/crate --mockup
  *
- * Before rendering, the project's src/ and sheets/ are type checked (tools/typecheck.ts, the check of
+ * Before rendering, the project's src/ and sheets/ are type checked (apps/cli/typecheck.ts, the check of
  * `npm run check`): with a type error nothing is exported, unless --force (for experiments).
  *   npm run export -- my-game props/crate --force
  *
  * Sheets render side by side (--jobs, default defaultJobs()), each lane in pages it keeps open (RunnerLane):
  * a sheet's module is imported into a page that already has the engine loaded, instead of a page per sheet.
- * Only what changed (missing, or older than the sheet or a local file it imports; tools/freshness.ts):
+ * Only what changed (missing, or older than the sheet or a local file it imports; apps/cli/freshness.ts):
  *   npm run export -- my-game --changed
  *
  * Machine-readable summary:
@@ -84,7 +84,7 @@ interface CliArgs {
   // Export even when the project has type errors: skips the type check that runs first.
   force?: boolean;
 
-  // Only the sheets whose image is missing or older than the sheet or a local file it imports (tools/freshness.ts).
+  // Only the sheets whose image is missing or older than the sheet or a local file it imports (apps/cli/freshness.ts).
   changed?: boolean;
 
   // How many sheets render at once (pages kept open side by side); default: defaultJobs().
@@ -96,7 +96,7 @@ interface CliArgs {
   // One JSON line on stderr per phase of the run, for a benchmark (scripts/bench.ts).
   timings?: boolean;
 
-  // Cut each frame to its drawn pixels and pack them in pages (tools/trim.ts), no side larger than maxPage.
+  // Cut each frame to its drawn pixels and pack them in pages (apps/cli/trim.ts), no side larger than maxPage.
   trim?: boolean;
   maxPage?: number;
 }
@@ -321,7 +321,7 @@ function findSheetFiles(dir: string): string[] {
 
 /**
  * The sheets `--changed` exports: those with no image at their path in `outputDir`, or with an image older than the
- * sheet or a local file it imports (the viewer's stale rule, tools/freshness.ts, with its second of slack).
+ * sheet or a local file it imports (the viewer's stale rule, apps/cli/freshness.ts, with its second of slack).
  */
 async function changedSheets(tasks: AssetTask[], outputDir: string): Promise<{ missing: AssetTask[]; stale: AssetTask[] }> {
   const reach = createSourceReader();
@@ -443,7 +443,7 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Pr
   }
 }
 
-/** One open tools/runner.html at one device scale (a property of the browser context, so one context each). */
+/** One open apps/cli/runner.html at one device scale (a property of the browser context, so one context each). */
 interface RunnerPage {
   scale: number;
   context: BrowserContext;
@@ -617,7 +617,7 @@ async function exportSingleAsset(
       });
     }
 
-    // --trim: each frame cut to its drawn pixels, packed in pages (tools/trim.ts). The atlas then says where each frame
+    // --trim: each frame cut to its drawn pixels, packed in pages (apps/cli/trim.ts). The atlas then says where each frame
     // sits on its page and where it sat in its cell, so it lands where it did.
     let trimmedMeta: Record<string, unknown> = {};
     if (args.trim && ext === 'png' && !args.noJson && (frameCount > 1 || directionCount > 1)) {
@@ -765,7 +765,7 @@ async function exportGroupSheet(
   const mockupParam = args.mockup ? '&preview=true' : '';
   const colsParam = args.cols ? `&cols=${encodeURIComponent(String(args.cols))}` : '';
   const scaleParam = `&scale=${encodeURIComponent(String(scale))}`;
-  const runnerUrl = `${serverOrigin}/tools/sheet-runner.html?project=${encodeURIComponent(
+  const runnerUrl = `${serverOrigin}/apps/cli/sheet-runner.html?project=${encodeURIComponent(
     tasks[0].project
   )}&dir=${encodeURIComponent(tasks[0].projectDir)}&mode=${encodeURIComponent(sheetMode)}&gap=${encodeURIComponent(String(gap))}${colsParam}&files=${encodeURIComponent(
     JSON.stringify(files)
@@ -1171,7 +1171,7 @@ async function main() {
     // 2. Export individual assets (when not sheet export, or when --both flag is passed): `jobs` lanes take the next
     // sheet off one queue, each in pages it keeps open. Lines print as sheets finish; the summary keeps the sheets' order.
     if (!isSheetExport || args.both) {
-      const runnerUrl = `${server.origin}/tools/runner.html`;
+      const runnerUrl = `${server.origin}/apps/cli/runner.html`;
       const lanes = Array.from({ length: jobs }, () => new RunnerLane(browser!, runnerUrl, args.scale || 1));
       const outcomes: Array<{ result: SingleResult } | { error: string }> = new Array(tasks.length);
       let next = 0;
@@ -1310,7 +1310,7 @@ async function main() {
   }
 }
 
-/** What tools/runner.html reads from a sheet before it renders it: the cell, the frames and directions, the scale. */
+/** What apps/cli/runner.html reads from a sheet before it renders it: the cell, the frames and directions, the scale. */
 interface DeclaredSize {
   width: number;
   height: number;
@@ -1323,7 +1323,7 @@ interface DeclaredSize {
 
 declare global {
   interface Window {
-    /** The calls of tools/runner.html, made once per sheet in a page that stays open. */
+    /** The calls of apps/cli/runner.html, made once per sheet in a page that stays open. */
     __ASSET_RUNNER__?: {
       declare(request: { dir: string; file: string }): Promise<{ declared?: DeclaredSize; error?: string }>;
       render(request: { project: string; dir: string; file: string; preview: boolean; scale: number }): Promise<{ metadata?: NonNullable<Window['__ASSET_METADATA__']>; error?: string }>;

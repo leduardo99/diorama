@@ -55,7 +55,7 @@ export interface CatalogWatchOptions {
   root: string;
   changes: ChangeSource;
   hub: EventHub;
-  /** The repository path of the sample's lock (tools/lock.ts, EXAMPLE_LOCK). */
+  /** The repository path of the sample's lock (apps/cli/lock.ts, EXAMPLE_LOCK). */
   lock: string;
   /** Called when the lock may have been taken or released: the app re-reads the run's state. */
   onLock: () => void;

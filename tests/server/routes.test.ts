@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { API_ROUTES, createApp, isApiPath, type CommandResult, type CommandRunner } from '../../server/src/app';
-import { EXAMPLE_LOCK } from '../../tools/lock';
+import { EXAMPLE_LOCK } from '../../apps/cli/lock';
 
 console.log('🧪 Checking the API routes of server/ (the same statuses and bodies the plugin answered)...\n');
 
@@ -221,7 +221,7 @@ try {
     const goodJob = await finished(good.job.id);
     assert.deepEqual([goodJob.state, goodJob.output], ['succeeded', 'done'], 'the job ends as the command did, with its output');
     assert.equal(calls.length, 1);
-    assert.deepEqual(calls[0].args, ['tools/cli.ts', 'gear-items', `projects/${project}`]);
+    assert.deepEqual(calls[0].args, ['apps/cli/cli.ts', 'gear-items', `projects/${project}`]);
     assert.equal(calls[0].cwd, root);
     assert.equal(calls[0].env.NO_COLOR, '1', 'no ANSI colors in the output');
     assert.equal('FORCE_COLOR' in calls[0].env, false);
@@ -237,7 +237,7 @@ try {
     const before = calls.length;
     const sample = (await (await app.request('/__api/jobs', post({ command: 'example' }))).json()) as { job: { id: string } };
     await untilCalled(before + 1);
-    assert.deepEqual(calls[before].args, ['tools/cli.ts', 'example', '--progress'], 'example runs with --progress, for the export inside it');
+    assert.deepEqual(calls[before].args, ['apps/cli/cli.ts', 'example', '--progress'], 'example runs with --progress, for the export inside it');
     const state = (await (await app.request('/__api/example-run')).json()) as { running: boolean; startedAt?: string };
     assert.equal(state.running, true, 'the job going on shows');
     assert.ok(typeof state.startedAt === 'string' && !Number.isNaN(Date.parse(state.startedAt)), 'with when it started');
@@ -260,13 +260,13 @@ try {
 
   // 10. isApiPath is the gate the dev server forwards on: a path reaches the API when it borders a
   // route on "/", "." or the end, as the connect mounts did. Everything else stays with Vite —
-  // including a path that only happens to have "/" or "." at a route's length (tools/runner.html,
+  // including a path that only happens to have "/" or "." at a route's length (apps/cli/runner.html,
   // which the exporter's pages load).
   {
     for (const path of ['/__api/server', '/__api/assets/extra', '/__api/assets.json', '/__api/delete/']) {
       assert.ok(isApiPath(path), `${path} reaches the API`);
     }
-    for (const path of ['/', '/index.html', '/viewer/', '/viewer/index.html', '/tools/runner.html', '/tools/sheet-runner.html', '/projects/demo/game/', '/packages/phaser/demo/', '/__api', '/__api/assetsx', '/__api/delete2', '/__apis/assets', '/@vite/client', '/src/app.ts']) {
+    for (const path of ['/', '/index.html', '/viewer/', '/viewer/index.html', '/apps/cli/runner.html', '/apps/cli/sheet-runner.html', '/projects/demo/game/', '/packages/phaser/demo/', '/__api', '/__api/assetsx', '/__api/delete2', '/__apis/assets', '/@vite/client', '/src/app.ts']) {
       assert.ok(!isApiPath(path), `${path} stays with Vite`);
     }
   }
@@ -286,7 +286,7 @@ try {
     assert.deepEqual([job.command, job.project, job.subpaths], ['export', project, ['props/']]);
     assert.ok(job.state === 'queued' || job.state === 'running');
     await untilCalled(1);
-    assert.deepEqual(calls[0].args, ['tools/export.ts', `projects/${project}`, 'props/', '--progress'], 'a job exports with --progress, for its progress');
+    assert.deepEqual(calls[0].args, ['apps/cli/export.ts', `projects/${project}`, 'props/', '--progress'], 'a job exports with --progress, for its progress');
     for (let i = 0; i < 100 && (await (await app.request(`/__api/jobs/${job.id}`)).json()).state !== 'succeeded'; i++) await new Promise((r) => setImmediate(r));
 
     const one = await app.request(`/__api/jobs/${job.id}`);

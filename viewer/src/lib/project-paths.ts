@@ -4,7 +4,7 @@
  * project: `src/` (code), `sheets/` (one file per exported sheet), `assets/` (the exports), `review/` (scratch).
  */
 
-/** The folder of the repository that holds the viewer's projects (`VIEWER_ROOTS` in tools/project.ts). */
+/** The folder of the repository that holds the viewer's projects (`VIEWER_ROOTS` in apps/cli/project.ts). */
 const PROJECTS = 'projects';
 
 /** The project's folder from the repository root, as typed in a terminal: `projects/soulkeeper`. */

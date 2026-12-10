@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { serverOn } from '../../tools/dev-server';
+import { serverOn } from '../../apps/cli/dev-server';
 
 console.log('🧪 Checking how commands tell this checkout\'s dev server from anything else on its port...\n');
 

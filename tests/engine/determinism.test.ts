@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { createRng } from '@diorama/core/random';
-import { lintSource } from '../../tools/lint.js';
+import { lintSource } from '../../apps/cli/lint.js';
 
 console.log('🧪 Checking that the engine is deterministic ...\n');
 

@@ -53,7 +53,7 @@ export const GAME_PACKAGES = ['@diorama/runtime', '@diorama/phaser', '@diorama/p
 /** The engine packages: what src/ and sheets/ import, and a game never does (rule 8). */
 export const ENGINE_PACKAGES = Object.values(ENGINE_SPECIFIERS);
 /** The repository's top folders: a bare specifier that starts with one is a path from the root (tsconfig's `baseUrl`), not a package. */
-const REPO_FOLDERS = ['packages', 'projects', 'examples', 'templates', 'tools', 'viewer', 'tests', 'scripts', 'docs'];
+const REPO_FOLDERS = ['packages', 'apps', 'projects', 'examples', 'templates', 'tests', 'scripts', 'docs'];
 /** A URL with a scheme (`https:`, `data:`, `node:`) or a protocol-relative one (`//cdn...`). */
 const SCHEME = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i;
 /** Pictures: a game has none of its own, it shows the project's exports. */

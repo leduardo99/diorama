@@ -16,7 +16,7 @@
   },
   "include": [
     "packages/**/*",
-    "tools/**/*",
+    "apps/**/*",
     "server/**/*",
     "viewer/**/*",
     "templates/**/*",

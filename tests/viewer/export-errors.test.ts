@@ -3,7 +3,7 @@ import { clipToAdd, exportFailureText, exportTypeErrors } from '../../viewer/src
 
 console.log('🧪 Checking how the viewer reads a failed export (type errors it cannot --force, other tails)...\n');
 
-// What tools/export.ts prints on stderr when the project's type check refuses the export
+// What apps/cli/export.ts prints on stderr when the project's type check refuses the export
 // (tests/cli/cli.test.ts pins this format), with the cli endpoint's stdout part before it.
 const refused = [
   'Exporting soulkeeper…',

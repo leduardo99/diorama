@@ -6,8 +6,8 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
-import { restoreProject } from '../../tools/trash';
-import { decodePng } from '../../tools/png';
+import { restoreProject } from '../../apps/cli/trash';
+import { decodePng } from '../../apps/cli/png';
 import { exportTypeErrors } from '../../viewer/src/lib/export-errors';
 import { roleOf } from '../../viewer/src/lib/asset-role';
 import { cliArgs } from '../../server/src/cli-args';
@@ -30,9 +30,9 @@ interface Result {
   stderr: string;
 }
 
-/** Runs tools/cli.ts in `cwd` (the repository it works in), without colors. Never throws: callers check the exit code. */
+/** Runs apps/cli/cli.ts in `cwd` (the repository it works in), without colors. Never throws: callers check the exit code. */
 function cli(args: string[], cwd = resolve('.')): Result {
-  const result = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('tools', 'cli.ts'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
+  const result = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('apps', 'cli', 'cli.ts'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
   return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -700,7 +700,7 @@ export default defineAsset({
   assert.notEqual(run(`npm run --silent contact -- ${pupPng} --with projects/${project}/assets/none.png`).code, 0, '--with must reject a missing file');
 
   // 7. An unknown command is refused, and the CLI lists the commands it has.
-  const unknown = run(`npx tsx tools/cli.ts nope ${project}`);
+  const unknown = run(`npx tsx apps/cli/cli.ts nope ${project}`);
   assert.ok(unknown.code !== 0 && unknown.stderr.includes('unknown command "nope"') && unknown.stderr.includes('npm run new-asset'), `an unknown command must be refused with the list of commands: ${unknown.stderr}`);
 
   // 8. Named animations reach the atlas; an out-of-range index fails before any PNG is written.
@@ -744,7 +744,7 @@ export default defineAsset({
   const help = run('npm run --silent new-asset -- --help');
   assert.equal(help.code, 0, '--help must exit 0');
   assert.ok(help.stdout.includes('--frames') && help.stdout.includes('volume|rig'), '--help must describe the options of the two engines');
-  const overview = run('npx tsx tools/cli.ts --help');
+  const overview = run('npx tsx apps/cli/cli.ts --help');
   assert.ok(overview.code === 0 && overview.stdout.includes('npm run scenery-items') && overview.stdout.includes('npm run export'), `--help lists the commands: ${overview.stdout}`);
 
   // 10. The layout checker (npm run layout, and npm run check): each rule fails with a message that says what to move where.
@@ -872,7 +872,7 @@ export default defineAsset({
     await new Promise<void>((done) => server.listen(0, done));
     const port = (server.address() as { port: number }).port;
     try {
-      const out = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'tools/cli.ts', 'game', layoutProject, '--port', String(port)], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
+      const out = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'game', layoutProject, '--port', String(port)], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
       return { port, code: 0, stdout: out.stdout, stderr: out.stderr };
     } catch (err: any) {
       return { port, code: err.code ?? 1, stdout: String(err.stdout ?? ''), stderr: String(err.stderr ?? '') };
@@ -986,12 +986,12 @@ export default defineAsset({
   assert.deepEqual(oneLane.summary.outputs.map((o: { asset: string }) => o.asset), kitSheets);
   // The tip to combine sheets with --grid is for a person at a terminal: a program reading the output through a pipe (the
   // viewer) never gets it.
-  const piped = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('tools', 'export.ts'), kitsProject, 'icons/', 'scenery/'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
+  const piped = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('apps', 'cli', 'export.ts'), kitsProject, 'icons/', 'scenery/'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
   assert.ok(piped.status === 0 && piped.stdout.includes('Summary: 2 outputs'), `a piped export of two sheets works: ${piped.stdout} ${piped.stderr}`);
   assert.ok(!`${piped.stdout}${piped.stderr}`.includes('Tip:'), `through a pipe the export prints no tip about --grid: ${piped.stdout}`);
   // --progress: one JSON line on stderr per finished sheet, for the viewer's server; without it, no such line.
   assert.ok(!`${piped.stdout}${piped.stderr}`.includes('"diorama":"progress"'), 'without --progress the output has no progress line');
-  const tracked = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('tools', 'export.ts'), kitsProject, 'icons/', 'scenery/', '--progress'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
+  const tracked = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('apps', 'cli', 'export.ts'), kitsProject, 'icons/', 'scenery/', '--progress'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
   assert.equal(tracked.status, 0, `export --progress failed: ${tracked.stderr}`);
   assert.ok(!tracked.stdout.includes('"diorama":"progress"'), 'the progress lines go to stderr, never stdout');
   const progressLines = tracked.stderr.split('\n').filter(line => line.startsWith('{"diorama":"progress"')).map(line => JSON.parse(line));

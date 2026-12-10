@@ -284,7 +284,7 @@
         return window.__ASSET_ERROR__;
       }
 
-      // tools/export.ts keeps the page open and calls these for each sheet: `declare` imports the sheet and says
+      // apps/cli/export.ts keeps the page open and calls these for each sheet: `declare` imports the sheet and says
       // what it declares (the exporter picks the device scale from it), `render` draws it and resolves with
       // { metadata } or { error }.
       window.__ASSET_RUNNER__ = {

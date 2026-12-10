@@ -3,7 +3,7 @@
  * and `npm run export -- <project> --changed`, so both agree on which sheets need exporting.
  *
  * No Node imports: the viewer's browser code imports this file. What a sheet reaches (the newest modification time
- * of the sheet and of the local files it imports) is read by `tools/sources.ts`.
+ * of the sheet and of the local files it imports) is read by `apps/cli/sources.ts`.
  */
 
 /** The images an export can be: an image in `assets/` belongs to the sheet at the same path (`assets/a/b.png` to `sheets/a/b.ts`). */

@@ -1,22 +1,22 @@
 /**
  * Filesystem side of the viewer's delete / undo feature.
  *
- * A project is found by name in projects/ only (tools/project.ts, VIEWER_ROOTS): the samples in examples/ ship with
+ * A project is found by name in projects/ only (apps/cli/project.ts, VIEWER_ROOTS): the samples in examples/ ship with
  * Diorama and the viewer never touches them. Every path that reaches the disk goes through safeProjectName /
  * safeSubpath and a containment check, so a request can only touch files inside <project>/assets or <project>/sheets.
  * Deleting moves files to <repo>/.diorama-trash/assets/<project>/<id>/ together with a manifest (the trash lives outside
  * the project: a project root holds only src/, sheets/, assets/, review/); restore moves them back. A whole project goes
- * to <repo>/.diorama-trash/projects/<id>/<project>: that part (deleteProject, restoreProject) is tools/trash.ts, which
+ * to <repo>/.diorama-trash/projects/<id>/<project>: that part (deleteProject, restoreProject) is apps/cli/trash.ts, which
  * `npm run example -- --force` uses too for the copy it replaces, and this module re-exports it.
  */
 
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, realpath, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve, sep } from 'node:path';
-import { LAYOUT, VIEWER_ROOTS, findProject, type ProjectRef, type ProjectRoot } from '../../tools/project';
-import { PathError, newTrashId, pruneEmptyDirs, safeProjectName, safeTrashId, trashRoot } from '../../tools/trash';
+import { LAYOUT, VIEWER_ROOTS, findProject, type ProjectRef, type ProjectRoot } from '../../apps/cli/project';
+import { PathError, newTrashId, pruneEmptyDirs, safeProjectName, safeTrashId, trashRoot } from '../../apps/cli/trash';
 
-export { PathError, deleteProject, restoreProject, safeProjectName, safeTrashId, type ProjectTrashResult } from '../../tools/trash';
+export { PathError, deleteProject, restoreProject, safeProjectName, safeTrashId, type ProjectTrashResult } from '../../apps/cli/trash';
 
 export type Area = 'assets' | 'sheets';
 export type FileKind = 'image' | 'atlas' | 'sheet';

@@ -1,10 +1,10 @@
-import { isOutOfDate } from '../../../tools/freshness';
+import { isOutOfDate } from '../../../apps/cli/freshness';
 import type { Translator } from '../i18n/core';
 import type { AssetFileMeta, ProjectMeta } from './types';
 
 /**
  * The sheet, or a file of `src/` it imports, changed after this asset was exported (with a second of slack). The rule
- * is tools/freshness.ts, the one `npm run export -- <project> --changed` uses to pick what it exports.
+ * is apps/cli/freshness.ts, the one `npm run export -- <project> --changed` uses to pick what it exports.
  */
 export const isStale = (asset: AssetFileMeta) => isOutOfDate(asset.sourceMtime, asset.mtime);
 
@@ -22,7 +22,7 @@ export function pendingExports(assets: AssetFileMeta[], project: ProjectMeta | u
 /** How far a run of `total` steps is with `done` of them finished, as the percentage a progress bar takes (0 to 100). */
 export const progressPercent = (done: number, total: number): number => (total > 0 ? Math.min(100, Math.max(0, (done / total) * 100)) : 0);
 
-/** What `tools/export.ts` takes to export one sheet: its path under sheets/ without the extension. */
+/** What `apps/cli/export.ts` takes to export one sheet: its path under sheets/ without the extension. */
 export const exportTarget = (sheet: string) => sheet.replace(/\.[^/.]+$/, '');
 
 /**

@@ -5,7 +5,7 @@
  *
  * `createApp` builds the app from options with no module-level state, so each test builds its own
  * (the commands it runs, its queue of jobs, its events). What it serves are the projects of `projects/`
- * alone (tools/project.ts, `VIEWER_ROOTS`): the samples of `examples/` are never listed, opened,
+ * alone (apps/cli/project.ts, `VIEWER_ROOTS`): the samples of `examples/` are never listed, opened,
  * deleted or saved into; `npm run example` copies one in.
  *
  * The commands that write run as jobs (jobs.ts): `POST /__api/jobs` queues one, `GET /__api/jobs` lists them, and
@@ -19,7 +19,7 @@ import { join } from 'node:path';
 import { Hono, type Context } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
-import { EXAMPLE_LOCK, lockHolder } from '../../tools/lock';
+import { EXAMPLE_LOCK, lockHolder } from '../../apps/cli/lock';
 import { cliArgs, jobTarget } from './cli-args';
 import type { Job, JobProgress } from './contract';
 import { EventHub, watchCatalog, type ChangeSource } from './events';
@@ -167,7 +167,7 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
     }
   };
 
-  // `npm run example` brings the sample in one run at a time (tools/lock.ts). A run is going on while this server has
+  // `npm run example` brings the sample in one run at a time (apps/cli/lock.ts). A run is going on while this server has
   // one queued or running (from the moment it is asked for, before the script takes the lock) or while another process
   // holds the lock (a terminal, another server): "Try the sample" shows it as running and does not start another.
   const exampleJob = (): Job | undefined => queue.list().find((job) => job.command === 'example' && (job.state === 'queued' || job.state === 'running'));

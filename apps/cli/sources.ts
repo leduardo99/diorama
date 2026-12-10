@@ -2,7 +2,7 @@
  * Diorama - what a sheet reaches. A sheet is a thin file: the drawing is in `src/`, often several imports deep
  * (sheet -> character -> clips -> shared skins -> theme). Both the engine of an export and its freshness follow
  * that whole chain. Shared by the viewer's catalog (`server/src/catalog.ts`) and `npm run export -- --changed`;
- * the rule for "out of date" is in `tools/freshness.ts`.
+ * the rule for "out of date" is in `apps/cli/freshness.ts`.
  *
  * Only relative imports are followed, so the engine (`@diorama/core/...`) and npm packages do not count: after a change to
  * the engine packages, export everything.

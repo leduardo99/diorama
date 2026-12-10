@@ -145,7 +145,7 @@ export class JobQueue {
   }
 }
 
-/** The JSON line `--progress` prints for a finished sheet (tools/export.ts), or undefined for any other line. */
+/** The JSON line `--progress` prints for a finished sheet (apps/cli/export.ts), or undefined for any other line. */
 export function parseProgressLine(line: string): JobProgress | undefined {
   if (!line.startsWith('{"diorama":"progress"')) return undefined;
   try {

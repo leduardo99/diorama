@@ -69,7 +69,7 @@ try {
   put('assets', 'characters/spider/idle.png', 1000);
   put('assets', 'characters/spider/idle.json', 1000, clipAtlas(8, { name: 'bone-spider', skeleton: 'spider' }));
 
-  // A trimmed sheet in three pages (tools/trim.ts): one asset, whose size counts every page; a numbered name with no
+  // A trimmed sheet in three pages (apps/cli/trim.ts): one asset, whose size counts every page; a numbered name with no
   // atlas beside it stays an asset of its own.
   put('assets', 'trimmed/run.png', 1000, 'a'.repeat(100));
   put('assets', 'trimmed/run.1.png', 1000, 'b'.repeat(40));

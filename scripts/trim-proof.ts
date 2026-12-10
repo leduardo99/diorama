@@ -6,7 +6,7 @@
  *
  * Neither exports anything: run `npm run export -- <project>` first, before the trim to save and after it to check. The
  * project defaults to the sample, examples/soulkeeper. A sheet is judged on its decoded RGBA pixels and its canonical atlas
- * JSON (tools/sheet-hash.ts), never on PNG bytes or file names. `--check` exits 1 when a sheet it still finds is new or
+ * JSON (apps/cli/sheet-hash.ts), never on PNG bytes or file names. `--check` exits 1 when a sheet it still finds is new or
  * differs from the saved one, when a coverage class of the saved export is gone, or when a folder of the project's
  * `sheets/` that had sheets has none left; otherwise it prints the success line and exits 0. Exit 2 is a usage error.
  *
@@ -18,8 +18,8 @@
 
 import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { hashAssets, type SheetHash } from '../tools/sheet-hash.js';
-import { findProject } from '../tools/project.js';
+import { hashAssets, type SheetHash } from '../apps/cli/sheet-hash.js';
+import { findProject } from '../apps/cli/project.js';
 
 interface Saved {
   sheets: Record<string, SheetHash>;

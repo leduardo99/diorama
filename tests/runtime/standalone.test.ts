@@ -1,6 +1,6 @@
 /**
  * The runtime compiles on its own: `packages/runtime` with its own tsconfig.json (lib ES2022, no DOM, no paths, strict), in
- * this process, as tools/typecheck.ts does for a project. A DOM global or a Node module does not compile there. A relative
+ * this process, as apps/cli/typecheck.ts does for a project. A DOM global or a Node module does not compile there. A relative
  * path out of the package, or another workspace package (`@diorama/core` resolves through the link in node_modules), does
  * compile, so this test also refuses any program that reads a file outside the package (tests/engine/boundary.test.ts refuses such an import too). The probes below check both. Its
  * package.json declares no dependencies.

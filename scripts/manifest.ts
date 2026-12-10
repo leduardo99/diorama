@@ -4,7 +4,7 @@
  *   tsx scripts/manifest.ts write --set <name>=<assets dir> ... --out <file>
  *   tsx scripts/manifest.ts check --set <name>=<assets dir> ... --manifest <file> --out <file>
  *
- * `write` hashes every sheet of each set (the decoded pixels and the normalised atlas, see tools/sheet-hash.ts) and writes
+ * `write` hashes every sheet of each set (the decoded pixels and the normalised atlas, see apps/cli/sheet-hash.ts) and writes
  * the manifest. `check` hashes the given sets again and compares them with the committed manifest: sets it is not given
  * are carried forward unchanged. It prints "The manifest matches." and exits 0, or lists the changed, added and removed
  * sheets of each set, writes the corrected manifest to `--out` (so the manifest diff in a pull request shows which sheets
@@ -13,7 +13,7 @@
 
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { type ExportsManifest, diffSets, formatManifest, hashAssets } from '../tools/sheet-hash.js';
+import { type ExportsManifest, diffSets, formatManifest, hashAssets } from '../apps/cli/sheet-hash.js';
 
 function fail(message: string): never {
   console.error(`Error: ${message}`);

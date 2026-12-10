@@ -4,7 +4,7 @@
  * A project is found by name in `projects/` (your own projects) first, then in `examples/` (the
  * versioned samples), then in `tests/fixtures/` (the synthetic projects the image gate exports on every
  * pull request). `projects/<name>`, `examples/<name>` or `tests/fixtures/<name>` names one of them explicitly. Every
- * command of tools/cli.ts and the exporter resolve projects through `findProject`. The viewer shows
+ * command of apps/cli/cli.ts and the exporter resolve projects through `findProject`. The viewer shows
  * `projects/` alone (`VIEWER_ROOTS`): a sample is the user's to open once `npm run example` copies it there.
  *
  * Inside a project: `src/` is hand-written code (never exported by itself), `sheets/` holds one thin

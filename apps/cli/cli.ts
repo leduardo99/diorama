@@ -2,7 +2,7 @@
 /**
  * Diorama - agent-facing commands for projects, assets and checks.
  *
- * A project is found by name in projects/ first, then examples/ (tools/project.ts); its code is in
+ * A project is found by name in projects/ first, then examples/ (apps/cli/project.ts); its code is in
  * src/, one thin file per exported sheet in sheets/, the exports in assets/ and review renders in
  * review/ (docs/ARCHITECTURE.md).
  *
@@ -13,12 +13,12 @@
  *     rig: <subpath> is <character-folder>/<clip>. The first clip creates src/<character-folder>/character.ts
  *     (defineCharacter); --skeleton, --size, --frames and --directions apply to that first clip only.
  *   npm run new-kit -- <project> scenery|gear|vfx|items [--force] [--json]
- *     src/<kit>/catalog.ts, src/<kit>/index.ts and a first piece in a family file (tools/kits.ts), for the kit's
+ *     src/<kit>/catalog.ts, src/<kit>/index.ts and a first piece in a family file (apps/cli/kits.ts), for the kit's
  *     generator command (scenery-items, gear-items, vfx-items, item-icons).
  *   npm run list -- [project] [--json]
  *   npm run check -- <project> [--strict] [--json]
- *     the type check of src/, sheets/ and game/ (tools/typecheck.ts), the layout rules (tools/layout.ts) and the
- *     determinism lint of src/ and sheets/ (tools/lint.ts).
+ *     the type check of src/, sheets/ and game/ (apps/cli/typecheck.ts), the layout rules (apps/cli/layout.ts) and the
+ *     determinism lint of src/ and sheets/ (apps/cli/lint.ts).
  *   npm run layout -- <project> [--strict] [--json]
  *   npm run game -- <project> [--port N]
  *     serves the project's game/ with the viewer's dev server (vite.config.ts) and prints its URL.
@@ -31,7 +31,7 @@
  *   npm run new-outfit-character -- <project> <name> --from <character> --outfit <file.json>
  *   npm run migrate-imports -- <project|folder> [--dry] [--json]
  *     rewrites the old engine imports of a project (@core, @core/draw, @core/volume, @core/rig) to the packages
- *     (@diorama/core, @diorama/draw, @diorama/volume, @diorama/rig); tools/codemod.ts.
+ *     (@diorama/core, @diorama/draw, @diorama/volume, @diorama/rig); apps/cli/codemod.ts.
  *   npm run example -- [sample] [--force] [--no-export] [--changed] [--jobs <n>] [--progress]
  *     copies examples/soulkeeper to projects/soulkeeper (the viewer shows projects/ only) and exports it there.
  *
@@ -466,7 +466,7 @@ function newAsset(positionals: string[], flags: Record<string, string | true>): 
 }
 
 // ---------------------------------------------------------------------------
-// new-kit: src/<kit>/catalog.ts, index.ts and a first piece (tools/kits.ts), for the kit's generator command.
+// new-kit: src/<kit>/catalog.ts, index.ts and a first piece (apps/cli/kits.ts), for the kit's generator command.
 // ---------------------------------------------------------------------------
 
 async function newKit(positionals: string[], flags: Record<string, string | true>): Promise<void> {
@@ -591,7 +591,7 @@ function layout(positionals: string[], flags: Record<string, string | true>): vo
   process.exit(ok ? 0 : 1);
 }
 
-/** Prints the determinism lint (tools/lint.ts). Returns whether it passes. */
+/** Prints the determinism lint (apps/cli/lint.ts). Returns whether it passes. */
 function printLint(project: ProjectRef, issues: LintIssue[]): boolean {
   if (issues.length === 0) {
     console.log(pc.green(`${project.name}: deterministic (no Math.random, Date or raw colors outside src/theme.ts).`));
@@ -607,7 +607,7 @@ function check(positionals: string[], flags: Record<string, string | true>): voi
   const asJson = Boolean(flags['json']);
   const strict = Boolean(flags['strict']);
 
-  // The project's src/ and sheets/ with the repository's tsconfig (tools/typecheck.ts, the check export runs too).
+  // The project's src/ and sheets/ with the repository's tsconfig (apps/cli/typecheck.ts, the check export runs too).
   const types = typeCheckProject(project, ROOT);
   const { projectErrors } = types;
   const report = checkLayout(project.dir, project.name, ROOT);
@@ -730,7 +730,7 @@ async function game(positionals: string[], flags: Record<string, string | true>)
 // inspect (PNG only, 8-bit RGB or RGBA, non-interlaced)
 // ---------------------------------------------------------------------------
 
-/** A PNG's pixels (tools/png.ts); a file it cannot read stops the command with the reason. */
+/** A PNG's pixels (apps/cli/png.ts); a file it cannot read stops the command with the reason. */
 function decodePng(buffer: Buffer): Decoded {
   try {
     return decodePngFile(buffer);
@@ -1757,7 +1757,7 @@ export default defineSceneAsset({ catalog: SCENERY, scene: seamTestScene(SCENERY
   rmSync(rendered, { force: true });
   try {
     // A review render, never an asset: it skips the export's type check (--force), which the official export of the piece runs.
-    execFileSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'tools', 'export.ts'), project.rel, `${folder}/${testName}`, '--mockup', '--force'], { cwd: ROOT, stdio: flags['json'] ? 'pipe' : ['ignore', 'ignore', 'inherit'] });
+    execFileSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'apps', 'cli', 'export.ts'), project.rel, `${folder}/${testName}`, '--mockup', '--force'], { cwd: ROOT, stdio: flags['json'] ? 'pipe' : ['ignore', 'ignore', 'inherit'] });
   } finally {
     if (!flags['keep']) {
       rmSync(file, { force: true });
@@ -1800,7 +1800,7 @@ function copySample(from: string, to: string): void {
     recursive: true,
     errorOnExist: true,
     force: false,
-    // The times say which exports are out of date (tools/freshness.ts): kept, `export --changed` finds the same ones.
+    // The times say which exports are out of date (apps/cli/freshness.ts): kept, `export --changed` finds the same ones.
     preserveTimestamps: true,
     filter: (src) => resolve(src) !== review && !resolve(src).startsWith(review + sep) && !osMetadata.test(src),
   });
@@ -1833,8 +1833,8 @@ const EXIT_ON_SIGNAL = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 } as const;
  * Copies examples/<sample> to projects/<sample> and exports the copy. With exports in the sample's assets/, they come
  * along and only what is out of date is exported (--changed); without, every sheet is. A copy already in projects/ is
  * the user's: nothing is copied over it and it is exported with --changed, unless --force, which replaces it: the old
- * one goes to the trash (.diorama-trash/projects/<id>/<sample>, tools/trash.ts, the viewer's "Delete project"), a link
- * there is removed (the link only). One run at a time (tools/lock.ts), and the copy is made in a hidden folder of
+ * one goes to the trash (.diorama-trash/projects/<id>/<sample>, apps/cli/trash.ts, the viewer's "Delete project"), a link
+ * there is removed (the link only). One run at a time (apps/cli/lock.ts), and the copy is made in a hidden folder of
  * projects/ and renamed into place, so a copy that fails half way leaves nothing behind and changes nothing.
  */
 /**
@@ -1937,7 +1937,7 @@ async function example(positionals: string[], flags: Record<string, string | tru
         parked = join(PROJECTS, `.${name}.link-${process.pid}`);
         renameRetrying(target, parked);
       } else if (at.kind === 'dir') {
-        // The viewer's own delete (tools/trash.ts): the folder moves whole to .diorama-trash/projects/<id>/<name>.
+        // The viewer's own delete (apps/cli/trash.ts): the folder moves whole to .diorama-trash/projects/<id>/<name>.
         ({ trashId } = await deleteProject(ROOT, name));
         const trashed = `.diorama-trash/projects/${trashId}/${name}`;
         console.log(pc.yellow(`Moved your ${rel}/ to ${trashed}/.`));
@@ -1986,7 +1986,7 @@ async function example(positionals: string[], flags: Record<string, string | tru
       ? `Exporting ${rel} with --changed: only the sheets never exported or older than their code.`
       : `Exporting ${rel}: all ${sheets} sheet${sheets === 1 ? '' : 's'}${name === DEFAULT_SAMPLE ? ' (about 45 seconds on four performance cores)' : ''}.`);
     try {
-      execFileSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'tools', 'export.ts'), ...exportArgs], { cwd: ROOT, stdio: 'inherit' });
+      execFileSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'apps', 'cli', 'export.ts'), ...exportArgs], { cwd: ROOT, stdio: 'inherit' });
     } catch {
       fail(`the export of ${rel} failed (its messages are above). The copy is in ${rel}/: fix what they say, then run npm run example again, which exports what is still missing.`);
     }
