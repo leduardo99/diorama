@@ -123,6 +123,26 @@ const MAY_IMPORT: Record<Layer, Layer[]> = {
 };
 const allowed = (from: Layer, to: Layer) => MAY_IMPORT[from].includes(to);
 
+// The self-test table runs first: each verdict of the rules below, asserted before any file is scanned.
+const VERDICTS: Array<[Layer, Layer, boolean]> = [
+  ['volume', 'draw', true],
+  ['volume', 'core', true],
+  ['rig', 'volume', true],
+  ['rig', 'draw', true],
+  ['rig', 'core', true],
+  ['draw', 'core', true],
+  ['draw', 'volume', false],
+  ['draw', 'rig', false],
+  ['core', 'draw', false],
+  ['core', 'volume', false],
+  ['core', 'rig', false],
+  ['volume', 'rig', false],
+];
+for (const [from, to, verdict] of VERDICTS) assert.equal(allowed(from, to), verdict, `${from} -> ${to} must be ${verdict ? 'allowed' : 'refused'}`);
+assert.ok(allowed('volume', 'draw'), 'volume imports draw');
+assert.ok(!allowed('draw', 'volume'), 'draw never imports volume');
+assert.ok(!allowed('core', 'draw'), 'core never imports draw');
+
 /** What `draw` may take from `@diorama/core`: the basics (random, noise, color), never the barrel, which builds assets. */
 const DRAW_MAY_USE_CORE = new Set(['@diorama/core/random', '@diorama/core/noise', '@diorama/core/color']);
 
@@ -371,27 +391,8 @@ for (const workspace of WORKSPACES) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// 7. The checker itself: the rules above can only fail if these hold. The table of verdicts runs first.
+// 7. The checker itself: the rules above can only fail if these hold (the table of verdicts ran before them).
 // ---------------------------------------------------------------------------------------------
-
-const VERDICTS: Array<[Layer, Layer, boolean]> = [
-  ['volume', 'draw', true],
-  ['volume', 'core', true],
-  ['rig', 'volume', true],
-  ['rig', 'draw', true],
-  ['rig', 'core', true],
-  ['draw', 'core', true],
-  ['draw', 'volume', false],
-  ['draw', 'rig', false],
-  ['core', 'draw', false],
-  ['core', 'volume', false],
-  ['core', 'rig', false],
-  ['volume', 'rig', false],
-];
-for (const [from, to, verdict] of VERDICTS) assert.equal(allowed(from, to), verdict, `${from} -> ${to} must be ${verdict ? 'allowed' : 'refused'}`);
-assert.ok(allowed('volume', 'draw'), 'volume imports draw');
-assert.ok(!allowed('draw', 'volume'), 'draw never imports volume');
-assert.ok(!allowed('core', 'draw'), 'core never imports draw');
 
 assert.deepEqual(
   [...DRAW_MAY_USE_CORE].sort(),
