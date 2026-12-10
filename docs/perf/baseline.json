@@ -1,0 +1,242 @@
+{
+  "schema": 1,
+  "createdAt": "2026-12-10T00:02:51.286Z",
+  "project": "examples/soulkeeper",
+  "runs": 6,
+  "dropped": 1,
+  "medianOf": 5,
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpuModel": "AMD EPYC 7763 64-Core Processor",
+    "availableParallelism": 2,
+    "node": "v26.15.0",
+    "chromium": "153.0.8010.12",
+    "playwright": "1.63.0",
+    "gitSha": "78e5d823f224b76887b28884d8f28b95638fceeb",
+    "pinning": "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255",
+    "runner": "ubuntu-latest (ubuntu26 20261129.15.1)",
+    "cpusetEffective": "0-1",
+    "memoryMax": "12884901888",
+    "cgroupPeakReset": false
+  },
+  "export": {
+    "default": {
+      "lanes": 1,
+      "runs": 6,
+      "dropped": 1,
+      "wallMs": 46329,
+      "phases": {
+        "typecheck": 5059,
+        "server": 867,
+        "browser": 195,
+        "render": 29451,
+        "write": 8957
+      },
+      "peakRssMb": 1849.1,
+      "cgroupPeakMb": 2295.2,
+      "runValues": [
+        {
+          "wallMs": 49407,
+          "phases": {
+            "typecheck": 5062,
+            "server": 884,
+            "browser": 199,
+            "render": 32467,
+            "write": 8922
+          },
+          "peakRssMb": 2714.7,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 1
+        },
+        {
+          "wallMs": 46095,
+          "phases": {
+            "typecheck": 5017,
+            "server": 890,
+            "browser": 195,
+            "render": 29231,
+            "write": 8957
+          },
+          "peakRssMb": 1853.7,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 1
+        },
+        {
+          "wallMs": 45909,
+          "phases": {
+            "typecheck": 5051,
+            "server": 855,
+            "browser": 214,
+            "render": 29184,
+            "write": 8824
+          },
+          "peakRssMb": 1843.2,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 1
+        },
+        {
+          "wallMs": 46515,
+          "phases": {
+            "typecheck": 5059,
+            "server": 864,
+            "browser": 176,
+            "render": 29659,
+            "write": 8998
+          },
+          "peakRssMb": 1859.9,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 1
+        },
+        {
+          "wallMs": 46601,
+          "phases": {
+            "typecheck": 5097,
+            "server": 867,
+            "browser": 200,
+            "render": 29451,
+            "write": 9240
+          },
+          "peakRssMb": 1849.1,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 1
+        },
+        {
+          "wallMs": 46329,
+          "phases": {
+            "typecheck": 5166,
+            "server": 874,
+            "browser": 186,
+            "render": 29465,
+            "write": 8875
+          },
+          "peakRssMb": 1827.7,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 1
+        }
+      ]
+    },
+    "jobs2": {
+      "lanes": 2,
+      "runs": 6,
+      "dropped": 1,
+      "wallMs": 39659,
+      "phases": {
+        "typecheck": 5067,
+        "server": 857,
+        "browser": 174,
+        "render": 51098,
+        "write": 12029
+      },
+      "peakRssMb": 2462.5,
+      "cgroupPeakMb": 2295.2,
+      "runValues": [
+        {
+          "wallMs": 39964,
+          "phases": {
+            "typecheck": 5104,
+            "server": 857,
+            "browser": 182,
+            "render": 52153,
+            "write": 11771
+          },
+          "peakRssMb": 2399.1,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 2
+        },
+        {
+          "wallMs": 40078,
+          "phases": {
+            "typecheck": 5067,
+            "server": 873,
+            "browser": 165,
+            "render": 52214,
+            "write": 12029
+          },
+          "peakRssMb": 2426.5,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 2
+        },
+        {
+          "wallMs": 39978,
+          "phases": {
+            "typecheck": 5097,
+            "server": 865,
+            "browser": 205,
+            "render": 51868,
+            "write": 11935
+          },
+          "peakRssMb": 2419.8,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 2
+        },
+        {
+          "wallMs": 39659,
+          "phases": {
+            "typecheck": 5131,
+            "server": 857,
+            "browser": 166,
+            "render": 51098,
+            "write": 12266
+          },
+          "peakRssMb": 2474.3,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 2
+        },
+        {
+          "wallMs": 38999,
+          "phases": {
+            "typecheck": 4947,
+            "server": 846,
+            "browser": 174,
+            "render": 50328,
+            "write": 11944
+          },
+          "peakRssMb": 2495.4,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 2
+        },
+        {
+          "wallMs": 39134,
+          "phases": {
+            "typecheck": 4972,
+            "server": 851,
+            "browser": 174,
+            "render": 50495,
+            "write": 12055
+          },
+          "peakRssMb": 2462.5,
+          "cgroupPeakMb": 2295.2,
+          "lanes": 2
+        }
+      ]
+    }
+  },
+  "viewer": {
+    "sample": {
+      "project": "soulkeeper",
+      "assets": 45,
+      "heapMb": 25.7,
+      "rssMb": 731.3
+    },
+    "synthetic-1000": {
+      "project": "bench-1000",
+      "assets": 1000,
+      "heapMb": 26.6,
+      "rssMb": 595.1
+    }
+  },
+  "viewerLists": {
+    "sample": {
+      "project": "soulkeeper",
+      "command": "npm run example",
+      "assets": 45
+    },
+    "synthetic-1000": {
+      "project": "bench-1000",
+      "command": "npx tsx scripts/synthetic-assets.ts --count 1000 --out projects/bench-1000",
+      "assets": 1000
+    },
+    "measured": "median of 3 fresh Chromium launches, JS heap after HeapProfiler.collectGarbage, RSS of the browser's process tree"
+  }
+}
