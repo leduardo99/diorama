@@ -4,7 +4,7 @@
  * child process, so the memory of the whole tree is sampled like the exporter's. It prints one JSON line on stdout:
  * `{"spike":"napi","startupMs":..,"sheets":{"<sheet>":{"renderMs":..,"threadId":..}}}`.
  *
- *   node --import tsx scripts/spike-rasterizer/render-napi.ts --out <dir> --workers <n> [--rotate <k>] [--dir <project>] <sheet...>
+ *   node --import tsx scripts/spike-rasterizer/render-napi.ts --out <dir> --workers <n> [--rotate <k>] [--mode <plain|batched>] [--dir <project>] <sheet...>
  *
  * --rotate k starts the sheet list k places further along, so that from run to run a sheet meets another worker thread
  * (piscina hands each task to the first idle thread): determinism is then tested across threads, not just across runs.
@@ -29,11 +29,13 @@ let out = '';
 let workers = 2;
 let rotate = 0;
 let dir = 'examples/soulkeeper';
+let mode = 'plain';
 for (let i = 0; i < argv.length; i++) {
   const arg = argv[i];
   if (arg === '--out') out = argv[++i] ?? '';
   else if (arg === '--workers') workers = Number(argv[++i]);
   else if (arg === '--rotate') rotate = Number(argv[++i]);
+  else if (arg === '--mode') mode = argv[++i] ?? mode;
   else if (arg === '--dir') dir = argv[++i] ?? dir;
   else if (arg.startsWith('--')) fail(`unknown option "${arg}".`);
   else sheets.push(arg);
@@ -41,6 +43,10 @@ for (let i = 0; i < argv.length; i++) {
 if (!out) fail('--out is required.');
 if (!sheets.length) fail('name at least one sheet.');
 if (!Number.isInteger(workers) || workers < 1) fail('--workers must be a whole number of 1 or more.');
+
+// The worker threads copy this process's environment when they start, so the flag reaches canvas-shim.ts in each.
+if (!['plain', 'batched'].includes(mode)) fail('--mode is plain or batched.');
+process.env.SPIKE_NAPI_MODE = mode;
 
 const pool = new Piscina<RenderTask, RenderOutput>({
   filename: pathToFileURL(resolve(import.meta.dirname, 'worker.ts')).href,
@@ -66,4 +72,4 @@ try {
 } finally {
   await pool.destroy();
 }
-process.stdout.write(`${JSON.stringify({ spike: 'napi', startupMs, sheets: report })}\n`);
+process.stdout.write(`${JSON.stringify({ spike: 'napi', mode, startupMs, sheets: report })}\n`);

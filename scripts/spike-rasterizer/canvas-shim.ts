@@ -10,15 +10,48 @@
  */
 
 import { Canvas, createCanvas } from '@napi-rs/canvas';
+import { batchContext } from './batch-context.js';
+
+/** SPIKE_NAPI_MODE (set by render-napi.ts --mode): `batched` records the path segments of every shim canvas's 2D context. */
+const mode = (): string => process.env.SPIKE_NAPI_MODE ?? 'plain';
+const batched = (): boolean => mode() !== 'plain';
+
+/** One wrapped context per canvas, so `getContext('2d')` returns the same object each time as the native one does. */
+const wrappers = new WeakMap<object, unknown>();
+function contextOf(canvas: Canvas, args: unknown[]): any {
+  const native = (Object.getPrototypeOf(canvas).getContext as (...a: unknown[]) => unknown).apply(canvas, args);
+  if (!batched() || !native || args[0] !== '2d') return native;
+  let wrapped = wrappers.get(native as object);
+  if (!wrapped) wrappers.set(native as object, (wrapped = batchContext(native as object)));
+  return wrapped;
+}
+
+/**
+ * `new Canvas()` of `@napi-rs/canvas` returns a native `CanvasElement`, not an instance of the subclass, so a method of the
+ * subclass is never reached: the batching is installed on the canvas itself, and only when the backend asks for it.
+ */
+function batchContextsOf(canvas: Canvas): void {
+  if (!batched()) return;
+  Object.defineProperty(canvas, 'getContext', { value: (...args: unknown[]) => contextOf(canvas, args), configurable: true });
+}
 
 /** A canvas of `@napi-rs/canvas` with the one browser property a sheet sets on it, `style`. */
 export class ShimCanvas extends Canvas {
   readonly tagName = 'CANVAS';
   style: Record<string, string> = {};
+  constructor() {
+    super();
+    batchContextsOf(this);
+  }
 }
 
 /** `new OffscreenCanvas(w, h)` of the browser, for the engine's fallback when there is no `document`. */
-export class ShimOffscreenCanvas extends Canvas {}
+export class ShimOffscreenCanvas extends Canvas {
+  constructor() {
+    super();
+    batchContextsOf(this);
+  }
+}
 
 /** A `div`: it holds children, which is all the exporter's page asks of the elements around a sheet's canvases. */
 export class ShimElement {

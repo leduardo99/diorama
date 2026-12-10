@@ -46,7 +46,7 @@ jobs:
           docker run --rm --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host \
             -v "$PWD:/w" -w /w -e PLAYWRIGHT_BROWSERS_PATH=/w/.pw-browsers \
             spike-image \
-            npx tsx scripts/spike-rasterizer/run.ts --backend napi --compare chromium --runs 3 --workers 2 --jobs-matrix --groups --out spike-out \
+            npx tsx scripts/spike-rasterizer/run.ts --backend napi-batched --compare chromium --also napi --runs 3 --workers 2 --jobs-matrix --groups --out spike-out \
               --pinning "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255" \
               --runner "ubuntu-latest (${ImageOS:-unknown} ${ImageVersion:-unknown})"
 

@@ -9,6 +9,8 @@
  *   --backend <name>   The backend measured (the subject).
  *   --compare <name>   A second backend whose renders the subject's are compared with (the reference). The same name twice
  *                      measures the harness against itself: two separate Chromium renders must differ in 0 pixels.
+ *   --also <names>     Comma-separated further backends measured on the same sets (and in `--groups`), and compared pixel for pixel
+ *                      with the subject and with the reference: `comparisonAlso` in the report.
  *   --sheets <list>    Comma-separated sheets of the sample, as paths under sheets/ without the extension. Default: the six
  *                      spike sheets (ui/dialog-panel, vfx/soul-burst, props/tombstone, scenery/crypt-wall,
  *                      characters/guard/walk, characters/spider/walk): painted-style (draw only) and 2.5D (volume, rig).
@@ -42,7 +44,7 @@ function fail(message: string): never {
 }
 
 function parse(argv: string[]): Map<string, string> {
-  const values = ['--backend', '--compare', '--sheets', '--runs', '--workers', '--pinning', '--runner', '--out'];
+  const values = ['--backend', '--compare', '--also', '--sheets', '--runs', '--workers', '--pinning', '--runner', '--out'];
   const switches = ['--jobs-matrix', '--groups'];
   const given = new Map<string, string>();
   for (let i = 0; i < argv.length; i++) {
@@ -104,7 +106,7 @@ async function runSeries(id: string, backend: RenderBackend, sheets: string[], r
     // The sets measured only for their numbers leave no files behind: the hashes are taken, and the artifact stays small.
     if (!keep) rmSync(dir, { recursive: true, force: true });
   }
-  return { id, backend: backend.name, options: { workers: backend.name === 'napi' ? workers : undefined, jobs: backend.name === 'chromium' ? (jobs ?? null) : undefined }, records };
+  return { id, backend: backend.name, options: { workers: backend.name !== 'chromium' ? workers : undefined, jobs: backend.name === 'chromium' ? (jobs ?? null) : undefined }, records };
 }
 
 const medianOrNull = (values: Array<number | null | undefined>): number | null => {
@@ -186,6 +188,7 @@ async function main(): Promise<void> {
 
   const subject = await backendNamed(subjectName);
   const reference = referenceName ? await backendNamed(referenceName) : undefined;
+  const extras = await Promise.all((given.get('--also') ?? '').split(',').map((n) => n.trim()).filter(Boolean).map((n) => backendNamed(n)));
 
   let chromiumVersion: string | null = null;
   if ([subject, reference].some((b) => b?.name === 'chromium')) {
@@ -205,6 +208,7 @@ async function main(): Promise<void> {
     referenceId = reference.name === subject.name ? `${reference.name}-reference` : reference.name;
     series.push(await runSeries(referenceId, reference, sheets, runs, workers, undefined, outDir, cgroup));
   }
+  for (const extra of extras) series.push(await runSeries(extra.name, extra, sheets, runs, workers, undefined, outDir, cgroup));
   if (given.has('--jobs-matrix') && [subject, reference].some((b) => b?.name === 'chromium')) {
     series.push(await runSeries('chromium-jobs2', (subject.name === 'chromium' ? subject : reference)!, sheets, runs, workers, 2, outDir, cgroup));
   }
@@ -217,7 +221,7 @@ async function main(): Promise<void> {
       ...(volumetric.length ? ([['2.5d', volumetric]] as Array<[string, string[]]>) : []),
       ...sheets.map((sheet): [string, string[]] => [`sheet:${sheet}`, [sheet]]),
     ];
-    const measured = [...new Set([subject, ...(reference ? [reference] : [])])];
+    const measured = [...new Set([subject, ...(reference ? [reference] : []), ...extras])];
     for (const [label, list] of sets) {
       const entry: Record<string, unknown> = { sheets: list };
       for (const backend of measured) {
@@ -265,6 +269,25 @@ async function main(): Promise<void> {
     }
   }
 
+  // Each further backend against the reference and against the subject: 0 differing pixels against the subject is the proof that
+  // batching changes no pixel.
+  const comparisonAlso: Record<string, Record<string, unknown>> = {};
+  for (const extra of extras) {
+    const extraDir = series.find((s) => s.id === extra.name)!.records.at(-1)!.dir;
+    const subjectDir = series.find((s) => s.id === subjectId)!.records.at(-1)!.dir;
+    const referenceDir = referenceId ? series.find((s) => s.id === referenceId)!.records.at(-1)!.dir : undefined;
+    const entry: Record<string, unknown> = {};
+    for (const sheet of sheets) {
+      const mine = readFileSync(sheetFile(extraDir, sheet, 'png'));
+      const pick = (c: ReturnType<typeof comparePng>) => ({ differingPixels: c.differingPixels, maxDelta: c.maxDelta, sizeMismatch: c.sizeMismatch, hashA: c.hashA, hashB: c.hashB });
+      entry[sheet] = {
+        [`vs ${subjectId}`]: { ...pick(comparePng(mine, readFileSync(sheetFile(subjectDir, sheet, 'png')))), atlasMatch: compareAtlas(sheetFile(extraDir, sheet, 'json'), sheetFile(subjectDir, sheet, 'json')).match },
+        ...(referenceDir ? { [`vs ${referenceId}`]: { ...pick(comparePng(mine, readFileSync(sheetFile(referenceDir, sheet, 'png')))), atlasMatch: compareAtlas(sheetFile(extraDir, sheet, 'json'), sheetFile(referenceDir, sheet, 'json')).match } } : {}),
+      };
+    }
+    comparisonAlso[extra.name] = entry;
+  }
+
   const report = {
     schema: 1,
     createdAt: new Date().toISOString(),
@@ -276,6 +299,7 @@ async function main(): Promise<void> {
     backends,
     measurements: { all: everything, ...measurements },
     comparison,
+    comparisonAlso,
   };
   mkdirSync(outDir, { recursive: true });
   writeFileSync(resolve(outDir, 'report.json'), JSON.stringify(report, null, 2) + '\n');
