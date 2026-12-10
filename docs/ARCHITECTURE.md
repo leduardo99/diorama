@@ -228,7 +228,7 @@ They are errors. `src/theme.ts` holds the palette, so its color literals are the
 
 ### The server
 
-`apps/server` is the viewer's API (`apps/server/src/app.ts`), on Hono. `npm run view` mounts it inside Vite's dev server, so the viewer and the API are one command and one process; `npm run server` runs it alone, API only, on `localhost`.
+`apps/server` is the viewer's API (`apps/server/src/app.ts`), on Hono. `npm run view` mounts it inside Vite's dev server, so the viewer and the API are one command and one process; `npm run server` runs it alone, API only, on `127.0.0.1`.
 - **What it owns:** the catalog (`catalog.ts`), deletes and the trash (`assets-fs.ts`), and the queue of the commands that write (`jobs.ts`).
 - **What the commands own:** everything they do. The server only turns a request into a command and its arguments (`cli-args.ts`), and runs it as `node --import tsx <script>`, the way the npm scripts do.
 
@@ -246,6 +246,14 @@ A job's export runs with `--progress`, which prints one JSON line on stderr per 
 - `example.changed`, when a run of `npm run example` starts or ends, in this server or in another process holding its lock.
 
 Nothing is replayed: a client that connects or reconnects reads `GET /__api/jobs` and the catalog, then follows the events. The types of the jobs and events are in `apps/server/src/contract.ts`, the only file of `apps/server` the viewer imports, and only its types.
+
+The API can write files and start commands, so it answers only to its own pages and tools (`apps/server/src/guard.ts`, the first middleware of the dev server and of `npm run server`). Both servers bind `127.0.0.1`, never `localhost` (which may resolve to `::1` or to every address) and never every interface; every URL a command, script or document names is `http://127.0.0.1:<port>`.
+- **Host and Origin:** the `Host` header must be exactly `127.0.0.1:<port>` or `localhost:<port>` of the server's own port, and an `Origin`, when present, must be `http://` plus one of those. Anything else is `403`, on pages and Vite's files as much as on `/__api/*`, so a page on another site that rebinds its DNS name to `127.0.0.1` reaches nothing.
+- **The token:** each run makes a random token, and every `/__api/*` request needs it, else `401`. It is read from the cookie or the `Authorization: Bearer` header, never from the URL, and it is in no output or log.
+- **The viewer** gets it in the cookie `diorama_api_<port>` (`HttpOnly`, `SameSite=Strict`, `Path=/__api`), which the dev server sets on its pages, so the viewer and the event stream carry it with no user action. A restart makes a new token: the open tab's first `401` reloads it once to take the new cookie, and a `401` right after that reload shows `errors.apiUnauthorized` instead of reloading again (`apps/viewer/src/lib/auth-reload.ts`).
+- **Scripts and agents** read it from `.diorama/api-<port>.token`, written when the server starts (mode 0600, atomically, one file per port) and removed when it stops, and send `Authorization: Bearer <token>`. `.diorama/` is git-ignored. `apps/cli/dev-server.ts` does this for the commands that look for a running viewer (`export`, `game`).
+- **The exporter** starts its own Vite in `mode: 'export'`, which mounts no API and makes no token, because it serves only the runner pages to the browser it launched.
+- **Windows:** the file mode 0600 is not enforced there. The token file is protected by the access rights of the folder it sits in, so keep the repository in a folder only your account can read.
 
 ## Migrating a project
 
