@@ -37,15 +37,16 @@ jobs:
             bash -c 'npm ci && npm --prefix scripts/spike-rasterizer ci --ignore-scripts && npx playwright install --with-deps chromium'
           docker commit spike-setup spike-image
 
-      # The sample's sheets render once per backend inside the pinned container: an unmeasured warm-up, then 3 measured runs
-      # per backend, the napi backend on 2 worker threads, Chromium on its default lanes and on --jobs 2.
+      # The sample's sheets render inside the pinned container: an unmeasured warm-up, then 3 measured runs per backend, the napi
+      # backend on 2 worker threads, Chromium on its default lanes and on --jobs 2, for the whole list, for each direction (painted,
+      # 2.5D) and for each sheet on its own.
       - name: Spike
         run: |
           mkdir -p spike-out
           docker run --rm --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host \
             -v "$PWD:/w" -w /w -e PLAYWRIGHT_BROWSERS_PATH=/w/.pw-browsers \
             spike-image \
-            npx tsx scripts/spike-rasterizer/run.ts --backend napi --compare chromium --runs 3 --workers 2 --jobs-matrix --out spike-out \
+            npx tsx scripts/spike-rasterizer/run.ts --backend napi --compare chromium --runs 3 --workers 2 --jobs-matrix --groups --out spike-out \
               --pinning "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255" \
               --runner "ubuntu-latest (${ImageOS:-unknown} ${ImageVersion:-unknown})"
 
