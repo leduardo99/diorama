@@ -59,6 +59,7 @@ export const ptBR: Shape<typeof en> = {
       title: 'Não foi possível carregar o catálogo',
       hint: 'O servidor do viewer precisa estar rodando (<code>npm run view</code>).',
       retry: 'Tentar de novo',
+      reload: 'Recarregar a página',
     },
     notFound: 'Página não encontrada',
     projectNotFound: 'Projeto não encontrado',

@@ -61,6 +61,7 @@ export const en = {
       title: 'Could not load the catalog',
       hint: 'The viewer server has to be running (<code>npm run view</code>).',
       retry: 'Try again',
+      reload: 'Reload the page',
     },
     notFound: 'Page not found',
     projectNotFound: 'Project not found',

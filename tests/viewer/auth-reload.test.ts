@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createTranslator, LANGS } from '../../apps/viewer/src/i18n/core';
-import { AUTH_RELOAD_WINDOW_MS, authRecovery, readLastReload } from '../../apps/viewer/src/lib/auth-reload';
+import { ApiUnauthorizedError, AUTH_RELOAD_WINDOW_MS, authRecovery, isApiUnauthorized, readLastReload } from '../../apps/viewer/src/lib/auth-reload';
 
 console.log('🧪 Checking the viewer\'s recovery after a server restart ...\n');
 
@@ -35,5 +35,11 @@ for (const lang of LANGS) {
   assert.ok(text && text !== 'errors.apiUnauthorized', `${lang} has errors.apiUnauthorized`);
   assert.ok(!/token|diorama_api/i.test(text), `${lang}: the message names no token or cookie`);
 }
+
+// 7. The load screen tells a refused page from a server that is down by the error's code, not its translated text.
+assert.equal(isApiUnauthorized(new ApiUnauthorizedError('any language')), true);
+assert.equal(isApiUnauthorized({ code: 'api.unauthorized' }), true);
+assert.equal(isApiUnauthorized(new Error('Failed to fetch')), false);
+assert.equal(isApiUnauthorized(null), false);
 
 console.log('✅ auth-reload checks passed\n');

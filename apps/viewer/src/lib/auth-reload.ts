@@ -27,3 +27,13 @@ export function readLastReload(stored: string | null): number | null {
   const at = Number(stored);
   return Number.isFinite(at) ? at : null;
 }
+
+/** The error a call rejects with once the recovery gave up, so the load screen can tell it from a server that is down. */
+export class ApiUnauthorizedError extends Error {
+  readonly code = 'api.unauthorized';
+}
+
+/** True for the error `ApiUnauthorizedError` describes, whatever realm made it. */
+export function isApiUnauthorized(error: unknown): boolean {
+  return error instanceof ApiUnauthorizedError || (error as { code?: unknown } | null)?.code === 'api.unauthorized';
+}

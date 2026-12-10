@@ -1,6 +1,6 @@
 import { toast } from 'sonner';
 import { currentTranslator } from '../i18n/store';
-import { AUTH_RELOAD_KEY, authRecovery, readLastReload } from './auth-reload';
+import { ApiUnauthorizedError, AUTH_RELOAD_KEY, authRecovery, readLastReload } from './auth-reload';
 import { jobs, type JobHooks } from './server-events';
 import type { AssetFileMeta, DeletePlan, DeleteResult, Job, ProjectMeta } from './types';
 
@@ -34,7 +34,7 @@ function unauthorized(): Promise<never> {
   }
   const message = currentTranslator().t('errors.apiUnauthorized');
   toast.error(message, { id: 'api-unauthorized', duration: Infinity });
-  return Promise.reject(new Error(message));
+  return Promise.reject(new ApiUnauthorizedError(message));
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
