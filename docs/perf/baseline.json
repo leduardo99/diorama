@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "createdAt": "2026-12-10T00:02:51.286Z",
+  "createdAt": "2026-12-10T19:53:16.938Z",
   "project": "examples/soulkeeper",
   "runs": 6,
   "dropped": 1,
@@ -13,7 +13,7 @@
     "node": "v26.15.0",
     "chromium": "153.0.8010.12",
     "playwright": "1.63.0",
-    "gitSha": "78e5d823f224b76887b28884d8f28b95638fceeb",
+    "gitSha": "f8724e79e7dca0f9552b50274bebfdcf533d269b",
     "pinning": "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255",
     "runner": "ubuntu-latest (ubuntu26 20261129.15.1)",
     "cpusetEffective": "0-1",
@@ -25,93 +25,93 @@
       "lanes": 1,
       "runs": 6,
       "dropped": 1,
-      "wallMs": 46329,
+      "wallMs": 45353,
       "phases": {
-        "typecheck": 5059,
-        "server": 867,
-        "browser": 195,
-        "render": 29451,
-        "write": 8957
+        "typecheck": 4977,
+        "server": 738,
+        "browser": 171,
+        "render": 28871,
+        "write": 8843
       },
-      "peakRssMb": 1849.1,
-      "cgroupPeakMb": 2295.2,
+      "peakRssMb": 1838.7,
+      "cgroupPeakMb": 2264.6,
       "runValues": [
         {
-          "wallMs": 49407,
+          "wallMs": 48511,
           "phases": {
-            "typecheck": 5062,
-            "server": 884,
-            "browser": 199,
-            "render": 32467,
-            "write": 8922
+            "typecheck": 5029,
+            "server": 775,
+            "browser": 192,
+            "render": 31862,
+            "write": 8635
           },
-          "peakRssMb": 2714.7,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 2605.7,
+          "cgroupPeakMb": 2264.6,
           "lanes": 1
         },
         {
-          "wallMs": 46095,
+          "wallMs": 45473,
           "phases": {
-            "typecheck": 5017,
-            "server": 890,
-            "browser": 195,
-            "render": 29231,
-            "write": 8957
+            "typecheck": 4977,
+            "server": 738,
+            "browser": 184,
+            "render": 28871,
+            "write": 8860
           },
-          "peakRssMb": 1853.7,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 1838.7,
+          "cgroupPeakMb": 2264.6,
           "lanes": 1
         },
         {
-          "wallMs": 45909,
+          "wallMs": 45353,
           "phases": {
-            "typecheck": 5051,
-            "server": 855,
-            "browser": 214,
-            "render": 29184,
-            "write": 8824
+            "typecheck": 4937,
+            "server": 732,
+            "browser": 156,
+            "render": 28824,
+            "write": 8871
           },
-          "peakRssMb": 1843.2,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 1826.4,
+          "cgroupPeakMb": 2264.6,
           "lanes": 1
         },
         {
-          "wallMs": 46515,
+          "wallMs": 45140,
           "phases": {
-            "typecheck": 5059,
-            "server": 864,
-            "browser": 176,
-            "render": 29659,
-            "write": 8998
+            "typecheck": 4993,
+            "server": 741,
+            "browser": 177,
+            "render": 28579,
+            "write": 8762
           },
-          "peakRssMb": 1859.9,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 1871.7,
+          "cgroupPeakMb": 2264.6,
           "lanes": 1
         },
         {
-          "wallMs": 46601,
+          "wallMs": 45314,
           "phases": {
-            "typecheck": 5097,
-            "server": 867,
-            "browser": 200,
-            "render": 29451,
-            "write": 9240
+            "typecheck": 4911,
+            "server": 735,
+            "browser": 171,
+            "render": 28900,
+            "write": 8733
           },
-          "peakRssMb": 1849.1,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 2002.8,
+          "cgroupPeakMb": 2264.6,
           "lanes": 1
         },
         {
-          "wallMs": 46329,
+          "wallMs": 45566,
           "phases": {
-            "typecheck": 5166,
-            "server": 874,
-            "browser": 186,
-            "render": 29465,
-            "write": 8875
+            "typecheck": 4986,
+            "server": 754,
+            "browser": 165,
+            "render": 28984,
+            "write": 8843
           },
-          "peakRssMb": 1827.7,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 1798.6,
+          "cgroupPeakMb": 2264.6,
           "lanes": 1
         }
       ]
@@ -120,93 +120,93 @@
       "lanes": 2,
       "runs": 6,
       "dropped": 1,
-      "wallMs": 39659,
+      "wallMs": 39073,
       "phases": {
-        "typecheck": 5067,
-        "server": 857,
-        "browser": 174,
-        "render": 51098,
-        "write": 12029
+        "typecheck": 5003,
+        "server": 748,
+        "browser": 170,
+        "render": 50454,
+        "write": 11884
       },
-      "peakRssMb": 2462.5,
-      "cgroupPeakMb": 2295.2,
+      "peakRssMb": 2438.1,
+      "cgroupPeakMb": 2264.6,
       "runValues": [
         {
-          "wallMs": 39964,
+          "wallMs": 39567,
           "phases": {
-            "typecheck": 5104,
-            "server": 857,
-            "browser": 182,
-            "render": 52153,
-            "write": 11771
+            "typecheck": 5020,
+            "server": 745,
+            "browser": 169,
+            "render": 50973,
+            "write": 12391
           },
-          "peakRssMb": 2399.1,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 2409.1,
+          "cgroupPeakMb": 2264.6,
           "lanes": 2
         },
         {
-          "wallMs": 40078,
-          "phases": {
-            "typecheck": 5067,
-            "server": 873,
-            "browser": 165,
-            "render": 52214,
-            "write": 12029
-          },
-          "peakRssMb": 2426.5,
-          "cgroupPeakMb": 2295.2,
-          "lanes": 2
-        },
-        {
-          "wallMs": 39978,
-          "phases": {
-            "typecheck": 5097,
-            "server": 865,
-            "browser": 205,
-            "render": 51868,
-            "write": 11935
-          },
-          "peakRssMb": 2419.8,
-          "cgroupPeakMb": 2295.2,
-          "lanes": 2
-        },
-        {
-          "wallMs": 39659,
-          "phases": {
-            "typecheck": 5131,
-            "server": 857,
-            "browser": 166,
-            "render": 51098,
-            "write": 12266
-          },
-          "peakRssMb": 2474.3,
-          "cgroupPeakMb": 2295.2,
-          "lanes": 2
-        },
-        {
-          "wallMs": 38999,
-          "phases": {
-            "typecheck": 4947,
-            "server": 846,
-            "browser": 174,
-            "render": 50328,
-            "write": 11944
-          },
-          "peakRssMb": 2495.4,
-          "cgroupPeakMb": 2295.2,
-          "lanes": 2
-        },
-        {
-          "wallMs": 39134,
+          "wallMs": 38903,
           "phases": {
             "typecheck": 4972,
-            "server": 851,
-            "browser": 174,
-            "render": 50495,
-            "write": 12055
+            "server": 751,
+            "browser": 197,
+            "render": 50447,
+            "write": 11521
           },
-          "peakRssMb": 2462.5,
-          "cgroupPeakMb": 2295.2,
+          "peakRssMb": 2529.2,
+          "cgroupPeakMb": 2264.6,
+          "lanes": 2
+        },
+        {
+          "wallMs": 39073,
+          "phases": {
+            "typecheck": 5027,
+            "server": 743,
+            "browser": 161,
+            "render": 50194,
+            "write": 12085
+          },
+          "peakRssMb": 2438.1,
+          "cgroupPeakMb": 2264.6,
+          "lanes": 2
+        },
+        {
+          "wallMs": 39295,
+          "phases": {
+            "typecheck": 5003,
+            "server": 756,
+            "browser": 176,
+            "render": 51116,
+            "write": 11463
+          },
+          "peakRssMb": 2387.8,
+          "cgroupPeakMb": 2264.6,
+          "lanes": 2
+        },
+        {
+          "wallMs": 39069,
+          "phases": {
+            "typecheck": 5003,
+            "server": 748,
+            "browser": 170,
+            "render": 50454,
+            "write": 11884
+          },
+          "peakRssMb": 2600.4,
+          "cgroupPeakMb": 2264.6,
+          "lanes": 2
+        },
+        {
+          "wallMs": 40057,
+          "phases": {
+            "typecheck": 5013,
+            "server": 748,
+            "browser": 168,
+            "render": 51712,
+            "write": 12686
+          },
+          "peakRssMb": 2390.8,
+          "cgroupPeakMb": 2264.6,
           "lanes": 2
         }
       ]
@@ -216,14 +216,14 @@
     "sample": {
       "project": "soulkeeper",
       "assets": 45,
-      "heapMb": 25.7,
-      "rssMb": 731.3
+      "heapMb": 26.5,
+      "rssMb": 734.2
     },
     "synthetic-1000": {
       "project": "bench-1000",
       "assets": 1000,
-      "heapMb": 26.6,
-      "rssMb": 595.1
+      "heapMb": 27.4,
+      "rssMb": 598.1
     }
   },
   "viewerLists": {
