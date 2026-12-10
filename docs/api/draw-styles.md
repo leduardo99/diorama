@@ -1,4 +1,4 @@
-# @core/draw - Styles, Strokes & Colors
+# @diorama/draw - Styles, Strokes & Colors
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 
