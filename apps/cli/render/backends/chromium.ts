@@ -371,10 +371,12 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
     },
     timings,
     async version() {
+      // Chromium draws a little differently on each platform, so the platform is part of what a cached image was drawn by.
+      const platform = `${process.platform}-${process.arch}`;
       const bundled = bundledChromium();
-      if (bundled) return bundled;
+      if (bundled) return `${bundled} on ${platform}`;
       starting ??= start();
-      return `chromium ${(await starting).browser.version()}`;
+      return `chromium ${(await starting).browser.version()} on ${platform}`;
     },
     async open(project) {
       starting ??= start();

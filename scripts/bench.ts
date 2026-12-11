@@ -21,7 +21,7 @@
  *   --runner <text>    The runner's name and image (written into the report's environment).
  *   --dry              One run of tests/fixtures/primitives with no memory cap needed: a check that the harness works, on any machine.
  *
- * Every run removes the project's assets/, runs `node --import tsx apps/cli/export.ts <project> --timings`, measures the wall
+ * Every run removes the project's assets/, runs `node --import tsx apps/cli/export.ts <project> --timings --no-cache` (it measures drawing, never the render cache), measures the wall
  * time and samples the resident memory (RSS) of the whole process tree every 100 ms, keeping the maximum. RSS counts a page
  * shared by two processes twice, so a Chromium tree reads high; the cgroup's `memory.peak`, when the machine has one, is the
  * number the kernel enforces and is reported beside it (cumulative since the cgroup started unless this process may reset it).
@@ -235,7 +235,7 @@ function fail(message: string): never {
 function exportOnce(project: string, jobs: number | undefined, cgroup: ReturnType<typeof openCgroupPeak>): Promise<RunResult> {
   rmSync(resolve(ROOT, project, 'assets'), { recursive: true, force: true });
   cgroup.reset();
-  const args = ['--import', 'tsx', 'apps/cli/export.ts', project, '--timings', ...(jobs ? ['--jobs', String(jobs)] : [])];
+  const args = ['--import', 'tsx', 'apps/cli/export.ts', project, '--timings', '--no-cache', ...(jobs ? ['--jobs', String(jobs)] : [])];
   const started = process.hrtime.bigint();
   const child = spawn(process.execPath, args, { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   const sampler = sampleTreeRss(child.pid!, 100);

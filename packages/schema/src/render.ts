@@ -55,6 +55,50 @@ export const renderGroupRequestSchema = z.strictObject({
   outDir: z.string().min(1).optional(),
 });
 
+/** A blob's name: the sha256 of its bytes, so a name from an index file can never be a path. */
+const blobName = z.string().regex(/^[0-9a-f]{64}$/);
+
+/**
+ * One entry of a project's render cache (`.diorama/cache/index/<key>.json`, apps/cli/render/cache.ts): a rendered sheet
+ * by what it was rendered with. `reads` is the read-set (tokens and fields of the style lock the render read); a hit
+ * needs every one to equal the current value. `pages` and `atlas` name blobs by the sha256 of their bytes; the rest is
+ * what the exporter prints and the writer needs, so a hit reproduces a render without running it. `used` is the
+ * recency counter of `state.json` when the entry was last stored or served (a counter, never a clock).
+ */
+export const cacheEntrySchema = z.strictObject({
+  reads: z.record(z.string(), z.string()),
+  format: imageFormat,
+  pages: z.array(blobName).min(1),
+  atlas: blobName.nullable(),
+  pagesOwned: z.boolean(),
+  label: z.string(),
+  frames: z.number().int().nonnegative().optional(),
+  trim: z.strictObject({ before: z.number().int().nonnegative(), after: z.number().int().nonnegative() }).optional(),
+  used: z.number().int().nonnegative(),
+});
+
+/** The index file of one key: the entries rendered under it with different read-sets. */
+export const cacheIndexSchema = z.array(cacheEntrySchema);
+
+/** `.diorama/cache/state.json`: the recency counter that orders eviction. */
+export const cacheStateSchema = z.strictObject({
+  version: z.literal(1),
+  tick: z.number().int().nonnegative(),
+});
+
+/** What `npm run cache -- info <project> --json` prints. */
+export const cacheInfoSchema = z.strictObject({
+  project: z.string().min(1),
+  /** Entries across every key. */
+  entries: z.number().int().nonnegative(),
+  /** The size of the stored images and atlases, the number the cap bounds. */
+  bytes: z.number().int().nonnegative(),
+  capBytes: z.number().int().positive(),
+});
+
+export type CacheEntry = z.infer<typeof cacheEntrySchema>;
+export type CacheState = z.infer<typeof cacheStateSchema>;
+export type CacheInfo = z.infer<typeof cacheInfoSchema>;
 export type RenderOptions = z.infer<typeof renderOptionsSchema>;
 export type RenderRequest = z.infer<typeof renderRequestSchema>;
 export type RenderGroupRequest = z.infer<typeof renderGroupRequestSchema>;

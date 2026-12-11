@@ -7,16 +7,22 @@
  *   3. the post-process trims, when asked (`--trim`, RGBA sheets with frames or directions);
  *   4. `writeRenderedSheet` writes the files (apps/cli/render/write.ts), a separate call so a cache can sit before it.
  *
- * Nothing here touches the disk: what comes back is what the export writes, byte for byte.
+ * Between stage 1 and stage 4 sits the render cache (apps/cli/render/cache.ts, REND-02): given one, `renderSheet` looks the
+ * sheet up by its key first and, on a hit, returns the stored pages and atlas without asking the session for anything (a
+ * `lazySession` then never starts a browser); on a miss it renders as before and stores the result.
+ *
+ * Nothing here touches the disk: what comes back is what the export writes, byte for byte, hit or miss.
  */
 
-import { formatIssues, validateAtlasData } from '@diorama/schema';
+import { formatIssues, jsonValueSchema, parseJson, validateAtlasData } from '@diorama/schema';
 import { decodePng, encodePng } from '../png.js';
 import { DEFAULT_MAX_PAGE, pageFile, trimSheet } from '../trim.js';
 import { basename } from 'node:path';
 import { buildAtlas, buildGroupAtlas, imageExtension, sheetBase, type TrimmedLayout } from './atlas.js';
 import { SheetError, type BackendSession, type RenderGroupRequest, type RenderRequest } from './backend.js';
 import { groupTarget } from './write.js';
+import type { ReadValue, RenderCache, StoredSheet } from './cache.js';
+import type { Keyer } from './key.js';
 import type { AtlasDocument } from '@diorama/schema';
 
 /** A sheet as the exporter writes it: the image pages, its atlas, and what the summary prints. */
@@ -36,15 +42,106 @@ export interface RenderedSheet {
   frames?: number;
   /** A trimmed sheet's bytes: the untrimmed image, and every page after the trim. */
   trim?: { before: number; after: number };
-  /** The time the backend took to draw (and shoot) the sheet, in ms. */
+  /** The time the backend took to draw (and shoot) the sheet, in ms; 0 for a sheet served from the cache. */
   backendMs: number;
+  /** True when the render cache served this sheet and nothing was drawn. */
+  cached?: boolean;
+}
+
+/** The render cache of a pass and what it needs to find a sheet in it: the keys, and the current value of each style-lock read. */
+export interface RenderCaching {
+  cache: RenderCache;
+  keyer: Keyer;
+  /** The current value of a read of the style lock; every sheet's read-set is empty until the lock exists. */
+  readValue?: ReadValue;
 }
 
 /**
- * Renders one sheet of a project into its pages and atlas. Throws `SheetError` for a sheet that declares something the
+ * A session that opens when it is first asked to render, so a pass whose sheets are all served from the cache starts no
+ * Vite server and no browser. `close` closes what was opened.
+ */
+export function lazySession(open: () => Promise<BackendSession>): BackendSession {
+  let opened: Promise<BackendSession> | undefined;
+  const session = () => (opened ??= open());
+  return {
+    render: async (request) => (await session()).render(request),
+    renderGroup: async (request) => {
+      const real = await session();
+      if (!real.renderGroup) throw new SheetError('this backend cannot draw group sheets (--grid, --compact)');
+      return real.renderGroup(request);
+    },
+    close: async () => {
+      if (opened) await (await opened).close();
+    },
+  };
+}
+
+/** What a cache hit hands the exporter: the stored sheet as a `RenderedSheet`. */
+function fromStored(stored: StoredSheet): RenderedSheet {
+  let atlas: AtlasDocument | null = null;
+  if (stored.atlas !== null) {
+    const parsed = parseJson(stored.atlas, jsonValueSchema, 'the render cache');
+    if (!parsed.ok) throw new SheetError(parsed.lines.join('\n'));
+    atlas = parsed.value as AtlasDocument;
+  }
+  return {
+    pages: stored.pages,
+    format: stored.format,
+    atlas,
+    reads: stored.reads,
+    pagesOwned: stored.pagesOwned,
+    label: stored.label,
+    ...(stored.frames !== undefined ? { frames: stored.frames } : {}),
+    ...(stored.trim ? { trim: stored.trim } : {}),
+    backendMs: 0,
+    cached: true,
+  };
+}
+
+/** The sheet under `key`, or null. A cache that cannot be read is a miss, never a failure: it only saves time. */
+async function lookup(caching: RenderCaching, key: string): Promise<RenderedSheet | null> {
+  try {
+    const stored = await caching.cache.get(key, caching.readValue ?? (() => undefined));
+    return stored ? fromStored(stored) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Stores a render under `key`; a cache that cannot be written leaves the export as it was. */
+async function remember(caching: RenderCaching, key: string, rendered: RenderedSheet): Promise<void> {
+  try {
+    await caching.cache.put(key, {
+      reads: rendered.reads,
+      format: rendered.format,
+      pages: rendered.pages,
+      atlas: rendered.atlas === null ? null : JSON.stringify(rendered.atlas),
+      pagesOwned: rendered.pagesOwned,
+      label: rendered.label,
+      ...(rendered.frames !== undefined ? { frames: rendered.frames } : {}),
+      ...(rendered.trim ? { trim: rendered.trim } : {}),
+    });
+  } catch {
+    // Nothing to do: the next run renders the sheet again.
+  }
+}
+
+/**
+ * Renders one sheet of a project into its pages and atlas, or returns it from the cache when one is given and holds it
+ * (a hit has `cached: true` and `backendMs: 0`). A failed render is never stored. Throws `SheetError` for a sheet that declares something the
  * atlas cannot hold (an animation past its frames, `data` that does not fit, no frame at all), before anything is written.
  */
-export async function renderSheet(session: BackendSession, request: RenderRequest): Promise<RenderedSheet> {
+export async function renderSheet(session: BackendSession, request: RenderRequest, caching?: RenderCaching): Promise<RenderedSheet> {
+  if (!caching) return drawSheet(session, request);
+  const key = await caching.keyer.sheetKey(request).catch(() => null);
+  const hit = key === null ? null : await lookup(caching, key);
+  if (hit) return hit;
+  const rendered = await drawSheet(session, request);
+  if (key !== null) await remember(caching, key, rendered);
+  return rendered;
+}
+
+async function drawSheet(session: BackendSession, request: RenderRequest): Promise<RenderedSheet> {
   const started = Date.now();
   const output = await session.render(request);
   const backendMs = Date.now() - started;
@@ -120,7 +217,17 @@ export async function renderSheet(session: BackendSession, request: RenderReques
 }
 
 /** Renders the sheets of a request into one image (`--grid`, `--compact`), with an atlas of where each member went (D-40). */
-export async function renderGroup(session: BackendSession, request: RenderGroupRequest): Promise<RenderedSheet> {
+export async function renderGroup(session: BackendSession, request: RenderGroupRequest, caching?: RenderCaching): Promise<RenderedSheet> {
+  if (!caching) return drawGroup(session, request);
+  const key = await caching.keyer.groupKey(request).catch(() => null);
+  const hit = key === null ? null : await lookup(caching, key);
+  if (hit) return hit;
+  const rendered = await drawGroup(session, request);
+  if (key !== null) await remember(caching, key, rendered);
+  return rendered;
+}
+
+async function drawGroup(session: BackendSession, request: RenderGroupRequest): Promise<RenderedSheet> {
   if (!session.renderGroup) throw new SheetError('this backend cannot draw group sheets (--grid, --compact)');
   const started = Date.now();
   const output = await session.renderGroup(request);

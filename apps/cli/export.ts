@@ -53,7 +53,10 @@ import { DEFAULT_MAX_PAGE } from './trim.js';
 import { SheetError, type BackendSession } from './render/backend.js';
 import { imageExtension } from './render/atlas.js';
 import { chromiumBackend } from './render/backends/chromium.js';
-import { renderGroup, renderSheet } from './render/render-sheet.js';
+import { createRenderCache } from './render/cache.js';
+import { createKeyer } from './render/key.js';
+import { nodeCacheStore, nodeSourceReader } from './render/node-store.js';
+import { lazySession, renderGroup, renderSheet, type RenderCaching } from './render/render-sheet.js';
 import { groupTarget, writeRenderedSheet } from './render/write.js';
 
 interface CliArgs {
@@ -104,11 +107,14 @@ interface CliArgs {
   // Cut each frame to its drawn pixels and pack them in pages (apps/cli/trim.ts), no side larger than maxPage.
   trim?: boolean;
   maxPage?: number;
+
+  // Render every sheet, neither reading nor writing the project's render cache (a benchmark measures drawing).
+  noCache?: boolean;
 }
 
 const ALLOWED_FLAGS = [
   'grid', 'compact', 'gap', 'cols', 'sheet-name', 'out-dir', 'both', 'no-json',
-  'scale', 'format', 'server', 'mockup', 'json', 'force', 'changed', 'jobs', 'progress', 'timings', 'trim', 'max-page', 'help',
+  'scale', 'format', 'server', 'mockup', 'json', 'force', 'changed', 'jobs', 'progress', 'timings', 'trim', 'max-page', 'no-cache', 'help',
 ];
 const VALUE_OPTIONS = ['gap', 'cols', 'sheet-name', 'out-dir', 'scale', 'format', 'server', 'jobs', 'max-page'];
 
@@ -254,6 +260,7 @@ function parseArguments(): CliArgs {
     jobs: jobsValue,
     progress: Boolean(flags['progress']),
     timings: Boolean(flags['timings']),
+    noCache: Boolean(flags['no-cache']),
     trim: Boolean(flags['trim']),
     maxPage: maxPageValue,
   };
@@ -322,6 +329,8 @@ ${pc.bold('Options:')}
   --trim               Cut each frame of a sheet with frames or directions to its drawn pixels and pack them in pages: much
                        smaller files, the same picture (the atlas says where each frame sat in its cell; PNG only)
   --max-page=<px>      Largest side of a trimmed page (default: ${DEFAULT_MAX_PAGE}); a sheet that does not fit gets more pages
+  --no-cache           Draw every sheet, without reading or writing <project>/.diorama/cache/ (a sheet whose code, engine, options and
+                       backend are unchanged is otherwise served from it; npm run cache -- clear <project> empties it)
   --help, -h           Show this help message
 `);
 }
@@ -421,12 +430,13 @@ async function exportSingleAsset(
   session: BackendSession,
   task: AssetTask,
   assetsDir: string,
-  args: CliArgs
+  args: CliArgs,
+  caching?: RenderCaching,
 ): Promise<SingleResult> {
   const taskStart = Date.now();
 
   // Draw, build the atlas and trim (apps/cli/render/render-sheet.ts), then write.
-  const rendered = await renderSheet(session, sheetRequest(task, args));
+  const rendered = await renderSheet(session, sheetRequest(task, args), caching);
   const written = await writeRenderedSheet(rendered, assetsDir, task.outRelBase, { noJson: args.noJson });
 
   const elapsed = Date.now() - taskStart;
@@ -449,7 +459,8 @@ async function exportGroupSheet(
   tasks: AssetTask[],
   assetsDir: string,
   args: CliArgs,
-  sheetMode: 'grid' | 'compact'
+  sheetMode: 'grid' | 'compact',
+  caching?: RenderCaching,
 ): Promise<{
   outRelPath: string;
   outputPath: string;
@@ -461,7 +472,7 @@ async function exportGroupSheet(
   const taskStart = Date.now();
   const request = groupRequest(tasks, args, sheetMode);
 
-  const rendered = await renderGroup(session, request);
+  const rendered = await renderGroup(session, request, caching);
   const { outRelBase } = groupTarget(request, rendered.format);
   const written = await writeRenderedSheet(rendered, assetsDir, outRelBase, { noJson: args.noJson });
 
@@ -678,6 +689,16 @@ async function main() {
   const backend = chromiumBackend({ rootDir, serverUrl: args.serverUrl });
   const project = { dir: ref.rel, name: projectName };
 
+  // The render cache (REND-02): a sheet whose code, engine, backend and options are unchanged is served from
+  // <project>/.diorama/cache/ and nothing is drawn. Sessions open on their first miss, so a run of hits starts no browser.
+  const sources = nodeSourceReader(rootDir);
+  const caching: RenderCaching | undefined = args.noCache
+    ? undefined
+    : {
+        cache: createRenderCache(nodeCacheStore(projectDir)),
+        keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: ref.rel, backend: { id: backend.id, version: await backend.version() } }),
+      };
+
   let successCount = 0;
   let failCount = 0;
 
@@ -696,7 +717,7 @@ async function main() {
   try {
     // 1. Export group sheet if requested
     if (isSheetExport) {
-      const groupSession = await backend.open(project);
+      const groupSession = lazySession(() => backend.open(project));
       sessions.push(groupSession);
       try {
         const sheetResult = await exportGroupSheet(
@@ -704,7 +725,8 @@ async function main() {
           tasks,
           assetsDir,
           args,
-          sheetMode
+          sheetMode,
+          caching,
         );
 
         console.log(
@@ -752,7 +774,7 @@ async function main() {
     // 2. Export individual assets (when not sheet export, or when --both flag is passed): `jobs` lanes take the next
     // sheet off one queue, each in pages it keeps open. Lines print as sheets finish; the summary keeps the sheets' order.
     if (!isSheetExport || args.both) {
-      const lanes = await Promise.all(Array.from({ length: jobs }, () => backend.open(project)));
+      const lanes = Array.from({ length: jobs }, () => lazySession(() => backend.open(project)));
       sessions.push(...lanes);
       const outcomes: Array<{ result: SingleResult } | { error: string }> = new Array(tasks.length);
       let next = 0;
@@ -787,7 +809,7 @@ async function main() {
           for (let index = next++; index < tasks.length; index = next++) {
             const task = tasks[index];
             try {
-              const result = await exportSingleAsset(lane, task, assetsDir, args);
+              const result = await exportSingleAsset(lane, task, assetsDir, args, caching);
               await printResult(result);
               outcomes[index] = { result };
             } catch (err: any) {
@@ -858,13 +880,18 @@ async function main() {
     pc.dim(` in ${totalTime}s\n`)
   );
 
+  const served = caching?.cache.stats;
+  if (served && served.hits > 0) {
+    console.log(pc.dim(`  Cache: ${served.hits} of ${served.hits + served.misses} sheet${served.hits + served.misses === 1 ? '' : 's'} came from ${ref.rel}/.diorama/cache/, unchanged since the last export (--no-cache draws them all).\n`));
+  }
+
   if (trimTotals.sheets > 0) {
     const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
     console.log(pc.cyan(`Trimmed ${trimTotals.sheets} sheet${trimTotals.sheets === 1 ? '' : 's'}: ${mb(trimTotals.before)} untrimmed, ${mb(trimTotals.after)} trimmed (${Math.round((1 - trimTotals.after / trimTotals.before) * 100)}% smaller).\n`));
   }
 
   if (args.json) {
-    process.stdout.write(JSON.stringify({ ...report, successCount, failCount, ...(trimTotals.sheets > 0 ? { trim: trimTotals } : {}) }, null, 2) + '\n');
+    process.stdout.write(JSON.stringify({ ...report, successCount, failCount, ...(trimTotals.sheets > 0 ? { trim: trimTotals } : {}), ...(served ? { cache: { hits: served.hits, misses: served.misses } } : {}) }, null, 2) + '\n');
   }
 
   if (failCount > 0) {

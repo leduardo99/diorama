@@ -20,10 +20,12 @@
  *     the type check of src/, sheets/ and game/ (apps/cli/typecheck.ts), the layout rules (apps/cli/layout.ts) and the
  *     determinism lint of src/ and sheets/ (apps/cli/lint.ts).
  *   npm run layout -- <project> [--strict] [--json]
+ *   npm run cache -- clear|info <project> [--json]
+ *     the render cache of <project>/.diorama/cache/ (apps/cli/render/cache.ts): how much it holds, or empty it.
  *   npm run game -- <project> [--port N]
  *     serves the project's game/ with the viewer's dev server (vite.config.ts) and prints its URL.
- *   npm run inspect -- <file.png> [--json]
- *   npm run contact -- <file.png> [--with <b.png>] [--rows W,SW] [--frames 0-3] [--zoom N] [--bg 6e6a64] [--gray]
+ *   npm run inspect -- <file.png> | <project> <sheet> [--json]
+ *   npm run contact -- <file.png> | <project> <sheet> [--with <b.png>] [--rows W,SW] [--frames 0-3] [--zoom N] [--bg 6e6a64] [--gray]
  *     --bg takes six hex digits: an unquoted `#` starts a shell comment, so write 6e6a64 or "#6e6a64".
  *   npm run scenery-items | vfx-items | item-icons | gear-items -- <project> [--force] [--json]
  *   npm run new-scene -- <project> <name> --scene <file.json>
@@ -46,8 +48,15 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { pathToFileURL } from 'node:url';
 import { decodePng as decodePngFile, encodePng, type Decoded } from './png';
 import pc from 'picocolors';
-import { outfitSchema, parseJson, sceneSchema } from '@diorama/schema';
-import { readAtlasFile } from './atlas-file.js';
+import { outfitSchema, parseJson, projectConfigSchema, renderRequestSchema, sceneSchema, validate, formatIssues, type AtlasDocument, type ProjectConfig } from '@diorama/schema';
+import { readAtlasFile, readAtlasText } from './atlas-file.js';
+import { runCache } from './commands/cache.js';
+import { SheetError } from './render/backend.js';
+import { chromiumBackend } from './render/backends/chromium.js';
+import { createRenderCache } from './render/cache.js';
+import { createKeyer } from './render/key.js';
+import { nodeCacheStore, nodeSourceReader } from './render/node-store.js';
+import { lazySession, renderSheet } from './render/render-sheet.js';
 import { IMAGE_RE } from './freshness.js';
 import { FIRST_PIECE, KIT_KINDS, kitFiles, readKitTheme, type KitKind, type KitTheme } from './kits.js';
 import { serverOn } from './dev-server.js';
@@ -74,22 +83,6 @@ function fail(message: string, hint?: string): never {
   console.error(pc.red(`Error: ${message}`));
   if (hint) console.error(pc.gray(hint));
   process.exit(1);
-}
-
-const atlasesReported = new Set<string>();
-
-/**
- * An exported atlas read through the strict schema, as loosely typed JSON for the measuring code below. A file that does not
- * fit prints its issues once (each `<file>: <path>: <hint> [<code>]`) and reads as no atlas, as an unreadable one always did.
- */
-function atlasOf(file: string): any {
-  const read = readAtlasFile(file);
-  if (read.ok) return read.atlas;
-  if (!atlasesReported.has(file)) {
-    atlasesReported.add(file);
-    for (const line of read.lines) console.error(pc.yellow(line));
-  }
-  return undefined;
 }
 
 const VALUE_FLAGS = ['engine', 'size', 'frames', 'fps', 'directions', 'out', 'zoom', 'bg', 'rows', 'skeleton', 'clip', 'with', 'from', 'outfit', 'scene', 'on', 'genre', 'character', 'port', 'jobs'];
@@ -186,7 +179,7 @@ async function newProject(positionals: string[], flags: Record<string, string | 
   const osMetadata = /(^|[\\/])(\.DS_Store|Thumbs\.db)$/;
   cpSync(resolve(TEMPLATES, 'project'), target, { recursive: true, errorOnExist: true, force: false, filter: (src) => !osMetadata.test(src) });
   mkdirSync(resolve(target, LAYOUT.sheets), { recursive: true });
-  writeFileSync(resolve(target, '.gitignore'), `# Review renders (contact sheets, scenery tests, mockups): scratch, safe to delete.\n${LAYOUT.review}/\n`, 'utf8');
+  writeFileSync(resolve(target, '.gitignore'), `# Review renders (contact sheets, scenery tests, mockups): scratch, safe to delete.\n${LAYOUT.review}/\n# The render cache and other local state: rebuilt by the next export.\n.diorama/\n`, 'utf8');
 
   if (flags['style']) {
     const content = readFileSync(resolve(TEMPLATES, 'optional', 'STYLE.md'), 'utf8').replace('[Project Name]', name);
@@ -195,7 +188,7 @@ async function newProject(positionals: string[], flags: Record<string, string | 
 
   if (genre) writeSpace(target, genre, character);
 
-  console.log(pc.green(`Created projects/${name}/: src/theme.ts, ${flags['style'] ? 'STYLE.md, ' : ''}an empty sheets/ and a .gitignore for review/.`));
+  console.log(pc.green(`Created projects/${name}/: src/theme.ts, ${flags['style'] ? 'STYLE.md, ' : ''}an empty sheets/ and a .gitignore for review/ and .diorama/.`));
   if (example) console.log(pc.yellow(`  It hides the example of the same name (examples/${name}): commands now find projects/${name} first.`));
   if (genre) console.log(`  src/space.ts: the ${genre} space profile (grid, scale, wall placement) for scenery and characters.`);
   console.log('Next steps:');
@@ -745,6 +738,97 @@ async function game(positionals: string[], flags: Record<string, string | true>)
 }
 
 // ---------------------------------------------------------------------------
+// the image of a sheet, for inspect and contact (REND-01)
+// ---------------------------------------------------------------------------
+
+/** A sheet image as inspect and contact look at it: the file name they report, its PNG and its atlas, from the disk or the renderer. */
+interface LoadedSheet {
+  /** The path as given, or `<project>/assets/<sheet>.png` for a project and a sheet. */
+  target: string;
+  /** Where the PNG is, or would be: reports, the review folder and the neighbours of a character are named from it. */
+  file: string;
+  png: Buffer;
+  /** The atlas read through the strict schema; undefined when the sheet has none or it does not fit. */
+  atlas: any;
+  /** Whether an atlas was there to read (a file next to the PNG, or the sheet declares one). */
+  hasAtlas: boolean;
+  /** Why the atlas does not fit the schema, as `<file>: <path>: <hint> [<code>]` lines. */
+  atlasIssues?: string[];
+}
+
+/**
+ * A sheet as the exporter writes it, from the project's render cache or drawn now (apps/cli/render/render-sheet.ts): what
+ * export, inspect and contact look at is one image. The project's own `scale` and `format` apply, as in an export.
+ */
+async function renderedSheet(ref: ProjectRef, sheet: string): Promise<{ png: Buffer; atlas: AtlasDocument | null }> {
+  let config: ProjectConfig = {};
+  const configFile = join(ref.dir, 'diorama.config.json');
+  if (existsSync(configFile)) {
+    const parsed = parseJson(readFileSync(configFile, 'utf8'), projectConfigSchema, `${ref.rel}/diorama.config.json`);
+    if (!parsed.ok) fail(parsed.lines.join('\n'));
+    config = parsed.value;
+  }
+  const checked = validate({
+    project: ref.name,
+    sheet,
+    options: { ...(config.scale ? { scale: Number(config.scale) } : {}), ...(config.format ? { format: config.format } : {}), mockup: false, trim: false, noJson: false },
+  }, renderRequestSchema);
+  if (!checked.ok) fail(`the project's export options do not fit the render request:\n${formatIssues(`${ref.rel}/diorama.config.json`, checked.issues).join('\n')}`);
+
+  const backend = chromiumBackend({ rootDir: ROOT });
+  const sources = nodeSourceReader(ROOT);
+  const session = lazySession(() => backend.open({ dir: ref.rel, name: ref.name }));
+  try {
+    const rendered = await renderSheet(session, checked.value, {
+      cache: createRenderCache(nodeCacheStore(ref.dir)),
+      keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: ref.rel, backend: { id: backend.id, version: await backend.version() } }),
+    });
+    if (rendered.format !== 'png') fail(`inspect reads PNG only: ${ref.rel}/diorama.config.json exports ${rendered.format}.`);
+    return { png: Buffer.from(rendered.pages[0]), atlas: rendered.atlas };
+  } catch (err) {
+    if (err instanceof SheetError) fail(err.message);
+    throw err;
+  } finally {
+    await session.close().catch(() => {});
+    await backend.close();
+  }
+}
+
+/**
+ * The image `inspect` or `contact` is pointed at. `<project> <sheet>` comes from the renderer (apps/cli/render/render-sheet.ts):
+ * the sheet as the export draws it, from the project's render cache when nothing it is made of changed. A PNG path is read
+ * as it is, whatever it is: an export made with `--scale` or `--trim`, a review copy, a file from elsewhere, so what is on the
+ * disk is what is judged.
+ */
+async function loadSheet(args: string[]): Promise<LoadedSheet> {
+  let from: { ref: ProjectRef; sheet: string } | undefined;
+  let target: string;
+  if (args.length >= 2) {
+    const ref = requireProject(args[0]);
+    const sheet = args[1].replace(/\.png$/i, '');
+    const source = ['ts', 'js'].map(ext => `${sheet.replace(/\.(ts|js)$/, '')}.${ext}`).find(name => existsSync(join(ref.dir, LAYOUT.sheets, name)));
+    if (!source) fail(`no sheet "${args[1]}" in ${ref.rel}/${LAYOUT.sheets}/.`, `npm run list -- ${ref.name} shows its sheets.`);
+    from = { ref, sheet: source };
+    target = `${ref.rel}/${LAYOUT.assets}/${source.replace(/\.(ts|js)$/, '')}.png`;
+  } else {
+    target = args[0];
+    if (!target) fail('a PNG file is required.');
+  }
+  const file = resolve(ROOT, target);
+  if (from) {
+    const drawn = await renderedSheet(from.ref, from.sheet);
+    if (drawn.atlas === null) return { target, file, png: drawn.png, atlas: undefined, hasAtlas: false };
+    const read = readAtlasText(JSON.stringify(drawn.atlas), file.replace(/\.png$/i, '.json'));
+    return { target, file, png: drawn.png, atlas: read.ok ? read.atlas : undefined, hasAtlas: true, ...(read.ok ? {} : { atlasIssues: read.lines }) };
+  }
+  if (!existsSync(file)) fail(`file not found: ${target}`);
+  const atlasFile = file.replace(/\.png$/i, '.json');
+  if (!existsSync(atlasFile)) return { target, file, png: readFileSync(file), atlas: undefined, hasAtlas: false };
+  const read = readAtlasFile(atlasFile);
+  return { target, file, png: readFileSync(file), atlas: read.ok ? read.atlas : undefined, hasAtlas: true, ...(read.ok ? {} : { atlasIssues: read.lines }) };
+}
+
+// ---------------------------------------------------------------------------
 // inspect (PNG only, 8-bit RGB or RGBA, non-interlaced)
 // ---------------------------------------------------------------------------
 
@@ -757,13 +841,12 @@ function decodePng(buffer: Buffer): Decoded {
   }
 }
 
-function inspect(positionals: string[], flags: Record<string, string | true>): void {
-  const target = positionals[0];
-  if (!target) fail('a PNG file is required.');
-  const file = resolve(ROOT, target);
-  if (!existsSync(file)) fail(`file not found: ${target}`);
+async function inspect(positionals: string[], flags: Record<string, string | true>): Promise<void> {
+  const { target, file, png, atlas: atlasDoc, hasAtlas, atlasIssues } = await loadSheet(positionals);
+  // An atlas that does not fit says so once, and reads as no atlas, as it always did.
+  for (const line of atlasIssues ?? []) console.error(pc.yellow(line));
 
-  const image = decodePng(readFileSync(file));
+  const image = decodePng(png);
   const { width, height, channels, pixels } = image;
 
   let minX = width, minY = height, maxX = -1, maxY = -1;
@@ -800,11 +883,10 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
 
   // Strips and direction sheets: the image edges only tell about the outer cells, so each
   // cell from the companion atlas JSON is checked on its own.
-  const atlasFile = file.replace(/\.png$/i, '.json');
   let cells: Json | undefined;
-  if (existsSync(atlasFile)) {
+  if (hasAtlas) {
     try {
-      const atlas = atlasOf(atlasFile);
+      const atlas = atlasDoc;
       if (!atlas) throw new Error('not an atlas that fits the schema');
       const frames = Object.entries((atlas.frames ?? {}) as Record<string, { x: number; y: number; width: number; height: number }>);
       const pivot = atlas.meta?.pivot as { x: number; y: number } | undefined;
@@ -873,7 +955,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   // Other states and clips (an open lid, a broken stump, a swinging leaf) are judged on the default state's sheet only.
   let otherLook = false;
   try {
-    const d = existsSync(file.replace(/\.png$/i, '.json')) ? atlasOf(file.replace(/\.png$/i, '.json'))?.meta?.data : undefined;
+    const d = hasAtlas ? atlasDoc?.meta?.data : undefined;
     otherLook = !!d?.clip || (Array.isArray(d?.states) && d.state !== d.states[0]);
   } catch {
     otherLook = false;
@@ -890,8 +972,7 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   }
   let tileSheet = false;
   try {
-    const atlasPath = file.replace(/\.png$/i, '.json');
-    const role = quality && existsSync(atlasPath) ? atlasOf(atlasPath)?.meta?.data?.role : undefined;
+    const role = quality && hasAtlas ? atlasDoc?.meta?.data?.role : undefined;
     tileSheet = role === 'tile';
     if (quality && role === 'gear') {
       // A gear part alone is one or two materials by design: its values, tones and accent are
@@ -927,9 +1008,8 @@ function inspect(positionals: string[], flags: Record<string, string | true>): v
   // Characters defined with defineCharacter carry their manifest in every sheet.
   let character: { name: string; key?: string; action?: string; clips: { key: string; kind: string }[]; controls: { idle?: string; move: string[]; actions: Record<string, string[]> }; warnings: string[]; missingSheets: string[] } | undefined;
   try {
-    const atlasPath = file.replace(/\.png$/i, '.json');
-    if (existsSync(atlasPath)) {
-      const data = atlasOf(atlasPath)?.meta?.data;
+    if (hasAtlas) {
+      const data = atlasDoc?.meta?.data;
       motion = data?.motion;
       grips = data?.grips;
       clipData = { loop: data?.loop, groundSpeed: data?.groundSpeed, events: data?.events };
@@ -1147,18 +1227,17 @@ const CONTACT_SEPARATOR = 2;
 const CONTACT_BACKGROUND = [24, 22, 26];
 const CONTACT_SEPARATOR_COLOR = [110, 106, 116];
 
-function readContactSheet(target: string): ContactSheet {
-  const file = resolve(ROOT, target);
-  if (!existsSync(file)) fail(`file not found: ${target}`);
-  const image = decodePng(readFileSync(file));
+async function readContactSheet(args: string[]): Promise<ContactSheet> {
+  const loaded = await loadSheet(args);
+  const { target, file } = loaded;
+  const image = decodePng(loaded.png);
   let rows: ContactCell[][] = [[{ name: 'image', x: 0, y: 0, width: image.width, height: image.height }]];
   let directionNames: string[] = [];
   const rowAliases: Record<string, string> = {};
   const atlasFile = file.replace(/\.png$/i, '.json');
-  if (existsSync(atlasFile)) {
-    const read = readAtlasFile(atlasFile);
-    if (!read.ok) fail(`${basename(atlasFile)} does not fit the atlas schema:\n${read.lines.join('\n')}`);
-    const atlas: any = read.atlas;
+  if (loaded.hasAtlas) {
+    if (loaded.atlasIssues) fail(`${basename(atlasFile)} does not fit the atlas schema:\n${loaded.atlasIssues.join('\n')}`);
+    const atlas: any = loaded.atlas;
     if (Array.isArray(atlas.meta?.directions)) directionNames = atlas.meta.directions.map(String);
     const states = atlas.meta?.data?.states;
     if (Array.isArray(states)) states.forEach((state: unknown, i: number) => directionNames[i] && (rowAliases[String(state).toLowerCase()] = directionNames[i]));
@@ -1297,13 +1376,13 @@ function contactPartnerName(first: string, second: string): string {
   return name.replace(/[^\w-]+/g, '_');
 }
 
-function contact(positionals: string[], flags: Record<string, string | true>): void {
-  const target = positionals[0];
-  if (!target) fail('a PNG file is required.');
+async function contact(positionals: string[], flags: Record<string, string | true>): Promise<void> {
+  if (!positionals[0]) fail('a PNG file is required.');
   const withTarget = flags['with'] === undefined ? undefined : String(flags['with']);
   if (withTarget === '' || withTarget === 'true') fail('--with needs a second PNG file, for example --with <b.png>.');
-  const first = readContactSheet(target);
-  const second = withTarget !== undefined ? readContactSheet(withTarget) : undefined;
+  const first = await readContactSheet(positionals);
+  const target = first.target;
+  const second = withTarget !== undefined ? await readContactSheet([withTarget]) : undefined;
   const a = pickContactCells(first, flags, second ? `"${target}"` : 'this sheet');
   const b = second ? pickContactCells(second, flags, `"${withTarget}"`, a.directions) : undefined;
   const bands = b ? [a, b] : [a];
@@ -1807,17 +1886,18 @@ export default defineSceneAsset({ catalog: SCENERY, scene: seamTestScene(SCENERY
 // only, so the sample appears there, and what the viewer saves goes into the copy, never into the shipped sample.
 // ---------------------------------------------------------------------------
 
-/** A copy of the sample: everything but review/ (scratch) and OS metadata, every file with its times. */
+/** A copy of the sample: everything but review/ (scratch), .diorama/ (local state: the sample's render cache) and OS metadata, every file with its times. */
 function copySample(from: string, to: string): void {
   const osMetadata = /(^|[\\/])(\.DS_Store|Thumbs\.db|desktop\.ini)$/;
   const review = resolve(from, LAYOUT.review);
+  const local = resolve(from, '.diorama');
   cpSync(from, to, {
     recursive: true,
     errorOnExist: true,
     force: false,
     // The times say which exports are out of date (apps/cli/freshness.ts): kept, `export --changed` finds the same ones.
     preserveTimestamps: true,
-    filter: (src) => resolve(src) !== review && !resolve(src).startsWith(review + sep) && !osMetadata.test(src),
+    filter: (src) => resolve(src) !== review && !resolve(src).startsWith(review + sep) && resolve(src) !== local && !resolve(src).startsWith(local + sep) && !osMetadata.test(src),
   });
 }
 
@@ -2022,10 +2102,11 @@ const USAGE: Record<string, string> = {
   'new-kit': 'npm run new-kit -- <project> scenery|gear|vfx|items [--force] [--json]\n  Starts a kit in src/<kit>/ (docs/ARCHITECTURE.md, Kits): catalog.ts (what editors and the generator command read), index.ts (what other code imports) and a first piece in a family file, written with the engine\'s types and the project\'s theme (CAMERA, the VOLUMES materials) and space profile (src/space.ts, when it has one):\n    scenery  src/scenery/props.ts, a crate prop (SCENERY)                then scenery-items, export scenery/, scenery-test; new-scene works on it\n    gear     src/gear/heads.ts, a helm, and bodies.ts, a mannequin body (CATALOG, and CHARACTERS with a mannequin that wears it)   then gear-items, export gear/\n    vfx      src/vfx/bursts.ts, a spark burst (VFX)                       then vfx-items, export vfx/\n    items    src/items/gems.ts, a gem with its rarity tiers (ITEMS)       then item-icons, export icons/\n  The first piece is a block-out that renders, so the kit\'s generator, the export and check --strict pass on it; make it the project\'s own. Refuses to overwrite an existing kit\'s files unless --force (the kit\'s other files stay).',
   list: 'npm run list -- [project] [--json]\n  Sheets, exported assets and review files (review/) of one project or of all of them: yours in projects/, then the samples of examples/, labelled as samples ("sample": true in --json; npm run example copies one into projects/, where the viewer shows it).',
   check: 'npm run check -- <project> [--strict] [--json]\n  Type-checks the project\'s src/, sheets/ and game/ with the repository\'s tsconfig (errors in the engine and package files it imports are counted apart), then checks its layout (npm run layout) and that src/ and sheets/ are deterministic (game/ is not linted): no Math.random, no Date or performance.now, and no raw color literals (#hex, rgb(), hsl()) outside src/theme.ts, each reported with its file and line. Fails on any of them; --strict also fails on sheets not exported yet and assets without a sheet.',
-  layout: 'npm run layout -- <project> [--strict] [--json]\n  Checks the project against the rules of docs/ARCHITECTURE.md: only src/, sheets/, assets/, review/, game/, STYLE.md, README.md, diorama.config.json (only outDir, scale, format, cols and gap) and .gitignore at its root; no underscore prefixes and kebab-case names in src/ and sheets/ (markdown notes in src/ may use capitals); sheets are thin (no function or class, at most 20 lines of code) and generated ones keep their "Generated by" line; src/ never imports sheets/ and sheets never import sheets; a kit with catalog.ts has index.ts; assets/ holds only PNG and JSON; game/ holds code and data only (no images: they come from assets/, through the packages), and every import and URL of its code, CSS and page is a relative path that stays inside game/ or one of @diorama/runtime, @diorama/phaser, @diorama/phaser/sheets and phaser (a dynamic import or a glob: a static ./ or ../ path); src/ and sheets/ never import a game, their imports resolved with the repository\'s tsconfig.json. Sheets without an export and assets without a sheet are warnings (errors with --strict).',
+  layout: 'npm run layout -- <project> [--strict] [--json]\n  Checks the project against the rules of docs/ARCHITECTURE.md: only src/, sheets/, assets/, review/, game/, .diorama/ (local state: the render cache), STYLE.md, README.md, diorama.config.json (only outDir, scale, format, cols and gap) and .gitignore at its root; no underscore prefixes and kebab-case names in src/ and sheets/ (markdown notes in src/ may use capitals); sheets are thin (no function or class, at most 20 lines of code) and generated ones keep their "Generated by" line; src/ never imports sheets/ and sheets never import sheets; a kit with catalog.ts has index.ts; assets/ holds only PNG and JSON; game/ holds code and data only (no images: they come from assets/, through the packages), and every import and URL of its code, CSS and page is a relative path that stays inside game/ or one of @diorama/runtime, @diorama/phaser, @diorama/phaser/sheets and phaser (a dynamic import or a glob: a static ./ or ../ path); src/ and sheets/ never import a game, their imports resolved with the repository\'s tsconfig.json. Sheets without an export and assets without a sheet are warnings (errors with --strict).',
   game: 'npm run game -- <project> [--port N]\n  Serves the project\'s game (game/index.html, rule 8 of docs/ARCHITECTURE.md) with the viewer\'s dev server and prints its URL, http://127.0.0.1:5173/<projects|examples>/<project>/game/; the page loads the exports from the project\'s assets/. When this repository\'s dev server (npm run view) already answers on the port, it only prints the URL; another program on the port is an error. Ctrl+C stops the server it started. A project without game/index.html has no game, and the command says so; the test bench of @diorama/phaser (/packages/phaser/demo/?project=<project>) plays its characters without one.\n  --port  the port to serve on (default 5173, the viewer\'s)',
-  inspect: 'npm run inspect -- <file.png> [--json]\n  Size, content bounds, edges reached, transparency and distinct colors; with the atlas JSON next to the PNG, each cell (touching its edges, empty, pivot to content bottom, height above the pivot against the space profile); the quality numbers (value spread, tone levels, ink, accent) with warnings by role; the rig\'s motion check, the grip checks of a character holding items (gap, open hand, wrist, reach, drift, handle, each its worst value and frame) and the character manifest of a character sheet (with the cued effects looked up in assets/vfx/).',
-  contact: 'npm run contact -- <file.png> [--with <b.png>] [--rows W,SW] [--frames 0-3] [--zoom N] [--bg <hex>] [--gray] [--out <png>] [--json]\n  Zoomed review sheet: one row per direction (or one row of frames) on a flat background.\n  --with    a second sheet drawn under the first, with the same rows and frames and the cells aligned (before and after, or one character against another). Both need the same cell size unless --zoom is given: each band then keeps its own cell size, left-aligned\n  --rows    only these directions (names from the atlas, in the order given; a UI sheet\'s states and, on a 16-facing sheet, the 8 compass names work too)\n  --frames  only these frame columns: 0-3, 0,2,5 or 0-2,5\n  --zoom    whole number; default 2 (more for small cells) while the sheet stays under 4000px wide, else 1\n  --bg      six hex digits, default 6e6a64. Write --bg 6e6a64 or quote it, --bg "#6e6a64": an unquoted # starts a shell comment\n  --gray    desaturate for the value test.\n  Written to <project>/review/contact/<asset path>[-vs-<b>]-contact[-<rows>][-f<frames>][-gray].png.',
+  cache: 'npm run cache -- clear|info <project> [--json]\n  The render cache of a project, <project>/.diorama/cache/: a sheet whose code, engine, options and backend are unchanged is served from it and nothing is drawn (export, inspect and contact share it; local state, never committed).\n  info     how many sheets it holds and how much of its size cap (512 MB) they take\n  clear    removes every entry; the next export draws every sheet again. Use it when an image looks wrong, then say so: a stale hit is a bug\n  --json   print the report as JSON: project, entries, bytes, capBytes',
+  inspect: 'npm run inspect -- <file.png> | <project> <sheet> [--json]\n  The image is a PNG file, read as it is, or a sheet of a project (`<project> <sheet>`, e.g. `critter props/crate`), which is drawn the way the export draws it, or taken from the project\'s render cache when nothing it is made of changed (`npm run cache -- info <project>`), so it is always the current code that is judged. To judge an export made with other options (--scale, --trim), give its PNG.\n  Size, content bounds, edges reached, transparency and distinct colors; with the atlas JSON next to the PNG, each cell (touching its edges, empty, pivot to content bottom, height above the pivot against the space profile); the quality numbers (value spread, tone levels, ink, accent) with warnings by role; the rig\'s motion check, the grip checks of a character holding items (gap, open hand, wrist, reach, drift, handle, each its worst value and frame) and the character manifest of a character sheet (with the cued effects looked up in assets/vfx/).',
+  contact: 'npm run contact -- <file.png> | <project> <sheet> [--with <b.png>] [--rows W,SW] [--frames 0-3] [--zoom N] [--bg <hex>] [--gray] [--out <png>] [--json]\n  Zoomed review sheet: one row per direction (or one row of frames) on a flat background.\n  --with    a second sheet drawn under the first, with the same rows and frames and the cells aligned (before and after, or one character against another). Both need the same cell size unless --zoom is given: each band then keeps its own cell size, left-aligned\n  --rows    only these directions (names from the atlas, in the order given; a UI sheet\'s states and, on a 16-facing sheet, the 8 compass names work too)\n  --frames  only these frame columns: 0-3, 0,2,5 or 0-2,5\n  --zoom    whole number; default 2 (more for small cells) while the sheet stays under 4000px wide, else 1\n  --bg      six hex digits, default 6e6a64. Write --bg 6e6a64 or quote it, --bg "#6e6a64": an unquoted # starts a shell comment\n  --gray    desaturate for the value test.\n  Written to <project>/review/contact/<asset path>[-vs-<b>]-contact[-<rows>][-f<frames>][-gray].png.',
   'new-scene': 'npm run new-scene -- <project> <name> --scene <file.json> [--force] [--json]\n  Turns a scene saved as JSON (SceneData, e.g. from the viewer\'s scene painter) into src/scenes/<name>.ts (SCENE) and sheets/scenes/<name>.ts (defineSceneAsset). The scene is validated against src/scenery/catalog.ts first.',
   'scenery-items': 'npm run scenery-items -- <project> [--force] [--json]\n  Writes sheets/scenery/<id>.ts for every piece of src/scenery/catalog.ts (SCENERY): defineTileSet, one frame per connection mask and variant (floors, walls, fences) or rows per facing (props, doors), plus <id>--<state>.ts for every other resting state and <id>--<clip>.ts for every animation. Pieces with `asset` in the catalog (a sheet path under sheets/, or false) get no default sheet here. Generated sheets start with their "Generated by" line; existing ones are kept unless --force. Then export scenery/.',
   'vfx-items': 'npm run vfx-items -- <project> [--force] [--json]\n  Writes sheets/vfx/<id>.ts for every effect of src/vfx/catalog.ts (VFX): defineEffect, its frames across and its facings down. Generated sheets start with their "Generated by" line; existing ones are kept unless --force. Then export vfx/.',
@@ -2092,8 +2173,9 @@ switch (command) {
   case 'check': check(positionals, flags); break;
   case 'layout': layout(positionals, flags); break;
   case 'game': run(game(positionals, flags)); break;
-  case 'inspect': inspect(positionals, flags); break;
-  case 'contact': contact(positionals, flags); break;
+  case 'inspect': run(inspect(positionals, flags)); break;
+  case 'contact': run(contact(positionals, flags)); break;
+  case 'cache': run(runCache(positionals, flags)); break;
   case 'new-outfit-character': run(newOutfitCharacter(positionals, flags)); break;
   case 'gear-items': run(gearItems(positionals, flags)); break;
   case 'scenery-items': run(sceneryItems(positionals, flags)); break;

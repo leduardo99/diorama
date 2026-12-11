@@ -34,8 +34,11 @@ export interface LayoutReport {
   warnings: LayoutIssue[];
 }
 
-/** What may stand at a project root (OS metadata aside): the four places, and a game. */
-export const ROOT_DIRS = ['src', 'sheets', 'assets', 'review', 'game'] as const;
+/**
+ * What may stand at a project root (OS metadata aside): the four places, a game, and `.diorama/`, the project's local state
+ * (the render cache, `.diorama/cache/`), which is never committed (D-44).
+ */
+export const ROOT_DIRS = ['src', 'sheets', 'assets', 'review', 'game', '.diorama'] as const;
 export const ROOT_FILES = ['STYLE.md', 'README.md', 'diorama.config.json', '.gitignore'] as const;
 
 /** A sheet longer than this many lines of code (comments and blank lines aside) is not thin. */
@@ -161,7 +164,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
         : /\.(png|jpe?g|json)$/i.test(entry.name)
           ? `exports belong in assets/ (written by npm run export), anything else in review/`
           : `notes go in README.md or STYLE.md, scratch in review/`;
-    error('root', what, `${what} is not allowed at the project root, which holds only src/, sheets/, assets/, review/, game/, STYLE.md, README.md, diorama.config.json and .gitignore: ${where}.`);
+    error('root', what, `${what} is not allowed at the project root, which holds only src/, sheets/, assets/, review/, game/, .diorama/ (local state), STYLE.md, README.md, diorama.config.json and .gitignore: ${where}.`);
   }
 
   const configPath = join(projectDir, 'diorama.config.json');
