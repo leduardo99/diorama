@@ -109,11 +109,17 @@
         return asset;
       }
 
-      /** What the asset declares: its cell, frames, directions and scale, and the size of the whole sheet. */
-      function declaredSize(asset) {
+      /**
+       * What the asset declares: its cell, frames, directions and scale, and the size of the whole sheet. A `frames` it
+       * does give must be 1 or more: a sheet with no frame is refused by name, not drawn as one.
+       */
+      function declaredSize(asset, file) {
         const width = Number(asset.width) || 256;
         const height = Number(asset.height) || 256;
         const scale = Number(asset.scale) || 1;
+        if (asset.frames !== undefined && asset.frames !== null && !(Number(asset.frames) >= 1)) {
+          throw new Error(`${file}: the sheet declares frames: ${asset.frames}, and a sheet has at least one frame`);
+        }
         const frameCount = Math.max(1, Number(asset.frames) || 1);
         // Directions are rows: row 0 faces the camera (S) and each next row turns clockwise on screen.
         const directionCount = Math.max(1, Math.floor(Number(asset.directions) || 1));
@@ -135,7 +141,7 @@
         document.body.replaceChildren(root);
 
         const asset = await importAsset(dir, file);
-        const declared = declaredSize(asset);
+        const declared = declaredSize(asset, file);
         const { width, height, frameCount, directionCount, totalWidth, totalHeight } = declared;
         const scale = Number(shotScale) || declared.scale;
         const format = asset.format || 'png';
@@ -285,7 +291,7 @@
       window.__ASSET_RUNNER__ = {
         declare: async ({ dir, file }) => {
           try {
-            return { declared: declaredSize(await importAsset(dir, file)) };
+            return { declared: declaredSize(await importAsset(dir, file), file) };
           } catch (err) {
             return { error: err.stack || err.message || String(err) };
           }

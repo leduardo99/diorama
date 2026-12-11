@@ -98,9 +98,10 @@ const ditherCopies = matches(engineAndApps, /\[\s*0,\s*8,\s*2,\s*10\s*\]/g);
 assert.equal(ditherCopies.length, 1, `the Bayer matrix is defined once, in packages/core/src/noise.ts; found:\n${ditherCopies.map(f => `  - ${f}`).join('\n')}`);
 assert.equal(ditherCopies[0], join('packages', 'core', 'src', 'noise.ts'), 'the one Bayer matrix is the one in core');
 
-// At most one RenderBackend interface (plan 02-02 tightens this to exactly one, the render pipeline's).
+// Exactly one RenderBackend interface: the render pipeline's (the spike's benchmark harness calls its own SpikeBackend).
 const backends = matches(sourceFiles('packages', 'apps', 'scripts'), /\binterface RenderBackend\b/g);
-assert.ok(backends.length <= 1, `at most one interface RenderBackend exists; found:\n${backends.map(f => `  - ${f}`).join('\n')}`);
+assert.equal(backends.length, 1, `exactly one interface RenderBackend exists; found:\n${backends.map(f => `  - ${f}`).join('\n')}`);
+assert.equal(backends[0], join('apps', 'cli', 'render', 'backend.ts'), 'the one RenderBackend is the render pipeline\'s');
 
 // Symbols that exist only in NoctAssetForge have not been copied over (the diff map says what replaces them).
 const noctOnly = matches(engineAndApps, /\b(?:PixelCanvas|defineTheme)\b/g);

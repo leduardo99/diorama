@@ -32,7 +32,7 @@ import { dirname, resolve } from 'node:path';
 import { chromium } from 'playwright';
 import { canonicalJson, hashPixels } from '../../apps/cli/sheet-hash.js';
 import { median } from '../bench.js';
-import { type RenderBackend, type RenderResult, backendNamed } from './backends.js';
+import { type SpikeBackend, type RenderResult, backendNamed } from './backends.js';
 import { compareAtlas, comparePng, sideBySide } from './compare.js';
 import { ROOT, environmentOf, openCgroupPeak, round } from './measure.js';
 
@@ -72,7 +72,7 @@ interface RunRecord {
 
 interface Series {
   id: string;
-  backend: RenderBackend['name'];
+  backend: SpikeBackend['name'];
   options: { workers?: number; jobs?: number | null };
   records: RunRecord[];
 }
@@ -93,7 +93,7 @@ function hashesOf(dir: string, sheets: string[]): RunRecord['hashes'] {
   return out;
 }
 
-async function runSeries(id: string, backend: RenderBackend, sheets: string[], runs: number, workers: number, jobs: number | undefined, outDir: string, cgroup: ReturnType<typeof openCgroupPeak>, keep = true): Promise<Series> {
+async function runSeries(id: string, backend: SpikeBackend, sheets: string[], runs: number, workers: number, jobs: number | undefined, outDir: string, cgroup: ReturnType<typeof openCgroupPeak>, keep = true): Promise<Series> {
   const records: RunRecord[] = [];
   // Run 0 is the warm-up: unmeasured (it fills the disk caches and Vite's and tsx's compiled files), but its renders are
   // hashed with the others, so determinism covers one render more.
