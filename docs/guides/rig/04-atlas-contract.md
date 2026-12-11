@@ -31,6 +31,10 @@ A sheet exported with `--trim` is packed instead of laid out in rows: each frame
 | `frames[…].ox`, `oy`, `cellW`, `cellH` | A trimmed frame: its piece is `x`, `y`, `width`, `height` on its page; draw it at (`ox`, `oy`) inside a cell of `cellW` × `cellH`, and place that cell as an untrimmed one (the pivot is in the cell). |
 | `frames[…].page` | The page that holds a trimmed frame, as an index of `meta.pages`; absent when the sheet has one page. |
 | `meta.itemCount`, `meta.gap`, `meta.cols`, `meta.rows` | A grid or compact sheet of a folder (`--grid`, `--compact`, `meta.mode` `grid` or `compact`): how many sheets it holds, the gap between them and its columns and rows. |
+| `meta.lockHash` | Contract 2. A hash of what the sheet was drawn from in the project's style lock (`style.lock.json`): the lock's version and the part of it the sheet read. It changes only when something the sheet read changes, so two exports with the same value were drawn from the same style. Absent for a project with no lock. A player may ignore it; a tool uses it to tell which sheets a style change touched. |
+| `meta.filter` | Contract 2. How to sample the image when it is drawn scaled: `nearest` or `linear`. Absent means `linear`. Pixel art sets `nearest`: a soft edge on a pixel is a wrong edge. |
+| `meta.displayScale` | Contract 2. The whole-number scale the sheet is meant to be shown at (3 shows each exported pixel as 3 screen pixels). A suggestion, never a fraction: a player scales pixel art by whole numbers only. Absent when the sheet has no preferred scale. |
+| `meta.padding` | Contract 2. Transparent pixels around each cell in the image, so a scaled cell does not bleed into its neighbour. `frames` already point at the cells themselves, so a player needs nothing from it; absent means 0. |
 
 The export writes only the fields of this contract. It checks each atlas against the strict schema of `@diorama/schema` before writing it, and refuses one with a key the contract does not name or a value of another type: the message says the field's path, what is wrong and a code (`schema.unknown-key`, `schema.wrong-type`, `schema.missing`, `schema.invalid-value`). A sheet whose `data` has no role of the engine's keeps the game's own fields in `meta.data` unchecked. The runtime refuses the same mistakes at the top level and in `meta` of an atlas of its own contract, with a `ContractError` that carries the `code` and a `hint`, and only warns on an atlas written for a newer contract.
 
@@ -108,3 +112,10 @@ Fields were added over time: older atlases may lack `action`, `sockets`, `travel
 - for a projectile whose `travel` has no `range`, a flight of 150 world units.
 
 Never infer meaning from file names.
+
+## 7. Contract versions
+
+`CONTRACT` in `@diorama/runtime` is the version of this contract; a sheet may say which one it was written for in `meta.data.contract`.
+
+- **Contract 2** (`@diorama/runtime` and `@diorama/phaser` 0.3.0) adds `meta.lockHash`, `meta.filter`, `meta.displayScale` and `meta.padding` (§2). All four are optional: an atlas that has none of them is a contract 1 atlas and reads the same, and an atlas with only `lockHash` plays exactly as before.
+- **A reader of contract 1** (`@diorama/runtime` 0.2.x) reads an atlas with `meta.data.contract` above its own with a warning. The export does not write that field today, so such a reader refuses an exported contract 2 atlas with `schema.unknown-key` at the first of the four fields it meets. Update `@diorama/runtime` and `@diorama/phaser` to 0.3.0 together with the export; the four fields are the only difference.
