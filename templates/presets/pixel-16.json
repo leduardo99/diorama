@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "direction": "pixel",
+  "palette": {
+    "tokens": {
+      "neutral.0": "#13161c",
+      "neutral.1": "#585158",
+      "neutral.2": "#a49796",
+      "neutral.3": "#ebe7e0",
+      "skin.0": "#7e594c",
+      "skin.1": "#ba8b6f",
+      "skin.2": "#e5c8ad",
+      "warm.0": "#863b30",
+      "warm.1": "#c87221",
+      "warm.2": "#e1c07a",
+      "cool.0": "#314674",
+      "cool.1": "#437eb9",
+      "cool.2": "#81b9db",
+      "green.0": "#0e5b42",
+      "green.1": "#539156",
+      "green.2": "#acc08b"
+    },
+    "ramps": {
+      "neutral": ["neutral.0", "neutral.1", "neutral.2", "neutral.3"],
+      "skin": ["skin.0", "skin.1", "skin.2"],
+      "warm": ["warm.0", "warm.1", "warm.2"],
+      "cool": ["cool.0", "cool.1", "cool.2"],
+      "green": ["green.0", "green.1", "green.2"]
+    },
+    "highlights": ["neutral.3"]
+  },
+  "pixel": {
+    "size": 16,
+    "colors": 16,
+    "exportScale": 1,
+    "displayScale": 4
+  },
+  "outline": {
+    "mode": "single",
+    "token": "neutral.0"
+  },
+  "light": {
+    "direction": "nw"
+  },
+  "camera": {
+    "tilt": 45
+  },
+  "scale": {
+    "character": 16
+  },
+  "facings": 4,
+  "overrides": []
+}

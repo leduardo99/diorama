@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "direction": "pixel",
+  "palette": {
+    "source": {
+      "name": "PICO-8",
+      "author": "Lexaloffle Games (zep)",
+      "url": "https://www.lexaloffle.com/pico-8.php?page=faq",
+      "licence": "CC0-1.0",
+      "accessed": "2026-12-11"
+    },
+    "tokens": {
+      "neutral.0": "#000000",
+      "neutral.1": "#5f574f",
+      "neutral.2": "#c2c3c7",
+      "neutral.3": "#fff1e8",
+      "cool.0": "#1d2b53",
+      "cool.1": "#83769c",
+      "cool.2": "#29adff",
+      "red.0": "#7e2553",
+      "red.1": "#ff004d",
+      "red.2": "#ff77a8",
+      "warm.0": "#ab5236",
+      "warm.1": "#ffa300",
+      "warm.2": "#ffccaa",
+      "warm.3": "#ffec27",
+      "green.0": "#008751",
+      "green.1": "#00e436"
+    },
+    "ramps": {
+      "neutral": ["neutral.0", "neutral.1", "neutral.2", "neutral.3"],
+      "cool": ["cool.0", "cool.1", "cool.2"],
+      "red": ["red.0", "red.1", "red.2"],
+      "warm": ["warm.0", "warm.1", "warm.2", "warm.3"],
+      "green": ["green.0", "green.1"]
+    },
+    "highlights": []
+  },
+  "pixel": {
+    "size": 16,
+    "colors": 16,
+    "exportScale": 1,
+    "displayScale": 4
+  },
+  "outline": {
+    "mode": "single",
+    "token": "neutral.0"
+  },
+  "light": {
+    "direction": "nw"
+  },
+  "camera": {
+    "tilt": 45
+  },
+  "scale": {
+    "character": 16
+  },
+  "facings": 4,
+  "overrides": []
+}

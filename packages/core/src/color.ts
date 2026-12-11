@@ -94,3 +94,43 @@ export function lerpColor(colorA: string, colorB: string, t: number): string {
   const alphaVal = a.a + (b.a - a.a) * clampedT;
   return alphaVal < 1 ? `rgba(${r}, ${g}, ${bl}, ${alphaVal.toFixed(3)})` : `rgb(${r}, ${g}, ${bl})`;
 }
+
+/** A color in OKLab: `L` is perceived lightness from 0 (black) to 1 (white), `a` and `b` the green-red and blue-yellow axes. */
+export interface Oklab {
+  L: number;
+  a: number;
+  b: number;
+}
+
+/** One sRGB channel (0 to 255) as a linear light value. */
+function linearChannel(value: number): number {
+  const c = value / 255;
+  return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+}
+
+/**
+ * A `#rgb` or `#rrggbb` color in OKLab (the matrices published at bottosson.github.io/posts/oklab/). Palette import and
+ * the checks use it to order a ramp by lightness and to measure how far apart two colors look; no render decision reads it,
+ * so a drawing never depends on it. Throws on text that is not a hex color.
+ */
+export function hexToOklab(hex: string): Oklab {
+  const text = hex.trim().toLowerCase();
+  if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(text)) throw new Error(`color: "${hex}" is not a #rgb or #rrggbb color`);
+  const { r, g, b } = parseColor(text);
+  const lr = linearChannel(r);
+  const lg = linearChannel(g);
+  const lb = linearChannel(b);
+  const l = Math.cbrt(0.4122214708 * lr + 0.5363325363 * lg + 0.0514459929 * lb);
+  const m = Math.cbrt(0.2119034982 * lr + 0.6806995451 * lg + 0.1073969566 * lb);
+  const s = Math.cbrt(0.0883024619 * lr + 0.2817188376 * lg + 0.6299787005 * lb);
+  return {
+    L: 0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    a: 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    b: 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  };
+}
+
+/** The straight distance between two OKLab colors: 0 for the same color, about 1 between black and white. */
+export function oklabDistance(p: Oklab, q: Oklab): number {
+  return Math.hypot(p.L - q.L, p.a - q.a, p.b - q.b);
+}

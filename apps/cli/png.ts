@@ -1,6 +1,8 @@
 /**
- * PNG in and out without a dependency: 8-bit RGB and RGBA, not interlaced, which is what the export writes. `inspect`
- * and `contact` read sheets with it, and the trimmed export (apps/cli/trim.ts) writes its pages with it.
+ * PNG in and out without a dependency. Out: 8-bit RGBA, which is what the export writes. In: every common 8-bit file, so a
+ * swatch picture or a reference image from any editor reads (color types 0, 2, 3, 4 and 6; 1, 2 and 4 bits for types 0 and 3),
+ * not interlaced. `inspect` and `contact` read sheets with it, the trimmed export (apps/cli/trim.ts) writes its pages with it,
+ * and the palette import (apps/cli/palette-import.ts) reads swatches with it.
  */
 
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -8,12 +10,22 @@ import { deflateSync, inflateSync } from 'node:zlib';
 export interface Decoded {
   width: number;
   height: number;
-  /** 3 (RGB) or 4 (RGBA). */
+  /** 3 (RGB, a type 2 file as it is) or 4 (RGBA: type 6 as it is, types 0, 3 and 4 expanded). */
   channels: number;
   pixels: Buffer;
 }
 
-/** Decodes an 8-bit RGB or RGBA PNG. Throws an Error that says what it cannot read. */
+/** The raw size a file may declare: a few bytes of header must not be able to ask for gigabytes. */
+const MAX_RAW_BYTES = 1 << 30;
+
+/** The samples per pixel of each color type: gray, RGB, a palette index, gray with alpha, RGBA. */
+const SAMPLES: Record<number, number> = { 0: 1, 2: 3, 3: 1, 4: 2, 6: 4 };
+
+/**
+ * Decodes a PNG of color type 0 (gray), 2 (RGB), 3 (palette, with its tRNS alpha), 4 (gray and alpha) or 6 (RGBA), 8-bit, or
+ * 1, 2 or 4 bits for types 0 and 3. Types 0, 3 and 4 are expanded to RGBA (`channels` 4); types 2 and 6 keep their own channels.
+ * Throws an Error that says what it cannot read: 16-bit and interlaced files, a file cut short, an index past the palette.
+ */
 export function decodePng(buffer: Buffer): Decoded {
   const signature = buffer.subarray(0, 8).toString('hex');
   if (signature !== '89504e470d0a1a0a') throw new Error('not a PNG file.');
@@ -21,22 +33,32 @@ export function decodePng(buffer: Buffer): Decoded {
   let offset = 8;
   let width = 0;
   let height = 0;
-  let colorType = 0;
+  let bitDepth = 0;
+  let colorType = -1;
+  let palette: Buffer | undefined;
+  let transparency: Buffer | undefined;
   const idat: Buffer[] = [];
 
-  while (offset < buffer.length) {
+  while (offset + 8 <= buffer.length) {
     const length = buffer.readUInt32BE(offset);
     const type = buffer.toString('ascii', offset + 4, offset + 8);
+    if (offset + 12 + length > buffer.length) throw new Error('the PNG is cut short.');
     const data = buffer.subarray(offset + 8, offset + 8 + length);
     if (type === 'IHDR') {
       width = data.readUInt32BE(0);
       height = data.readUInt32BE(4);
-      const bitDepth = data[8];
+      bitDepth = data[8];
       colorType = data[9];
       const interlace = data[12];
-      if (bitDepth !== 8) throw new Error(`8-bit PNG only (found ${bitDepth}-bit).`);
-      if (colorType !== 6 && colorType !== 2) throw new Error(`RGB and RGBA PNG only (found color type ${colorType}).`);
+      if (bitDepth === 16) throw new Error('16-bit PNG is not supported (8 bits per channel at most).');
+      if (SAMPLES[colorType] === undefined) throw new Error(`PNG color type ${colorType} is not supported (gray, RGB, palette, gray with alpha and RGBA are).`);
+      const depths = colorType === 0 || colorType === 3 ? [1, 2, 4, 8] : [8];
+      if (!depths.includes(bitDepth)) throw new Error(`${bitDepth}-bit PNG is not supported for color type ${colorType}.`);
       if (interlace !== 0) throw new Error('interlaced PNG is not supported.');
+    } else if (type === 'PLTE') {
+      palette = data;
+    } else if (type === 'tRNS') {
+      transparency = data;
     } else if (type === 'IDAT') {
       idat.push(data);
     } else if (type === 'IEND') {
@@ -44,29 +66,77 @@ export function decodePng(buffer: Buffer): Decoded {
     }
     offset += 12 + length;
   }
+  if (colorType < 0) throw new Error('the PNG has no header.');
+  if (colorType === 3 && !palette) throw new Error('a palette PNG without its palette.');
 
-  const channels = colorType === 6 ? 4 : 3;
-  const stride = width * channels;
-  const raw = inflateSync(Buffer.concat(idat));
-  const pixels = Buffer.alloc(height * stride);
+  const bitsPerPixel = SAMPLES[colorType] * bitDepth;
+  const stride = Math.ceil((width * bitsPerPixel) / 8);
+  const step = Math.max(1, bitsPerPixel >> 3);
+  const expected = height * (stride + 1);
+  if (!(width > 0 && height > 0) || expected > MAX_RAW_BYTES) throw new Error(`a ${width}x${height} PNG is too large to read.`);
+  let raw: Buffer;
+  try {
+    raw = inflateSync(Buffer.concat(idat), { maxOutputLength: expected });
+  } catch {
+    throw new Error('the PNG is cut short or its pixel data is damaged.');
+  }
+  if (raw.length < expected) throw new Error('the PNG is cut short.');
+  const rows = Buffer.alloc(height * stride);
 
   for (let y = 0; y < height; y++) {
     const filter = raw[y * (stride + 1)];
     const src = y * (stride + 1) + 1;
     for (let x = 0; x < stride; x++) {
-      const left = x >= channels ? pixels[y * stride + x - channels] : 0;
-      const up = y > 0 ? pixels[(y - 1) * stride + x] : 0;
-      const upLeft = y > 0 && x >= channels ? pixels[(y - 1) * stride + x - channels] : 0;
+      const left = x >= step ? rows[y * stride + x - step] : 0;
+      const up = y > 0 ? rows[(y - 1) * stride + x] : 0;
+      const upLeft = y > 0 && x >= step ? rows[(y - 1) * stride + x - step] : 0;
       let value = raw[src + x];
       if (filter === 1) value += left;
       else if (filter === 2) value += up;
       else if (filter === 3) value += (left + up) >> 1;
       else if (filter === 4) value += paeth(left, up, upLeft);
-      pixels[y * stride + x] = value & 255;
+      rows[y * stride + x] = value & 255;
     }
   }
 
-  return { width, height, channels, pixels };
+  if (colorType === 6) return { width, height, channels: 4, pixels: rows };
+  if (colorType === 2) return { width, height, channels: 3, pixels: rows };
+
+  // Types 0, 3 and 4 become RGBA: a sample of fewer bits is read as an index or scaled to 8 bits.
+  const pixels = Buffer.alloc(width * height * 4);
+  const max = (1 << bitDepth) - 1;
+  // A gray file's tRNS names one gray value that is clear.
+  const clearGray = colorType === 0 && transparency && transparency.length >= 2 ? transparency.readUInt16BE(0) : -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const out = (y * width + x) * 4;
+      if (colorType === 4) {
+        const gray = rows[y * stride + x * 2];
+        pixels[out] = pixels[out + 1] = pixels[out + 2] = gray;
+        pixels[out + 3] = rows[y * stride + x * 2 + 1];
+        continue;
+      }
+      let sample: number;
+      if (bitDepth === 8) {
+        sample = rows[y * stride + x];
+      } else {
+        const bit = x * bitDepth;
+        sample = (rows[y * stride + (bit >> 3)] >> (8 - bitDepth - (bit & 7))) & max;
+      }
+      if (colorType === 0) {
+        const gray = Math.round((sample * 255) / max);
+        pixels[out] = pixels[out + 1] = pixels[out + 2] = gray;
+        pixels[out + 3] = sample === clearGray ? 0 : 255;
+      } else {
+        if (sample * 3 + 2 >= palette!.length) throw new Error(`the PNG uses palette index ${sample}, past the ${palette!.length / 3} colors of its palette.`);
+        pixels[out] = palette![sample * 3];
+        pixels[out + 1] = palette![sample * 3 + 1];
+        pixels[out + 2] = palette![sample * 3 + 2];
+        pixels[out + 3] = transparency && sample < transparency.length ? transparency[sample] : 255;
+      }
+    }
+  }
+  return { width, height, channels: 4, pixels };
 }
 
 function paeth(left: number, up: number, upLeft: number): number {

@@ -32,6 +32,14 @@ Reference: [volume](../api/volume.md), and [core](../api/core.md) for the HUD he
 
 Reference: [rig](../api/rig.md).
 
+## Pixel art: styles locked to a palette
+
+| Guide | Read it to |
+| :--- | :--- |
+| [01 Presets and palettes](pixel/01-presets-and-palettes.md) | start a pixel project from a size preset or your own palette, and read what its style lock holds |
+
+Reference: [core](../api/core.md) for `tokensOf` and the color helpers.
+
 ## `@diorama/runtime`: playing the exports
 
 [`packages/runtime/README.md`](../../packages/runtime/README.md) stays with its package. It reads exported sheets and plays them in a game, as rig guide 04 says: characters, the effects they cue, movement on a scene's navigation, the depth order and the geometry of interface pieces. Reference: [runtime](../api/runtime.md).

@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "direction": "pixel",
+  "palette": {
+    "tokens": {
+      "neutral.0": "#090b10",
+      "neutral.1": "#2a2931",
+      "neutral.2": "#524a52",
+      "neutral.3": "#7b6f73",
+      "neutral.4": "#a59897",
+      "neutral.5": "#cdc4be",
+      "neutral.6": "#f5f1ea",
+      "skin.0": "#674339",
+      "skin.1": "#8e614e",
+      "skin.2": "#b38369",
+      "skin.3": "#d2a98b",
+      "skin.4": "#efd2b7",
+      "red.0": "#732228",
+      "red.1": "#a7392f",
+      "red.2": "#cd6244",
+      "red.3": "#e19673",
+      "amber.0": "#90511f",
+      "amber.1": "#bb7703",
+      "amber.2": "#d5a83b",
+      "amber.3": "#e6da8e",
+      "green.0": "#024f3c",
+      "green.1": "#1c7c4a",
+      "green.2": "#6ba35f",
+      "green.3": "#b1c88d",
+      "blue.0": "#203566",
+      "blue.1": "#2c60a0",
+      "blue.2": "#4790ca",
+      "blue.3": "#82c0e5",
+      "violet.0": "#4a2852",
+      "violet.1": "#6e4685",
+      "violet.2": "#8b6eb1",
+      "violet.3": "#a89cd0"
+    },
+    "ramps": {
+      "neutral": ["neutral.0", "neutral.1", "neutral.2", "neutral.3", "neutral.4", "neutral.5", "neutral.6"],
+      "skin": ["skin.0", "skin.1", "skin.2", "skin.3", "skin.4"],
+      "red": ["red.0", "red.1", "red.2", "red.3"],
+      "amber": ["amber.0", "amber.1", "amber.2", "amber.3"],
+      "green": ["green.0", "green.1", "green.2", "green.3"],
+      "blue": ["blue.0", "blue.1", "blue.2", "blue.3"],
+      "violet": ["violet.0", "violet.1", "violet.2", "violet.3"]
+    },
+    "highlights": ["neutral.6"]
+  },
+  "pixel": {
+    "size": 48,
+    "colors": 32,
+    "exportScale": 1,
+    "displayScale": 2
+  },
+  "outline": {
+    "mode": "single",
+    "token": "neutral.0"
+  },
+  "light": {
+    "direction": "nw"
+  },
+  "camera": {
+    "tilt": 45
+  },
+  "scale": {
+    "character": 48
+  },
+  "facings": 4,
+  "overrides": []
+}
