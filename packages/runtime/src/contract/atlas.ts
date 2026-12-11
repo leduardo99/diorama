@@ -212,6 +212,14 @@ export interface AtlasMeta {
   gap?: number;
   cols?: number;
   rows?: number;
+  /** Contract 2: the hash of the style-lock reads the sheet was drawn from; it changes only when what the sheet read changes. Absent for a project with no lock. */
+  lockHash?: string;
+  /** Contract 2: how to sample the image when it is drawn scaled. Absent means `linear`; `nearest` is for pixel art. */
+  filter?: 'nearest' | 'linear';
+  /** Contract 2: the whole-number scale the sheet is meant to be shown at. A suggestion: scale by whole numbers only. */
+  displayScale?: number;
+  /** Contract 2: transparent pixels around each cell. */
+  padding?: number;
 }
 
 /** An exported atlas JSON. */

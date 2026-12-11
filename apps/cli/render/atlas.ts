@@ -31,11 +31,13 @@ export interface TrimmedLayout {
 type AtlasFrame = Record<string, unknown>;
 
 /**
- * The atlas of a sheet with more than one cell or with `data`, null for a single image without either. With directions,
- * rows are directions and frames are named `<direction>_<frame>` (`SW_3`). A trimmed sheet says where each frame sits on
- * its page and where it sat in its cell.
+ * The atlas of a sheet with more than one cell or with `data`, null for a single image without either, except the output of a
+ * pixel backend, which always has one (D-39). With directions, rows are directions and frames are named `<direction>_<frame>`
+ * (`SW_3`). A trimmed sheet says where each frame sits on its page and where it sat in its cell. `lockHash` is the hash of what
+ * the sheet read of the style lock (`lockHashOfStamp`), absent for a project with no lock; a pixel output adds `filter`
+ * (always `nearest`), `displayScale` and `padding`.
  */
-export function buildAtlas(output: BackendOutput, request: RenderRequest, trimmed?: TrimmedLayout): AtlasDocument | null {
+export function buildAtlas(output: BackendOutput, request: RenderRequest, trimmed?: TrimmedLayout, lockHash?: string): AtlasDocument | null {
   const meta = output.meta;
   const finalScale = output.scale;
   const width = meta.width;
@@ -46,7 +48,7 @@ export function buildAtlas(output: BackendOutput, request: RenderRequest, trimme
   const fps = meta.fps ?? 5;
   const directionCount = meta.directionCount ?? 1;
   const directionNames = meta.directionNames ?? ['S'];
-  if (!(frameCount > 1 || directionCount > 1 || meta.data)) return null;
+  if (!(frameCount > 1 || directionCount > 1 || meta.data || output.pixel)) return null;
 
   const frames: Record<string, AtlasFrame> = {};
   for (let d = 0; d < directionCount; d++)
@@ -108,13 +110,15 @@ export function buildAtlas(output: BackendOutput, request: RenderRequest, trimme
       image: `${basename(sheetBase(request.sheet))}.${ext}`,
       ...(meta.animations ? { animations: meta.animations } : {}),
       ...trimmedMeta,
+      ...(lockHash ? { lockHash } : {}),
+      ...(output.pixel ? { filter: 'nearest', displayScale: output.pixel.displayScale, padding: output.pixel.padding } : {}),
     },
     frames,
   } as AtlasDocument;
 }
 
-/** The atlas of a group sheet: each member's cell on the image, the layout and its gap. `image` is the image's file name. */
-export function buildGroupAtlas(output: BackendOutput<GroupMeta>, request: RenderGroupRequest, image: string): AtlasDocument {
+/** The atlas of a group sheet: each member's cell on the image, the layout and its gap. `image` is the image's file name; `lockHash` as in `buildAtlas`. */
+export function buildGroupAtlas(output: BackendOutput<GroupMeta>, request: RenderGroupRequest, image: string, lockHash?: string): AtlasDocument {
   const scale = output.scale;
   const frames: Record<string, AtlasFrame> = {};
   for (const [name, f] of Object.entries(output.meta.frames)) {
@@ -139,6 +143,7 @@ export function buildGroupAtlas(output: BackendOutput<GroupMeta>, request: Rende
       scale,
       format: output.format,
       image,
+      ...(lockHash ? { lockHash } : {}),
     },
     frames,
   } as AtlasDocument;

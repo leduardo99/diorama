@@ -57,8 +57,24 @@ export interface BackendOutput<Meta = SheetMeta> {
   /** The device scale the image was drawn at: the request's, else the sheet's own. */
   scale: number;
   meta: Meta;
-  /** Tokens and fields the render read, by name; `{}` until the style lock (a later plan) fills it. */
+  /**
+   * Tokens and fields the render read of the style lock, by name; `{}` for a Chromium sheet, which the pipeline stamps with the whole
+   * lock (`'*'`). A backend that reads exact tokens reports them here, and the atlas's `lockHash` is of those.
+   */
   reads: Record<string, string>;
+  /**
+   * Set only by a pixel backend (D-31, D-39): the image is pixel art, to be sampled with `nearest` and shown at a whole-number
+   * `displayScale`, with `padding` transparent pixels around each cell. Its sheet has an atlas even when it is one image.
+   */
+  pixel?: PixelFacts;
+}
+
+/** What a pixel render tells a player about how to show the image (`meta.displayScale`, `meta.padding`). */
+export interface PixelFacts {
+  /** The whole-number scale the sheet is meant to be shown at. */
+  displayScale: number;
+  /** Transparent pixels around each cell. */
+  padding: number;
 }
 
 /** The project a backend opens: its folder from the repository root (`examples/soulkeeper`) and its name. */

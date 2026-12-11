@@ -55,7 +55,7 @@ import { imageExtension } from './render/atlas.js';
 import { chromiumBackend } from './render/backends/chromium.js';
 import { createRenderCache } from './render/cache.js';
 import { createKeyer } from './render/key.js';
-import { createLockReads } from './render/lock-hash.js';
+import { createLockStamp, type LockSource } from './render/lock-hash.js';
 import { nodeCacheStore, nodeSourceReader } from './render/node-store.js';
 import { lazySession, renderGroup, renderSheet, type RenderCaching } from './render/render-sheet.js';
 import { groupTarget, writeRenderedSheet } from './render/write.js';
@@ -433,11 +433,12 @@ async function exportSingleAsset(
   assetsDir: string,
   args: CliArgs,
   caching?: RenderCaching,
+  lock?: LockSource,
 ): Promise<SingleResult> {
   const taskStart = Date.now();
 
   // Draw, build the atlas and trim (apps/cli/render/render-sheet.ts), then write.
-  const rendered = await renderSheet(session, sheetRequest(task, args), caching);
+  const rendered = await renderSheet(session, sheetRequest(task, args), caching, lock);
   const written = await writeRenderedSheet(rendered, assetsDir, task.outRelBase, { noJson: args.noJson });
 
   const elapsed = Date.now() - taskStart;
@@ -462,6 +463,7 @@ async function exportGroupSheet(
   args: CliArgs,
   sheetMode: 'grid' | 'compact',
   caching?: RenderCaching,
+  lock?: LockSource,
 ): Promise<{
   outRelPath: string;
   outputPath: string;
@@ -473,7 +475,7 @@ async function exportGroupSheet(
   const taskStart = Date.now();
   const request = groupRequest(tasks, args, sheetMode);
 
-  const rendered = await renderGroup(session, request, caching);
+  const rendered = await renderGroup(session, request, caching, lock);
   const { outRelBase } = groupTarget(request, rendered.format);
   const written = await writeRenderedSheet(rendered, assetsDir, outRelBase, { noJson: args.noJson });
 
@@ -693,13 +695,13 @@ async function main() {
   // The render cache (REND-02): a sheet whose code, engine, backend and options are unchanged is served from
   // <project>/.diorama/cache/ and nothing is drawn. Sessions open on their first miss, so a run of hits starts no browser.
   const sources = nodeSourceReader(rootDir);
+  // What the style lock says now: the atlas of every sheet carries its hash (D-38), with the cache or without it (--no-cache), and a Chromium sheet is cached with it.
+  const lock = createLockStamp(sources.read, sources.list, ref.rel);
   const caching: RenderCaching | undefined = args.noCache
     ? undefined
     : {
         cache: createRenderCache(nodeCacheStore(projectDir)),
         keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: ref.rel, backend: { id: backend.id, version: await backend.version() } }),
-        // A Chromium sheet's theme may read any token of the style lock: it is stored with the lock's hash and served only while it holds (D-38).
-        lockReads: createLockReads(sources.read, sources.list, ref.rel),
       };
 
   let successCount = 0;
@@ -730,6 +732,7 @@ async function main() {
           args,
           sheetMode,
           caching,
+          lock,
         );
 
         console.log(
@@ -812,7 +815,7 @@ async function main() {
           for (let index = next++; index < tasks.length; index = next++) {
             const task = tasks[index];
             try {
-              const result = await exportSingleAsset(lane, task, assetsDir, args, caching);
+              const result = await exportSingleAsset(lane, task, assetsDir, args, caching, lock);
               await printResult(result);
               outcomes[index] = { result };
             } catch (err: any) {

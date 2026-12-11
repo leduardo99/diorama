@@ -89,19 +89,33 @@ export function formatManifest(m: ExportsManifest): string {
   return `{\n  "version": ${m.version},\n  "platform": ${JSON.stringify(m.platform)},\n  "sets": {${sets.length ? `\n${sets.join(',\n')}\n  ` : ''}}\n}\n`;
 }
 
-/** What differs between the committed sheets of one set and the current ones, each list sorted. */
+/** How a sheet changed: its image (the decoded pixels or the size), its atlas, or both. */
+export type ChangeKind = 'pixels' | 'atlas' | 'both';
+
+/** The kind of change between two hashes of one sheet, or null when they are the same. A size change counts as pixels. */
+export function changeKind(before: SheetHash, after: SheetHash): ChangeKind | null {
+  const pixels = before.pixels !== after.pixels || before.size !== after.size;
+  const atlas = before.atlas !== after.atlas;
+  return pixels && atlas ? 'both' : pixels ? 'pixels' : atlas ? 'atlas' : null;
+}
+
+/** What differs between the committed sheets of one set and the current ones; each list is sorted, and a changed sheet says what changed. */
 export function diffSets(
   committed: Record<string, SheetHash>,
   current: Record<string, SheetHash>,
-): { changed: string[]; added: string[]; removed: string[] } {
-  const changed: string[] = [];
+): { changed: { key: string; kind: ChangeKind }[]; added: string[]; removed: string[] } {
+  const changed: { key: string; kind: ChangeKind }[] = [];
   const added: string[] = [];
   const removed: string[] = [];
   for (const key of Object.keys(current)) {
     const before = Object.hasOwn(committed, key) ? committed[key] : undefined;
-    if (!before) added.push(key);
-    else if (before.pixels !== current[key].pixels || before.atlas !== current[key].atlas || before.size !== current[key].size) changed.push(key);
+    if (!before) {
+      added.push(key);
+      continue;
+    }
+    const kind = changeKind(before, current[key]);
+    if (kind) changed.push({ key, kind });
   }
   for (const key of Object.keys(committed)) if (!Object.hasOwn(current, key)) removed.push(key);
-  return { changed: changed.sort(byCodeUnit), added: added.sort(byCodeUnit), removed: removed.sort(byCodeUnit) };
+  return { changed: changed.sort((a, b) => byCodeUnit(a.key, b.key)), added: added.sort(byCodeUnit), removed: removed.sort(byCodeUnit) };
 }

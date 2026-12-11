@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { validateAtlas } from '@diorama/schema';
 
 console.log('🧪 Checking that the export refuses an atlas the strict schema rejects...\n');
 
@@ -42,6 +43,19 @@ try {
   withData("{ role: 'prop', label: 'Crate', group: 'prop' }");
   const fine = run('apps/cli/export.ts', name);
   assert.equal(fine.status, 0, fine.stdout + fine.stderr);
+
+  // Contract 2 (D-38): a painted atlas gains only the hash of what it read of the project's style lock.
+  const painted = JSON.parse(readFileSync(resolve(dir, 'assets/props/crate.json'), 'utf8')).meta;
+  assert.match(painted.lockHash, /^[0-9a-f]{64}$/, 'a project with a style lock writes lockHash');
+  for (const absent of ['filter', 'displayScale', 'padding']) assert.ok(!(absent in painted), `a painted atlas has no ${absent}`);
+  const again = run('apps/cli/export.ts', name, '--no-cache');
+  assert.equal(again.status, 0, again.stdout + again.stderr);
+  assert.equal(JSON.parse(readFileSync(resolve(dir, 'assets/props/crate.json'), 'utf8')).meta.lockHash, painted.lockHash, 'the hash is the same with or without the cache');
+
+  // A pixel-shaped atlas carries all four, and the strict schema takes them.
+  const pixelShaped = { meta: { ...painted, filter: 'nearest', displayScale: 3, padding: 1 }, frames: {} };
+  assert.ok(validateAtlas(pixelShaped).ok, 'lockHash, filter, displayScale and padding are accepted together');
+  assert.ok(!validateAtlas({ ...pixelShaped, meta: { ...pixelShaped.meta, displayScale: 2.5 } }).ok, 'a fractional display scale is refused');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

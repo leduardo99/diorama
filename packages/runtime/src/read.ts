@@ -100,6 +100,7 @@ const META_KINDS: Record<string, Kind> = {
   project: 'string', mode: 'string', frameCount: 'number', directions: 'array', directionFacings: 'array', directionOrder: 'string', pivot: 'object', data: 'object',
   frameWidth: 'number', frameHeight: 'number', fps: 'number', width: 'number', height: 'number', scale: 'number', format: 'string', image: 'string', animations: 'object',
   trimmed: 'boolean', pages: 'array', itemCount: 'number', gap: 'number', cols: 'number', rows: 'number',
+  lockHash: 'string', filter: 'string', displayScale: 'number', padding: 'number',
 };
 
 const kindOfValue = (value: unknown): string => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
