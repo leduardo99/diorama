@@ -217,9 +217,13 @@ for (const [odd, code] of [
 for (const odd of [null, [], 'x', 3]) assert.equal(validate(odd, restoreBodySchema).ok, false, `${JSON.stringify(odd)} is no restore body`);
 assert.equal(validate({ project: 'demo', trashId: 'x' }, restoreBodySchema).ok && validate({ project: 'demo' }, deleteProjectBodySchema).ok && validate({ project: 'demo', trashId: 'x' }, restoreProjectBodySchema).ok, true);
 assert.equal(validate({ project: 'demo', trashId: 'x', extra: 1 }, restoreProjectBodySchema).ok, false);
-// The "New" dialog posts every field of its form with the command it asks for.
+// A job request carries only the fields its command reads: the "New" dialog's whole form is refused, field by field.
 const formFields = { name: '', style: false, genre: '', character: '80', project: 'demo', subpath: 'props/crate', engine: 'volume', size: '64x64', frames: '1', fps: '6', directions: '', skeleton: 'humanoid', clip: '', exportNow: true, sheet: '', gap: '', cols: '', both: false, mockup: false };
-for (const command of ['new-project', 'new-asset', 'export']) assert.equal(validate({ ...formFields, command, name: 'game' }, jobRequestSchema).ok, true, `the whole form is a ${command}`);
+for (const command of ['new-project', 'new-asset', 'export']) {
+  const read = validate({ ...formFields, command, name: 'game' }, jobRequestSchema);
+  assert.ok(!read.ok && read.issues.some((issue) => issue.code === 'schema.unknown-key' && issue.path[0] === 'exportNow'), `the whole form is no ${command}`);
+}
+assert.equal(validate({ command: 'export', project: 'demo', subpath: 'props/', mockup: false }, jobRequestSchema).ok, true, 'an export with its own fields');
 assert.equal(validate({ command: 'example' }, jobRequestSchema).ok, true);
 for (const [odd, code, path] of [
   [{}, 'schema.invalid-value', ['command']],
