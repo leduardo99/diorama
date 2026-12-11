@@ -41,7 +41,7 @@ A project is one folder, `projects/<project>/` (yours; Diorama does not version 
 
 The rules the layout check enforces are the eight of [docs/ARCHITECTURE.md](../../../docs/ARCHITECTURE.md#rules): four places only; no underscores; thin sheets (drawing code lives in `src/`); `src/` never imports `sheets/` and a sheet never imports a sheet; every sheet has its export and every asset its sheet; kebab-case names, one concept per file, a kit with a `catalog.ts` also has an `index.ts`; `assets/` holds only outputs; `game/` imports only the allowed packages. Generated sheets (`gear/`, `scenery/`, `vfx/`, `icons/`) are written by their command from a kit's catalog and never edited: change the catalog and run the command with `--force`.
 
-`npm run check -- <project>` runs the type check, then these rules, then the determinism lint (`Math.random`, the clock and raw colors outside `src/theme.ts`), and every message says what to move where or what to use instead. After an export run `npm run check -- <project> --strict` (or `npm run layout -- <project> --strict`), which also fails on a sheet that was never exported and on an asset that has no sheet.
+`npm run check -- <project>` runs the type check, then these rules, then the determinism lint (`Math.random`, the clock and raw colors outside `src/theme.ts`, and in code of a project with a `style.lock.json`), and every message says what to move where or what to use instead. After an export run `npm run check -- <project> --strict` (or `npm run layout -- <project> --strict`), which also fails on a sheet that was never exported and on an asset that has no sheet.
 
 ## Authority
 

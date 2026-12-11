@@ -128,7 +128,7 @@ try {
   breaks('src/around.ts', `import { LEVEL } from '../../${name}/game/level';\nexport const l = LEVEL;\n`, [`src/around.ts imports "../../${name}/game/level" from game/ (rule 8: src/ never imports the game)`], 'src/ importing the game by a path that leaves the project and comes back in');
   breaks('src/base-url.ts', `import { LEVEL } from 'projects/${name}/game/level';\nexport const l = LEVEL;\n`, [`imports "projects/${name}/game/level" from game/ (rule 8: src/ never imports the game)`], 'src/ importing the game through baseUrl');
   breaks('src/root.ts', `import { LEVEL } from '/projects/${name}/game/level';\nexport const l = LEVEL;\n`, [`imports "/projects/${name}/game/level" from game/`], 'src/ importing the game by a root-absolute path');
-  breaks('src/json.ts', "import waves from '../game/data/waves.json';\nexport const w = waves;\n", ['imports "../game/data/waves.json" from game/'], 'src/ importing the game\'s data (which TypeScript does not resolve without resolveJsonModule)');
+  breaks('src/json.ts', "import waves from '../game/data/waves.json';\nexport const w = waves;\n", ['imports "../game/data/waves.json" from game/'], 'src/ importing the game\'s data');
   breaks('src/later.ts', 'export const load = (n: string) => import(`../game/${n}`);\n', ['imports `../game/${n}` from game/'], 'src/ importing the game by a computed path');
   breaks('src/glob.ts', "export const all = import.meta.glob('../game/*.ts');\n", ['globs "../game/*.ts" from game/'], 'src/ globbing the game');
   breaks('src/other.ts', `import { LEVEL } from 'projects/${other}/game/level';\nexport const l = LEVEL;\n`, [`imports "projects/${other}/game/level" from projects/${other}/game/ (rule 8: src/ never imports a game)`], 'src/ importing another project\'s game');
@@ -148,6 +148,20 @@ try {
   assert.ok(stray[0].message.includes('.diorama/ (local state)'), `the rule 1 message names .diorama/: ${stray[0].message}`);
   rmSync(resolve(dir, 'scratch'), { recursive: true, force: true });
   rmSync(resolve(dir, '.diorama'), { recursive: true, force: true });
+
+  // 5c. Rule 1 and the style lock (D-44): `style.lock.json` is allowed at the root, and a lock that does not fit its schema is a layout
+  // error in the schema's own words, at the lock's path.
+  write(dir, 'style.lock.json', JSON.stringify({ version: 1, direction: 'volume', palette: { tokens: { ink: '#15131a' }, ramps: { ink: ['ink'] }, highlights: [] }, outline: { mode: 'none' }, light: { direction: 'nw' }, camera: { tilt: 48 }, scale: { character: 80 }, overrides: [] }));
+  assert.deepEqual(errorsOf(), [], 'a style.lock.json at the project root passes');
+  write(dir, 'style.lock.json', JSON.stringify({ version: 1, direction: 'cartoon' }));
+  const badLock = errorsOf();
+  assert.ok(badLock.length >= 1 && badLock.every((e) => e.path === 'style.lock.json'), `a lock that does not fit is reported at its own path: ${JSON.stringify(badLock)}`);
+  assert.ok(badLock.some((e) => e.message.includes('direction') && e.message.includes('[schema.invalid-value]')), `in the schema's words: ${badLock.map((e) => e.message).join(' | ')}`);
+  rmSync(resolve(dir, 'style.lock.json'), { force: true });
+  write(dir, 'colors.json', '{}\n');
+  assert.deepEqual(errorsOf().map((e) => e.path), ['colors.json'], 'another json at the root is still refused');
+  assert.ok(errorsOf()[0].message.includes('style.lock.json'), 'and the message names the style lock among what is allowed');
+  rmSync(resolve(dir, 'colors.json'), { force: true });
 
   // 6. The sample follows the rule.
   assert.deepEqual(checkLayout(resolve('examples/soulkeeper'), 'soulkeeper', ROOT).errors, [], 'examples/soulkeeper follows the layout');

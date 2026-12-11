@@ -22,6 +22,8 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`defineBar`](#definebar)
   - [`defineBitmapFont`](#definebitmapfont)
   - [`defineUiImage`](#defineuiimage)
+  - [`tokensOf`](#tokensof)
+  - [`rampOf`](#rampof)
 - [Types & Interfaces](#types--interfaces)
   - [`AssetFormat`](#assetformat)
   - [`AssetRenderContext`](#assetrendercontext)
@@ -46,6 +48,8 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`BarOptions`](#baroptions)
   - [`BitmapFontOptions`](#bitmapfontoptions)
   - [`UiImageOptions`](#uiimageoptions)
+  - [`TokenSource`](#tokensource)
+  - [`RampSource`](#rampsource)
 
 ---
 
@@ -230,6 +234,27 @@ A plain interface image in states (a cursor with its hotspot, a portrait frame, 
 
 ```ts
 function defineUiImage(o: UiImageOptions): AssetDefinition
+```
+
+---
+
+### `tokensOf`
+
+The tokens of a lock as a frozen object, `{ ink: '#15131a', ... }`, in the order the lock lists them. Reading a name the
+lock does not have throws `style lock: no token "<name>"`; keys, `JSON.stringify` and `in` behave as for a plain object.
+
+```ts
+function tokensOf<const L extends TokenSource>(lock: L): Readonly<L["palette"]["tokens"]>
+```
+
+---
+
+### `rampOf`
+
+The colors of a ramp, dark to light, as the lock writes it; throws for a ramp or a token the lock does not have.
+
+```ts
+function rampOf(lock: RampSource, name: string): string[]
 ```
 
 ---
@@ -690,6 +715,26 @@ interface UiImageOptions {
   draw: (c: CanvasRenderingContext2D, box: UiBox, state: string) => void;
   scale?: number;
   data?: Record<string, unknown>;
+}
+```
+
+### `TokenSource`
+
+What `tokensOf` needs of a style lock.
+
+```ts
+interface TokenSource {
+  palette: { tokens: Record<string, string>; };
+}
+```
+
+### `RampSource`
+
+What `rampOf` needs of a style lock.
+
+```ts
+interface RampSource {
+  palette: { tokens: Record<string, string>; ramps: Record<string, readonly string[]>; };
 }
 ```
 

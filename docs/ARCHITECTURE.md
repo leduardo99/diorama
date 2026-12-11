@@ -89,8 +89,9 @@ draw  <-  volume  <-  rig                 the engine packages, the producers of 
 ```
 <project>/                      projects/<project>/  or  examples/<project>/
 ├── STYLE.md                    art direction: palette, proportions, line, light, reference sizes
+├── style.lock.json             the style lock: the palette tokens and ramps (every color of the project), direction, outline, light, camera, scale, facings, overrides
 ├── src/                        hand-written code; nothing here is exported by itself
-│   ├── theme.ts                palettes, ramps, strokes, materials (VOLUMES), CAMERA
+│   ├── theme.ts                PALETTES (read from style.lock.json), ramps, strokes, materials (VOLUMES), CAMERA
 │   ├── space.ts                space profile: grid, scale against the characters, walls
 │   ├── characters/
 │   │   ├── shared/             clip factories, skeletons and skins used by several characters, and a body plan
@@ -130,7 +131,9 @@ The sample in `examples/` has every part of this tree but `game/`. It exists to 
 | `assets/` | the output: PNG and atlas JSON, at the same path as their sheet | `npm run export` | no |
 | `review/` | scratch for looking: contact sheets, scenery tests, mockups | `contact`, `scenery-test`, `export --mockup` | no |
 
-A project root holds only these four, the optional `game/`, `.diorama/` (local state: the render cache, `.diorama/cache/`, which is never committed and is rebuilt by the next export), `STYLE.md`, an optional `README.md`, the optional `diorama.config.json` (export options) and a `.gitignore`. `npm run new-project` writes `.diorama/` into the new project's `.gitignore`.
+A project root holds only these four, the optional `game/`, `.diorama/` (local state: the render cache, `.diorama/cache/`, which is never committed and is rebuilt by the next export), `STYLE.md`, an optional `README.md`, the optional `diorama.config.json` (export options), `style.lock.json` (the style lock) and a `.gitignore`.
+
+**The style lock** (`style.lock.json`, `styleLockSchema` of `@diorama/schema`) is the one place a project's colors are written: `palette.tokens` (name: `#rrggbb`, two tokens may hold one value and stay two), `palette.ramps` (token names from dark to light, in the order written), `palette.highlights`, and the `direction` (`pixel`, `painted` or `volume`), `outline`, `light`, `camera`, `scale`, `facings` (4 or 8) and `overrides` (each with a `reason`). `src/theme.ts` builds `PALETTES` from it with `tokensOf(lock)` of `@diorama/core` (a JSON import, `import lock from '../style.lock.json' with { type: 'json' }`), so TypeScript knows the token names: a token deleted from the lock while code names it fails `npm run check` at each use, and reading a name that is not in the lock throws. A theme keeps the token names it had (`robeLit`), and derives colors from tokens (`alpha`, `lerpColor`). `npm run style-lock -- init <project> --from-theme` writes the lock of a project whose colors still live in its theme. The lock is not part of a sheet's import closure: the render cache stores each Chromium sheet with the hash of the whole lock (`'*'`, `apps/cli/render/lock-hash.ts`), so editing any token re-renders the project's sheets and a project whose lock did not change keeps its hits. `npm run new-project` writes `.diorama/` into the new project's `.gitignore`.
 
 `game/` is a game that plays the project's exports: a page (`game/index.html`) and its code and data, written by you and your agent and versioned like `src/`. It loads its pictures from `assets/` through `@diorama/phaser` (on `@diorama/runtime`), never from files of its own, and nothing else in the project depends on it ([rule 8](#rules)). `npm run game -- <project>` serves it with the viewer's dev server, at `/<projects|examples>/<project>/game/`, which `npm run view` serves too, and the viewer's project bar opens it ("Play game") for a project of `projects/`. It is for the project's real game: to try the exports in Phaser without one, the package's test bench (`packages/phaser/demo/`, at `/packages/phaser/demo/?project=<name>&character=<id>`) plays any project's characters, and is no project's game.
 
@@ -192,7 +195,7 @@ The first piece is a block-out that renders, so the kit's command, the export an
 
 Checked by `npm run check -- <project>` (type errors, then the layout rules, then [determinism](#determinism)) or by `npm run layout -- <project>` alone. Every message names the file and what to move where.
 
-1. **Four places.** `src/` is code, `sheets/` is what gets exported, `assets/` is output, `review/` is scratch. A project root holds only these, an optional `game/` (rule 8), `.diorama/` (local state, the render cache), `STYLE.md`, an optional `README.md`, `diorama.config.json` (which holds only `outDir`, `scale`, `format`, `cols` and `gap`) and `.gitignore`.
+1. **Four places.** `src/` is code, `sheets/` is what gets exported, `assets/` is output, `review/` is scratch. A project root holds only these, an optional `game/` (rule 8), `.diorama/` (local state, the render cache), `STYLE.md`, an optional `README.md`, `diorama.config.json` (which holds only `outDir`, `scale`, `format`, `cols` and `gap`), `style.lock.json` (which must fit its schema) and `.gitignore`.
 2. **No naming tricks.** Everything in `src/` is a module and everything in `sheets/` is a sheet; no underscore prefixes.
 3. **Thin sheets.** A sheet imports from `src/` (or `@diorama/core`) and exports one asset; it declares no function or class and has at most 20 lines of code. Generated sheets keep their "Generated by" line.
 4. **One direction.** `src/` never imports `sheets/`; sheets never import other sheets.
@@ -213,9 +216,9 @@ The same source exports the same pixels. `npm run check -- <project>` reports, w
 
 - `Math.random`, and `createRng()` without a seed (it throws): variation comes from `createRng(seed)` of `@diorama/core` with a fixed seed (`pieceRng(ctx)` of `@diorama/volume` in a scenery piece, `effectRng(ctx, salt)` in an effect);
 - the clock, `new Date`, `Date()`, `Date.now` and `performance.now`: animation follows `frameIndex` and `frameCount` (or a clip's `t`);
-- raw color literals (`#hex`, `rgb()`, `rgba()`, `hsl()`, `hsla()`) outside `src/theme.ts`: colors are theme tokens (`PALETTES`, `RAMPS`, `VOLUMES`), and a kit piece reads the material of its role (`ctx.materials.<role>.ramp`).
+- raw color literals (`#hex`, `rgb()`, `rgba()`, `hsl()`, `hsla()`) outside `src/theme.ts`, and in a project with a `style.lock.json` anywhere in code: colors are tokens (the lock's, then `PALETTES`, `RAMPS`, `VOLUMES`), and a kit piece reads the material of its role (`ctx.materials.<role>.ramp`).
 
-They are errors. `src/theme.ts` holds the palette, so its color literals are the only ones allowed.
+They are errors. A project without a style lock keeps its palette in `src/theme.ts`, whose color literals are then the only ones allowed; a project with one writes its colors in the lock and its theme reads them.
 
 ### Type errors stop the export
 
@@ -300,7 +303,7 @@ Every Diorama JSON read goes through `@diorama/schema`: the project config, the 
 | :--- | :--- |
 | The layout of a project (the eight rules above) | `npm run check -- <project>` and `npm run layout -- <project>`; `tests/cli/cli.test.ts` breaks each rule on purpose and checks the message (rule 8 four ways through the commands: an image in `game/`, a game importing `@diorama/core` or `../src`, `src/` importing the game), and checks that the sample follows them; `tests/cli/layout.test.ts` breaks rule 8 every way above (root-absolute paths, aliases, `baseUrl`, other packages, globs, computed and template imports, `new URL`, CSS, a page's inline scripts, attributes and import map; `src/` and `sheets/` reaching a game through paths, `baseUrl`, root paths, globs and another project) and checks that the allowed forms pass |
 | No module exists twice: every module of the NoctAssetForge diff map has its page with a Status, a Decision and a Reason, the ordered-dither matrix is defined once, there is exactly one `RenderBackend` (the render pipeline's; the spike's harness is `SpikeBackend`), no symbol that only NoctAssetForge has (`PixelCanvas`, `defineTheme`), and no folder named `legacy` or `compat` | `tests/engine/no-duplicates.test.ts` (reads the index in `docs/diffmap/`, and scans `packages/` and `apps/`; the dither matrix is `BAYER_4X4_LEVELS` in `packages/core/src/noise.ts`, which the export runner pages import) |
-| Determinism (no `Math.random`, no clock, no raw colors outside `src/theme.ts`) | `npm run check -- <project>` (`apps/cli/lint.ts`); `tests/cli/cli.test.ts` writes each pattern and checks the message, and checks that the sample passes; `tests/engine/determinism.test.ts` scans the engine and checks that `createRng` and `createNoise2D` throw without a seed |
+| Determinism (no `Math.random`, no clock, no raw colors outside `src/theme.ts`, none at all with a style lock) | `npm run check -- <project>` (`apps/cli/lint.ts`); `tests/cli/cli.test.ts` writes each pattern and checks the message, and checks that the sample passes; `tests/engine/determinism.test.ts` scans the engine and checks that `createRng` and `createNoise2D` throw without a seed |
 | No export from code with type errors | `npm run export` (`apps/cli/typecheck.ts`, shared with `check`); `tests/cli/cli.test.ts` checks the refusal and `--force` |
 | The export is the same with any `--jobs`, and `--changed` exports what is out of date and nothing else | `tests/cli/cli.test.ts` compares the files of `--jobs 3` with `--jobs 1` byte for byte, and touches a file two imports below one sheet |
 | The viewer shows `projects/` only, and `npm run example` brings the sample in | `tests/server/catalog.test.ts` (a sample of `examples/` is in neither catalog, its copy in `projects/` is), `tests/server/delete.test.ts` (no delete or restore reaches a sample), `tests/server/routes.test.ts` (every `/__api/*` route's status and body), `tests/cli/cli.test.ts` (`example` copies everything but `review/` with its times, keeps an existing copy, and `--force` moves that one to the trash, where the viewer's restore finds it) |
