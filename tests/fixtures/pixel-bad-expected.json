@@ -1,0 +1,6 @@
+{
+  "project": "pixel-bad",
+  "findings": [
+    { "rule": "PX-02", "sheet": "props/over-budget", "cell": 0 }
+  ]
+}

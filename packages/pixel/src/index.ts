@@ -17,3 +17,4 @@ export { shadeByNormal, type Normal, type NormalAt, type ShadeRegion } from './s
 export { crop, flipH, flipV, pad, rotate90, scaleInt, translate } from './transform.js';
 export { definePixelAsset, isPixelAsset, type PixelAsset, type PixelAssetInput, type PixelContext, type PixelStyle, type StyleSource, type TokenName } from './asset.js';
 export { pixelDirection } from './direction.js';
+export { colorBudget, pixelChecks } from './checks/index.js';
