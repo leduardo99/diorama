@@ -127,6 +127,30 @@ try {
     assert.deepEqual(await identity.json(), { app: 'diorama', root });
     // A page of this server's needs no token, but the Host is checked on it as on everything.
     assert.equal((await get('/viewer/', { host: 'evil.example' })).status, 403, 'a page answers 403 to a foreign Host');
+
+    // Test 6: the preview route (D-45) is behind the same guard, and its ids are no way to a file.
+    const preview = '/__api/preview?project=demo&sheet=props/crate';
+    assert.equal((await get(preview, host)).status, 401, 'the preview route wants the token');
+    assert.equal((await get(preview, { ...host, origin: `http://127.0.0.1:${port}` })).status, 401, 'also from the viewer\'s own origin');
+    assert.equal((await get(preview, { host: 'evil.example', ...bearer(token) })).status, 403, 'a foreign Host is refused');
+    assert.equal((await get(preview, { ...host, origin: 'http://evil.example', ...bearer(token) })).status, 403, 'a foreign Origin is refused: another site cannot read a sheet');
+    assert.equal((await get(`${preview}&token=${token}`, host)).status, 401, 'the token is never read from the URL');
+    assert.equal((await get(preview.replace('/__api', '/%5F%5Fapi'), host)).status, 401, 'an encoded spelling is no way round');
+    // With the token the request reaches the route, which answers by ids: a project it does not have, a path that leaves `sheets/`,
+    // an id that is not a name: 400, never a file.
+    const cookie = { ...host, cookie: `${cookieName(port)}=${token}` };
+    for (const path of [
+      '/__api/preview?project=demo&sheet=../../package.json',
+      '/__api/preview?project=..&sheet=props/crate',
+      '/__api/preview?project=demo&sheet=/etc/passwd',
+      '/__api/preview?project=demo&sheet=props/crate&page=-1',
+      '/__api/preview',
+    ]) {
+      const refused = await get(path, cookie);
+      assert.equal(refused.status, 400, `${path} is refused by id`);
+      assert.equal(((await refused.json()) as { ok: boolean }).ok, false);
+    }
+    assert.equal((await app.request(`http://127.0.0.1:${port}${preview}`, { method: 'POST', headers: { ...cookie, 'content-type': 'application/json' }, body: '{}' })).status, 405, 'the route only reads');
   }
 
   // ---- Test 5: the standalone server binds 127.0.0.1 and keeps a 0600 token file while it runs ----
@@ -264,7 +288,7 @@ try {
       const host = { host: `127.0.0.1:${port}` };
 
       // A foreign Host is refused on the pages, on Vite's own files, on the API and on the event stream.
-      for (const path of ['/', '/viewer/', '/viewer/p/demo', '/@vite/client', '/apps/viewer/src/main.tsx', '/__api/projects', '/__api/server', '/__api/events', '/__api/jobs', '/packages/phaser/demo']) {
+      for (const path of ['/', '/viewer/', '/viewer/p/demo', '/@vite/client', '/apps/viewer/src/main.tsx', '/__api/projects', '/__api/server', '/__api/events', '/__api/jobs', '/__api/preview?project=demo&sheet=props/crate', '/packages/phaser/demo']) {
         for (const evil of ['evil.example', `evil.example:${port}`, `localhost.evil.example:${port}`, `127.0.0.1:${port + 1}`]) {
           const reply = await send(port, path, { host: evil, ...html, ...bearer(token) });
           assert.equal(reply.status, 403, `Host ${evil} on ${path} is refused (DNS rebinding)`);
@@ -295,6 +319,9 @@ try {
       assert.equal((await send(port, '/__api/projects', { ...host, cookie: `diorama_api_${port + 1}=${token}` })).status, 401, 'the cookie of another port');
       assert.equal((await send(port, '/__api/server', { ...host, cookie })).status, 200);
       assert.equal((await send(port, '/__api/server', host)).status, 401, '/__api/server is behind the token');
+      assert.equal((await send(port, '/__api/preview?project=demo&sheet=props/crate', host)).status, 401, 'the preview route is behind the token on the dev server too');
+      assert.equal((await send(port, '/__api/preview?project=demo&sheet=props/crate', { ...host, origin: 'http://evil.example', cookie })).status, 403, 'and refuses a foreign Origin');
+      assert.equal((await send(port, '/__api/preview?project=demo&sheet=../../package.json', { ...host, cookie })).status, 400, 'a traversal with the token is an id error, not a file');
       assert.equal((await send(port, '/__api/jobs', { ...host, origin: 'http://evil.example', cookie }, 'POST')).status, 403, 'a cross-site POST of a job is refused even with the cookie');
       assert.equal(await statusOf(port, '/__api/events', host), 401, 'the event stream wants the token');
       assert.equal(await statusOf(port, '/__api/events', { ...host, cookie }), 200, 'and opens with the cookie, as EventSource sends it');
