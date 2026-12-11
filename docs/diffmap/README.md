@@ -27,11 +27,18 @@ The changed lines are counted with `grep -c '^[-+][^-+]'` on that output, and ea
 
 | Module | Status | Decision |
 | :--- | :--- | :--- |
-| asset | pending | pending |
+| [asset](asset.md) | diverged | keep Diorama |
 | [random](random.md) | diverged | keep Diorama |
-| color | pending | pending |
-| noise | pending | pending |
-| packer | pending | pending |
-| ui | pending | pending |
-| theme | pending | pending |
-| pixel | pending | pending |
+| [color](color.md) | same | keep Diorama |
+| [noise](noise.md) | diverged | keep Diorama |
+| [packer](packer.md) | same | keep Diorama |
+| [ui](ui.md) | same | keep Diorama |
+| [theme](theme.md) | missing | superseded |
+| [pixel](pixel.md) | missing | rewrite |
+
+## The base check
+
+Before this map was written, the paths that the Phase 2 plans build on were checked on `main` (the packages and apps, the workspace sandbox, the exporter files, the gate manifest, the theme files of the template and the fixtures) and all exist. Two things the check found inside Diorama itself, which the same rule covers:
+
+- The ordered-dither matrix was defined in `packages/core/src/noise.ts` and again in both export runner pages. It is defined once now (see [noise](noise.md)).
+- `scripts/spike-rasterizer/backends.ts` holds the only `interface RenderBackend` today. It is a benchmark harness, not the render pipeline's interface. The pull request that adds the pipeline's `RenderBackend` renames the spike's to `SpikeBackend`, and the test then requires exactly one. The spike also keeps its own port of the matrix and the runner's alpha post-processing (`scripts/spike-rasterizer/canvas-shim.ts`), which is outside the folders the test scans (it scans `packages/` and `apps/`).

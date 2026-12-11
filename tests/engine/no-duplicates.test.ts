@@ -30,10 +30,10 @@ function field(page: string, label: string): string {
 }
 
 const index = readFileSync(join(DIFFMAP, 'README.md'), 'utf8');
-// A row of the module table: | [module](module.md) | status | decision |  (a bare name while the page is pending)
-const rows = [...index.matchAll(/^\|\s*(?:\[(\w+)\]\(([\w.-]+\.md)\)|(\w+))\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)]
-  .map(([, linked, file, bare, status, decision]) => [bare ?? linked, file ?? '', status, decision] as const)
-  .filter(([module]) => module !== 'Module'); // the header row
+// A row of the module table: | [module](module.md) | status | decision |
+const rows = [...index.matchAll(/^\|\s*\[(\w+)\]\(([\w.-]+\.md)\)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].map(
+  ([, module, file, status, decision]) => [module, file, status, decision] as const,
+);
 assert.deepEqual(
   rows.map(row => row[0]).sort(),
   [...MODULES].sort(),
@@ -41,7 +41,6 @@ assert.deepEqual(
 );
 
 for (const [module, file, indexStatus, indexDecision] of rows) {
-  if (indexStatus === 'pending' && indexDecision === 'pending') continue; // removed once every page is written
   assert.equal(file, `${module}.md`, `${module}: the index links the page ${module}.md`);
 
   const path = join(DIFFMAP, file);
