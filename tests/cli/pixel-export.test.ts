@@ -229,6 +229,56 @@ export const grid = definePixelAsset({
     const check = spawnSync('npm', ['run', '--silent', 'check', '--', p.rel, '--strict'], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' }, shell: process.platform === 'win32' });
     assert.equal(check.status, 0, `check passes:\n${check.stdout}${check.stderr}`);
   }
+  // Test 8 (D-06, D-10): an asset that switches the outline pass off draws only when the lock records an override for it, with a reason.
+  {
+    const p = project({ 'props/hand.ts': `export { hand as default } from '../../src/hand';\n` }, {
+      'hand.ts': `${header}export const hand = definePixelAsset({ lock, width: 4, height: 4, outline: false, pivot: { x: 0, y: 3 }, render({ rect, rectOutline }) { rect(0, 0, 4, 4, 'amber.1'); rectOutline(0, 0, 4, 4, 'neutral.0'); } });\n`,
+    });
+    const lockFile = join(p.dir, 'style.lock.json');
+    const original = JSON.parse(readFileSync(lockFile, 'utf8'));
+    const withOverrides = (overrides: unknown[]) => writeFileSync(lockFile, JSON.stringify({ ...original, overrides }, null, 2));
+    const failure = async (): Promise<string> => {
+      try {
+        await draw(p, 'props/hand.ts');
+      } catch (error) {
+        assert.ok(error instanceof SheetError, 'a refusal is a SheetError, reported like any failed sheet');
+        return error.message;
+      }
+      return assert.fail('the sheet drew without an override');
+    };
+    const record = (target: string, field: string, reason: string) => ({ target, field, value: false, reason });
+
+    assert.match(await failure(), /switched the outline pass off \(outline: false\).*an override with a reason \(D-06\).*"target": "props\/hand"/, 'no override: the sheet fails and the message says how to record one');
+    withOverrides([record('props/crate', 'outline', 'the crate draws its own')]);
+    assert.match(await failure(), /override with a reason/, 'an override for another asset does not cover it');
+    withOverrides([record('props/hand', 'palette', 'wrong field')]);
+    assert.match(await failure(), /override with a reason/, 'nor does one for another field');
+    withOverrides([record('props/hand', 'outline', '   ')]);
+    assert.match(await failure(), /override with a reason/, 'a reason of spaces is no reason');
+
+    withOverrides([record('props/hand', 'outline', 'a hand-inked rim')]);
+    const exact = await draw(p, 'props/hand.ts');
+    assert.equal(exact.pages.length, 1, 'with an override for its id the sheet draws');
+    const exactReads = exact.reads.overrides;
+    assert.ok(exactReads, 'the sheet read the overrides of the lock');
+    withOverrides([record('props/*', 'outline', 'every prop is hand-inked')]);
+    const globbed = await draw(p, 'props/hand.ts');
+    assert.equal(globbed.pages.length, 1, 'a glob that matches its id covers it');
+    assert.notEqual(globbed.reads.overrides, exactReads, 'the overrides are part of what the sheet read: editing them is a changed read, so its cache entry and its atlas move');
+    withOverrides([record('**', 'outline', 'the whole project draws by hand')]);
+    assert.equal((await draw(p, 'props/hand.ts')).pages.length, 1, 'a ** glob covers it too');
+    withOverrides([record('tiles/*', 'outline', 'tiles only')]);
+    assert.match(await failure(), /override with a reason/, '* does not cross a slash and does not match another folder');
+
+    // The sheet that does not switch the pass off reads no overrides: editing them leaves its atlas as it was.
+    const plain = project({ 'props/dot.ts': `export { dot as default } from '../../src/dot';\n` }, {
+      'dot.ts': `${header}export const dot = definePixelAsset({ lock, width: 2, height: 2, pivot: { x: 0, y: 1 }, render({ rect }) { rect(0, 0, 2, 2, 'red.1'); } });\n`,
+    });
+    const before = await draw(plain, 'props/dot.ts');
+    assert.equal(before.reads.overrides, undefined, 'a sheet that keeps the pass reads no overrides');
+    writeFileSync(join(plain.dir, 'style.lock.json'), JSON.stringify({ ...original, overrides: [record('x', 'outline', 'unrelated')] }, null, 2));
+    assert.deepEqual((await draw(plain, 'props/dot.ts')).reads, before.reads, 'so editing them changes nothing it read');
+  }
 } finally {
   for (const dir of created) rmSync(dir, { recursive: true, force: true });
 }
