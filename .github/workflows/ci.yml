@@ -84,13 +84,15 @@ jobs:
       - run: npm run export -- tests/fixtures/primitives
       # D-41, D-42: the pixel sheets, drawn with no browser (the same export runs on macOS in the job below).
       - run: npm run export -- tests/fixtures/pixel
+      # D-25: the set that raises findings on purpose; an export with findings still exits 0 and writes every sheet.
+      - run: npm run export -- tests/fixtures/pixel-bad
       - name: Export the sample
         if: steps.changes.outputs.sample == 'true'
         run: npm run export:sample
       - name: Compare with the committed manifest
         run: |
           mkdir -p gate-out
-          sets=(--set synthetic=tests/fixtures/primitives/assets --set pixel=tests/fixtures/pixel/assets)
+          sets=(--set synthetic=tests/fixtures/primitives/assets --set pixel=tests/fixtures/pixel/assets --set pixel-bad=tests/fixtures/pixel-bad/assets)
           if [ "${{ steps.changes.outputs.sample }}" = true ]; then sets+=(--set sample=examples/soulkeeper/assets); fi
           npx tsx scripts/manifest.ts check "${sets[@]}" --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
       # The corrected manifest is an artifact, never a commit: a person downloads it, commits it and a reviewer sees the diff.
@@ -103,7 +105,7 @@ jobs:
 
   # D-41, D-42: a pixel sheet is the same decoded RGBA and the same atlas on macOS and on linux-x64. The job installs no browser (the
   # Playwright download is skipped and its browsers path points at an empty folder, so a sheet that reached for Chromium would fail
-  # here), exports the pixel fixtures and checks them against the committed manifest, where the set is recorded as platform "any".
+  # here), exports the pixel fixtures (the good set and the bad one) and checks them against the committed manifest, where the set is recorded as platform "any".
   # It runs on every pull request, never behind a path filter, so the required check cannot stay pending.
   pixel-macos:
     name: Pixel sheets on macOS
@@ -122,10 +124,11 @@ jobs:
         run: |
           empty="$(mktemp -d)"
           PLAYWRIGHT_BROWSERS_PATH="$empty" npm run export -- tests/fixtures/pixel
+          PLAYWRIGHT_BROWSERS_PATH="$empty" npm run export -- tests/fixtures/pixel-bad
       - name: Compare with the committed manifest
         run: |
           mkdir -p gate-out
-          npx tsx scripts/manifest.ts check --set pixel=tests/fixtures/pixel/assets --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
+          npx tsx scripts/manifest.ts check --set pixel=tests/fixtures/pixel/assets --set pixel-bad=tests/fixtures/pixel-bad/assets --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
       # Not named "exports-manifest": the gate job's artifact of that name is the one a person commits.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
