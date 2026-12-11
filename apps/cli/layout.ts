@@ -11,7 +11,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, posix, relative, resolve, sep } from 'node:path';
 import ts from 'typescript';
-import { atlasModeSchema, parseJson, projectConfigSchema } from '@diorama/schema';
+import { atlasModeSchema, parseJson, parseStyleLock, projectConfigSchema } from '@diorama/schema';
 import { ALLOWED_CONFIG_KEYS, GENERATED_SHEETS, LAYOUT, OS_METADATA, isSheetFile, walkFiles, type GeneratedFolder } from './project.js';
 import { codeReferences, cssReferences, htmlReferences, type Reference } from './references.js';
 import { ENGINE_SPECIFIERS } from './codemod.js';
@@ -39,7 +39,7 @@ export interface LayoutReport {
  * (the render cache, `.diorama/cache/`), which is never committed (D-44).
  */
 export const ROOT_DIRS = ['src', 'sheets', 'assets', 'review', 'game', '.diorama'] as const;
-export const ROOT_FILES = ['STYLE.md', 'README.md', 'diorama.config.json', '.gitignore'] as const;
+export const ROOT_FILES = ['STYLE.md', 'README.md', 'diorama.config.json', 'style.lock.json', '.gitignore'] as const;
 
 /** A sheet longer than this many lines of code (comments and blank lines aside) is not thin. */
 export const THIN_SHEET_LINES = 20;
@@ -151,7 +151,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
   const error = (rule: string, path: string, message: string, line?: number) => errors.push(line === undefined ? { rule, path, message } : { rule, path, line, message });
   const warn = (rule: string, path: string, message: string) => warnings.push({ rule, path, message });
 
-  // Rule 1: four places (and a game, rule 8), STYLE.md, an optional README.md, the export config and a .gitignore.
+  // Rule 1: four places (and a game, rule 8), STYLE.md, an optional README.md, the export config, the style lock and a .gitignore.
   for (const entry of readdirSync(projectDir, { withFileTypes: true })) {
     if (OS_METADATA.has(entry.name)) continue;
     const allowed = entry.isDirectory() ? (ROOT_DIRS as readonly string[]).includes(entry.name) : (ROOT_FILES as readonly string[]).includes(entry.name);
@@ -164,7 +164,7 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
         : /\.(png|jpe?g|json)$/i.test(entry.name)
           ? `exports belong in assets/ (written by npm run export), anything else in review/`
           : `notes go in README.md or STYLE.md, scratch in review/`;
-    error('root', what, `${what} is not allowed at the project root, which holds only src/, sheets/, assets/, review/, game/, .diorama/ (local state), STYLE.md, README.md, diorama.config.json and .gitignore: ${where}.`);
+    error('root', what, `${what} is not allowed at the project root, which holds only src/, sheets/, assets/, review/, game/, .diorama/ (local state), STYLE.md, README.md, diorama.config.json, style.lock.json (the colors and the look, D-44) and .gitignore: ${where}.`);
   }
 
   const configPath = join(projectDir, 'diorama.config.json');
@@ -172,6 +172,13 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
     // One layout error per issue, each in the schema's own words: `<path>: <hint> [<code>]`.
     const parsed = parseJson(readFileSync(configPath, 'utf8'), projectConfigSchema, 'diorama.config.json');
     if (!parsed.ok) for (const line of parsed.lines) error('config', 'diorama.config.json', line);
+  }
+
+  // The style lock is read by every sheet: a lock that does not fit its schema is a layout error, in the schema's own words.
+  const lockPath = join(projectDir, 'style.lock.json');
+  if (existsSync(lockPath) && !isDir(lockPath)) {
+    const parsed = parseStyleLock(readFileSync(lockPath, 'utf8'), 'style.lock.json');
+    if (!parsed.ok) for (const line of parsed.lines) error('config', 'style.lock.json', line);
   }
 
   // Rules 2 and 6: no underscore prefixes, kebab-case names, in src/ and sheets/.

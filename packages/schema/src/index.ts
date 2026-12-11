@@ -11,3 +11,4 @@ export * from './files.js';
 export * from './viewer.js';
 export * from './server.js';
 export * from './render.js';
+export * from './style-lock.js';
