@@ -1,0 +1,23 @@
+{
+  "id": "PX-02",
+  "title": "Keep every cell within the color budget",
+  "statement": "Each cell of a pixel sheet draws with no more distinct colors than the project's color budget, so a few palette colors carry the whole image.",
+  "why": "Pixel art looks hand-made when each image is built from a few colors picked on purpose out of one shared palette. The palette is wide because many assets draw from it, but any single image needs only the ramps it uses. A cell that spends many palette colors turns noisy and stops matching the cells around it, and a set whose images each spend colors freely stops looking like one game. The lock states the budget as pixel.colors. The check counts the distinct colors of each cell (clear pixels are no color) and raises a finding only when the count is above the budget: a cell that uses exactly the budget passes.",
+  "tier": "A1",
+  "direction": ["pixel"],
+  "appliesTo": { "tags": ["color", "colors", "palette", "budget", "limit"] },
+  "check": "color-budget",
+  "threshold": "the lock's pixel.colors, counted per cell; a count equal to it passes",
+  "fix": "Redraw the cell with fewer tokens, for instance one step fewer in each ramp; raise pixel.colors in style.lock.json only if the whole project needs more.",
+  "sources": [
+    {
+      "title": "Pixelblog - 1 - Color Palettes",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes",
+      "accessed": "2026-12-11",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": { "origin": "original", "licence": "MIT" },
+  "status": "draft"
+}

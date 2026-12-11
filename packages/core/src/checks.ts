@@ -3,23 +3,28 @@
  * while its package imports nothing but `@diorama/core`. A check is a pure function from what a sheet drew to a list of
  * findings, each located (the sheet, the cell, the frame and the pixel) and each citing the rule it enforces.
  *
- * No check exists yet: plan 02-08 and the plans after it write them. What is fixed here is the report they all share.
+ * `Finding` is the type of `findingSchema` in `@diorama/schema`, which the CLI and the viewer read; tests/engine/findings.test.ts
+ * proves the two fit each other. Core imports nothing, so the shape is written out here too.
  */
 
 /** How a rule is decided: `A1` exact and measured, `A2` measured against a threshold, `J` a judgement for a reviewer. */
 export type CheckTier = 'A1' | 'A2' | 'J';
 
-/** One problem a check found, located in the sheet it was found in. */
+/**
+ * One problem a check found, located in the sheet it was found in. A value equal to its threshold passes: a check raises a
+ * finding only when the measure is strictly past the limit the rule names.
+ */
 export interface Finding {
-  /** The id of the rule it enforces, as the rules search lists it. */
+  /** The id of the rule it enforces, as the rules search lists it: `PX-02`. */
   rule: string;
   tier: CheckTier;
   /** The sheet, from the project's `sheets/` without the extension: `props/crate`. */
   sheet: string;
-  /** The cell of the sheet: its frame name in the atlas, such as `frame_0` or `SW_3`. */
-  cell: string;
+  /** The cell's position in the sheet as the atlas lays it out, row after row: `direction * frames + frame`. */
+  cell: number;
+  /** The column of the cell inside its row: the frame number of the atlas name `<direction>_<frame>`. */
   frame: number;
-  /** The pixel, from the top left of the cell. */
+  /** The pixel, in art pixels from the top left of the cell, whatever scale the sheet was written at. */
   x: number;
   y: number;
   /** What was measured and the limit it was held to, in the unit the rule names. */
@@ -27,17 +32,37 @@ export interface Finding {
   threshold: number | string;
   /** What to change, in one sentence. */
   hint: string;
-  /** The style lock override that would accept this finding (`field` and what it takes), when one exists. */
-  override?: string;
+  /** Set only on a deviation: the style lock override that accepted the finding (D-06). */
+  override?: { reason: string };
 }
 
-/** What a check is given: a sheet as the exporter wrote it. A later plan adds what the pixel checks need. */
+/** A cell of a sheet, in the pixels of the image the check is given. */
+export interface CheckCell {
+  /** Its position row after row (see `Finding.cell`) and its column in its row (`Finding.frame`). */
+  index: number;
+  frame: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** What a check is given: a sheet as the exporter wrote it. */
 export interface CheckInput {
+  /** The sheet without its extension: `props/crate`. */
   sheet: string;
   width: number;
   height: number;
+  /** The whole-number scale the image was written at (the lock's `exportScale`); 1 when it was not scaled. A cell's art pixel is `scale` image pixels across. */
+  scale: number;
   /** The image as RGBA bytes, row after row. */
   pixels: Uint8Array;
+  /** The palette indices row after row, when the image is an indexed PNG (0 is clear); null for an RGBA image. */
+  indices: Uint8Array | null;
+  /** The PLTE bytes (red, green, blue per entry, entry 0 first), when the image is indexed; null otherwise. */
+  palette: Uint8Array | null;
+  /** The cells of the sheet in the order the atlas lists them. One cell covering the whole image when the sheet has no atlas. */
+  cells: CheckCell[];
   /** The atlas of the sheet, already read through the schema; null for a single image without one. */
   atlas: unknown;
   /** The project's style lock as read from the file. */
