@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 console.log('🧪 Checking that no module exists twice ...\n');
@@ -19,6 +19,7 @@ console.log('🧪 Checking that no module exists twice ...\n');
 
 const DIFFMAP = 'docs/diffmap';
 const STATUSES = ['same', 'diverged', 'missing'];
+const DECISIONS = ['keep Diorama', 'take Noct', 'merge', 'rewrite', 'superseded'];
 /** The modules the diff map must cover (D-34). The brush engine waits for Phase 3. */
 const MODULES = ['asset', 'random', 'color', 'noise', 'packer', 'ui', 'theme', 'pixel'];
 
@@ -50,10 +51,74 @@ for (const [module, file, indexStatus, indexDecision] of rows) {
   const decision = field(page, 'Decision');
   const reason = field(page, 'Reason');
   assert.ok(STATUSES.includes(status), `${module}: Status is one of ${STATUSES.join(', ')} (got "${status}")`);
-  assert.ok(decision.length > 0, `${module}: the page has a Decision`);
+  assert.ok(DECISIONS.includes(decision), `${module}: Decision is one of ${DECISIONS.join(', ')} (got "${decision}")`);
   assert.ok(reason.length > 0, `${module}: the page has a Reason`);
   assert.equal(indexStatus, status, `${module}: the index repeats the page's Status`);
   assert.equal(indexDecision, decision, `${module}: the index repeats the page's Decision`);
 }
+
+// ---------------------------------------------------------------------------------------------
+// 2. The rules that forbid a second copy. They look at named symbols and literals, not at clones in general: a copy
+//    under a new name passes until a page of the diff map names it.
+// ---------------------------------------------------------------------------------------------
+
+const SKIP_DIRS = new Set(['node_modules', 'dist', '.vite', '.tanstack', '.git']);
+const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.mjs', '.html'];
+
+/** Every source file under the given folders, skipping installed packages and build output. */
+function sourceFiles(...roots: string[]): string[] {
+  const files: string[] = [];
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const path = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!SKIP_DIRS.has(entry.name)) walk(path);
+      } else if (SOURCE_EXTENSIONS.some(ext => entry.name.endsWith(ext))) {
+        files.push(path);
+      }
+    }
+  };
+  for (const root of roots) walk(root);
+  return files;
+}
+
+/** The files (as path, count) of `files` in which the pattern matches, for a failure message. */
+function matches(files: string[], pattern: RegExp): string[] {
+  const found: string[] = [];
+  for (const file of files) {
+    const count = readFileSync(file, 'utf8').match(pattern)?.length ?? 0;
+    for (let i = 0; i < count; i++) found.push(file);
+  }
+  return found;
+}
+
+const engineAndApps = sourceFiles('packages', 'apps');
+
+// The ordered-dither matrix is defined once: the integer matrix in core, which the runner pages import.
+const ditherCopies = matches(engineAndApps, /\[\s*0,\s*8,\s*2,\s*10\s*\]/g);
+assert.equal(ditherCopies.length, 1, `the Bayer matrix is defined once, in packages/core/src/noise.ts; found:\n${ditherCopies.map(f => `  - ${f}`).join('\n')}`);
+assert.equal(ditherCopies[0], join('packages', 'core', 'src', 'noise.ts'), 'the one Bayer matrix is the one in core');
+
+// At most one RenderBackend interface (plan 02-02 tightens this to exactly one, the render pipeline's).
+const backends = matches(sourceFiles('packages', 'apps', 'scripts'), /\binterface RenderBackend\b/g);
+assert.ok(backends.length <= 1, `at most one interface RenderBackend exists; found:\n${backends.map(f => `  - ${f}`).join('\n')}`);
+
+// Symbols that exist only in NoctAssetForge have not been copied over (the diff map says what replaces them).
+const noctOnly = matches(engineAndApps, /\b(?:PixelCanvas|defineTheme)\b/g);
+assert.equal(noctOnly.length, 0, `a NoctAssetForge-only symbol appeared (PixelCanvas, defineTheme):\n${noctOnly.map(f => `  - ${f}`).join('\n')}`);
+
+// No folder named legacy or compat: a duplicate is deleted in the pull request that adds its replacement.
+const shimFolders: string[] = [];
+const findShims = (dir: string): void => {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (!entry.isDirectory() || SKIP_DIRS.has(entry.name)) continue;
+    const path = join(dir, entry.name);
+    if (entry.name === 'legacy' || entry.name === 'compat') shimFolders.push(path);
+    findShims(path);
+  }
+};
+findShims('packages');
+findShims('apps');
+assert.equal(shimFolders.length, 0, `no folder named legacy or compat exists:\n${shimFolders.map(f => `  - ${f}`).join('\n')}`);
 
 console.log('✅ no-duplicates checks passed\n');
