@@ -10,3 +10,4 @@ export * from './atlas.js';
 export * from './files.js';
 export * from './viewer.js';
 export * from './server.js';
+export * from './render.js';
