@@ -18,6 +18,8 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`parseColor`](#parsecolor)
   - [`alpha`](#alpha)
   - [`lerpColor`](#lerpcolor)
+  - [`hexToOklab`](#hextooklab)
+  - [`oklabDistance`](#oklabdistance)
   - [`defineNineSlice`](#definenineslice)
   - [`defineBar`](#definebar)
   - [`defineBitmapFont`](#definebitmapfont)
@@ -41,6 +43,7 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`GridPackOptions`](#gridpackoptions)
   - [`CompactPackOptions`](#compactpackoptions)
   - [`RGBA`](#rgba)
+  - [`Oklab`](#oklab)
   - [`UiBox`](#uibox)
   - [`Insets`](#insets)
   - [`NineSliceOptions`](#ninesliceoptions)
@@ -183,6 +186,28 @@ Linearly interpolates between two colors (hex or rgb/rgba).
 
 ```ts
 function lerpColor(colorA: string, colorB: string, t: number): string
+```
+
+---
+
+### `hexToOklab`
+
+A `#rgb` or `#rrggbb` color in OKLab (the matrices published at bottosson.github.io/posts/oklab/). Palette import and
+the checks use it to order a ramp by lightness and to measure how far apart two colors look; no render decision reads it,
+so a drawing never depends on it. Throws on text that is not a hex color.
+
+```ts
+function hexToOklab(hex: string): Oklab
+```
+
+---
+
+### `oklabDistance`
+
+The straight distance between two OKLab colors: 0 for the same color, about 1 between black and white.
+
+```ts
+function oklabDistance(p: Oklab, q: Oklab): number
 ```
 
 ---
@@ -593,6 +618,18 @@ interface RGBA {
   g: number;
   b: number;
   a: number;
+}
+```
+
+### `Oklab`
+
+A color in OKLab: `L` is perceived lightness from 0 (black) to 1 (white), `a` and `b` the green-red and blue-yellow axes.
+
+```ts
+interface Oklab {
+  L: number;
+  a: number;
+  b: number;
 }
 ```
 

@@ -9,6 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hexToOklab, oklabDistance } from '@diorama/core';
 import { parseStyleLock } from '@diorama/schema';
+import { NEAR_DUPLICATE } from '../../apps/cli/palette-import.js';
 
 console.log('🧪 Checking the pixel presets ...\n');
 
@@ -16,7 +17,9 @@ const DIR = resolve('templates', 'presets');
 
 /** Each preset by measure: the character's height in pixels, how many colors its palette keeps, the scale a game shows it at. */
 const EXPECTED: Record<string, { size: number; colors: number; displayScale: number }> = {
+  'pixel-16': { size: 16, colors: 16, displayScale: 4 },
   'pixel-32': { size: 32, colors: 32, displayScale: 3 },
+  'pixel-48': { size: 48, colors: 32, displayScale: 2 },
 };
 
 // Test 2: the OKLab conversion is exact where it can be checked by hand.

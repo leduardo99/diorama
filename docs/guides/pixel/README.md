@@ -1,0 +1,9 @@
+# Pixel art guides
+
+How to make pixel-art assets with Diorama. A pixel project is locked to one style: its colors, its size, its outline and its light are written once in `style.lock.json`, and every asset reads them.
+
+| Guide | Read it to |
+| :--- | :--- |
+| [01 Presets and palettes](01-presets-and-palettes.md) | start a pixel project from a size preset or your own palette, and read what its style lock holds |
+
+The layout of a project is in [ARCHITECTURE.md](../../ARCHITECTURE.md), and the other guides are listed in the [guides index](../README.md).

@@ -28,3 +28,20 @@ export function readPreset(repo: string, id: string): StyleLock {
   if (!parsed.ok) throw new Error(`the preset "${id}" is not a valid style lock:\n${parsed.lines.join('\n')}`);
   return parsed.value;
 }
+
+/** The ids of the public palettes stored under `templates/presets/palettes/`: only those whose author's own page grants a licence (D-35). */
+export function paletteIds(repo: string): string[] {
+  const dir = resolve(repo, 'templates', 'presets', 'palettes');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir).filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -'.json'.length)).sort();
+}
+
+/** The palette of the stored public palette `id`, with its `source`. Throws an Error that lists the palettes there are for an unknown id. */
+export function readStoredPalette(repo: string, id: string): StyleLock['palette'] {
+  const ids = paletteIds(repo);
+  if (!ids.includes(id)) throw new Error(`no stored palette "${id}"${ids.length ? `. Stored palettes: ${ids.join(', ')}` : ' (none is stored: a palette without a stated licence is imported from a file)'}.`);
+  const file = `templates/presets/palettes/${id}.json`;
+  const parsed = parseStyleLock(readFileSync(resolve(repo, file), 'utf8'), file);
+  if (!parsed.ok) throw new Error(`the palette "${id}" is not a valid style lock:\n${parsed.lines.join('\n')}`);
+  return parsed.value.palette;
+}

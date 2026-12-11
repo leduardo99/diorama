@@ -81,7 +81,7 @@ try {
   assert.notEqual(painted.code, 0, '--preset on a painted project is refused');
   const unknown = cli(['new-project', names[5], '--direction', 'pixel', '--preset', 'pixel-99']);
   assert.notEqual(unknown.code, 0, 'an unknown preset is refused');
-  const ids = readdirSync(resolve('templates', 'presets')).map((file) => file.replace(/\.json$/, ''));
+  const ids = readdirSync(resolve('templates', 'presets')).filter((file) => file.endsWith('.json')).map((file) => file.slice(0, -5));
   assert.ok(ids.includes('pixel-32'), 'the default preset is there');
   for (const id of ids) assert.ok(unknown.stderr.includes(id), `the message lists ${id}:\n${unknown.stderr}`);
   const badDirection = cli(['new-project', names[5], '--direction', 'cartoon']);

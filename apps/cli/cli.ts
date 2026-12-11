@@ -22,6 +22,8 @@
  *   npm run layout -- <project> [--strict] [--json]
  *   npm run style-lock -- init <project> --from-theme | migrate <project> | show <project> [--json]
  *     the style lock of a project (style.lock.json: its palette tokens and ramps, LOCK-01): write it from the theme, rewrite it in canonical form, or look at it.
+ *   npm run palette -- import <file> [--project <name> --write] [--json]
+ *     a palette from a .hex, .gpl or PNG file: the ramps it proposes, what does not close, and with --write the project's lock (apps/cli/palette-import.ts).
  *   npm run cache -- clear|info <project> [--json]
  *     the render cache of <project>/.diorama/cache/ (apps/cli/render/cache.ts): how much it holds, or empty it.
  *   npm run game -- <project> [--port N]
@@ -53,6 +55,7 @@ import pc from 'picocolors';
 import { outfitSchema, parseJson, parseStyleLock, projectConfigSchema, renderRequestSchema, sceneSchema, validate, formatIssues, type AtlasDocument, type ProjectConfig, type StyleLock } from '@diorama/schema';
 import { readAtlasFile, readAtlasText } from './atlas-file.js';
 import { runCache } from './commands/cache.js';
+import { applyImport, applyPalette, readPaletteFile, runPalette } from './commands/palette.js';
 import { formatStyleLock, runStyleLock } from './commands/style-lock.js';
 import { SheetError } from './render/backend.js';
 import { chromiumBackend } from './render/backends/chromium.js';
@@ -66,7 +69,8 @@ import { FIRST_PIECE, KIT_KINDS, kitFiles, readKitTheme, type KitKind, type KitT
 import { serverOn } from './dev-server.js';
 import { checkLayout, type LayoutReport } from './layout.js';
 import { MIGRATABLE_EXTENSIONS, migrateSource } from './codemod.js';
-import { DEFAULT_PRESET, readPreset } from './presets.js';
+import { proposeRamps } from './palette-import.js';
+import { DEFAULT_PRESET, paletteIds, readPreset, readStoredPalette } from './presets.js';
 import { lintProject, type LintIssue } from './lint.js';
 import { EXAMPLE_LOCK, takeLock } from './lock.js';
 import { GENERATED_SHEETS, LAYOUT, PROJECT_ROOTS, REVIEW, findProject, generatedHeader, listProjects, listSheets, missingProject, walkFiles, type ProjectRef } from './project.js';
@@ -90,7 +94,7 @@ function fail(message: string, hint?: string): never {
   process.exit(1);
 }
 
-const VALUE_FLAGS = ['engine', 'size', 'frames', 'fps', 'directions', 'out', 'zoom', 'bg', 'rows', 'skeleton', 'clip', 'with', 'from', 'outfit', 'scene', 'on', 'genre', 'character', 'direction', 'preset', 'port', 'jobs'];
+const VALUE_FLAGS = ['engine', 'size', 'frames', 'fps', 'directions', 'out', 'zoom', 'bg', 'rows', 'skeleton', 'clip', 'with', 'from', 'outfit', 'scene', 'on', 'genre', 'character', 'direction', 'preset', 'palette', 'project', 'port', 'jobs'];
 
 function parseFlags(argv: string[]): { positionals: string[]; flags: Record<string, string | true> } {
   const positionals: string[] = [];
@@ -190,6 +194,22 @@ async function newProject(positionals: string[], flags: Record<string, string | 
     presetId = typeof flags['preset'] === 'string' ? flags['preset'] : DEFAULT_PRESET;
     lock = readPreset(ROOT, presetId);
   }
+  // A palette of the user's own (a .hex, .gpl or PNG file) or a stored public one replaces the preset's colors (D-05, D-35).
+  const paletteArg = flags['palette'];
+  if (paletteArg === true) fail('--palette takes a palette file (.hex, .gpl or PNG) or the name of a stored palette, e.g. --palette colors.hex');
+  if (paletteArg !== undefined && !lock) fail('--palette needs --direction pixel: the palette becomes the colors of the style lock of a pixel project. Run: npm run new-project -- <project> --direction pixel --palette <file>');
+  let proposal: ReturnType<typeof proposeRamps> | undefined;
+  if (typeof paletteArg === 'string' && lock) {
+    if (existsSync(resolve(ROOT, paletteArg))) {
+      proposal = proposeRamps(readPaletteFile(paletteArg));
+      lock = applyImport(lock, proposal, paletteArg);
+    } else if (paletteIds(ROOT).includes(paletteArg)) {
+      lock = applyPalette(lock, readStoredPalette(ROOT, paletteArg));
+    } else {
+      const stored = paletteIds(ROOT);
+      fail(`--palette ${paletteArg}: no such file, and no stored palette of that name${stored.length ? ` (stored: ${stored.join(', ')})` : ''}.`, 'A palette file is a .hex, .gpl or PNG of swatches.');
+    }
+  }
 
   // The layout of docs/ARCHITECTURE.md: src/theme.ts from the template, an empty sheets/, and a
   // .gitignore for review/ (a project can be its own repository). assets/ appears with the first export.
@@ -221,6 +241,7 @@ async function newProject(positionals: string[], flags: Record<string, string | 
   if (direction === 'pixel') {
     console.log(pc.green(`Created projects/${name}/: style.lock.json (the ${presetId} preset), ${flags['style'] ? 'STYLE.md, ' : ''}an empty src/ and sheets/ and a .gitignore for review/ and .diorama/.`));
     if (example) console.log(pc.yellow(`  It hides the example of the same name (examples/${name}): commands now find projects/${name} first.`));
+    if (proposal) console.log(`  Palette from ${paletteArg}: ${proposal.colors.length} colors in ${proposal.ramps.length} ramps${proposal.notes.length ? `, ${proposal.notes.length} to look at: npm run palette -- import ${paletteArg}` : ''}.`);
     console.log('Next steps:');
     console.log(`  1. npm run style-lock -- show ${name}: the palette, outline and light the project starts from. Edit projects/${name}/style.lock.json to make them its own, or import a palette: npm run palette -- import <file> --project ${name} --write`);
     console.log(`  2. npm run check -- ${name}`);
@@ -2136,7 +2157,8 @@ const [command, ...rest] = process.argv.slice(2);
 const { positionals, flags } = parseFlags(rest);
 
 const USAGE: Record<string, string> = {
-  'new-project': 'npm run new-project -- <project> [--style] [--genre <preset>] [--character <height>] [--direction pixel|painted|volume] [--preset <id>]\n  Creates projects/<project>/ with the layout of docs/ARCHITECTURE.md: src/theme.ts (from templates/project/: a neutral volume theme with palettes, ramps, line weights, the 2.5D CAMERA and the VOLUMES materials, to make the project\'s own), an empty sheets/ and a .gitignore for review/.\n  --genre      add src/space.ts, the space profile (grid, scale against the characters, wall placement) from the preset of a kind of game (listed below); change it later in src/space.ts\n  --character  height of a standing character in world units for the profile (default 80)\n  --style      add STYLE.md (style first, or theme first with a summary). Only when the project is created: for an existing project copy templates/optional/STYLE.md to projects/<project>/STYLE.md\n  --direction  the direction of the style lock: pixel, painted or volume (default: the template\'s volume theme). pixel starts from a size preset and has no src/theme.ts; its colors are the lock\'s tokens\n  --preset     the size preset of a pixel project, named by the character\'s height in pixels: pixel-16, pixel-32 (default) or pixel-48, each a style lock with a palette of 16 or 32 colors in ramps, an outline and a light; needs --direction pixel',
+  'new-project': 'npm run new-project -- <project> [--style] [--genre <preset>] [--character <height>] [--direction pixel|painted|volume] [--preset <id>] [--palette <file>]\n  Creates projects/<project>/ with the layout of docs/ARCHITECTURE.md: src/theme.ts (from templates/project/: a neutral volume theme with palettes, ramps, line weights, the 2.5D CAMERA and the VOLUMES materials, to make the project\'s own), an empty sheets/ and a .gitignore for review/.\n  --genre      add src/space.ts, the space profile (grid, scale against the characters, wall placement) from the preset of a kind of game (listed below); change it later in src/space.ts\n  --character  height of a standing character in world units for the profile (default 80)\n  --style      add STYLE.md (style first, or theme first with a summary). Only when the project is created: for an existing project copy templates/optional/STYLE.md to projects/<project>/STYLE.md\n  --direction  the direction of the style lock: pixel, painted or volume (default: the template\'s volume theme). pixel starts from a size preset and has no src/theme.ts; its colors are the lock\'s tokens\n  --preset     the size preset of a pixel project, named by the character\'s height in pixels: pixel-16, pixel-32 (default) or pixel-48, each a style lock with a palette of 16 or 32 colors in ramps, an outline and a light; needs --direction pixel\n  --palette    a pixel project\'s colors: a .hex, .gpl or PNG file of swatches (npm run palette shows what it proposes), or the name of a stored public palette; it replaces the preset\'s palette, ramps proposed and recorded with its source. Needs --direction pixel',
+  palette: 'npm run palette -- import <file> [--project <name>] [--write] [--json]\n  A palette from a file, for a pixel project (D-05). <file> is a .hex (one rrggbb per line), a .gpl (GIMP palette) or a PNG of swatches (at most 256 distinct opaque colors).\n  import   prints the ramps it proposes (grays together, the rest grouped by hue, each dark to light in OKLab) and what does not close: equal lightness inside a ramp, colors too close to tell apart, a ramp shorter than 2 or longer than 9. No color is added, dropped or changed. --json prints the same as data\n  --project <name> --write   puts the proposal in that project\'s style.lock.json as its palette (tokens named <ramp>.<step>, source recorded as user-supplied); it stops, naming the token, when code of the project still reads one the new palette would remove',
   'new-asset': 'npm run new-asset -- <project> <subpath> [--engine volume|rig] [--size WxH] [--frames N] [--fps N] [--directions N] [--skeleton humanoid|quadruped] [--clip walk|run|idle|attack|hit|death]\n  <subpath>     kebab-case names joined by "/": the sheet is sheets/<subpath>.ts and the export assets/<subpath>.png. For rig it is <character-folder>/<clip>, e.g. characters/goblin/walk: the folder is the character, the file name is the clip key\n  --engine      volume (default: a prop, scenery piece or effect built from 2.5D volumes, turned to face each direction; the drawing goes in src/<subpath>.ts, exported by name, and the sheet re-exports it) or rig (an animated character clip on a @diorama/rig skeleton)\n  --size        logical size of one frame; the export is size × scale 2 (default 128x128; rig: 96x112 humanoid, 112x96 quadruped)\n  --frames      frames in an animation strip (default 1; rig 8)\n  --fps         playback speed hint (default 6; not for rig: the clip sets it)\n  --directions  facings rendered as rows (default 8: S, SW, W, NW, N, NE, E, SE; 4: S, W, N, E; 1 for a piece that never turns)\n  --skeleton    rig only: humanoid (default) or quadruped\n  --clip        rig only: walk, run, idle, attack, hit or death. Default: the file name when it is one of these, else walk\n  The first clip of a character creates src/<character-folder>/character.ts (defineCharacter, with a mannequin block-out skin to replace: diorama-rig skill). --skeleton, --size, --frames and --directions apply to that first clip only; a later clip prints the line to add to `clips` there.',
   'new-kit': 'npm run new-kit -- <project> scenery|gear|vfx|items [--force] [--json]\n  Starts a kit in src/<kit>/ (docs/ARCHITECTURE.md, Kits): catalog.ts (what editors and the generator command read), index.ts (what other code imports) and a first piece in a family file, written with the engine\'s types and the project\'s theme (CAMERA, the VOLUMES materials) and space profile (src/space.ts, when it has one):\n    scenery  src/scenery/props.ts, a crate prop (SCENERY)                then scenery-items, export scenery/, scenery-test; new-scene works on it\n    gear     src/gear/heads.ts, a helm, and bodies.ts, a mannequin body (CATALOG, and CHARACTERS with a mannequin that wears it)   then gear-items, export gear/\n    vfx      src/vfx/bursts.ts, a spark burst (VFX)                       then vfx-items, export vfx/\n    items    src/items/gems.ts, a gem with its rarity tiers (ITEMS)       then item-icons, export icons/\n  The first piece is a block-out that renders, so the kit\'s generator, the export and check --strict pass on it; make it the project\'s own. Refuses to overwrite an existing kit\'s files unless --force (the kit\'s other files stay).',
   list: 'npm run list -- [project] [--json]\n  Sheets, exported assets and review files (review/) of one project or of all of them: yours in projects/, then the samples of examples/, labelled as samples ("sample": true in --json; npm run example copies one into projects/, where the viewer shows it).',
@@ -2217,6 +2239,7 @@ switch (command) {
   case 'contact': run(contact(positionals, flags)); break;
   case 'cache': run(runCache(positionals, flags)); break;
   case 'style-lock': run(runStyleLock(positionals, flags)); break;
+  case 'palette': run(runPalette(positionals, flags)); break;
   case 'new-outfit-character': run(newOutfitCharacter(positionals, flags)); break;
   case 'gear-items': run(gearItems(positionals, flags)); break;
   case 'scenery-items': run(sceneryItems(positionals, flags)); break;
