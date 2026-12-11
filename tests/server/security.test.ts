@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { request, type IncomingHttpHeaders } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -139,16 +139,27 @@ try {
     // With the token the request reaches the route, which answers by ids: a project it does not have, a path that leaves `sheets/`,
     // an id that is not a name: 400, never a file.
     const cookie = { ...host, cookie: `${cookieName(port)}=${token}` };
-    for (const path of [
-      '/__api/preview?project=demo&sheet=../../package.json',
-      '/__api/preview?project=..&sheet=props/crate',
-      '/__api/preview?project=demo&sheet=/etc/passwd',
-      '/__api/preview?project=demo&sheet=props/crate&page=-1',
-      '/__api/preview',
-    ]) {
+    // A project that exists, so each refusal below is the sheet's id check and not "no such project".
+    mkdirSync(join(root, 'projects/demo/sheets/props'), { recursive: true });
+    writeFileSync(join(root, 'projects/demo/sheets/props/crate.ts'), 'export default {};\n');
+    for (const [path, code] of [
+      ['/__api/preview?project=demo&sheet=../../package.json', 'workspace.bad-path'],
+      ['/__api/preview?project=demo&sheet=props/../../../package.json', 'workspace.bad-path'],
+      ['/__api/preview?project=demo&sheet=/etc/passwd', 'workspace.bad-path'],
+      ['/__api/preview?project=demo&sheet=props%2F..%2F..%2Fpackage.json', 'workspace.bad-path'],
+      ['/__api/preview?project=demo&sheet=props\\crate', 'workspace.bad-path'],
+      ['/__api/preview?project=..&sheet=props/crate', 'workspace.bad-id'],
+      ['/__api/preview?project=../demo&sheet=props/crate', 'workspace.bad-id'],
+      ['/__api/preview?project=nope&sheet=props/crate', 'workspace.bad-id'],
+      ['/__api/preview?project=demo&sheet=props/crate&page=-1', 'schema.invalid-value'],
+      ['/__api/preview?project=demo&sheet=props/crate&file=../../package.json', 'schema.unknown-key'],
+      ['/__api/preview', 'schema.missing'],
+    ] as const) {
       const refused = await get(path, cookie);
+      const body = (await refused.json()) as { ok: boolean; code?: string };
       assert.equal(refused.status, 400, `${path} is refused by id`);
-      assert.equal(((await refused.json()) as { ok: boolean }).ok, false);
+      assert.equal(body.ok, false);
+      assert.equal(body.code, code, `${path} is refused as ${code}`);
     }
     assert.equal((await app.request(`http://127.0.0.1:${port}${preview}`, { method: 'POST', headers: { ...cookie, 'content-type': 'application/json' }, body: '{}' })).status, 405, 'the route only reads');
   }

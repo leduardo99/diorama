@@ -172,6 +172,25 @@ try {
     assert.equal((await app.request(PREVIEW, { method: 'POST' })).status, 405, 'the route only reads');
   }
 
+  // Test 5: a cold cache (a grid of tiles, or the first look after the engine changed) queues ONE export for all the sheets that miss
+  // together, not one process and one type check per sheet, and answers each of them with that job.
+  {
+    const names = ['c1', 'c2', 'c3', 'c4'];
+    for (const sheet of names) writeFileSync(resolve(dir, `sheets/props/${sheet}.ts`), "export { crate as default } from '../../src/crate';\n");
+    const before = calls.length;
+    const answers = await Promise.all(names.map((sheet) => app.request(`/__api/preview?project=${name}&sheet=props/${sheet}`)));
+    assert.deepEqual(answers.map((res) => res.status), [202, 202, 202, 202]);
+    const jobs = await Promise.all(answers.map(async (res) => ((await res.json()) as { job: { id: string; subpaths: string[] } }).job));
+    assert.equal(new Set(jobs.map((job) => job.id)).size, 1, 'one job answers them all');
+    assert.deepEqual(jobs[0].subpaths, names.map((sheet) => `props/${sheet}`), 'it exports every sheet that asked');
+    await untilCalled(before + 1);
+    assert.deepEqual(calls[before], ['apps/cli/export.ts', rel, ...names.map((sheet) => `props/${sheet}`), '--progress'], 'in one run of the command');
+    const later = await app.request(`/__api/preview?project=${name}&sheet=props/c3`);
+    assert.equal(((await later.json()) as { job: { id: string } }).job.id, jobs[0].id, 'a sheet of a running export is answered by it');
+    assert.equal(calls.length, before + 1);
+    finish({ ok: true, output: 'done' });
+  }
+
   // Test 4: the server's keys, readers and backend names are the exporter's, so a hit is never missed by a difference of spelling.
   {
     const ws = createWorkspace(REPO, SERVER_POLICY);

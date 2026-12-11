@@ -79,6 +79,41 @@ const settle = () => new Promise((resolve) => setImmediate(resolve));
   assert.equal(log.fetched[0], log.fetched[1]);
 }
 
+// 3b. While the export runs, the exported file stands in (a tile is not blank), and the preview replaces it when the job is done.
+{
+  const { deps, tracker, log } = browser([{ status: 202, body: { job: job() } }, { status: 200 }]);
+  const images = createSheetImages(deps, 0);
+  const held = images.acquire(asset());
+  const heard: string[] = [];
+  held.subscribe((shown) => heard.push(shown.from));
+  await settle();
+  assert.deepEqual(heard, ['export'], 'the exported file is drawn while the job runs');
+  assert.equal(images.peek(asset())?.from, 'export', 'and a remount draws it at once');
+  assert.deepEqual(log.decoded, ['/projects/demo/assets/props/crate.png?mtime=1000']);
+  tracker.handle({ event: 'job.finished', data: { job: job({ state: 'succeeded' }) } });
+  assert.equal((await held.promise).from, 'preview');
+  assert.deepEqual(heard, ['export', 'preview'], 'then the preview, from the cache');
+  assert.equal(images.peek(asset())?.from, 'preview');
+  // Someone who holds it after that hears the preview at once, not the exported file.
+  const late = images.acquire(asset());
+  const lateHeard: string[] = [];
+  late.subscribe((shown) => lateHeard.push(shown.from));
+  assert.deepEqual(lateHeard, ['preview']);
+  held.release();
+  late.release();
+  // A job that fails ends at the exported file without a second one drawn.
+  const failed = browser([{ status: 202, body: { job: job() } }]);
+  const failedImages = createSheetImages(failed.deps, 0);
+  const one = failedImages.acquire(asset());
+  const seen: string[] = [];
+  one.subscribe((shown) => seen.push(shown.from));
+  await settle();
+  failed.tracker.handle({ event: 'job.finished', data: { job: job({ state: 'failed' }) } });
+  await one.promise;
+  assert.deepEqual(seen, ['export', 'export'], 'the exported file, then the same file as the final image');
+  one.release();
+}
+
 // 4. It never asks a third time and never loops: a failed job, an answer that is still not an image, an unreadable body and a
 //    server error all end at the exported file.
 {

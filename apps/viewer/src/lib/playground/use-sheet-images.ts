@@ -9,10 +9,9 @@ export function useSheetImages(assets: AssetFileMeta[]) {
     let live = true;
     const held = assets.map((asset) => {
       const one = acquireSheetImage(asset);
-      one.promise.then(
-        (loaded) => live && setImages((prev) => new Map(prev).set(asset.url, loaded.image)),
-        () => {},
-      );
+      // The exported file stands in while the render cache has no current image (lib/sheet-source.ts), then the preview replaces it.
+      one.subscribe((shown) => live && setImages((prev) => new Map(prev).set(asset.url, shown.image)));
+      one.promise.catch(() => {});
       return one;
     });
     return () => {
