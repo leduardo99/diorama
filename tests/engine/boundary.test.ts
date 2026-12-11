@@ -334,8 +334,8 @@ const DOOR = 'apps/server/src/workspace.ts';
 const DISK_MODULES = new Set(['fs', 'fs/promises', 'node:fs', 'node:fs/promises']);
 /** What a server file may take from apps/cli/project.ts: constants and a pure predicate, none of the functions that read folders. */
 const PURE_FROM_PROJECT = new Set(['LAYOUT', 'VIEWER_ROOTS', 'isSheetFile', 'ProjectRoot', 'ProjectRef']);
-/** apps/cli modules a server file may not import at all: they move and delete files. */
-const NEVER_FROM_SERVER = new Set(['apps/cli/trash']);
+/** apps/cli modules a server file may not import at all: they move and delete files, or read the disk on their own (node-store.ts is the render cache's disk, which the server reaches through its workspace). */
+const NEVER_FROM_SERVER = new Set(['apps/cli/trash', 'apps/cli/render/node-store']);
 
 /** The names a statement imports from a module (`*` for a namespace, default or dynamic import). */
 function namesImported(file: string, spec: string): string[] {
@@ -378,6 +378,8 @@ for (const [file, spec, landed, names, bad] of [
   ['apps/server/src/catalog.ts', '../../cli/project', 'apps/cli/project', ['LAYOUT', 'isSheetFile'], false],
   ['apps/server/src/assets-fs.ts', '../../cli/project', 'apps/cli/project', ['LAYOUT', 'ProjectRoot'], false],
   ['apps/server/src/app.ts', '../../cli/lock', 'apps/cli/lock', ['lockHolder'], false],
+  ['apps/server/src/app.ts', '../../cli/render/node-store', 'apps/cli/render/node-store', ['nodeCacheStore'], true],
+  ['apps/server/src/app.ts', '../../cli/render/cache', 'apps/cli/render/cache', ['createRenderCache'], false],
 ] as Array<[string, string, string | undefined, string[], boolean]>) {
   assert.equal(diskProblem(file, spec, landed, names) !== null, bad, `${file} importing ${names.join(',')} from ${spec} must be ${bad ? 'refused' : 'allowed'}`);
 }
@@ -413,6 +415,49 @@ for (const file of outsideServer) {
       report(`${rel(file)} imports "${spec}" (${landed}): nothing imports apps/server/ but vite.config.ts, tests/ and the viewer (apps/server/src/contract.ts, with import type alone).`);
     }
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// 4c. The render cache never touches the disk itself (REND-02, D-32): its key, closure, engine hash and store logic take
+//     their reads, listings and writes as injected functions, so the local server can run them through its workspace
+//     (plan 02-21). None of them, and nothing they import inside the repository, imports a file-system module; the node
+//     implementation is apps/cli/render/node-store.ts, which the server never imports (4b).
+// ---------------------------------------------------------------------------------------------
+
+const DISK_FREE = ['apps/cli/render/key', 'apps/cli/render/closure', 'apps/cli/render/engine-hash', 'apps/cli/render/cache'];
+
+/** The file-system module that `entry` (a path without extension) reaches through the modules of the repository it imports, or null. `modules` is one module's imports by path. */
+function reachedDisk(entry: string, modules: (path: string) => string[] | undefined): string | null {
+  const seen = new Set<string>();
+  const pending = [entry];
+  for (let at = pending.pop(); at !== undefined; at = pending.pop()) {
+    if (seen.has(at)) continue;
+    seen.add(at);
+    for (const spec of modules(at) ?? []) {
+      if (DISK_MODULES.has(spec)) return `${entry} reaches "${spec}" through ${at}`;
+      const landed = spec.startsWith('.') ? posix.normalize(posix.join(posix.dirname(at), spec)).replace(/\.(js|ts)$/, '') : undefined;
+      if (landed) pending.push(landed);
+    }
+  }
+  return null;
+}
+
+// The verdicts, asserted before any file is scanned.
+{
+  const graph: Record<string, string[]> = {
+    'apps/cli/render/a': ['./b', 'node:path'],
+    'apps/cli/render/b': ['../c.js'],
+    'apps/cli/c': ['node:fs/promises'],
+    'apps/cli/render/clean': ['./b2', 'zod'],
+    'apps/cli/render/b2': ['node:crypto'],
+  };
+  assert.ok(reachedDisk('apps/cli/render/a', (path) => graph[path]), 'a module that imports one that imports node:fs reaches the disk');
+  assert.equal(reachedDisk('apps/cli/render/clean', (path) => graph[path]), null, 'node:path and node:crypto are not the disk');
+}
+
+for (const entry of DISK_FREE) {
+  const problem = reachedDisk(entry, (path) => (existsSync(`${path}.ts`) ? specifiersOf(`${path}.ts`) : undefined));
+  if (problem) report(`${problem}: the render cache modules take their disk access as injected functions (apps/cli/render/node-store.ts holds the node implementation).`);
 }
 
 // ---------------------------------------------------------------------------------------------

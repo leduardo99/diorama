@@ -7,7 +7,7 @@
  * local server may only reach the disk through its workspace (apps/server/src/workspace.ts). The node implementations
  * are in apps/cli/render/node-store.ts.
  *
- * The scanner is the one of the stale badge (`importsOf` and `resolveImport` in apps/cli/sources.ts), plus two things
+ * The scanner is the one of the stale badge (`importsOf` and `resolveImport` in apps/cli/imports.ts, re-exported by apps/cli/sources.ts), plus two things
  * a stale hit would otherwise hide: `.json` files are followed, and a file that reaches code the scanner cannot see (a
  * dynamic `import()`, `import.meta.glob`, `new URL(..., import.meta.url)`) makes the closure the whole `src/` of the
  * project instead, which is conservative and still correct. `style.lock.json` is never part of it: the lock reaches a sheet
@@ -16,7 +16,7 @@
 
 import { posix } from 'node:path';
 import { byCodeUnit, sha256 } from '../hashing.js';
-import { importCandidates, importsOf, resolveImport } from '../sources.js';
+import { importCandidates, importsOf, resolveImport } from '../imports.js';
 
 /** The bytes of a file by path from the repository root, or null when it does not exist. */
 export type SourceRead = (rel: string) => Promise<Uint8Array | null>;

@@ -10,6 +10,12 @@ import { parseAtlas, type AtlasDocument } from '@diorama/schema';
 /** The atlas and the file's own words about it, or why it is not one (`lines`, as `<file>: <path>: <hint> [<code>]`). */
 export type AtlasFile = { ok: true; atlas: AtlasDocument } | { ok: false; lines: string[] };
 
+/** Checks atlas JSON text that is not on disk (a sheet the exporter just rendered), the way a file is read. `source` names it in messages. */
+export function readAtlasText(text: string, source: string): AtlasFile {
+  const parsed = parseAtlas(text, source);
+  return parsed.ok ? { ok: true, atlas: parsed.value } : { ok: false, lines: parsed.lines };
+}
+
 /** Reads and checks the atlas at `file`. Never throws: a file that cannot be read is reported like one that does not fit. */
 export function readAtlasFile(file: string): AtlasFile {
   let text: string;

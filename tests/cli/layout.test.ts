@@ -137,6 +137,18 @@ try {
   write(dir, 'src/fine.ts', "import { createRng } from '@diorama/core';\nimport { depthKey } from '@diorama/runtime';\nexport const both = [createRng, depthKey];\n");
   assert.deepEqual(errorsOf(), [], 'src/ may import the engine and the packages');
 
+  // 5b. Rule 1 and the project's local state (D-44): `.diorama/` (the render cache) is allowed at the root, whatever it holds,
+  // and the message of an unknown root entry names it among what is allowed.
+  write(dir, '.diorama/cache/index/0.json', '[]\n');
+  write(dir, '.diorama/cache/blob/1', 'bytes');
+  assert.deepEqual(errorsOf(), [], 'a .diorama/ folder at the project root, with its cache, passes');
+  write(dir, 'scratch/note.txt', 'x\n');
+  const stray = errorsOf();
+  assert.deepEqual(stray.map((e) => e.path), ['scratch/'], 'an unknown folder at the root is still refused');
+  assert.ok(stray[0].message.includes('.diorama/ (local state)'), `the rule 1 message names .diorama/: ${stray[0].message}`);
+  rmSync(resolve(dir, 'scratch'), { recursive: true, force: true });
+  rmSync(resolve(dir, '.diorama'), { recursive: true, force: true });
+
   // 6. The sample follows the rule.
   assert.deepEqual(checkLayout(resolve('examples/soulkeeper'), 'soulkeeper', ROOT).errors, [], 'examples/soulkeeper follows the layout');
 

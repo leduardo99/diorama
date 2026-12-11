@@ -59,7 +59,7 @@ export const chromiumBackend: SpikeBackend = {
   async render(sheets, outDir, { jobs, cgroup }) {
     // Each run starts from no output of these sheets, so a file left by an earlier run cannot pass for this run's.
     for (const sheet of sheets) for (const ext of ['png', 'json'] as const) rmSync(assetsOf(sheet, ext), { force: true });
-    const args = ['--import', 'tsx', 'apps/cli/export.ts', SAMPLE, ...sheets, '--timings', ...(jobs ? ['--jobs', String(jobs)] : [])];
+    const args = ['--import', 'tsx', 'apps/cli/export.ts', SAMPLE, ...sheets, '--timings', '--no-cache', ...(jobs ? ['--jobs', String(jobs)] : [])];
     const run = await runMeasured(args, cgroup);
     if (run.code !== 0) fail(`the export of ${sheets.join(', ')} exited with ${run.code}:\n${(run.stderr + run.stdout).split('\n').slice(-25).join('\n')}`);
     const phases: Record<string, number> = {};
