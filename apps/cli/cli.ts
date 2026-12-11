@@ -58,7 +58,7 @@ import { runCache } from './commands/cache.js';
 import { applyImport, applyPalette, readPaletteFile, runPalette } from './commands/palette.js';
 import { formatStyleLock, runStyleLock } from './commands/style-lock.js';
 import { SheetError } from './render/backend.js';
-import { chromiumBackend } from './render/backends/chromium.js';
+import { backendFor, directionOf } from './directions.js';
 import { createRenderCache } from './render/cache.js';
 import { createKeyer } from './render/key.js';
 import { createLockStamp } from './render/lock-hash.js';
@@ -834,7 +834,7 @@ async function renderedSheet(ref: ProjectRef, sheet: string): Promise<{ png: Buf
   }, renderRequestSchema);
   if (!checked.ok) fail(`the project's export options do not fit the render request:\n${formatIssues(`${ref.rel}/diorama.config.json`, checked.issues).join('\n')}`);
 
-  const backend = chromiumBackend({ rootDir: ROOT });
+  const backend = backendFor(directionOf(ref), { rootDir: ROOT });
   const sources = nodeSourceReader(ROOT);
   const session = lazySession(() => backend.open({ dir: ref.rel, name: ref.name }));
   try {

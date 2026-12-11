@@ -52,7 +52,7 @@ import { typeCheckProject } from './typecheck.js';
 import { DEFAULT_MAX_PAGE } from './trim.js';
 import { SheetError, type BackendSession } from './render/backend.js';
 import { imageExtension } from './render/atlas.js';
-import { chromiumBackend } from './render/backends/chromium.js';
+import { backendFor, directionOf } from './directions.js';
 import { createRenderCache } from './render/cache.js';
 import { createKeyer } from './render/key.js';
 import { createLockStamp, type LockSource } from './render/lock-hash.js';
@@ -688,8 +688,11 @@ async function main() {
     process.exit(1);
   }
 
-  // Vite and Chromium start when the first session opens, never before: a run with nothing to render does not pay for them.
-  const backend = chromiumBackend({ rootDir, serverUrl: args.serverUrl });
+  // The project's art direction (its style lock's, apps/cli/directions.ts) picks the backend. Vite and Chromium start when the first
+  // session opens, never before: a run with nothing to render does not pay for them, and a pixel project starts neither.
+  const direction = directionOf(ref);
+  if (args.trim && !direction.trim) console.log(pc.gray(`  --trim does not apply to a ${direction.id} project: its sheets keep their cells whole.`));
+  const backend = backendFor(direction, { rootDir, serverUrl: args.serverUrl });
   const project = { dir: ref.rel, name: projectName };
 
   // The render cache (REND-02): a sheet whose code, engine, backend and options are unchanged is served from

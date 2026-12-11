@@ -9,7 +9,9 @@
     ".": "./src/index.ts",
     "./random": "./src/random.ts",
     "./noise": "./src/noise.ts",
-    "./color": "./src/color.ts"
+    "./color": "./src/color.ts",
+    "./direction": "./src/direction.ts",
+    "./checks": "./src/checks.ts"
   },
   "files": ["src"],
   "sideEffects": false

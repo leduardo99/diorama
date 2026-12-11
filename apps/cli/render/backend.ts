@@ -73,7 +73,7 @@ export interface BackendOutput<Meta = SheetMeta> {
 export interface PixelFacts {
   /** The whole-number scale the sheet is meant to be shown at. */
   displayScale: number;
-  /** Transparent pixels around each cell. */
+  /** Transparent pixels around each cell, in art pixels (before the scale the image was drawn at); the atlas writes it in image pixels. */
   padding: number;
 }
 

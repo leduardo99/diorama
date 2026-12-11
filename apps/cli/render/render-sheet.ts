@@ -195,7 +195,8 @@ async function drawSheet(session: BackendSession, request: RenderRequest, stamp:
   let layout: TrimmedLayout | undefined;
   const lockHash = lockHashOf(stamp, output.reads);
   const untrimmed = buildAtlas(output, request, undefined, lockHash);
-  if (untrimmed && options.trim && ext === 'png' && !options.noJson && (frameCount > 1 || directionCount > 1)) {
+  // A pixel sheet is never trimmed (D-40): its cells stay whole, so an engine slices every sheet of a set alike.
+  if (untrimmed && options.trim && !output.pixel && ext === 'png' && !options.noJson && (frameCount > 1 || directionCount > 1)) {
     const before = output.image.length;
     const cells = Object.entries(untrimmed.frames).map(([name, f]) => ({ name, x: f.x, y: f.y, width: f.width, height: f.height }));
     let trimmed: ReturnType<typeof trimSheet>;
