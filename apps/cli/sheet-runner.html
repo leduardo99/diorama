@@ -48,13 +48,7 @@
 
     <script type="module">
       import { packGrid, packCompact } from '@diorama/core';
-
-      const BAYER_4X4 = [
-        [0, 8, 2, 10],
-        [12, 4, 14, 6],
-        [3, 11, 1, 9],
-        [15, 7, 13, 5],
-      ].map(r => r.map(v => (v + 0.5) / 16));
+      import { BAYER_4X4 } from '@diorama/core/noise';
 
       function snapAlpha(ctx, threshold = 128) {
         const w = ctx.canvas.width;
