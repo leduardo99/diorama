@@ -47,7 +47,7 @@ for (const frames of [[], null, 3]) {
 assert.deepEqual(readSheet('props/plain', { meta: { mode: 'strip' } }).warnings, [], 'no `frames` at all is no warning');
 // A newer contract is read, with a warning instead of a silent misreading.
 assert.deepEqual(readSheet('a/b', { meta: { data: { contract: CONTRACT } }, frames: {} }).warnings, []);
-assert.match(readSheet('a/b', { meta: { data: { contract: CONTRACT + 1 } }, frames: {} }).warnings[0], /a\/b: written for contract 2, read as contract 1/);
+assert.match(readSheet('a/b', { meta: { data: { contract: CONTRACT + 1 } }, frames: {} }).warnings[0], /a\/b: written for contract 3, read as contract 2/);
 
 // 2. What a sheet needs next: a character's other clips and cued effects, an effect's follow-up, a piece's state and clip sheets.
 const idleSheet = readSheet('characters/mage/idle', clipSheet(specs[0], manifest));

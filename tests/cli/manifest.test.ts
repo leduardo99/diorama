@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { encodePng } from '../../apps/cli/png.js';
-import { canonicalJson, hashPixels } from '../../apps/cli/sheet-hash.js';
+import { canonicalJson, diffSets, hashPixels, type SheetHash } from '../../apps/cli/sheet-hash.js';
 
 console.log('🧪 Checking the export manifest ...\n');
 
@@ -235,6 +235,89 @@ try {
   r = run('check', '--set', `many=${many}`, '--manifest', noFile, '--out', join(root, 'many-fixed.json'));
   assert.match(r.stdout, /added: 45\n/);
   assert.match(r.stdout, /… and 5 more/);
+
+  // Test 13: a changed sheet is told as `pixels`, `atlas` or `both` (a size change counts as pixels).
+  {
+    const sheet = (pixels: string, atlas: string | null, size = '4x4'): SheetHash => ({ pixels, atlas, size });
+    const before = { same: sheet('p1', 'a1'), atlasOnly: sheet('p2', 'a2'), pixelsOnly: sheet('p3', 'a3'), both: sheet('p4', 'a4'), resized: sheet('p5', 'a5'), gained: sheet('p6', null), gone: sheet('p7', 'a7') };
+    const after = { same: sheet('p1', 'a1'), atlasOnly: sheet('p2', 'b2'), pixelsOnly: sheet('q3', 'a3'), both: sheet('q4', 'b4'), resized: sheet('p5', 'a5', '8x8'), gained: sheet('p6', 'b6'), added: sheet('p8', null) };
+    const { gone: _gone, ...rest } = before;
+    const diff = diffSets(before, after);
+    assert.deepEqual(diff.changed, [
+      { key: 'atlasOnly', kind: 'atlas' }, { key: 'both', kind: 'both' }, { key: 'gained', kind: 'atlas' }, { key: 'pixelsOnly', kind: 'pixels' }, { key: 'resized', kind: 'pixels' },
+    ], 'each changed sheet has its kind, sorted by key');
+    assert.deepEqual(diff.added, ['added']);
+    assert.deepEqual(diff.removed, ['gone']);
+    assert.deepEqual(diffSets(rest, rest), { changed: [], added: [], removed: [] });
+  }
+
+  // Test 14: `diff <old> <new> [--expect atlas-only]` compares two manifests, so it runs on any machine.
+  {
+    const base = makeAssets('diff-base');
+    const baseManifest = join(root, 'diff-base.json');
+    assert.equal(run('write', '--set', `s=${base}`, '--out', baseManifest).status, 0);
+
+    const atlasOnly = makeAssets('diff-atlas');
+    put(atlasOnly, 'a.json', '{"frames":{"x":{"w":4,"h":4}},"meta":{"scale":1,"lockHash":"abc"}}');
+    const atlasManifest = join(root, 'diff-atlas.json');
+    assert.equal(run('write', '--set', `s=${atlasOnly}`, '--out', atlasManifest).status, 0);
+
+    let d = run('diff', baseManifest, baseManifest, '--expect', 'atlas-only');
+    assert.equal(d.status, 0, `identical manifests are atlas-only: ${d.stdout}${d.stderr}`);
+    d = run('diff', baseManifest, baseManifest);
+    assert.equal(d.status, 0, 'identical manifests exit 0 without --expect too');
+    assert.match(d.stdout, /No sheet differs/);
+
+    d = run('diff', baseManifest, atlasManifest, '--expect', 'atlas-only');
+    assert.equal(d.status, 0, `an atlas-only difference passes: ${d.stdout}${d.stderr}`);
+    assert.match(d.stdout, /changed: 1\n\s+a \[atlas\]/, 'the sheet is listed with its kind');
+    assert.match(d.stdout, /1 sheet changed: 1 atlas, 0 pixels, 0 both/);
+    d = run('diff', baseManifest, atlasManifest);
+    assert.equal(d.status, 1, 'without --expect any difference exits 1');
+
+    const pixels = makeAssets('diff-pixels');
+    put(pixels, 'a.json', '{"frames":{"x":{"w":4,"h":4}},"meta":{"scale":1,"lockHash":"abc"}}');
+    put(pixels, 'dir/b.png', image(2, 2, [1, 1, 1, 255]));
+    const pixelsManifest = join(root, 'diff-pixels.json');
+    assert.equal(run('write', '--set', `s=${pixels}`, '--out', pixelsManifest).status, 0);
+    d = run('diff', baseManifest, pixelsManifest, '--expect', 'atlas-only');
+    assert.equal(d.status, 1, 'a changed pixel fails --expect atlas-only');
+    assert.match(d.stdout, /dir\/b \[pixels\]/, 'and names the sheet');
+
+    const resized = makeAssets('diff-resized');
+    put(resized, 'dir/b.png', image(3, 3, [200, 100, 50, 255]));
+    const resizedManifest = join(root, 'diff-resized.json');
+    assert.equal(run('write', '--set', `s=${resized}`, '--out', resizedManifest).status, 0);
+    d = run('diff', baseManifest, resizedManifest, '--expect', 'atlas-only');
+    assert.equal(d.status, 1, 'a size change is a pixel change');
+
+    const fewer = makeAssets('diff-fewer');
+    rmSync(join(fewer, 'dir/b.png'));
+    rmSync(join(fewer, 'dir/b.json'));
+    const fewerManifest = join(root, 'diff-fewer.json');
+    assert.equal(run('write', '--set', `s=${fewer}`, '--out', fewerManifest).status, 0);
+    d = run('diff', baseManifest, fewerManifest, '--expect', 'atlas-only');
+    assert.equal(d.status, 1, 'a removed sheet fails --expect atlas-only');
+    assert.match(d.stdout, /removed: 1\n\s+dir\/b/);
+    d = run('diff', fewerManifest, baseManifest, '--expect', 'atlas-only');
+    assert.equal(d.status, 1, 'an added sheet fails it too');
+    assert.match(d.stdout, /added: 1\n\s+dir\/b/);
+
+    const otherSet = join(root, 'diff-other-set.json');
+    assert.equal(run('write', '--set', `t=${base}`, '--out', otherSet).status, 0);
+    assert.equal(run('diff', baseManifest, otherSet, '--expect', 'atlas-only').status, 1, 'a set that appears or disappears is not atlas-only');
+
+    for (const args of [['diff', baseManifest], ['diff', baseManifest, atlasManifest, '--expect', 'pixels'], ['diff', baseManifest, atlasManifest, '--wat'], ['diff', baseManifest, join(root, 'nope.json')], ['write', '--set', `s=${base}`, '--out', join(root, 'x.json'), '--expect', 'atlas-only']]) {
+      d = run(...args);
+      assert.equal(d.status, 2, `${args.join(' ')} is a usage error: ${d.stdout}${d.stderr}`);
+      assert.match(d.stderr, /^Error: /m);
+    }
+
+    // `check` prints the same classification for each changed sheet.
+    const checked14 = run('check', '--set', `s=${atlasOnly}`, '--manifest', baseManifest, '--out', join(root, 'diff-check.json'));
+    assert.equal(checked14.status, 1);
+    assert.match(checked14.stdout, /changed: 1\n\s+a \[atlas\]/, 'check says the kind too');
+  }
 } finally {
   rmSync(root, { recursive: true, force: true });
 }

@@ -61,7 +61,7 @@ import { SheetError } from './render/backend.js';
 import { chromiumBackend } from './render/backends/chromium.js';
 import { createRenderCache } from './render/cache.js';
 import { createKeyer } from './render/key.js';
-import { createLockReads } from './render/lock-hash.js';
+import { createLockStamp } from './render/lock-hash.js';
 import { nodeCacheStore, nodeSourceReader } from './render/node-store.js';
 import { lazySession, renderSheet } from './render/render-sheet.js';
 import { IMAGE_RE } from './freshness.js';
@@ -841,8 +841,7 @@ async function renderedSheet(ref: ProjectRef, sheet: string): Promise<{ png: Buf
     const rendered = await renderSheet(session, checked.value, {
       cache: createRenderCache(nodeCacheStore(ref.dir)),
       keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: ref.rel, backend: { id: backend.id, version: await backend.version() } }),
-      lockReads: createLockReads(sources.read, sources.list, ref.rel),
-    });
+    }, createLockStamp(sources.read, sources.list, ref.rel));
     if (rendered.format !== 'png') fail(`inspect reads PNG only: ${ref.rel}/diorama.config.json exports ${rendered.format}.`);
     return { png: Buffer.from(rendered.pages[0]), atlas: rendered.atlas };
   } catch (err) {

@@ -48,6 +48,7 @@ Diorama makes 2.5D game assets as code: AI coding agents write TypeScript, and t
      2. Download the corrected manifest: `gh run download <run id> -n exports-manifest`.
      3. Copy it to `tests/gate/exports-manifest.json` and commit it.
      4. Push again. `Image gate` passes when the manifest matches the export.
+   - An atlas-only change (an atlas field added, no image touched) is proven with `npx tsx scripts/manifest.ts diff <committed> <downloaded> --expect atlas-only`: it exits 0 only when no sheet's pixels or size changed and no sheet was added or removed, and prints each changed sheet with its kind (`atlas`, `pixels` or `both`). Put its output in the pull request.
    - `npm run manifest -- write` and `check` are the tool behind the job. `npm run export:sample`, then `npm run compare-exports -- --save` before and `npm run compare-exports` after, stays as a quick local check on your own machine, not as the proof.
 
    Export the sample itself in full for that local check, not `--changed`: an engine change makes no sheet look out of date. `npm run example` is not a check: it copies the sample into `projects/` (the viewer shows `projects/` only) and, when that copy is there, exports it with `--changed`. While you work, `npm run export -- <project> --changed` re-exports only what your edits touched.
