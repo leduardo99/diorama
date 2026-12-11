@@ -6,9 +6,9 @@
  * an export against it.
  */
 
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { jsonValueSchema, parseJson } from '@diorama/schema';
+import { jsonValueSchema, parseJson, type ManifestFile } from '@diorama/schema';
 import { byCodeUnit, canonicalJson, sha256 } from './hashing.js';
 import { decodePng } from './png.js';
 
@@ -21,12 +21,28 @@ export interface SheetHash {
   size: string;
 }
 
+/** The platform a set records when its sheets are the same on every machine: drawn with no browser (D-42). */
+export const ANY_PLATFORM = 'any';
+
+/** One set of the manifest: its sheets keyed by the sheet's path under its assets folder without extension, and where they are comparable. */
+export interface ManifestSet {
+  /** `any` for a set drawn with no browser; absent for a set only comparable on the manifest's own platform. */
+  platform?: string;
+  sheets: Record<string, SheetHash>;
+}
+
 export interface ExportsManifest {
-  version: 1;
+  version: 2;
   /** `<platform>-<arch>` of the machine that hashed the sheets: Chromium output may differ between platforms. */
   platform: string;
-  /** Named sets of sheets, each keyed by the sheet's path under its assets folder without extension. */
-  sets: Record<string, Record<string, SheetHash>>;
+  /** Named sets of sheets. */
+  sets: Record<string, ManifestSet>;
+}
+
+/** A manifest file in the version 2 form: a version 1 file converts in memory, every hash as it was. */
+export function toManifest(file: ManifestFile): ExportsManifest {
+  if (file.version === 2) return { version: 2, platform: file.platform, sets: Object.fromEntries(Object.entries(file.sets).map(([name, set]) => [name, { ...(set.platform !== undefined ? { platform: set.platform } : {}), sheets: set.sheets }])) };
+  return { version: 2, platform: file.platform, sets: Object.fromEntries(Object.entries(file.sets).map(([name, sheets]) => [name, { sheets }])) };
 }
 
 export { byCodeUnit, canonicalJson, sha256 };
@@ -77,14 +93,50 @@ export function hashAssets(dir: string): Record<string, SheetHash> {
   return out;
 }
 
+/** Whether a PNG is an 8-bit indexed image (color type 3), which only the pixel backend writes: the image is no browser's. */
+function isIndexedPng(file: string): boolean {
+  const head = Buffer.alloc(26);
+  const fd = openSync(file, 'r');
+  try {
+    if (readSync(fd, head, 0, 26, 0) < 26) return false;
+  } finally {
+    closeSync(fd);
+  }
+  return head.toString('latin1', 1, 4) === 'PNG' && head[25] === 3;
+}
+
+/**
+ * Where the sheets under an assets folder are comparable (D-42): `any` when every PNG is indexed, which only a pixel sheet drawn
+ * with no browser is, so macOS and linux-x64 hash the same pixels; undefined otherwise, which means the manifest's own platform.
+ */
+export function platformOfAssets(dir: string): string | undefined {
+  let png = 0;
+  let indexed = 0;
+  const walk = (at: string) => {
+    for (const entry of readdirSync(at, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      const full = join(at, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.png$/i.test(entry.name)) {
+        png++;
+        if (isIndexedPng(full)) indexed++;
+      }
+    }
+  };
+  walk(dir);
+  return png > 0 && png === indexed ? ANY_PLATFORM : undefined;
+}
+
 /** The manifest as the file is written: sets and sheets sorted, one sheet per line, a newline at the end. */
 export function formatManifest(m: ExportsManifest): string {
   const sets = Object.keys(m.sets).sort(byCodeUnit).map(name => {
-    const sheets = Object.keys(m.sets[name]).sort(byCodeUnit).map(key => {
-      const { pixels, atlas, size } = m.sets[name][key];
-      return `      ${JSON.stringify(key)}: ${JSON.stringify({ pixels, atlas, size })}`;
+    const { platform, sheets: hashes } = m.sets[name];
+    const sheets = Object.keys(hashes).sort(byCodeUnit).map(key => {
+      const { pixels, atlas, size } = hashes[key];
+      return `        ${JSON.stringify(key)}: ${JSON.stringify({ pixels, atlas, size })}`;
     });
-    return `    ${JSON.stringify(name)}: {${sheets.length ? `\n${sheets.join(',\n')}\n    ` : ''}}`;
+    const body = [...(platform !== undefined ? [`      "platform": ${JSON.stringify(platform)}`] : []), `      "sheets": {${sheets.length ? `\n${sheets.join(',\n')}\n      ` : ''}}`];
+    return `    ${JSON.stringify(name)}: {\n${body.join(',\n')}\n    }`;
   });
   return `{\n  "version": ${m.version},\n  "platform": ${JSON.stringify(m.platform)},\n  "sets": {${sets.length ? `\n${sets.join(',\n')}\n  ` : ''}}\n}\n`;
 }
