@@ -5,5 +5,6 @@ How to make pixel-art assets with Diorama. A pixel project is locked to one styl
 | Guide | Read it to |
 | :--- | :--- |
 | [01 Presets and palettes](01-presets-and-palettes.md) | start a pixel project from a size preset or your own palette, and read what its style lock holds |
+| [02 Drawing](02-drawing.md) | draw a pixel asset from tokens: the three ways to put pixels in a cell, the outline pass, shading from the light, integer transforms and a tile that repeats |
 
 The layout of a project is in [ARCHITECTURE.md](../../ARCHITECTURE.md), and the other guides are listed in the [guides index](../README.md).

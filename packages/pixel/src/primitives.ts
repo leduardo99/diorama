@@ -1,7 +1,7 @@
 /**
  * The drawing calls of a pixel asset (PIX-02, D-09 path 1): `set`, `hLine`, `vLine`, `rect`, `rectOutline`, `line`, `ellipse` and
  * `floodFill`, each taking a token name and whole numbers, the `mirrorH`, `mirrorV` and `stamp` that move pixels already drawn, and
- * `drawMatrix` (D-09 path 2, packages/pixel/src/ascii.ts). There is no call that takes a color, a fractional coordinate, an angle or an alpha, so a drawing
+ * `drawMatrix` (D-09 path 2, packages/pixel/src/ascii.ts) and `fillContours` (D-09 path 3, packages/pixel/src/raster.ts). There is no call that takes a color, a fractional coordinate, an angle or an alpha, so a drawing
  * cannot express a gradient, a blend or a soft edge, and a float is an Error that names the argument, never a silent rounding.
  *
  * A call that reaches past the buffer is clipped, as drawing past an edge is. A rectangle covers `[x, x + w)` by `[y, y + h)`, so
@@ -12,6 +12,7 @@
 import { IndexedBuffer, MAX_BUFFER_SIDE } from './buffer.js';
 import { drawMatrixInto } from './ascii.js';
 import type { Palette } from './palette.js';
+import { fillContours, type Contour, type FillRule } from './raster.js';
 
 /** Coordinates and sizes beyond this are refused: they are a typo, and a line that long would not end. */
 export const MAX_COORDINATE = 1 << 20;
@@ -47,6 +48,12 @@ export interface Drawing<T extends string = string> {
   mirrorV(x?: number, y?: number, w?: number, h?: number): void;
   /** Copies `source` onto the buffer with its top left corner at `(x, y)`: index 0 (clear) is skipped, so what is under it stays; clipped at the edges. */
   stamp(source: IndexedBuffer, x: number, y: number): void;
+  /**
+   * Fills closed outlines by scanline (D-09 path 3, packages/pixel/src/raster.ts): a pixel is filled if its centre is inside under
+   * `rule`, with no antialiasing, so a silhouette from a shape's points becomes clean pixels. `contours` are lists of `{ x, y }` points
+   * in buffer pixels, for example `shape.regions.map((region) => region.outer)`; with `nonzero` a hole is a contour of opposite winding.
+   */
+  fillContours(contours: ReadonlyArray<Contour>, rule: FillRule, token: T): void;
   /**
    * Draws an ASCII matrix: one string per row, each character a pixel, `legend` mapping a character to a token. `.` is clear unless
    * the legend gives it a token. Rows of different lengths, or a character the legend lacks, are an Error that names the row and the
@@ -267,6 +274,9 @@ export function createDrawing<T extends string = string>(buffer: IndexedBuffer, 
           if (index !== 0) put(x + column, y + row, index);
         }
       }
+    },
+    fillContours(contours, rule, token) {
+      fillContours(buffer, contours, rule, palette.index(token));
     },
     drawMatrix(rows, legend, ox = 0, oy = 0) {
       whole('drawMatrix', 'ox', ox);

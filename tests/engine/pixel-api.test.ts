@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import * as pixel from '@diorama/pixel';
-import { IndexedBuffer, createDrawing, definePixelAsset, paletteOf, snapToPalette } from '@diorama/pixel';
+import { IndexedBuffer, createDrawing, crop, definePixelAsset, flipH, flipV, pad, paletteOf, rotate90, scaleInt, snapToPalette, translate } from '@diorama/pixel';
 import { parseStyleLock } from '@diorama/schema';
 import { readFileSync } from 'node:fs';
 
@@ -72,7 +72,7 @@ const lit = (buffer: IndexedBuffer) => [...buffer.data].filter((index) => index 
 {
   const names = [...Object.keys(pixel), ...Object.keys(drawing()), ...Object.getOwnPropertyNames(IndexedBuffer.prototype)];
   const banned = names.filter((name) => /gradient|blend|alpha|rotat/i.test(name) && name !== 'rotate90');
-  assert.deepEqual(banned, [], 'no function named gradient, blend, alpha or rotate (rotate90 aside, which does not exist yet)');
+  assert.deepEqual(banned, [], 'no function named gradient, blend, alpha or rotate (the quarter turn `rotate90` aside: it moves whole pixels)');
   const asset = definePixelAsset({ lock, width: 2, height: 2, pivot: { x: 0, y: 1 }, render: () => {} });
   const cell = asset.renderCell(0, 0);
   assert.equal(cell.data.every((index) => index === 0), true, 'a cell nobody drew into is all clear');
@@ -115,6 +115,82 @@ const lit = (buffer: IndexedBuffer) => [...buffer.data].filter((index) => index 
   assert.deepEqual(a.names, ['ink', 'skin', 'hair'], 'names are in lock order');
   for (const name of a.names) assert.equal(b.index(name), a.index(name), `adding a token leaves the index of ${name} where it was`);
   assert.equal(a.index('ink'), 1, 'index 0 is the clear one, so the first token is 1');
+}
+
+// Test 6: the integer transforms (D-15): each returns a new buffer, an identity is an identity, and nothing takes a fraction.
+{
+  const source = new IndexedBuffer(3, 2);
+  source.data.set([1, 2, 3, 4, 5, 6]);
+  const copy = [...source.data];
+  assert.deepEqual([...flipH(source).data], [3, 2, 1, 6, 5, 4]);
+  assert.deepEqual([...flipV(source).data], [4, 5, 6, 1, 2, 3]);
+  assert.deepEqual([...flipH(flipH(source)).data], copy, 'flipH twice is the identity');
+  assert.deepEqual([...flipV(flipV(source)).data], copy, 'flipV twice is the identity');
+  const turned = rotate90(source);
+  assert.deepEqual([turned.width, turned.height, ...turned.data], [2, 3, 4, 1, 5, 2, 6, 3], 'a quarter turn clockwise makes a 2x3 buffer');
+  assert.deepEqual([...rotate90(rotate90(rotate90(rotate90(source)))).data], copy, 'four quarter turns are the identity');
+  assert.deepEqual([...source.data], copy, 'no transform changed its source');
+  const big = scaleInt(source, 3);
+  assert.deepEqual([big.width, big.height], [9, 6]);
+  for (let y = 0; y < 6; y++) for (let x = 0; x < 9; x++) assert.equal(big.get(x, y), source.get(Math.floor(x / 3), Math.floor(y / 3)), `every 3x3 block is one pixel (${x}, ${y})`);
+  assert.throws(() => scaleInt(source, 1.5), /scaleInt: factor must be a whole number, got 1\.5/, 'a fractional scale is refused, not rounded');
+  assert.throws(() => scaleInt(source, 0), /factor must be 1 or more/);
+  assert.throws(() => scaleInt(source, 4000), /would pass 8192/);
+  const cut = crop(source, 1, 0, 2, 2);
+  assert.deepEqual([cut.width, cut.height, ...cut.data], [2, 2, 2, 3, 5, 6], 'crop keeps the indices');
+  assert.throws(() => crop(source, 2, 0, 2, 2), /does not lie inside the 3x2 buffer/);
+  const padded = pad(source, 1, 2);
+  assert.deepEqual([padded.width, padded.height], [5, 6], 'pad(1, 2): 1 left and right, 2 above and below');
+  assert.equal(padded.get(1, 2), 1, 'the picture sits at its margins');
+  assert.equal(padded.get(0, 0), 0, 'and the margin is clear');
+  assert.deepEqual([...crop(padded, 1, 2, 3, 2).data], copy, 'crop undoes pad');
+  assert.throws(() => pad(source, -1), /left must be 0 or more/);
+  const moved = translate(source, 1, 1);
+  assert.deepEqual([...moved.data], [0, 0, 0, 0, 1, 2], 'translate moves it and cuts what leaves');
+  assert.deepEqual([...translate(source, 0, 0).data], copy);
+  assert.throws(() => translate(source, 0.5, 0), /translate: dx must be a whole number, got 0\.5/, 'a float shift is an Error');
+  assert.throws(() => translate(source, 0, NaN), /dy must be a whole number/);
+  assert.throws(() => flipH(source).set(0, 0, 300), /from 0 to 255/);
+}
+
+// Test 7a: what a drawing can ask of the lock is read, and only what it asked: the outline of a single rule reads `outline` alone, a
+// selective one the light and the ramps too, and an asset that switched the pass off cannot call it (D-06, D-10).
+{
+  const single = { ...lock, outline: { mode: 'single', token: 'neutral.0' } } as typeof lock;
+  const draw = (source: typeof lock, off = false) => {
+    const asset = definePixelAsset({
+      lock: source,
+      width: 8,
+      height: 8,
+      pivot: { x: 4, y: 7 },
+      ...(off ? { outline: false as const } : {}),
+      render(ctx) {
+        ctx.rect(2, 2, 4, 4, 'amber.1');
+        ctx.outline();
+      },
+    });
+    return asset;
+  };
+  const one = draw(single);
+  const cell = one.renderCell(0, 0);
+  assert.equal(cell.get(1, 2), palette.index('neutral.0'), 'the outline is the lock\'s token');
+  assert.deepEqual(one.reads(), ['outline', 'palette.tokens.amber.1', 'palette.tokens.neutral.0'], 'a single outline reads the rule and its two tokens, not the light or the ramps');
+  const sel = draw(lock);
+  sel.renderCell(0, 0);
+  assert.ok(['light', 'outline', 'palette.ramps'].every((path) => sel.reads().includes(path)), `a selective outline reads the rule, the light and the ramps: ${sel.reads().join(', ')}`);
+  const none = draw({ ...lock, outline: { mode: 'none' } } as typeof lock);
+  assert.equal(none.renderCell(0, 0).get(1, 2), 0, 'mode none draws no line');
+  assert.deepEqual(none.reads(), ['outline', 'palette.tokens.amber.1'], 'and reads nothing more');
+  assert.equal(one.outlineOff, false);
+  const off = draw(single, true);
+  assert.equal(off.outlineOff, true, 'the declaration is on the asset, for the backend to check against the lock');
+  assert.throws(() => off.renderCell(0, 0), /outline\(\) was called by an asset that declared outline: false/);
+  assert.throws(() => definePixelAsset({ lock, width: 2, height: 2, pivot: { x: 0, y: 0 }, outline: true as never, render() {} }), /outline is false.*or left out/);
+  const ramp = definePixelAsset({ lock, width: 2, height: 2, pivot: { x: 0, y: 0 }, render: (ctx) => { assert.deepEqual([...ctx.ramp('amber')], ['amber.0', 'amber.1', 'amber.2', 'amber.3']); ctx.ramp('nope'); } });
+  assert.throws(() => ramp.renderCell(0, 0), /no ramp "nope": its ramps are "neutral", "skin"/);
+  const shade = definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, render: (ctx) => { ctx.rect(0, 0, 4, 4, 'amber.1'); ctx.shade({ x: 0, y: 0, w: 4, h: 4 }, () => ({ x: -1, y: -1, z: 1 }), ctx.ramp('amber')); } });
+  assert.equal(shade.renderCell(0, 0).get(1, 1), palette.index('amber.3'), 'a face turned to the light takes the top of the ramp');
+  assert.ok(shade.reads().includes('light') && shade.reads().includes('palette.ramps'), 'shading reads the light and the ramps');
 }
 
 console.log('✨ pixel API tests passed.\n');

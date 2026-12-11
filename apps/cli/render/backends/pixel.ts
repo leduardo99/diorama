@@ -77,6 +77,8 @@ export type PixelWorkerMessage =
         directions: number;
         pivot: { x: number; y: number };
         data?: Record<string, unknown>;
+        /** The asset declared `outline: false`: the lock must hold an override for it (D-06, D-10). */
+        outlineOff?: boolean;
       };
     }
   | { ok: false; error: string };
@@ -118,6 +120,26 @@ function drawInWorker(input: PixelWorkerInput, timeoutMs: number): Promise<Pixel
   });
 }
 
+/** Whether a pattern of an override's `target` names the asset: `*` is any run of characters but a slash, `**` any run at all, `?` one character. */
+export function targetMatches(pattern: string, id: string): boolean {
+  const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*|\?/g, (wild) => (wild === '**' ? '.*' : wild === '*' ? '[^/]*' : '[^/]'));
+  return new RegExp(`^${source}$`).test(id);
+}
+
+/**
+ * D-06, D-10: an asset leaves the outline rule of the lock only through an override recorded in it: an entry of `overrides` for the
+ * asset (its id, or a glob that matches it), with `field` `outline` and a reason. The reason is required by the lock's schema and is
+ * checked here to say something. Without the entry the export of the sheet fails and the message says how to record it.
+ */
+function requireOutlineOverride(lock: StyleLock, sheet: string, id: string): void {
+  const found = lock.overrides.some((o) => o.field === 'outline' && o.reason.trim() !== '' && targetMatches(o.target, id));
+  if (found) return;
+  throw new SheetError(
+    `${sheet}: this asset switched the outline pass off (outline: false), and an asset leaves the lock only through an override with a reason (D-06): ` +
+      `add { "target": "${id}", "field": "outline", "value": false, "reason": "<why this asset draws its outline by hand>" } to "overrides" in style.lock.json`,
+  );
+}
+
 const whole = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
 /**
@@ -140,6 +162,7 @@ function validated(sheet: string, message: PixelWorkerMessage): Extract<PixelWor
   }
   if (!asset || !whole(asset.cellWidth, 1, 65535) || !whole(asset.cellHeight, 1, 65535) || !whole(asset.frames, 1, 65535) || !whole(asset.directions, 1, 65535)) throw bad('a cell, frame or direction count that is not a whole number');
   if (width !== asset.frames * (asset.cellWidth + 2 * PIXEL_PADDING) || height !== asset.directions * (asset.cellHeight + 2 * PIXEL_PADDING)) throw bad(`a ${width}x${height} sheet that does not fit its ${asset.frames} frames and ${asset.directions} directions`);
+  if (asset.outlineOff !== undefined && typeof asset.outlineOff !== 'boolean') throw bad('an outline declaration that is not true or false');
   return message;
 }
 
@@ -169,6 +192,7 @@ function readsOf(lock: unknown, sheet: string, readsExportScale: boolean, drawn:
   paths.add('pixel.displayScale');
   if (readsExportScale) paths.add('pixel.exportScale');
   paths.add(orderPath(drawn.colors.map((color) => color.token)));
+  if (drawn.asset.outlineOff === true) paths.add('overrides');
   const reads: Record<string, string> = {};
   for (const path of paths) {
     const value = lockValueAt(lock, path);
@@ -199,6 +223,7 @@ class PixelSession implements BackendSession {
     const image = encodeIndexedPng(drawn.width * scale, drawn.height * scale, replicated(drawn.indices, drawn.width, drawn.height, scale), drawn.colors.map((c) => c.rgb));
 
     const asset = drawn.asset;
+    if (asset.outlineOff === true) requireOutlineOverride(lock, request.sheet, asset.id ?? request.sheet.replace(/\.[cm]?[jt]s$/, ''));
     const names = DIRECTION_NAMES[asset.directions] ?? Array.from({ length: asset.directions }, (_, d) => `D${d}`);
     const meta: SheetMeta = {
       width: drawn.width,
