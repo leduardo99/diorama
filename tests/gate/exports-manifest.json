@@ -10,6 +10,12 @@
         "tiles/ground": {"pixels":"4070400db5de6dbd84e6277438966b5b6e7404fb54adb00ca497021a1c13c70b","atlas":"2877ab3e495e8b42d4cde2602bb3badd5ebf375b48e866473aa09319da4911e1","size":"18x18"}
       }
     },
+    "pixel-bad": {
+      "platform": "any",
+      "sheets": {
+        "props/over-budget": {"pixels":"7814da2639d68c0751369f3ff0fffd8bc45d729f212b91aa0aa589d5d279f7af","atlas":"6dfdfb358008731f899bc0ec8f3474e254665792d859c2c92f2b55b697ea4fad","size":"18x18"}
+      }
+    },
     "sample": {
       "sheets": {
         "characters/guard/idle": {"pixels":"6e85259255593aa1e32fae89d3632a29fc0b60b4f5ae804bfe8018790c2e2e36","atlas":"589335ed14a938b05ba1570f788d9a3cfb7010a9f56808bbd69dc43ef31a1150","size":"3456x2592"},
