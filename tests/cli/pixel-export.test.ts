@@ -162,6 +162,10 @@ export const grid = definePixelAsset({
     await refuse('props/float.ts', p, /props\/float\.ts: pixel: rect: x must be a whole number, got 0\.5/);
     await refuse('props/loop.ts', p, /no token "no\.such\.token"/);
     await refuse('props/plain.ts', p, /not a pixel asset/);
+    // T-02-22: an index the palette does not have, written straight into the buffer, is an error and not a clear pixel.
+    writeFileSync(join(p.dir, 'src', 'raw.ts'), `${header}export const raw = definePixelAsset({ lock, width: 2, height: 2, pivot: { x: 0, y: 1 }, render({ buffer }) { buffer.set(0, 0, 200); } });\n`);
+    writeFileSync(join(p.dir, 'sheets', 'props', 'raw.ts'), `export { raw as default } from '../../src/raw';\n`);
+    await refuse('props/raw.ts', p, /drew palette index 200 straight into the buffer, past the 32 tokens/);
     // T-02-23: a sheet that never ends is ended by the timeout, and the sheet is the one reported.
     writeFileSync(join(p.dir, 'src', 'spin.ts'), `${header}export const spin = definePixelAsset({ lock, width: 1, height: 1, pivot: { x: 0, y: 0 }, render() { for (;;) { /* never returns */ } } });\n`);
     writeFileSync(join(p.dir, 'sheets', 'props', 'spin.ts'), `export { spin as default } from '../../src/spin';\n`);

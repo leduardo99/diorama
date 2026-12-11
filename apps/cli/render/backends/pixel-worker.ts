@@ -33,7 +33,10 @@ async function render(input: PixelWorkerInput): Promise<PixelWorkerMessage> {
 
   // The sheet's palette is the colors it uses, in the lock's order: an unused or reordered token elsewhere in the lock moves none of its indices.
   const used = new Uint8Array(asset.palette.size + 1);
-  for (const index of sheet.data) used[index] = 1;
+  for (const index of sheet.data) {
+    if (index > asset.palette.size) throw new Error(`${input.sheet} drew palette index ${index} straight into the buffer, past the ${asset.palette.size} tokens of the lock: draw with the token names`);
+    used[index] = 1;
+  }
   const remap = new Uint8Array(asset.palette.size + 1);
   const colors: PixelWorkerColor[] = [];
   for (let index = 1; index <= asset.palette.size; index++) {
