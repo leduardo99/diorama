@@ -39,9 +39,11 @@ jobs:
       - name: Tests
         run: npm test
 
-  # The image gate (D-08..D-11): exports the synthetic fixtures and compares every sheet with the committed
-  # tests/gate/exports-manifest.json. The job always runs on every pull request (never filtered by on.pull_request.paths,
-  # which would leave the required check pending); only the sample export is conditional, decided by a step inside it.
+  # The image gate (D-08..D-11): exports the synthetic fixtures and the pixel fixtures and compares every sheet with the
+  # committed tests/gate/exports-manifest.json. The job always runs on every pull request (never filtered by
+  # on.pull_request.paths, which would leave the required check pending); only the sample export is conditional, decided by a
+  # step inside it. The pixel set is drawn with no browser, so the manifest records it as platform "any" and the macOS job below
+  # checks the same hashes.
   gate:
     name: Image gate
     runs-on: ubuntu-latest
@@ -80,13 +82,15 @@ jobs:
           echo "sample=$sample"
           echo "sample=$sample" >> "$GITHUB_OUTPUT"
       - run: npm run export -- tests/fixtures/primitives
+      # D-41, D-42: the pixel sheets, drawn with no browser (the same export runs on macOS in the job below).
+      - run: npm run export -- tests/fixtures/pixel
       - name: Export the sample
         if: steps.changes.outputs.sample == 'true'
         run: npm run export:sample
       - name: Compare with the committed manifest
         run: |
           mkdir -p gate-out
-          sets=(--set synthetic=tests/fixtures/primitives/assets)
+          sets=(--set synthetic=tests/fixtures/primitives/assets --set pixel=tests/fixtures/pixel/assets)
           if [ "${{ steps.changes.outputs.sample }}" = true ]; then sets+=(--set sample=examples/soulkeeper/assets); fi
           npx tsx scripts/manifest.ts check "${sets[@]}" --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
       # The corrected manifest is an artifact, never a commit: a person downloads it, commits it and a reviewer sees the diff.
@@ -97,12 +101,46 @@ jobs:
           path: gate-out/exports-manifest.json
           if-no-files-found: warn
 
+  # D-41, D-42: a pixel sheet is the same decoded RGBA and the same atlas on macOS and on linux-x64. The job installs no browser (the
+  # Playwright download is skipped and its browsers path points at an empty folder, so a sheet that reached for Chromium would fail
+  # here), exports the pixel fixtures and checks them against the committed manifest, where the set is recorded as platform "any".
+  # It runs on every pull request, never behind a path filter, so the required check cannot stay pending.
+  pixel-macos:
+    name: Pixel sheets on macOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+    env:
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: Export the pixel fixtures with no browser
+        run: |
+          empty="$(mktemp -d)"
+          PLAYWRIGHT_BROWSERS_PATH="$empty" npm run export -- tests/fixtures/pixel
+      - name: Compare with the committed manifest
+        run: |
+          mkdir -p gate-out
+          npx tsx scripts/manifest.ts check --set pixel=tests/fixtures/pixel/assets --manifest tests/gate/exports-manifest.json --out gate-out/exports-manifest.json
+      # Not named "exports-manifest": the gate job's artifact of that name is the one a person commits.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: pixel-macos-manifest
+          path: gate-out/exports-manifest.json
+          if-no-files-found: warn
+
   # Branch protection requires a check named "Types and tests": it passes only when every Node version above passes
-  # (today Node 26 alone) and the image gate passes. A job skipped or cancelled counts as a failure here (D-08).
+  # (today Node 26 alone), the image gate passes and the pixel sheets match on macOS. A job skipped or cancelled counts as a
+  # failure here (D-08).
   result:
     name: Types and tests
     if: always()
-    needs: [test, gate]
+    needs: [test, gate, pixel-macos]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.test.result }}" = success && test "${{ needs.gate.result }}" = success
+      - run: test "${{ needs.test.result }}" = success && test "${{ needs.gate.result }}" = success && test "${{ needs.pixel-macos.result }}" = success

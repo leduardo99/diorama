@@ -10,8 +10,31 @@
 
 import { createRng, type Rng } from '@diorama/core/random';
 import { IndexedBuffer } from './buffer.js';
-import { paletteOf, type Palette, type PaletteSource } from './palette.js';
+import { paletteOf, type Palette, type PaletteSource, type ReadRecorder } from './palette.js';
 import { createDrawing, type Drawing } from './primitives.js';
+
+/** What a pixel asset may read of a style lock besides its tokens: the lock is the JSON itself, so every field here is optional. */
+export interface StyleSource extends PaletteSource {
+  pixel?: { size?: number };
+  outline?: { mode?: string; token?: string };
+  light?: { direction?: string; vector?: readonly number[] };
+  facings?: number;
+}
+
+/**
+ * The lock fields a drawing may read (D-38). Each is read through a getter that writes the field into the sheet's read-set, so
+ * editing a field the sheet never read leaves its cache entry, its atlas and its manifest entry as they were.
+ */
+export interface PixelStyle {
+  /** `pixel.size` of the lock: the character height preset, 16, 32 or 48. */
+  readonly size: number | undefined;
+  /** `outline` of the lock: the mode and, for `single`, the token that colors it. */
+  readonly outline: StyleSource['outline'];
+  /** `light` of the lock: a direction or a vector. */
+  readonly light: StyleSource['light'];
+  /** `facings` of the lock: 4 or 8, undefined when the lock leaves it to the default. */
+  readonly facings: number | undefined;
+}
 
 /** The token names a lock has, as a union of string literals when the lock is a JSON import. */
 export type TokenName<L extends PaletteSource> = Extract<keyof L['palette']['tokens'], string>;
@@ -21,6 +44,8 @@ export interface PixelContext<T extends string = string> extends Drawing<T> {
   /** The cell's buffer, `width` by `height`: index 0 is transparent. */
   readonly buffer: IndexedBuffer;
   readonly palette: Palette;
+  /** The style lock's fields a drawing may read besides its tokens (`size`, `outline`, `light`, `facings`). */
+  readonly style: PixelStyle;
   readonly width: number;
   readonly height: number;
   /** The frame being drawn, from 0 to `frameCount - 1` (0 for a single image). */
@@ -40,7 +65,7 @@ export interface PixelContext<T extends string = string> extends Drawing<T> {
 }
 
 /** What `definePixelAsset` takes. */
-export interface PixelAssetInput<L extends PaletteSource> {
+export interface PixelAssetInput<L extends StyleSource> {
   /** The project's style lock: the JSON imported from `style.lock.json`. */
   lock: L;
   /** The asset's identifier; defaults to the sheet's name. */
@@ -81,8 +106,10 @@ export interface PixelAsset {
   readonly directions: number;
   readonly pivot: { x: number; y: number };
   readonly data?: Record<string, unknown>;
-  /** The palette of the lock the asset was defined with. */
+  /** The palette of the lock the asset was defined with. Reading its lists reads the whole palette. */
   readonly palette: Palette;
+  /** The paths of the style lock that every cell drawn so far read (LOCK-03), sorted: `palette.tokens.<name>`, `pixel.size`, `outline`, `light`, `facings`, or `palette.tokens` for the whole palette. */
+  reads(): string[];
   /** Draws one frame of one direction into a new buffer of the cell's size. */
   renderCell(frame: number, direction: number): IndexedBuffer;
 }
@@ -105,7 +132,7 @@ function whole(field: string, value: unknown, min: number): number {
 }
 
 /** Declares a pixel asset: its cell, frames, directions, pivot and the `render` that draws a cell from the lock's tokens. */
-export function definePixelAsset<const L extends PaletteSource>(input: PixelAssetInput<L>): PixelAsset {
+export function definePixelAsset<const L extends StyleSource>(input: PixelAssetInput<L>): PixelAsset {
   const width = whole('width', input.width, 1);
   const height = whole('height', input.height, 1);
   const frames = whole('frames', input.frames ?? 1, 1);
@@ -114,7 +141,27 @@ export function definePixelAsset<const L extends PaletteSource>(input: PixelAsse
   const pivot = { x: whole('pivot.x', input.pivot.x, 0), y: whole('pivot.y', input.pivot.y, 0) };
   if (input.fps !== undefined && !(typeof input.fps === 'number' && input.fps > 0)) throw new Error(`pixel: definePixelAsset: fps must be a number above 0, got ${String(input.fps)}`);
   if (typeof input.render !== 'function') throw new Error('pixel: definePixelAsset: render(context) is required: the function that draws one cell');
-  const palette = paletteOf(input.lock);
+  const read = new Set<string>();
+  const record: ReadRecorder = (path) => void read.add(path);
+  const palette = paletteOf(input.lock, record);
+  const style: PixelStyle = {
+    get size() {
+      record('pixel.size');
+      return input.lock.pixel?.size;
+    },
+    get outline() {
+      record('outline');
+      return input.lock.outline;
+    },
+    get light() {
+      record('light');
+      return input.lock.light;
+    },
+    get facings() {
+      record('facings');
+      return input.lock.facings;
+    },
+  };
   const names = DIRECTION_NAMES[directions];
 
   return {
@@ -130,6 +177,7 @@ export function definePixelAsset<const L extends PaletteSource>(input: PixelAsse
     pivot,
     ...(input.data ? { data: input.data } : {}),
     palette,
+    reads: () => [...read].sort(),
     renderCell(frame, direction) {
       if (!Number.isInteger(frame) || frame < 0 || frame >= frames) throw new Error(`pixel: frame ${frame} is outside the asset's ${frames} frame(s)`);
       if (!Number.isInteger(direction) || direction < 0 || direction >= directions) throw new Error(`pixel: direction ${direction} is outside the asset's ${directions} direction(s)`);
@@ -138,6 +186,7 @@ export function definePixelAsset<const L extends PaletteSource>(input: PixelAsse
         ...createDrawing<TokenName<L>>(buffer, palette),
         buffer,
         palette,
+        style,
         width,
         height,
         frame,

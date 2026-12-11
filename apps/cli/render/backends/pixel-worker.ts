@@ -2,7 +2,8 @@
  * The pixel backend's worker (PIX-01, Pitfall 6): started fresh for one sheet and terminated after it, so the sheet's module graph is
  * always read from the disk as it is now and an edit to the project's `src/` is never missed. It imports the sheet through tsx,
  * draws every frame of every direction into its own cell buffer, lays the cells out in one sheet buffer with `padding` clear pixels
- * around each, and posts back the indices and the colors the sheet uses, in the order the style lock declares them.
+ * around each, and posts back the indices, the colors the sheet uses in the order the style lock declares them, and the paths of the
+ * style lock the drawing read (`PixelAsset.reads`, LOCK-03): the backend turns them into the sheet's exact read-set.
  *
  * It runs the project's code, and posts only data. What it posts is checked again by the backend before it is encoded.
  */
@@ -31,6 +32,9 @@ async function render(input: PixelWorkerInput): Promise<PixelWorkerMessage> {
     for (let frame = 0; frame < asset.frames; frame++) blit(sheet, asset.renderCell(frame, direction), frame * cellWidth + pad, direction * cellHeight + pad);
   }
 
+  // What the drawing read of the lock, taken before this file looks at the palette itself (which would count as reading all of it).
+  const reads = asset.reads();
+
   // The sheet's palette is the colors it uses, in the lock's order: an unused or reordered token elsewhere in the lock moves none of its indices.
   const used = new Uint8Array(asset.palette.size + 1);
   for (const index of sheet.data) {
@@ -53,6 +57,7 @@ async function render(input: PixelWorkerInput): Promise<PixelWorkerMessage> {
     height: sheet.height,
     indices,
     colors,
+    reads,
     asset: {
       id: asset.id,
       name: asset.name,

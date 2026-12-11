@@ -2,13 +2,14 @@
  * Diorama - public API reference generator.
  *
  * Inspects the four engine entrypoints (`@diorama/core`, `@diorama/draw`, `@diorama/volume`, `@diorama/rig`) and the
- * packages (`@diorama/runtime`, `@diorama/phaser`) with the TypeScript Compiler API, extracts exported
+ * packages (`@diorama/runtime`, `@diorama/pixel`, `@diorama/phaser`) with the TypeScript Compiler API, extracts exported
  * symbols, JSDoc, signatures and types, and writes the single API reference into `docs/api/`:
  * - `core.md`                  `@diorama/core`
  * - `draw-geometry.md`, `draw-paths.md`, `draw-styles.md`, `draw-textures.md`  `@diorama/draw`
  * - `volume.md`                `@diorama/volume`
  * - `rig.md`                   `@diorama/rig`
  * - `runtime.md`               `@diorama/runtime`
+ * - `pixel.md`                 `@diorama/pixel`
  * - `phaser.md`                `@diorama/phaser` (its `sheets` entry is part of the main one)
  *
  * Every exported symbol must land in exactly one file. The generator fails otherwise. Generated pages
@@ -113,6 +114,16 @@ const TARGETS: Target[] = [
       filename: 'runtime.md',
       title: '@diorama/runtime - Playing the Atlas Contract',
       description: 'Pure TypeScript with no DOM and no dependencies, shared by games and the viewer: reads exported sheets (`readSheet`, `dependenciesOf`, `buildLibrary`), plays characters in floor world units (`createActor`, `play`, `steer`, `advance`, `stance`, `socketAt`), the effects they cue (`cues`, `stepFx`), movement on a scene\'s navigation (`moveIn`, `findPath`, `flightStop`), one depth order (`depthKey`), floor-to-screen projections and the geometry of interface pieces.',
+      select: ALL,
+    }],
+  },
+  {
+    spec: '@diorama/pixel',
+    entry: resolve('packages/pixel/src/index.ts'),
+    groups: [{
+      filename: 'pixel.md',
+      title: '@diorama/pixel - Pixel Art on an Indexed Buffer',
+      description: 'Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the palette of the project\'s style lock, and drawing calls that take token names and whole numbers (`set`, `rect`, `line`, `ellipse`, `floodFill`, `mirrorH`, `stamp`, `drawMatrix` for ASCII matrices with a legend), so a pixel sheet has no antialiased, semi-transparent or off-palette pixel. `definePixelAsset` declares a sheet and records which tokens and fields of the lock its drawing read.',
       select: ALL,
     }],
   },
