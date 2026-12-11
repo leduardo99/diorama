@@ -15,8 +15,8 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pc from 'picocolors';
-import { jsonValueSchema, parseJson } from '@diorama/schema';
 import { serverOn } from '../../dev-server.js';
+import { chromiumRevisionOf, platformOf } from '../versions.js';
 import {
   SheetError,
   type BackendOutput, type BackendProject, type BackendSession, type GroupMeta, type ImageFormat, type RenderBackend,
@@ -323,17 +323,7 @@ class ChromiumSession implements BackendSession {
 /** The Chromium revision this Playwright launches, read from its manifest: no browser is started to ask. */
 function bundledChromium(): string | null {
   try {
-    const text = readFileSync(fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core'))), 'utf8');
-    const manifest = parseJson(text, jsonValueSchema, 'playwright-core/browsers.json');
-    if (!manifest.ok || typeof manifest.value !== 'object' || manifest.value === null || Array.isArray(manifest.value)) return null;
-    const browsers = (manifest.value as Record<string, unknown>).browsers;
-    if (!Array.isArray(browsers)) return null;
-    for (const entry of browsers) {
-      if (typeof entry !== 'object' || entry === null || (entry as Record<string, unknown>).name !== 'chromium') continue;
-      const { revision, browserVersion } = entry as Record<string, unknown>;
-      return `chromium ${typeof browserVersion === 'string' ? browserVersion : 'unknown'} (revision ${String(revision)})`;
-    }
-    return null;
+    return chromiumRevisionOf(readFileSync(fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core'))), 'utf8'));
   } catch {
     return null;
   }
@@ -372,7 +362,7 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
     timings,
     async version() {
       // Chromium draws a little differently on each platform, so the platform is part of what a cached image was drawn by.
-      const platform = `${process.platform}-${process.arch}`;
+      const platform = platformOf(process);
       const bundled = bundledChromium();
       if (bundled) return `${bundled} on ${platform}`;
       starting ??= start();

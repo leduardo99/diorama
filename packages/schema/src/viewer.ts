@@ -26,6 +26,9 @@ const job = z.strictObject({
   output: str.optional(),
 });
 
+/** What `GET /__api/preview` answers with a 202: the export job it queued because the render cache had no current image. */
+export const previewQueuedSchema = z.strictObject({ job });
+
 /** One event of the server's stream as the viewer reads it: `{ event, data }`, `event` being the SSE message's name. */
 export const serverEventSchema = z.discriminatedUnion('event', [
   z.strictObject({ event: z.literal('job.queued'), data: z.strictObject({ job }) }),

@@ -37,6 +37,11 @@ export interface Job {
   output?: string;
 }
 
+/** What `GET /__api/preview` answers with a 202 (the render cache had no current image): the export job queued to make it. */
+export interface PreviewQueued {
+  job: Job;
+}
+
 /** What `GET /__api/events` sends, as Server-Sent Events: `event:` is the name, `data:` the JSON. */
 export type ServerEvent =
   | { event: 'job.queued'; data: { job: Job } }
