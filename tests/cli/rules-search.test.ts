@@ -28,7 +28,13 @@ function rulesFolder(name: string, rules: Rule[]): string {
   return root;
 }
 
-const cli = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', ...args], { cwd: ROOT, encoding: 'utf8' });
+/** A command's output as text: CI forces colors on (picocolors), and a pattern should not depend on them. */
+const plain = (text: string) => text.replace(/\u001b\[[0-9;]*m/g, '');
+const run = (script: string, args: string[]) => {
+  const done = spawnSync(process.execPath, ['--import', 'tsx', script, ...args], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+  return { status: done.status, stdout: plain(done.stdout), stderr: plain(done.stderr) };
+};
+const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
 
 // Test 2a: the real index answers a query with the rule, its tier, its check and a citation, first.
 {
@@ -119,7 +125,7 @@ const cli = (...args: string[]) => spawnSync(process.execPath, ['--import', 'tsx
 
 // Test 3: the bad fixture exports with exit 0 and prints the finding, and `check` fails on it; the good fixture is clean.
 {
-  const exported = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/export.ts', 'tests/fixtures/pixel-bad'], { cwd: ROOT, encoding: 'utf8' });
+  const exported = run('apps/cli/export.ts', ['tests/fixtures/pixel-bad']);
   assert.equal(exported.status, 0, `an export with findings still succeeds: ${exported.stderr}`);
   assert.ok(existsSync(join(ROOT, 'tests/fixtures/pixel-bad/assets/props/over-budget.png')), 'the sheet is written');
   assert.match(exported.stdout, /PX-02 A1 props\/over-budget cell 0 \(frame 0\) at \d+,\d+: measured 5, threshold 4/, 'the export prints the located finding');
