@@ -106,20 +106,22 @@ const inside = (path: string, folder: string) => path === folder || path.startsW
 const report = (message: string) => problems.push(message);
 
 // ---------------------------------------------------------------------------------------------
-// The engine is four packages. Which may import which (ARCH-01):
-//   core <- draw <- volume <- rig
-// core imports nothing of the others; draw takes only the basics of core (random, noise, color).
+// The engine is five packages. Which may import which (ARCH-01, D-44):
+//   core <- draw <- volume <- rig, and core <- pixel <- rig
+// core imports nothing of the others; draw takes only the basics of core (random, noise, color); pixel imports core alone
+// (random, color, direction and checks), never draw or volume, so a pixel sheet needs no browser; rig may use pixel.
 // ---------------------------------------------------------------------------------------------
 
-type Layer = 'core' | 'draw' | 'volume' | 'rig';
-const LAYERS: Layer[] = ['core', 'draw', 'volume', 'rig'];
+type Layer = 'core' | 'draw' | 'volume' | 'rig' | 'pixel';
+const LAYERS: Layer[] = ['core', 'draw', 'volume', 'rig', 'pixel'];
 
 /** Which layers each layer may import. */
 const MAY_IMPORT: Record<Layer, Layer[]> = {
   core: ['core'],
   draw: ['draw', 'core'],
   volume: ['volume', 'draw', 'core'],
-  rig: ['rig', 'volume', 'draw', 'core'],
+  rig: ['rig', 'volume', 'draw', 'pixel', 'core'],
+  pixel: ['pixel', 'core'],
 };
 const allowed = (from: Layer, to: Layer) => MAY_IMPORT[from].includes(to);
 
@@ -137,14 +139,27 @@ const VERDICTS: Array<[Layer, Layer, boolean]> = [
   ['core', 'volume', false],
   ['core', 'rig', false],
   ['volume', 'rig', false],
+  ['rig', 'pixel', true],
+  ['pixel', 'core', true],
+  ['pixel', 'draw', false],
+  ['pixel', 'volume', false],
+  ['pixel', 'rig', false],
+  ['draw', 'pixel', false],
+  ['volume', 'pixel', false],
+  ['core', 'pixel', false],
 ];
 for (const [from, to, verdict] of VERDICTS) assert.equal(allowed(from, to), verdict, `${from} -> ${to} must be ${verdict ? 'allowed' : 'refused'}`);
 assert.ok(allowed('volume', 'draw'), 'volume imports draw');
 assert.ok(!allowed('draw', 'volume'), 'draw never imports volume');
 assert.ok(!allowed('core', 'draw'), 'core never imports draw');
+assert.ok(!allowed('pixel', 'draw') && !allowed('pixel', 'volume'), 'pixel imports neither draw nor volume: it needs no browser');
+assert.ok(allowed('rig', 'pixel'), 'rig may import pixel');
 
 /** What `draw` may take from `@diorama/core`: the basics (random, noise, color), never the barrel, which builds assets. */
 const DRAW_MAY_USE_CORE = new Set(['@diorama/core/random', '@diorama/core/noise', '@diorama/core/color']);
+
+/** What `pixel` may take from `@diorama/core`: random, color and the two type-only modules, never the barrel, which builds assets for the browser. */
+const PIXEL_MAY_USE_CORE = new Set(['@diorama/core/random', '@diorama/core/color', '@diorama/core/direction', '@diorama/core/checks']);
 
 /** The layer a repository path is in, if it is in an engine package. */
 const layerOf = (path: string): Layer | undefined => LAYERS.find(layer => inside(path, `packages/${layer}`));
@@ -195,7 +210,7 @@ for (const layer of LAYERS) {
 // ---------------------------------------------------------------------------------------------
 
 /** Which sibling packages each engine package imports, to compare with what its package.json lists. */
-const imported: Record<Layer, Set<string>> = { core: new Set(), draw: new Set(), volume: new Set(), rig: new Set() };
+const imported: Record<Layer, Set<string>> = { core: new Set(), draw: new Set(), volume: new Set(), rig: new Set(), pixel: new Set() };
 
 for (const from of LAYERS) {
   for (const file of scanFiles(`packages/${from}`)) {
@@ -209,14 +224,15 @@ for (const from of LAYERS) {
       }
       const to = layerOfSpec(spec);
       if (!to) {
-        if (spec.startsWith('@diorama/')) report(`${rel(file)} imports "${spec}": the engine never imports the packages that play its files (core <- draw <- volume <- rig only).`);
+        if (spec.startsWith('@diorama/')) report(`${rel(file)} imports "${spec}": the engine never imports the packages that play its files (core <- draw <- volume <- rig and core <- pixel <- rig only).`);
         else if (/^(apps|scripts|projects|examples|tests)\//.test(spec)) report(`${rel(file)} imports "${spec}": the engine never imports apps, scripts, projects, examples or tests.`);
         continue;
       }
       if (to === from) continue;
       imported[from].add(`@diorama/${to}`);
-      if (!allowed(from, to)) report(`${rel(file)} imports "${spec}": ${from} imports nothing of ${to} (core <- draw <- volume <- rig).`);
+      if (!allowed(from, to)) report(`${rel(file)} imports "${spec}": ${from} imports nothing of ${to} (core <- draw <- volume <- rig, core <- pixel <- rig).`);
       else if (from === 'draw' && to === 'core' && !DRAW_MAY_USE_CORE.has(spec)) report(`${rel(file)} imports "${spec}": draw takes only the basics of @diorama/core (${[...DRAW_MAY_USE_CORE].join(', ')}), never its barrel.`);
+      else if (from === 'pixel' && to === 'core' && !PIXEL_MAY_USE_CORE.has(spec)) report(`${rel(file)} imports "${spec}": pixel takes only ${[...PIXEL_MAY_USE_CORE].join(', ')} from @diorama/core, never its barrel.`);
       else if (!(spec in ENTRYPOINTS)) report(`${rel(file)} imports "${spec}", which @diorama/${to} does not export.`);
     }
   }
@@ -522,9 +538,9 @@ for (const workspace of WORKSPACES) {
 // ---------------------------------------------------------------------------------------------
 
 assert.deepEqual(
-  [...DRAW_MAY_USE_CORE].sort(),
+  [...new Set([...DRAW_MAY_USE_CORE, ...PIXEL_MAY_USE_CORE])].sort(),
   Object.keys(ENTRYPOINTS).filter(spec => spec.startsWith('@diorama/core/')).sort(),
-  'draw may take every subpath of @diorama/core and not the barrel',
+  'draw and pixel between them may take every subpath of @diorama/core and not the barrel',
 );
 assert.equal(target(resolve('packages/draw/src/shapes/shape.ts'), '../../../volume/src/camera.js'), 'packages/volume/src/camera', 'a relative import resolves to its repository path');
 assert.equal(target(resolve('apps/viewer/src/a.ts'), '@diorama/rig'), 'packages/rig/src/index', 'a package name resolves to its entry file');

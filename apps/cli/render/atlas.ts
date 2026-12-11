@@ -35,7 +35,8 @@ type AtlasFrame = Record<string, unknown>;
  * pixel backend, which always has one (D-39). With directions, rows are directions and frames are named `<direction>_<frame>`
  * (`SW_3`). A trimmed sheet says where each frame sits on its page and where it sat in its cell. `lockHash` is the hash of what
  * the sheet read of the style lock (`lockHashOfStamp`), absent for a project with no lock; a pixel output adds `filter`
- * (always `nearest`), `displayScale` and `padding`.
+ * (always `nearest`), `displayScale` and `padding` (in image pixels: the output's art pixels times the scale), and every frame sits
+ * inside its padding.
  */
 export function buildAtlas(output: BackendOutput, request: RenderRequest, trimmed?: TrimmedLayout, lockHash?: string): AtlasDocument | null {
   const meta = output.meta;
@@ -50,18 +51,22 @@ export function buildAtlas(output: BackendOutput, request: RenderRequest, trimme
   const directionNames = meta.directionNames ?? ['S'];
   if (!(frameCount > 1 || directionCount > 1 || meta.data || output.pixel)) return null;
 
+  // A pixel sheet has `padding` clear pixels around each cell (in art pixels, before the export scale); a frame is the cell itself.
+  const pad = output.pixel?.padding ?? 0;
   const frames: Record<string, AtlasFrame> = {};
   for (let d = 0; d < directionCount; d++)
   for (let f = 0; f < frameCount; f++) {
     const frameName = directionCount > 1 ? `${directionNames[d]}_${f}` : `frame_${f}`;
+    const cellX = f * (frameWidth + 2 * pad) + pad;
+    const cellY = d * (frameHeight + 2 * pad) + pad;
     frames[frameName] = {
-      x: Math.round(f * frameWidth * finalScale),
-      y: Math.round(d * frameHeight * finalScale),
+      x: Math.round(cellX * finalScale),
+      y: Math.round(cellY * finalScale),
       width: Math.round(frameWidth * finalScale),
       height: Math.round(frameHeight * finalScale),
       logical: {
-        x: f * frameWidth,
-        y: d * frameHeight,
+        x: cellX,
+        y: cellY,
         width: frameWidth,
         height: frameHeight,
       },
@@ -111,7 +116,7 @@ export function buildAtlas(output: BackendOutput, request: RenderRequest, trimme
       ...(meta.animations ? { animations: meta.animations } : {}),
       ...trimmedMeta,
       ...(lockHash ? { lockHash } : {}),
-      ...(output.pixel ? { filter: 'nearest', displayScale: output.pixel.displayScale, padding: output.pixel.padding } : {}),
+      ...(output.pixel ? { filter: 'nearest', displayScale: output.pixel.displayScale, padding: output.pixel.padding * finalScale } : {}),
     },
     frames,
   } as AtlasDocument;

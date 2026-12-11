@@ -1,5 +1,6 @@
 /**
- * PNG in and out without a dependency. Out: 8-bit RGBA, which is what the export writes. In: every common 8-bit file, so a
+ * PNG in and out without a dependency. Out: 8-bit RGBA, which is what the export writes, and 8-bit indexed for a pixel sheet
+ * (`encodeIndexedPng`). In: every common 8-bit file, so a
  * swatch picture or a reference image from any editor reads (color types 0, 2, 3, 4 and 6; 1, 2 and 4 bits for types 0 and 3),
  * not interlaced. `inspect` and `contact` read sheets with it, the trimmed export (apps/cli/trim.ts) writes its pages with it,
  * and the palette import (apps/cli/palette-import.ts) reads swatches with it.
@@ -13,6 +14,9 @@ export interface Decoded {
   /** 3 (RGB, a type 2 file as it is) or 4 (RGBA: type 6 as it is, types 0, 3 and 4 expanded). */
   channels: number;
   pixels: Buffer;
+  /** A palette file (type 3) also gives its indices, row after row, and its PLTE bytes (red, green, blue per entry), as written. */
+  indices?: Uint8Array;
+  palette?: Buffer;
 }
 
 /** The raw size a file may declare: a few bytes of header must not be able to ask for gigabytes. */
@@ -104,6 +108,7 @@ export function decodePng(buffer: Buffer): Decoded {
 
   // Types 0, 3 and 4 become RGBA: a sample of fewer bits is read as an index or scaled to 8 bits.
   const pixels = Buffer.alloc(width * height * 4);
+  const indices = colorType === 3 ? new Uint8Array(width * height) : undefined;
   const max = (1 << bitDepth) - 1;
   // A gray file's tRNS names one gray value that is clear.
   const clearGray = colorType === 0 && transparency && transparency.length >= 2 ? transparency.readUInt16BE(0) : -1;
@@ -129,6 +134,7 @@ export function decodePng(buffer: Buffer): Decoded {
         pixels[out + 3] = sample === clearGray ? 0 : 255;
       } else {
         if (sample * 3 + 2 >= palette!.length) throw new Error(`the PNG uses palette index ${sample}, past the ${palette!.length / 3} colors of its palette.`);
+        indices![y * width + x] = sample;
         pixels[out] = palette![sample * 3];
         pixels[out + 1] = palette![sample * 3 + 1];
         pixels[out + 2] = palette![sample * 3 + 2];
@@ -136,7 +142,7 @@ export function decodePng(buffer: Buffer): Decoded {
       }
     }
   }
-  return { width, height, channels: 4, pixels };
+  return { width, height, channels: 4, pixels, ...(indices ? { indices, palette: Buffer.from(palette!) } : {}) };
 }
 
 function paeth(left: number, up: number, upLeft: number): number {
@@ -159,6 +165,16 @@ function crc32(buf: Buffer): number {
   return (c ^ 0xffffffff) >>> 0;
 }
 
+/** One PNG chunk: length, type, data and the CRC of type and data. */
+function pngChunk(type: string, data: Buffer): Buffer {
+  const len = Buffer.alloc(4);
+  len.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body));
+  return Buffer.concat([len, body, crc]);
+}
+
 export interface EncodeOptions {
   /**
    * Row filters: 'none' writes the bytes as they are (fast, for review images); 'adaptive' picks, for each row, the
@@ -171,14 +187,7 @@ export interface EncodeOptions {
 
 /** Encodes RGBA pixels as an 8-bit RGBA PNG. The same pixels always give the same bytes. */
 export function encodePng(width: number, height: number, rgba: Buffer, { filter = 'none', level }: EncodeOptions = {}): Buffer {
-  const chunk = (type: string, data: Buffer) => {
-    const len = Buffer.alloc(4);
-    len.writeUInt32BE(data.length);
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const crc = Buffer.alloc(4);
-    crc.writeUInt32BE(crc32(body));
-    return Buffer.concat([len, body, crc]);
-  };
+  const chunk = pngChunk;
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
@@ -220,5 +229,43 @@ export function encodePng(width: number, height: number, rgba: Buffer, { filter 
     chunk('IHDR', ihdr),
     chunk('IDAT', deflateSync(raw, level === undefined ? {} : { level })),
     chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+/**
+ * Encodes palette indices as an 8-bit indexed PNG (color type 3): IHDR, PLTE, tRNS, IDAT, IEND, in that order. Index 0 is clear
+ * and `colors` are the opaque entries from index 1: the PLTE holds a black entry 0 and then `colors`, and a one-byte tRNS makes
+ * entry 0 transparent (the entries past a tRNS are opaque), so a pixel is nothing or one color, never a blend. Rows are unfiltered and
+ * deflated at level 6, so the same indices and colors always give the same bytes. `decodePng` reads the file back as RGBA.
+ */
+export function encodeIndexedPng(width: number, height: number, indices: Uint8Array, colors: ReadonlyArray<readonly [number, number, number]>): Buffer {
+  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error(`an indexed PNG is a whole number of pixels wide and high, got ${width}x${height}.`);
+  if (indices.length !== width * height) throw new Error(`an indexed PNG of ${width}x${height} takes ${width * height} indices, got ${indices.length}.`);
+  if (colors.length > 255) throw new Error(`an indexed PNG holds at most 255 colors besides the clear one, got ${colors.length}.`);
+  for (const [i, color] of colors.entries()) {
+    if (color.length !== 3 || color.some((v) => !Number.isInteger(v) || v < 0 || v > 255)) throw new Error(`color ${i + 1} of the palette is not a red, green and blue of whole numbers from 0 to 255.`);
+  }
+  const plte = Buffer.alloc((colors.length + 1) * 3);
+  colors.forEach((color, i) => Buffer.from(color).copy(plte, (i + 1) * 3));
+  const raw = Buffer.alloc((width + 1) * height);
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const index = indices[y * width + x];
+      if (index > colors.length) throw new Error(`the pixel at (${x}, ${y}) uses palette index ${index}, past the ${colors.length} colors of its palette.`);
+      raw[y * (width + 1) + 1 + x] = index;
+    }
+  }
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 3;
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    pngChunk('IHDR', ihdr),
+    pngChunk('PLTE', plte),
+    pngChunk('tRNS', Buffer.from([0])),
+    pngChunk('IDAT', deflateSync(raw, { level: 6 })),
+    pngChunk('IEND', Buffer.alloc(0)),
   ]);
 }

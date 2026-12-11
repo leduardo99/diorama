@@ -103,6 +103,11 @@ const backends = matches(sourceFiles('packages', 'apps', 'scripts'), /\binterfac
 assert.equal(backends.length, 1, `exactly one interface RenderBackend exists; found:\n${backends.map(f => `  - ${f}`).join('\n')}`);
 assert.equal(backends[0], join('apps', 'cli', 'render', 'backend.ts'), 'the one RenderBackend is the render pipeline\'s');
 
+// Exactly one pixel buffer: the indexed one of @diorama/pixel (a second grid of pixels would be a second palette and a second PNG path).
+const buffers = matches(sourceFiles('packages', 'apps', 'scripts'), /\bclass IndexedBuffer\b/g);
+assert.equal(buffers.length, 1, `exactly one class IndexedBuffer exists; found:\n${buffers.map(f => `  - ${f}`).join('\n')}`);
+assert.equal(buffers[0], join('packages', 'pixel', 'src', 'buffer.ts'), 'the one IndexedBuffer is @diorama/pixel\'s');
+
 // Symbols that exist only in NoctAssetForge have not been copied over (the diff map says what replaces them).
 const noctOnly = matches(engineAndApps, /\b(?:PixelCanvas|defineTheme)\b/g);
 assert.equal(noctOnly.length, 0, `a NoctAssetForge-only symbol appeared (PixelCanvas, defineTheme):\n${noctOnly.map(f => `  - ${f}`).join('\n')}`);
