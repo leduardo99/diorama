@@ -22,6 +22,7 @@ import { clipToAdd, exportFailureText, exportTypeErrors } from '@/lib/export-err
 import { projectsQuery } from '@/lib/queries';
 import { useCli } from '@/lib/mutations';
 import { useModalDialog } from '@/lib/use-modal-dialog';
+import { newRequest } from '@/lib/new-request';
 import type { Engine, NewTab } from '@/lib/types';
 import { DEFAULT_CHARACTER, GENRES, GENRE_LATER, genreSizes } from '@/lib/genres';
 
@@ -135,13 +136,12 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
   });
 
   const submit = async () => {
-    const payload = {
-      command: tab,
+    const payload = newRequest(tab, {
       ...values,
       sheet: values.sheet === 'none' ? '' : values.sheet,
       clip: values.clip === AUTO_CLIP ? '' : values.clip,
       genre: values.genre === GENRE_LATER ? '' : values.genre,
-    };
+    });
     const created = await cli.mutateAsync(payload);
     if (!created.ok) return;
     if (tab === 'new-project') {

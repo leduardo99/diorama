@@ -31,12 +31,12 @@ const textOrNumber = z.union([str, z.number()]);
 const onProject = { project: str };
 
 /**
- * A request to run a command as a job (`POST /__api/jobs`), by `command`: the fields each command reads are typed, the rest
- * of the form is not looked at (`apps/server/src/cli-args.ts` builds the arguments from the typed ones alone).
+ * A request to run a command as a job (`POST /__api/jobs`), by `command`: each command's fields are typed and a field it
+ * does not read is refused (`schema.unknown-key`), so a body carries nothing `apps/server/src/cli-args.ts` would not use.
  */
 export const jobRequestSchema = z.discriminatedUnion('command', [
-  z.looseObject({ command: z.literal('new-project'), name: str, style: z.boolean().optional(), genre: str.optional(), character: textOrNumber.optional() }),
-  z.looseObject({
+  z.strictObject({ command: z.literal('new-project'), name: str, style: z.boolean().optional(), genre: str.optional(), character: textOrNumber.optional() }),
+  z.strictObject({
     command: z.literal('new-asset'),
     ...onProject,
     subpath: str,
@@ -48,11 +48,11 @@ export const jobRequestSchema = z.discriminatedUnion('command', [
     skeleton: str.optional(),
     clip: str.optional(),
   }),
-  z.looseObject({ command: z.literal('new-kit'), ...onProject, kit: str }),
-  z.looseObject({ command: z.literal('new-outfit-character'), ...onProject, name: str, from: str, outfit: outfitSchema, force: z.boolean().optional() }),
-  z.looseObject({ command: z.literal('new-scene'), ...onProject, name: str, scene: sceneSchema, force: z.boolean().optional() }),
-  z.looseObject({ command: z.literal('gear-items'), ...onProject, force: z.boolean().optional() }),
-  z.looseObject({
+  z.strictObject({ command: z.literal('new-kit'), ...onProject, kit: str }),
+  z.strictObject({ command: z.literal('new-outfit-character'), ...onProject, name: str, from: str, outfit: outfitSchema, force: z.boolean().optional() }),
+  z.strictObject({ command: z.literal('new-scene'), ...onProject, name: str, scene: sceneSchema, force: z.boolean().optional() }),
+  z.strictObject({ command: z.literal('gear-items'), ...onProject, force: z.boolean().optional() }),
+  z.strictObject({
     command: z.literal('export'),
     ...onProject,
     subpath: str.optional(),
@@ -63,7 +63,7 @@ export const jobRequestSchema = z.discriminatedUnion('command', [
     both: z.boolean().optional(),
     mockup: z.boolean().optional(),
   }),
-  z.looseObject({ command: z.literal('example') }),
+  z.strictObject({ command: z.literal('example') }),
 ]);
 
 /** The manifest a delete leaves in the trash beside the files it moved (`apps/server/src/assets-fs.ts`). */

@@ -229,9 +229,10 @@ try {
     assert.equal(outfit.status, 400);
     const badOutfit = (await outfit.json()) as { code: string; path: unknown[] };
     assert.deepEqual([badOutfit.code, badOutfit.path[0]], ['schema.missing', 'outfit'], 'an outfit that is no outfit is refused with its path');
-    // The viewer's "New" dialog posts its whole form with the command: the fields of other tabs are not an error.
+    // A field the command does not read is refused before anything runs (the "New" dialog posts its tab's fields only).
     const form2 = await app.request('/__api/jobs', post({ command: 'gear-items', project, name: '', exportNow: true, skeleton: 'humanoid', frames: '1' }));
-    assert.equal(form2.status, 202, 'the fields a command does not read are let through');
+    assert.equal(form2.status, 400, 'the fields a command does not read are refused');
+    assert.equal(((await form2.json()) as { code: string }).code, 'schema.unknown-key');
 
     const finished = async (id: string) => {
       for (let i = 0; i < 200; i++) {
