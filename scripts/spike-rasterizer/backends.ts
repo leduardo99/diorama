@@ -42,7 +42,7 @@ export interface RenderResult {
   startupMs?: number;
 }
 
-export interface RenderBackend {
+export interface SpikeBackend {
   name: 'chromium' | 'napi' | 'napi-batched';
   render(sheets: string[], outDir: string, options: RenderOptions): Promise<RenderResult>;
 }
@@ -54,7 +54,7 @@ function fail(message: string): never {
   throw new Error(message);
 }
 
-export const chromiumBackend: RenderBackend = {
+export const chromiumBackend: SpikeBackend = {
   name: 'chromium',
   async render(sheets, outDir, { jobs, cgroup }) {
     // Each run starts from no output of these sheets, so a file left by an earlier run cannot pass for this run's.
@@ -79,7 +79,7 @@ export const chromiumBackend: RenderBackend = {
   },
 };
 
-const napiBackendOf = (name: 'napi' | 'napi-batched'): RenderBackend => ({
+const napiBackendOf = (name: 'napi' | 'napi-batched'): SpikeBackend => ({
   name,
   async render(sheets, outDir, { workers, run, cgroup }) {
     const args = ['--import', 'tsx', 'scripts/spike-rasterizer/render-napi.ts', '--out', outDir, '--workers', String(workers), '--rotate', String(run), ...(name === 'napi' ? [] : ['--mode', 'batched']), ...sheets];
@@ -102,7 +102,7 @@ export const napiBackend = napiBackendOf('napi');
 export const napiBatchedBackend = napiBackendOf('napi-batched');
 
 /** The backend of a name. The napi backend is loaded only when asked for: its packages live in scripts/spike-rasterizer/node_modules. */
-export async function backendNamed(name: string): Promise<RenderBackend> {
+export async function backendNamed(name: string): Promise<SpikeBackend> {
   if (name === 'chromium') return chromiumBackend;
   if (name === 'napi') return napiBackend;
   if (name === 'napi-batched') return napiBatchedBackend;

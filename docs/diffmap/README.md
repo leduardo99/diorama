@@ -6,7 +6,7 @@ Diorama and NoctAssetForge (MIT, owned by the same person) share an ancestor, an
 
 - **Diorama is the base.** The image gate and every exported sheet depend on it. A module of NoctAssetForge enters only when Diorama lacks it or when it is provably better, and each case has a page here with its reason.
 - **A duplicate is deleted in the pull request that adds its replacement.** There is no `legacy` or `compat` folder under `packages/` or `apps/`.
-- **No module exists twice.** `tests/engine/no-duplicates.test.ts` reads this index and fails when a page is missing or lacks its fields, when the ordered-dither matrix is defined more than once, when more than one `interface RenderBackend` exists, when a symbol that only NoctAssetForge has (`PixelCanvas`, `defineTheme`) appears, and when a folder named `legacy` or `compat` exists.
+- **No module exists twice.** `tests/engine/no-duplicates.test.ts` reads this index and fails when a page is missing or lacks its fields, when the ordered-dither matrix is defined more than once, when `interface RenderBackend` does not exist exactly once, when a symbol that only NoctAssetForge has (`PixelCanvas`, `defineTheme`) appears, and when a folder named `legacy` or `compat` exists.
 - The brush engine of NoctAssetForge is not covered here: it waits for Phase 3.
 
 ## The method
@@ -41,4 +41,4 @@ The changed lines are counted with `grep -c '^[-+][^-+]'` on that output, and ea
 Before this map was written, the paths that the Phase 2 plans build on were checked on `main` (the packages and apps, the workspace sandbox, the exporter files, the gate manifest, the theme files of the template and the fixtures) and all exist. Two things the check found inside Diorama itself, which the same rule covers:
 
 - The ordered-dither matrix was defined in `packages/core/src/noise.ts` and again in both export runner pages. It is defined once now (see [noise](noise.md)).
-- `scripts/spike-rasterizer/backends.ts` holds the only `interface RenderBackend` today. It is a benchmark harness, not the render pipeline's interface. The pull request that adds the pipeline's `RenderBackend` renames the spike's to `SpikeBackend`, and the test then requires exactly one. The spike also keeps its own port of the matrix and the runner's alpha post-processing (`scripts/spike-rasterizer/canvas-shim.ts`), which is outside the folders the test scans (it scans `packages/` and `apps/`).
+- `apps/cli/render/backend.ts` holds the only `interface RenderBackend`: the render pipeline's. The spike's benchmark harness (`scripts/spike-rasterizer/backends.ts`) calls its own `SpikeBackend`, and the test requires exactly one. The spike also keeps its own port of the matrix and the runner's alpha post-processing (`scripts/spike-rasterizer/canvas-shim.ts`), which is outside the folders the test scans (it scans `packages/` and `apps/`).

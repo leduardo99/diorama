@@ -35,22 +35,26 @@
  *   npm run export -- my-game --json
  */
 
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import { createServer, type ViteDevServer } from 'vite';
-import { resolve, relative, dirname, basename } from 'node:path';
-import { stat, mkdir, writeFile, readFile, copyFile, rm } from 'node:fs/promises';
+import { resolve, relative, dirname } from 'node:path';
+import { stat, mkdir, readFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import pc from 'picocolors';
-import { formatIssues, parseAtlas, parseJson, projectConfigSchema, validateAtlasData, type ProjectConfig } from '@diorama/schema';
+import {
+  formatIssues, parseJson, projectConfigSchema, renderGroupRequestSchema, renderRequestSchema, validate,
+  type ProjectConfig, type RenderGroupRequest, type RenderRequest,
+} from '@diorama/schema';
 import { IMAGE_EXTENSIONS, isOutOfDate } from './freshness.js';
 import { LAYOUT, REVIEW, findProject, isSheetFile, missingProject, walkFiles } from './project.js';
 import { createSourceReader } from './sources.js';
-import { serverOn } from './dev-server.js';
 import { typeCheckProject } from './typecheck.js';
-import { decodePng, encodePng } from './png.js';
-import { DEFAULT_MAX_PAGE, pageFile, trimSheet } from './trim.js';
+import { DEFAULT_MAX_PAGE } from './trim.js';
+import { SheetError, type BackendSession } from './render/backend.js';
+import { imageExtension } from './render/atlas.js';
+import { chromiumBackend } from './render/backends/chromium.js';
+import { renderGroup, renderSheet } from './render/render-sheet.js';
+import { groupTarget, writeRenderedSheet } from './render/write.js';
 
 interface CliArgs {
   project?: string;
@@ -211,6 +215,16 @@ function parseArguments(): CliArgs {
     console.error(pc.red('Error: --trim cuts the frames of each sheet; --grid and --compact pack a folder of sheets into one. Use one or the other.'));
     process.exit(1);
   }
+  const scaleValue = flags['scale'] ? Number(flags['scale']) : undefined;
+  if (scaleValue !== undefined && !(scaleValue > 0)) {
+    console.error(pc.red(`Error: --scale must be a number above 0, got "${flags['scale']}".`));
+    process.exit(1);
+  }
+  const gapValue = flags['gap'] !== undefined ? Number(flags['gap']) : undefined;
+  if (gapValue !== undefined && !(gapValue >= 0)) {
+    console.error(pc.red(`Error: --gap must be a number of px, 0 or more, got "${flags['gap']}".`));
+    process.exit(1);
+  }
   const formatValue = flags['format'] !== undefined ? String(flags['format']) : undefined;
   if (formatValue !== undefined && formatValue !== 'png' && formatValue !== 'jpeg') {
     console.error(pc.red(`Error: --format must be "png" or "jpeg", got "${formatValue}".`));
@@ -221,14 +235,14 @@ function parseArguments(): CliArgs {
     project: positionals[0],
     subpath: positionals[1],
     subpaths: positionals.slice(1),
-    scale: flags['scale'] ? Number(flags['scale']) : undefined,
+    scale: scaleValue,
     format: formatValue as 'png' | 'jpeg' | undefined,
     serverUrl: flags['server'] ? String(flags['server']) : undefined,
     outDir: flags['out-dir'] ? String(flags['out-dir']) : undefined,
     sheet: sheetValue,
     grid: gridFlag,
     compact: compactFlag,
-    gap: flags['gap'] !== undefined ? Number(flags['gap']) : undefined,
+    gap: gapValue,
     cols: flags['cols'] !== undefined ? Number(flags['cols']) : undefined,
     sheetName: flags['sheet-name'] ? String(flags['sheet-name']) : undefined,
     noJson: Boolean(flags['no-json']),
@@ -341,48 +355,6 @@ async function changedSheets(tasks: AssetTask[], outputDir: string): Promise<{ m
   return { missing, stale };
 }
 
-async function ensureServer(
-  preferredUrl?: string
-): Promise<{ origin: string; stop: () => Promise<void> }> {
-  if (preferredUrl) {
-    return { origin: preferredUrl.replace(/\/$/, ''), stop: async () => {} };
-  }
-
-  // Reuse the viewer's dev server only when it is this checkout's: whatever else answers on its port (another program,
-  // or the viewer of another clone or an older tool) would render other code.
-  const viewer = await serverOn(5173);
-  if (viewer.kind === 'ours') return { origin: 'http://127.0.0.1:5173', stop: async () => {} };
-  if (viewer.kind !== 'none') {
-    const who = viewer.kind === 'diorama' ? `the viewer of another checkout (${viewer.root})` : 'another program';
-    console.error(pc.dim(`  Port 5173 is ${who}: exporting with a server of its own.`));
-  }
-
-  const rootDir = resolve(process.cwd());
-  const server: ViteDevServer = await createServer({
-    root: rootDir,
-    // The exporter's own server has no API and no token: the runner pages never call it (vite.config.ts, mode 'export').
-    mode: 'export',
-    server: {
-      port: 5199,
-      host: '127.0.0.1',
-      strictPort: false,
-    },
-    logLevel: 'silent',
-  });
-
-  await server.listen();
-  const address = server.httpServer?.address();
-  const port = typeof address === 'object' && address ? address.port : 5199;
-  const origin = `http://127.0.0.1:${port}`;
-
-  return {
-    origin,
-    stop: async () => {
-      await server.close();
-    },
-  };
-}
-
 async function formatFileSize(bytes: number): Promise<string> {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB`;
@@ -397,8 +369,8 @@ interface SingleResult {
   size: string;
   elapsed: number;
   jsonRelPath?: string;
-  frameList?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
-  fps?: number;
+  /** How many frames its atlas holds. */
+  frames?: number;
   /** A trimmed sheet's bytes, untrimmed and trimmed (all its pages). */
   bytes?: { before: number; after: number };
   /** For --timings: the time to import and render the sheet in the page, and the time to write its outputs. */
@@ -406,339 +378,74 @@ interface SingleResult {
   writeMs: number;
 }
 
-/**
- * The viewport a sheet renders in at the default scale; at any other scale it renders in a viewport of its own size.
- * Both are what the exporter used when it opened a page per sheet, so its output stays the same byte for byte.
- * The screenshot is taken after the viewport is resized to the sheet.
- */
-const DEFAULT_VIEWPORT = { width: 800, height: 600 };
-/** Importing a sheet (and, in a new page, the engine and the project's code it reaches). */
-const DECLARE_TIMEOUT_MS = 30_000;
-/** Rendering a sheet once it is imported. */
-const RENDER_TIMEOUT_MS = 45_000;
-
-/** The sheet itself failed: its module, its render or its declaration. Trying it again would fail the same way. */
-class SheetError extends Error {}
-
-/** A call into the page that did not come back in time: the page is closed, and the sheet is not tried again. */
-class HungPageError extends Error {}
-
-/**
- * The page went away under a call (Playwright's errors): closed, crashed, or reloaded, which Vite does when it
- * re-optimizes its dependencies. The sheet gets one more try in a fresh page.
- */
-const isBrokenPage = (err: unknown) =>
-  !(err instanceof SheetError) && !(err instanceof HungPageError) &&
-  /Target (page, context or browser )?(has been )?closed|Target crashed|Page crashed|Execution context was destroyed|frame was detached|navigation/i.test(String((err as Error)?.message ?? err));
-
-async function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  promise.catch(() => {}); // the page is closed after a timeout, which rejects the call that hung
-  try {
-    return await Promise.race([
-      promise,
-      new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new HungPageError(`${what} timed out after ${ms / 1000} s`)), ms);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
-  }
+/** The options every sheet of this run renders with, as the render request carries them. */
+function renderOptions(args: CliArgs) {
+  return {
+    ...(args.scale !== undefined ? { scale: args.scale } : {}),
+    ...(args.format ? { format: args.format } : {}),
+    mockup: Boolean(args.mockup),
+    trim: Boolean(args.trim),
+    ...(args.maxPage !== undefined ? { maxPage: args.maxPage } : {}),
+    noJson: Boolean(args.noJson),
+  };
 }
 
-/** One open apps/cli/runner.html at one device scale (a property of the browser context, so one context each). */
-interface RunnerPage {
-  scale: number;
-  context: BrowserContext;
-  page: Page;
+/** The request for one sheet, checked against the schema: a value it refuses is reported before any browser starts. */
+function sheetRequest(task: AssetTask, args: CliArgs): RenderRequest {
+  const checked = validate({ project: task.project, sheet: task.sourceRelPath, options: renderOptions(args) }, renderRequestSchema);
+  if (!checked.ok) throw new SheetError(`the export options do not fit the render request:\n${formatIssues('export', checked.issues).join('\n')}`);
+  return checked.value;
 }
 
-/**
- * One export lane: it renders its sheets one after another in pages that stay open, one per device scale it meets,
- * instead of opening a page per sheet. Each lane has browser contexts of its own, so lanes never share a renderer.
- * After a failure the lane closes its pages; the next sheet opens fresh ones.
- */
-class RunnerLane {
-  private pages = new Map<number, Promise<RunnerPage>>();
-  /** The scale of the last sheet: the page its next sheet is imported in first (a folder's sheets share one). */
-  lastScale: number;
-
-  constructor(private browser: Browser, private runnerUrl: string, defaultScale: number) {
-    this.lastScale = defaultScale;
-  }
-
-  page(scale: number): Promise<RunnerPage> {
-    let pending = this.pages.get(scale);
-    if (!pending) {
-      const opening = this.open(scale);
-      opening.catch(() => {
-        if (this.pages.get(scale) === opening) this.pages.delete(scale);
-      });
-      this.pages.set(scale, opening);
-      pending = opening;
-    }
-    return pending;
-  }
-
-  private async open(scale: number): Promise<RunnerPage> {
-    const context = await this.browser.newContext({ deviceScaleFactor: scale, viewport: DEFAULT_VIEWPORT });
-    try {
-      const page = await context.newPage();
-      await page.goto(this.runnerUrl, { waitUntil: 'load' });
-      await page.waitForFunction(() => window.__ASSET_RUNNER__ !== undefined, null, { timeout: DECLARE_TIMEOUT_MS });
-      return { scale, context, page };
-    } catch (err) {
-      await context.close().catch(() => {});
-      throw err;
-    }
-  }
-
-  async reset(): Promise<void> {
-    const open = [...this.pages.values()];
-    this.pages.clear();
-    await Promise.all(open.map((pending) => pending.then((runner) => runner.context.close(), () => {}).catch(() => {})));
-  }
+/** The request for a group sheet (`--grid`, `--compact`) of these sheets, checked like a sheet's. */
+function groupRequest(tasks: AssetTask[], args: CliArgs, layout: 'grid' | 'compact'): RenderGroupRequest {
+  const checked = validate({
+    project: tasks[0].project,
+    sheets: tasks.map((t) => t.sourceRelPath),
+    layout,
+    ...(args.gap !== undefined ? { gap: args.gap } : {}),
+    ...(args.cols ? { cols: args.cols } : {}),
+    ...(args.scale !== undefined ? { scale: args.scale } : {}),
+    ...(args.format ? { format: args.format } : {}),
+    mockup: Boolean(args.mockup),
+    noJson: Boolean(args.noJson),
+    ...(args.sheetName ? { sheetName: args.sheetName } : {}),
+    ...(args.subpath ? { folder: args.subpath } : {}),
+    ...(args.outDir ? { outDir: args.outDir } : {}),
+  }, renderGroupRequestSchema);
+  if (!checked.ok) throw new Error(`the export options do not fit the render request:\n${formatIssues('export', checked.issues).join('\n')}`);
+  return checked.value;
 }
 
 async function exportSingleAsset(
-  lane: RunnerLane,
+  session: BackendSession,
   task: AssetTask,
   assetsDir: string,
   args: CliArgs
 ): Promise<SingleResult> {
   const taskStart = Date.now();
-  const defaultScale = args.scale || 1;
-  const sheet = { dir: task.projectDir, file: task.sourceRelPath };
 
-  // 1. What the sheet declares (its scale and size), read in the page of the last sheet's scale.
-  let runner = await lane.page(lane.lastScale);
-  const declaredResult = await withTimeout(
-    runner.page.evaluate((request) => window.__ASSET_RUNNER__!.declare(request), sheet),
-    DECLARE_TIMEOUT_MS,
-    'importing the sheet'
-  );
-  if (declaredResult.error !== undefined) throw new SheetError(declaredResult.error);
-  const declared = declaredResult.declared!;
+  // Draw, build the atlas and trim (apps/cli/render/render-sheet.ts), then write.
+  const rendered = await renderSheet(session, sheetRequest(task, args));
+  const written = await writeRenderedSheet(rendered, assetsDir, task.outRelBase, { noJson: args.noJson });
 
-  // 2. Render at the device scale it exports at (a page of that scale), in the viewport of DEFAULT_VIEWPORT's rule.
-  const finalScale = args.scale || declared.scale;
-  if (finalScale !== runner.scale) runner = await lane.page(finalScale);
-  lane.lastScale = finalScale;
-  const page = runner.page;
-  const sheetViewport = {
-    width: Math.max(100, Math.ceil(declared.totalWidth)),
-    height: Math.max(100, Math.ceil(declared.totalHeight)),
-  };
-  await page.setViewportSize(finalScale === defaultScale ? DEFAULT_VIEWPORT : sheetViewport);
-
-  const rendered = await withTimeout(
-    page.evaluate((request) => window.__ASSET_RUNNER__!.render(request), { project: task.project, ...sheet, preview: Boolean(args.mockup), scale: finalScale }),
-    RENDER_TIMEOUT_MS,
-    'rendering the sheet'
-  );
-  if (rendered.error !== undefined) throw new SheetError(rendered.error);
-  const meta = rendered.metadata;
-  if (!meta) {
-    throw new SheetError('Failed to retrieve asset metadata from runner');
-  }
-  const renderMs = Date.now() - taskStart;
-
-  const width = meta.width;
-  const height = meta.height;
-  const format = args.format || meta.format || 'png';
-  const quality = meta.quality ?? 90;
-  const background = meta.background;
-  const frameCount = meta.frameCount ?? 1;
-  const frameWidth = meta.frameWidth ?? width;
-  const frameHeight = meta.frameHeight ?? height;
-  const fps = meta.fps ?? 5;
-  const directionCount = meta.directionCount ?? 1;
-  const directionNames = meta.directionNames ?? ['S'];
-
-  // Validate named animations before anything is written, so a bad declaration leaves no output behind.
-  for (const [animName, indices] of Object.entries(meta.animations ?? {})) {
-    if (!Array.isArray(indices) || indices.some(i => !Number.isInteger(i) || i < 0 || i >= frameCount)) {
-      throw new SheetError(`animation "${animName}" must list frame indices from 0 to ${frameCount - 1}`);
-    }
-  }
-
-  // The data the asset declares for the game is checked too, so a bad declaration leaves no output behind.
-  if (meta.data) {
-    const declared = validateAtlasData(meta.data);
-    if (!declared.ok) throw new SheetError(`the sheet's \`data\` does not fit the atlas:\n${formatIssues(task.sourceRelPath, declared.issues).join('\n')}`);
-  }
-
-  await page.setViewportSize({
-    width: Math.max(100, Math.ceil(width)),
-    height: Math.max(100, Math.ceil(height)),
-  });
-
-  const ext = format === 'jpeg' ? 'jpg' : 'png';
-  const outputPath = resolve(assetsDir, `${task.outRelBase}.${ext}`);
-  await mkdir(dirname(outputPath), { recursive: true });
-
-  const rootHandle = page.locator('#asset-root');
-  await rootHandle.screenshot({
-    path: outputPath,
-    type: format === 'jpeg' ? 'jpeg' : 'png',
-    quality: format === 'jpeg' ? quality : undefined,
-    omitBackground: background === 'transparent',
-    scale: 'device',
-  });
-
-  let jsonRelPath: string | undefined;
-  let trimBytes: { before: number; after: number } | undefined;
-  const frameList: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
-
-  // Multi-frame strips, multi-direction sheets and assets that carry `data` (a scene's layout, a
-  // piece's catalog entry) get a companion JSON atlas map.
-  // With directions, rows are directions and frames are named "<direction>_<frame>" ("SW_3").
-  if (frameCount > 1 || directionCount > 1 || meta.data) {
-    const frames: Record<string, any> = {};
-    for (let d = 0; d < directionCount; d++)
-    for (let f = 0; f < frameCount; f++) {
-      const frameName = directionCount > 1 ? `${directionNames[d]}_${f}` : `frame_${f}`;
-      const physX = Math.round(f * frameWidth * finalScale);
-      const physY = Math.round(d * frameHeight * finalScale);
-      const physW = Math.round(frameWidth * finalScale);
-      const physH = Math.round(frameHeight * finalScale);
-
-      frames[frameName] = {
-        x: physX,
-        y: physY,
-        width: physW,
-        height: physH,
-        logical: {
-          x: f * frameWidth,
-          y: d * frameHeight,
-          width: frameWidth,
-          height: frameHeight,
-        },
-        ...(directionCount > 1 ? { direction: directionNames[d], frame: f } : {}),
-      };
-
-      frameList.push({
-        id: frameName,
-        x: physX,
-        y: physY,
-        width: physW,
-        height: physH,
-      });
-    }
-
-    // --trim: each frame cut to its drawn pixels, packed in pages (apps/cli/trim.ts). The atlas then says where each frame
-    // sits on its page and where it sat in its cell, so it lands where it did.
-    let trimmedMeta: Record<string, unknown> = {};
-    if (args.trim && ext === 'png' && !args.noJson && (frameCount > 1 || directionCount > 1)) {
-      const before = (await stat(outputPath)).size;
-      const cells = Object.entries(frames).map(([name, f]) => ({ name, x: f.x, y: f.y, width: f.width, height: f.height }));
-      let trimmed: ReturnType<typeof trimSheet>;
-      try {
-        trimmed = trimSheet(decodePng(await readFile(outputPath)), cells, args.maxPage ?? DEFAULT_MAX_PAGE);
-      } catch (err) {
-        throw new SheetError(String((err as Error).message));
-      }
-      const pageNames = trimmed.pages.map((_, page) => pageFile(basename(task.outRelBase), page, ext));
-      let after = 0;
-      for (const [page, image] of trimmed.pages.entries()) {
-        // Flat-coloured art often packs smaller without row filters, soft shading with them: keep the smaller of the two.
-        const plain = encodePng(image.width, image.height, image.pixels, { filter: 'none', level: 9 });
-        const filtered = encodePng(image.width, image.height, image.pixels, { filter: 'adaptive', level: 9 });
-        const bytes = filtered.length < plain.length ? filtered : plain;
-        await writeFile(resolve(assetsDir, dirname(task.outRelBase), pageNames[page]), bytes);
-        after += bytes.length;
-      }
-      for (const [name, cut] of Object.entries(trimmed.frames)) {
-        const { page, ...rect } = cut;
-        frames[name] = { ...frames[name], ...rect, ...(trimmed.pages.length > 1 ? { page } : {}) };
-      }
-      trimmedMeta = {
-        trimmed: true,
-        ...(trimmed.pages.length > 1 ? { pages: pageNames } : {}),
-        width: trimmed.pages[0].width,
-        height: trimmed.pages[0].height,
-      };
-      trimBytes = { before, after };
-    }
-    await removeExtraPages(resolve(assetsDir, task.outRelBase), ext, args.trim ? Number((trimmedMeta.pages as string[] | undefined)?.length ?? 1) : 1);
-
-    if (!args.noJson) {
-      const jsonOutputPath = resolve(assetsDir, `${task.outRelBase}.json`);
-      const atlasPayload = {
-        meta: {
-          project: task.project,
-          mode: directionCount > 1 ? 'directions' : 'strip',
-          frameCount,
-          ...(directionCount > 1
-            ? {
-                directions: directionNames,
-                directionFacings: meta.directionFacings,
-                directionOrder: 'row 0 faces the camera (S); each next row turns clockwise on screen',
-              }
-            : {}),
-          ...(meta.pivot
-            ? { pivot: { x: Math.round(meta.pivot.x * finalScale), y: Math.round(meta.pivot.y * finalScale), logical: meta.pivot } }
-            : {}),
-          ...(meta.data ? { data: meta.data } : {}),
-          frameWidth: Math.round(frameWidth * finalScale),
-          frameHeight: Math.round(frameHeight * finalScale),
-          fps,
-          width: width * finalScale,
-          height: height * finalScale,
-          scale: finalScale,
-          format,
-          image: `${basename(task.outRelBase)}.${ext}`,
-          ...(meta.animations ? { animations: meta.animations } : {}),
-          ...trimmedMeta,
-        },
-        frames,
-      };
-      await writeAtlas(jsonOutputPath, atlasPayload, (lines) => new SheetError(lines));
-      jsonRelPath = relative(assetsDir, jsonOutputPath).replace(/\\/g, '/');
-    }
-  }
-
-  const fileStats = await stat(outputPath);
-  const formattedSize = await formatFileSize(fileStats.size);
   const elapsed = Date.now() - taskStart;
-  const scaleLabel = finalScale !== 1 ? ` @${finalScale}x` : '';
-  const sheetParts = [frameCount > 1 ? `${frameCount} frames` : '', directionCount > 1 ? `${directionCount} directions` : ''].filter(Boolean);
-  const resLabel = `${width * finalScale}x${height * finalScale}${scaleLabel}${sheetParts.length ? ` (${sheetParts.join(', ')})` : ''}`;
-
   return {
-    outRelPath: `${task.outRelBase}.${ext}`,
-    outputPath,
-    resLabel,
-    size: formattedSize,
+    outRelPath: `${task.outRelBase}.${imageExtension(rendered.format)}`,
+    outputPath: written.imagePath,
+    resLabel: rendered.label,
+    size: await formatFileSize(written.imageBytes),
     elapsed,
-    jsonRelPath,
-    frameList: frameList.length > 0 ? frameList : undefined,
-    fps,
-    bytes: trimBytes,
-    renderMs,
-    writeMs: elapsed - renderMs,
+    jsonRelPath: written.atlasPath ? relative(assetsDir, written.atlasPath).replace(/\\/g, '/') : undefined,
+    frames: rendered.frames,
+    bytes: rendered.trim,
+    renderMs: rendered.backendMs,
+    writeMs: elapsed - rendered.backendMs,
   };
-}
-
-/**
- * Writes an atlas, once the strict schema accepts what is about to be written (the text itself is what is checked, so a
- * value JSON would change, a NaN, fails here): no exported atlas carries a field the schema does not know.
- */
-async function writeAtlas(file: string, atlas: unknown, error: (lines: string) => Error): Promise<void> {
-  const text = JSON.stringify(atlas, null, 2);
-  const checked = parseAtlas(text, basename(file));
-  if (!checked.ok) throw error(`the atlas ${relative(process.cwd(), file).replace(/\\/g, '/')} does not fit the schema, so it was not written:\n${checked.lines.join('\n')}`);
-  await writeFile(file, text, 'utf-8');
-}
-
-/** Removes the pages after `keep` of a sheet (`idle.1.png`...) that an earlier, longer trimmed export left. */
-async function removeExtraPages(base: string, ext: string, keep: number): Promise<void> {
-  for (let page = Math.max(1, keep); existsSync(`${base}.${page}.${ext}`); page++) await rm(`${base}.${page}.${ext}`);
 }
 
 async function exportGroupSheet(
-  browser: Browser,
-  serverOrigin: string,
+  session: BackendSession,
   tasks: AssetTask[],
   assetsDir: string,
   args: CliArgs,
@@ -750,165 +457,22 @@ async function exportGroupSheet(
   size: string;
   elapsed: number;
   jsonRelPath?: string;
-  frameList?: Array<{ id: string; x: number; y: number; width: number; height: number }>;
 }> {
   const taskStart = Date.now();
-  const gap = args.gap ?? 0;
-  const scale = args.scale ?? 1;
-  const format = args.format ?? 'png';
-  const ext = format === 'jpeg' ? 'jpg' : 'png';
+  const request = groupRequest(tasks, args, sheetMode);
 
-  const files = tasks.map((t) => t.sourceRelPath);
+  const rendered = await renderGroup(session, request);
+  const { outRelBase } = groupTarget(request, rendered.format);
+  const written = await writeRenderedSheet(rendered, assetsDir, outRelBase, { noJson: args.noJson });
 
-  // Derive output directory and sheet name
-  let targetDir = assetsDir;
-  let defaultBaseName = 'sheet';
-
-  if (args.subpath) {
-    const cleanSub = args.subpath.replace(/\\/g, '/').replace(/^\//, '').replace(/\/+$/, '');
-    const parts = cleanSub.split('/');
-    targetDir = resolve(assetsDir, cleanSub);
-    const folderName = parts[parts.length - 1];
-    defaultBaseName = `${folderName}-${sheetMode}`;
-  } else {
-    defaultBaseName = `sheet-${sheetMode}`;
-  }
-
-  const sheetBase = args.sheetName
-    ? args.sheetName.replace(/\.(png|jpe?g)$/i, '')
-    : defaultBaseName;
-
-  const imageOutputPath = resolve(targetDir, `${sheetBase}.${ext}`);
-  const jsonOutputPath = resolve(targetDir, `${sheetBase}.json`);
-  await mkdir(targetDir, { recursive: true });
-
-  const mockupParam = args.mockup ? '&preview=true' : '';
-  const colsParam = args.cols ? `&cols=${encodeURIComponent(String(args.cols))}` : '';
-  const scaleParam = `&scale=${encodeURIComponent(String(scale))}`;
-  const runnerUrl = `${serverOrigin}/apps/cli/sheet-runner.html?project=${encodeURIComponent(
-    tasks[0].project
-  )}&dir=${encodeURIComponent(tasks[0].projectDir)}&mode=${encodeURIComponent(sheetMode)}&gap=${encodeURIComponent(String(gap))}${colsParam}&files=${encodeURIComponent(
-    JSON.stringify(files)
-  )}${mockupParam}${scaleParam}`;
-
-  const context = await browser.newContext({
-    deviceScaleFactor: scale,
-    viewport: { width: 1200, height: 1200 },
-  });
-
-  const page = await context.newPage();
-
-  try {
-    await page.goto(runnerUrl, { waitUntil: 'networkidle' });
-
-    await page.waitForFunction(
-      () => window.__SHEET_READY__ === true || window.__SHEET_ERROR__ !== null,
-      null,
-      { timeout: 25000 }
-    );
-
-    const sheetError = await page.evaluate(() => window.__SHEET_ERROR__);
-    if (sheetError) {
-      throw new Error(sheetError);
-    }
-
-    const meta = await page.evaluate(() => window.__SHEET_METADATA__);
-    if (!meta) {
-      throw new Error('Failed to retrieve sheet metadata from runner');
-    }
-
-    const totalW = meta.width;
-    const totalH = meta.height;
-
-    await page.setViewportSize({
-      width: Math.max(100, Math.ceil(totalW)),
-      height: Math.max(100, Math.ceil(totalH)),
-    });
-
-    const rootHandle = page.locator('#sheet-root');
-    await rootHandle.screenshot({
-      path: imageOutputPath,
-      type: format === 'jpeg' ? 'jpeg' : 'png',
-      omitBackground: format !== 'jpeg',
-      scale: 'device',
-    });
-
-    let jsonRelPath: string | undefined;
-
-    const frames: Record<string, any> = {};
-    const frameList: Array<{ id: string; x: number; y: number; width: number; height: number }> = [];
-
-    for (const [name, f] of Object.entries(meta.frames as Record<string, any>)) {
-      const physX = Math.round(f.x * scale);
-      const physY = Math.round(f.y * scale);
-      const physW = Math.round(f.width * scale);
-      const physH = Math.round(f.height * scale);
-
-      frames[name] = {
-        x: physX,
-        y: physY,
-        width: physW,
-        height: physH,
-        logical: {
-          x: f.x,
-          y: f.y,
-          width: f.width,
-          height: f.height,
-        },
-      };
-
-      frameList.push({
-        id: name,
-        x: physX,
-        y: physY,
-        width: physW,
-        height: physH,
-      });
-    }
-
-    // Save companion atlas JSON metadata unless --no-json is requested
-    if (!args.noJson) {
-      const atlasPayload = {
-        meta: {
-          project: tasks[0].project,
-          mode: sheetMode,
-          itemCount: tasks.length,
-          gap,
-          cols: meta.cols,
-          rows: meta.rows,
-          width: totalW * scale,
-          height: totalH * scale,
-          scale,
-          format,
-          image: `${sheetBase}.${ext}`,
-        },
-        frames,
-      };
-
-      await writeAtlas(jsonOutputPath, atlasPayload, (lines) => new Error(lines));
-      jsonRelPath = relative(assetsDir, jsonOutputPath).replace(/\\/g, '/');
-    }
-
-    const fileStats = await stat(imageOutputPath);
-    const formattedSize = await formatFileSize(fileStats.size);
-    const elapsed = Date.now() - taskStart;
-    const scaleLabel = scale !== 1 ? ` @${scale}x` : '';
-    const resLabel = `${totalW * scale}x${totalH * scale}${scaleLabel}`;
-    const outRelPath = relative(assetsDir, imageOutputPath).replace(/\\/g, '/');
-
-    return {
-      outRelPath,
-      outputPath: imageOutputPath,
-      resLabel,
-      size: formattedSize,
-      elapsed,
-      jsonRelPath,
-      frameList,
-    };
-  } finally {
-    await page.close().catch(() => {});
-    await context.close().catch(() => {});
-  }
+  return {
+    outRelPath: relative(assetsDir, written.imagePath).replace(/\\/g, '/'),
+    outputPath: written.imagePath,
+    resLabel: rendered.label,
+    size: await formatFileSize(written.imageBytes),
+    elapsed: Date.now() - taskStart,
+    jsonRelPath: written.atlasPath ? relative(assetsDir, written.atlasPath).replace(/\\/g, '/') : undefined,
+  };
 }
 
 async function main() {
@@ -977,7 +541,7 @@ async function main() {
 
   const allSources = findSheetFiles(sourceDir);
   if (allSources.length === 0) {
-    console.log(pc.yellow(`\nNo sheets found in ${ref.rel}/sheets/`));
+    console.log(pc.yellow(`\nNo sheets found in ${ref.rel}/sheets/. Nothing to export.`));
     return;
   }
 
@@ -1101,11 +665,19 @@ async function main() {
     console.log(pc.gray(`  Type check: clean (${(types.ms / 1000).toFixed(1)}s)`) + others);
   }
 
-  const serverStart = Date.now();
-  const server = await ensureServer(args.serverUrl);
-  timings.server = Date.now() - serverStart;
+  // The render request is checked before any browser starts: a flag the schema refuses is one message, nothing half-exported.
+  try {
+    if (isSheetExport) groupRequest(tasks, args, sheetMode);
+    if (!isSheetExport || args.both) sheetRequest(tasks[0], args);
+  } catch (err) {
+    console.error(pc.red(`\nError: ${(err as Error).message}`));
+    process.exit(1);
+  }
 
-  let browser: Browser | null = null;
+  // Vite and Chromium start when the first session opens, never before: a run with nothing to render does not pay for them.
+  const backend = chromiumBackend({ rootDir, serverUrl: args.serverUrl });
+  const project = { dir: ref.rel, name: projectName };
+
   let successCount = 0;
   let failCount = 0;
 
@@ -1119,20 +691,16 @@ async function main() {
     if (args.progress) process.stderr.write(JSON.stringify({ diorama: 'progress', done: ++progressDone, total: progressTotal, sheet }) + '\n');
   };
 
+  /** The sessions opened, closed when the run ends however it ends. */
+  const sessions: BackendSession[] = [];
   try {
-    const browserStart = Date.now();
-    browser = await chromium.launch({
-      headless: true,
-      args: ['--enable-webgl', '--font-render-hinting=medium'],
-    });
-    timings.browser = Date.now() - browserStart;
-
     // 1. Export group sheet if requested
     if (isSheetExport) {
+      const groupSession = await backend.open(project);
+      sessions.push(groupSession);
       try {
         const sheetResult = await exportGroupSheet(
-          browser,
-          server.origin,
+          groupSession,
           tasks,
           assetsDir,
           args,
@@ -1184,29 +752,10 @@ async function main() {
     // 2. Export individual assets (when not sheet export, or when --both flag is passed): `jobs` lanes take the next
     // sheet off one queue, each in pages it keeps open. Lines print as sheets finish; the summary keeps the sheets' order.
     if (!isSheetExport || args.both) {
-      const runnerUrl = `${server.origin}/apps/cli/runner.html`;
-      const lanes = Array.from({ length: jobs }, () => new RunnerLane(browser!, runnerUrl, args.scale || 1));
+      const lanes = await Promise.all(Array.from({ length: jobs }, () => backend.open(project)));
+      sessions.push(...lanes);
       const outcomes: Array<{ result: SingleResult } | { error: string }> = new Array(tasks.length);
       let next = 0;
-
-      const exportOne = async (lane: RunnerLane, task: AssetTask): Promise<SingleResult> => {
-        try {
-          return await exportSingleAsset(lane, task, assetsDir, args);
-        } catch (firstErr) {
-          // Any failure closes the lane's pages, since a failed render may leave the engine's state half-way: the next
-          // sheet opens fresh ones. A page that broke under the sheet (closed, crashed, reloaded by Vite) gets it one more try.
-          await lane.reset();
-          if (!isBrokenPage(firstErr)) throw firstErr;
-          console.log(pc.dim(`  ↻ ${task.outRelBase}: the page broke (${String((firstErr as Error)?.message ?? firstErr).split('\n')[0]}); trying again in a fresh one`));
-          await new Promise((r) => setTimeout(r, 400));
-          try {
-            return await exportSingleAsset(lane, task, assetsDir, args);
-          } catch (retryErr) {
-            await lane.reset();
-            throw retryErr;
-          }
-        }
-      };
 
       const printResult = async (result: SingleResult) => {
         console.log(
@@ -1238,7 +787,7 @@ async function main() {
           for (let index = next++; index < tasks.length; index = next++) {
             const task = tasks[index];
             try {
-              const result = await exportOne(lane, task);
+              const result = await exportSingleAsset(lane, task, assetsDir, args);
               await printResult(result);
               outcomes[index] = { result };
             } catch (err: any) {
@@ -1252,7 +801,7 @@ async function main() {
             progress(task.outRelBase);
           }
         } finally {
-          await lane.reset();
+          await lane.close();
         }
       }));
 
@@ -1277,17 +826,17 @@ async function main() {
           absolutePath: result.outputPath.replace(/\\/g, '/'),
           size: result.size,
           resolution: result.resLabel,
-          frames: result.frameList?.length,
+          frames: result.frames,
           atlas: result.jsonRelPath,
         });
         successCount++;
       });
     }
   } finally {
-    if (browser) {
-      await browser.close();
-    }
-    await server.stop();
+    await Promise.all(sessions.map((session) => session.close().catch(() => {})));
+    timings.server = backend.timings.server;
+    timings.browser = backend.timings.browser;
+    await backend.close();
   }
 
   // The tip is for a person at a terminal: a program that reads the output through a pipe (the viewer, whose New dialog
@@ -1320,60 +869,6 @@ async function main() {
 
   if (failCount > 0) {
     process.exit(1);
-  }
-}
-
-/** What apps/cli/runner.html reads from a sheet before it renders it: the cell, the frames and directions, the scale. */
-interface DeclaredSize {
-  width: number;
-  height: number;
-  scale: number;
-  frameCount: number;
-  directionCount: number;
-  totalWidth: number;
-  totalHeight: number;
-}
-
-declare global {
-  interface Window {
-    /** The calls of apps/cli/runner.html, made once per sheet in a page that stays open. */
-    __ASSET_RUNNER__?: {
-      declare(request: { dir: string; file: string }): Promise<{ declared?: DeclaredSize; error?: string }>;
-      render(request: { project: string; dir: string; file: string; preview: boolean; scale: number }): Promise<{ metadata?: NonNullable<Window['__ASSET_METADATA__']>; error?: string }>;
-    };
-    __ASSET_READY__?: boolean;
-    __ASSET_ERROR__?: string | null;
-    __ASSET_METADATA__?: {
-      width: number;
-      height: number;
-      format: 'png' | 'jpeg';
-      quality: number;
-      scale: number;
-      background: string;
-      name?: string;
-      frameCount?: number;
-      frameWidth?: number;
-      frameHeight?: number;
-      fps?: number;
-      animations?: Record<string, number[]> | null;
-      directionCount?: number;
-      directionNames?: string[];
-      directionFacings?: number[];
-      pivot?: { x: number; y: number } | null;
-      data?: Record<string, unknown> | null;
-    } | null;
-
-    __SHEET_READY__?: boolean;
-    __SHEET_ERROR__?: string | null;
-    __SHEET_METADATA__?: {
-      width: number;
-      height: number;
-      cols?: number;
-      rows?: number;
-      gap: number;
-      mode: 'grid' | 'compact';
-      frames: Record<string, { x: number; y: number; width: number; height: number }>;
-    } | null;
   }
 }
 
