@@ -18,13 +18,28 @@ export interface PaletteSource {
 /** The most colors a pixel palette holds: index 0 is transparent and indices are one byte. */
 export const MAX_PALETTE_COLORS = 255;
 
-/** A project's palette: its token names in lock order, and each token's color. */
+/**
+ * Where a render writes down what it reads of the style lock (LOCK-03, D-38): called with a dotted path such as `palette.tokens.skin.2`
+ * (the token `skin.2`, whose name has a dot of its own) or `palette.tokens` (the whole palette, in lock order).
+ */
+export type ReadRecorder = (path: string) => void;
+
+/** The read-set path of one token. */
+export const tokenPath = (token: string): string => `palette.tokens.${token}`;
+
+/** The read-set path of the whole palette: every token, in the order the lock declares them. */
+export const WHOLE_PALETTE = 'palette.tokens';
+
+/**
+ * A project's palette: its token names in lock order, and each token's color. Asking for a token (`index`) records that token as
+ * read; asking for the lists (`names`, `rgb`, `size`) records the whole palette, because what they hold depends on every token.
+ */
 export interface Palette {
-  /** The token names in the order the lock declares them: index `i + 1` is `names[i]`. */
+  /** The token names in the order the lock declares them: index `i + 1` is `names[i]`. Reading it reads the whole palette. */
   readonly names: readonly string[];
-  /** The red, green and blue bytes of each token, in the same order. */
+  /** The red, green and blue bytes of each token, in the same order. Reading it reads the whole palette. */
   readonly rgb: ReadonlyArray<readonly [number, number, number]>;
-  /** How many tokens there are. */
+  /** How many tokens there are. Reading it reads the whole palette. */
   readonly size: number;
   /** Whether the lock has a token of this name. */
   has(token: string): boolean;
@@ -58,7 +73,7 @@ function closest(names: readonly string[], wanted: string): string[] {
  * The palette of a style lock. Throws when the lock has no token, more than 255, or a value that is not `#rrggbb`: the lock
  * schema refuses the first two before any drawing (`direction: pixel`), and this repeats it for a lock that skipped the schema.
  */
-export function paletteOf(lock: PaletteSource): Palette {
+export function paletteOf(lock: PaletteSource, record?: ReadRecorder): Palette {
   const names = Object.keys(lock.palette.tokens);
   if (names.length === 0) throw new Error('style lock: the palette has no tokens: add a color under a name such as "ink" in palette.tokens');
   if (names.length > MAX_PALETTE_COLORS) throw new Error(`style lock: a pixel palette has at most ${MAX_PALETTE_COLORS} tokens, this one has ${names.length}`);
@@ -70,13 +85,28 @@ export function paletteOf(lock: PaletteSource): Palette {
   });
   const byName = new Map(names.map((name, i) => [name, i + 1]));
   return {
-    names,
-    rgb,
-    size: names.length,
-    has: (token) => byName.has(token),
+    get names() {
+      record?.(WHOLE_PALETTE);
+      return names;
+    },
+    get rgb() {
+      record?.(WHOLE_PALETTE);
+      return rgb;
+    },
+    get size() {
+      record?.(WHOLE_PALETTE);
+      return names.length;
+    },
+    has(token) {
+      record?.(tokenPath(token));
+      return byName.has(token);
+    },
     index(token) {
       const found = typeof token === 'string' ? byName.get(token) : undefined;
-      if (found !== undefined) return found;
+      if (found !== undefined) {
+        record?.(tokenPath(token));
+        return found;
+      }
       const what = typeof token === 'string' ? token : String(token);
       const lookedLikeColor = typeof token === 'string' && /^(#|rgb|hsl)/i.test(token.trim());
       const advice = lookedLikeColor ? 'a drawing names a token of style.lock.json, never a color' : 'a drawing names a token of style.lock.json';
@@ -84,6 +114,7 @@ export function paletteOf(lock: PaletteSource): Palette {
     },
     nameOf(index) {
       const name = names[index - 1];
+      if (name !== undefined) record?.(tokenPath(name));
       if (name === undefined) throw new Error(`style lock: no token at index ${index}: the palette has ${names.length}`);
       return name;
     },

@@ -23,7 +23,7 @@ import { SheetError, type BackendSession, type RenderGroupRequest, type RenderRe
 import { groupTarget } from './write.js';
 import type { RenderCache, StoredSheet } from './cache.js';
 import type { Keyer } from './key.js';
-import { lockHashOfStamp, type LockSource, type LockStamp } from './lock-hash.js';
+import { lockHashOfStamp, readValueOf, type LockSource, type LockStamp } from './lock-hash.js';
 import type { AtlasDocument } from '@diorama/schema';
 
 /** A sheet as the exporter writes it: the image pages, its atlas, and what the summary prints. */
@@ -98,9 +98,9 @@ function fromStored(stored: StoredSheet): RenderedSheet {
 }
 
 /** The sheet under `key` whose reads of the lock still hold, or null. A cache that cannot be read is a miss, never a failure: it only saves time. */
-async function lookup(caching: RenderCaching, key: string, lock: Record<string, string>): Promise<RenderedSheet | null> {
+async function lookup(caching: RenderCaching, key: string, stamp: LockStamp | null): Promise<RenderedSheet | null> {
   try {
-    const stored = await caching.cache.get(key, (path) => lock[path]);
+    const stored = await caching.cache.get(key, readValueOf(stamp));
     return stored ? fromStored(stored) : null;
   } catch {
     return null;
@@ -140,18 +140,23 @@ export async function renderSheet(session: BackendSession, request: RenderReques
   const stamp = (await lock?.()) ?? null;
   if (!caching) return drawSheet(session, request, stamp);
   const key = await caching.keyer.sheetKey(request).catch(() => null);
-  const hit = key === null ? null : await lookup(caching, key, stamp?.reads ?? {});
+  const hit = key === null ? null : await lookup(caching, key, stamp);
   if (hit) return hit;
   return keep(caching, key, lock, stamp, await drawSheet(session, request, stamp));
 }
 
-/** Gives a render the reads of the lock it was drawn under and stores it, unless the lock changed while it was drawn (then it is stored under neither). */
+/**
+ * Gives a render the reads of the lock it was drawn under and stores it, unless the lock changed while it was drawn (then it is
+ * stored under neither). A backend that reports its reads (a pixel sheet: the exact tokens and fields) is stored under them alone;
+ * one that reports none is stored under the whole lock (`'*'`).
+ */
 async function keep(caching: RenderCaching, key: string | null, lock: LockSource | undefined, stamp: LockStamp | null, drawn: RenderedSheet): Promise<RenderedSheet> {
-  const reads = stamp?.reads ?? {};
-  const rendered = { ...drawn, reads: { ...drawn.reads, ...reads } };
+  const reads = Object.keys(drawn.reads).length ? drawn.reads : (stamp?.reads ?? {});
+  const rendered = { ...drawn, reads };
   if (key === null) return rendered;
-  const after = (await lock?.())?.reads ?? {};
-  if (Object.keys(reads).length === Object.keys(after).length && Object.entries(reads).every(([path, value]) => after[path] === value)) await remember(caching, key, rendered);
+  const afterStamp = (await lock?.()) ?? null;
+  const after = readValueOf(afterStamp);
+  if (!stamp === !afterStamp && Object.entries(reads).every(([path, value]) => after(path) === value)) await remember(caching, key, rendered);
   return rendered;
 }
 
@@ -243,7 +248,7 @@ export async function renderGroup(session: BackendSession, request: RenderGroupR
   const stamp = (await lock?.()) ?? null;
   if (!caching) return drawGroup(session, request, stamp);
   const key = await caching.keyer.groupKey(request).catch(() => null);
-  const hit = key === null ? null : await lookup(caching, key, stamp?.reads ?? {});
+  const hit = key === null ? null : await lookup(caching, key, stamp);
   if (hit) return hit;
   return keep(caching, key, lock, stamp, await drawGroup(session, request, stamp));
 }
