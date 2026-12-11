@@ -13,6 +13,8 @@ import { join, resolve } from 'node:path';
 import { renderGroupRequestSchema, renderRequestSchema, validate } from '@diorama/schema';
 import { findProject } from '../../apps/cli/project.js';
 import { chromiumBackend } from '../../apps/cli/render/backends/chromium.js';
+import { createLockStamp } from '../../apps/cli/render/lock-hash.js';
+import { nodeSourceReader } from '../../apps/cli/render/node-store.js';
 import { renderGroup, renderSheet } from '../../apps/cli/render/render-sheet.js';
 import { groupTarget } from '../../apps/cli/render/write.js';
 import { hashAssets, hashPixels } from '../../apps/cli/sheet-hash.js';
@@ -66,14 +68,15 @@ export default defineAsset({
   try {
     const session = await backend.open({ dir: ref.rel, name: ref.name });
     try {
-      const rendered = await renderSheet(session, { project: ref.name, sheet: 'props/cube.ts', options: {} });
+      const sources = nodeSourceReader(ROOT);
+      const rendered = await renderSheet(session, { project: ref.name, sheet: 'props/cube.ts', options: {} }, undefined, createLockStamp(sources.read, sources.list, ref.rel));
       const written = readFileSync(resolve(ref.dir, 'assets/props/cube.png'));
       assert.equal(rendered.pages.length, 1, 'an untrimmed sheet is one page');
       assert.deepEqual(hashPixels(Buffer.from(rendered.pages[0])), hashPixels(written), 'the returned pixels are the written pixels');
       assert.ok(Buffer.from(rendered.pages[0]).equals(written), 'the returned bytes are the written bytes');
       const atlas = JSON.parse(readFileSync(resolve(ref.dir, 'assets/props/cube.json'), 'utf8'));
       assert.deepEqual(JSON.parse(JSON.stringify(rendered.atlas)), atlas, 'the returned atlas is the written atlas');
-      assert.deepEqual(rendered.reads, {}, 'reads stay empty until the style lock');
+      assert.deepEqual(Object.keys(rendered.reads), [], 'a Chromium sheet reports no reads of its own: the pipeline stamps the lock');
     } finally {
       await session.close();
     }
@@ -147,7 +150,8 @@ try {
         const request = { project: ref.name, sheets: ['props/cube.ts', 'props/ramp.ts', 'props/sphere.ts'], layout: 'grid' as const, gap: 4, folder: 'props/' };
         const checked = validate(request, renderGroupRequestSchema);
         assert.ok(checked.ok, 'the group request fits its schema');
-        const rendered = await renderGroup(session, checked.value);
+        const sources = nodeSourceReader(ROOT);
+        const rendered = await renderGroup(session, checked.value, undefined, createLockStamp(sources.read, sources.list, ref.rel));
         const { outRelBase } = groupTarget(checked.value, rendered.format);
         assert.equal(outRelBase, 'props/props-grid');
         const written = readFileSync(resolve(ref.dir, 'assets', `${outRelBase}.png`));

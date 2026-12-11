@@ -23,6 +23,7 @@ import { SheetError, type BackendSession, type RenderGroupRequest, type RenderRe
 import { groupTarget } from './write.js';
 import type { RenderCache, StoredSheet } from './cache.js';
 import type { Keyer } from './key.js';
+import { lockHashOfStamp, type LockSource, type LockStamp } from './lock-hash.js';
 import type { AtlasDocument } from '@diorama/schema';
 
 /** A sheet as the exporter writes it: the image pages, its atlas, and what the summary prints. */
@@ -52,12 +53,6 @@ export interface RenderedSheet {
 export interface RenderCaching {
   cache: RenderCache;
   keyer: Keyer;
-  /**
-   * What every sheet of this pass reads of the style lock, now (`createLockReads`, apps/cli/render/lock-hash.ts): the whole
-   * lock for a Chromium sheet (D-38, coarse). A sheet is stored with these reads and is served only while they still hold. A
-   * pass that gives none caches sheets with no read of the lock, which is right only for a project that has no lock.
-   */
-  lockReads?: () => Promise<Record<string, string>>;
 }
 
 /**
@@ -134,27 +129,39 @@ async function remember(caching: RenderCaching, key: string, rendered: RenderedS
  * Renders one sheet of a project into its pages and atlas, or returns it from the cache when one is given and holds it
  * (a hit has `cached: true` and `backendMs: 0`). A failed render is never stored. Throws `SheetError` for a sheet that declares something the
  * atlas cannot hold (an animation past its frames, `data` that does not fit, no frame at all), before anything is written.
+ *
+ * `lock` is what the project's style lock says now (`createLockStamp`, apps/cli/render/lock-hash.ts), read before anything else
+ * and whether or not there is a cache: the atlas's `lockHash` comes from it (D-38), so a run with no cache, a miss and a hit write
+ * the same atlas. With a cache, a sheet is stored with the reads it was drawn under and served only while they still hold.
+ * Without `lock` the sheet is drawn and cached as if the project had none, which is right only for a project that has no lock.
  */
-export async function renderSheet(session: BackendSession, request: RenderRequest, caching?: RenderCaching): Promise<RenderedSheet> {
-  if (!caching) return drawSheet(session, request);
+export async function renderSheet(session: BackendSession, request: RenderRequest, caching?: RenderCaching, lock?: LockSource): Promise<RenderedSheet> {
   // The lock is read before the sheet is looked up, outside the cache's "never fails" rule: a lock that cannot be read must stop the pass, not fall back to a hit.
-  const lock = (await caching.lockReads?.()) ?? {};
+  const stamp = (await lock?.()) ?? null;
+  if (!caching) return drawSheet(session, request, stamp);
   const key = await caching.keyer.sheetKey(request).catch(() => null);
-  const hit = key === null ? null : await lookup(caching, key, lock);
+  const hit = key === null ? null : await lookup(caching, key, stamp?.reads ?? {});
   if (hit) return hit;
-  return keep(caching, key, lock, await drawSheet(session, request));
+  return keep(caching, key, lock, stamp, await drawSheet(session, request, stamp));
 }
 
 /** Gives a render the reads of the lock it was drawn under and stores it, unless the lock changed while it was drawn (then it is stored under neither). */
-async function keep(caching: RenderCaching, key: string | null, lock: Record<string, string>, drawn: RenderedSheet): Promise<RenderedSheet> {
-  const rendered = { ...drawn, reads: { ...drawn.reads, ...lock } };
+async function keep(caching: RenderCaching, key: string | null, lock: LockSource | undefined, stamp: LockStamp | null, drawn: RenderedSheet): Promise<RenderedSheet> {
+  const reads = stamp?.reads ?? {};
+  const rendered = { ...drawn, reads: { ...drawn.reads, ...reads } };
   if (key === null) return rendered;
-  const after = (await caching.lockReads?.()) ?? {};
-  if (Object.keys(lock).length === Object.keys(after).length && Object.entries(lock).every(([path, value]) => after[path] === value)) await remember(caching, key, rendered);
+  const after = (await lock?.())?.reads ?? {};
+  if (Object.keys(reads).length === Object.keys(after).length && Object.entries(reads).every(([path, value]) => after[path] === value)) await remember(caching, key, rendered);
   return rendered;
 }
 
-async function drawSheet(session: BackendSession, request: RenderRequest): Promise<RenderedSheet> {
+/** The `lockHash` of an atlas: of the lock's version and of what the render read, which for a backend that reports none is the whole lock; undefined for a project with no lock. */
+function lockHashOf(stamp: LockStamp | null, reported: Record<string, string>): string | undefined {
+  if (!stamp) return undefined;
+  return lockHashOfStamp({ version: stamp.version, reads: Object.keys(reported).length ? reported : stamp.reads });
+}
+
+async function drawSheet(session: BackendSession, request: RenderRequest, stamp: LockStamp | null): Promise<RenderedSheet> {
   const started = Date.now();
   const output = await session.render(request);
   const backendMs = Date.now() - started;
@@ -186,7 +193,8 @@ async function drawSheet(session: BackendSession, request: RenderRequest): Promi
   let pages: Uint8Array[] = [output.image];
   let trimBytes: { before: number; after: number } | undefined;
   let layout: TrimmedLayout | undefined;
-  const untrimmed = buildAtlas(output, request);
+  const lockHash = lockHashOf(stamp, output.reads);
+  const untrimmed = buildAtlas(output, request, undefined, lockHash);
   if (untrimmed && options.trim && ext === 'png' && !options.noJson && (frameCount > 1 || directionCount > 1)) {
     const before = output.image.length;
     const cells = Object.entries(untrimmed.frames).map(([name, f]) => ({ name, x: f.x, y: f.y, width: f.width, height: f.height }));
@@ -210,7 +218,7 @@ async function drawSheet(session: BackendSession, request: RenderRequest): Promi
     layout = { frames: trimmed.frames, pageNames, width: trimmed.pages[0].width, height: trimmed.pages[0].height };
     trimBytes = { before, after };
   }
-  const atlas = layout ? buildAtlas(output, request, layout) : untrimmed;
+  const atlas = layout ? buildAtlas(output, request, layout, lockHash) : untrimmed;
 
   const sheetParts = [frameCount > 1 ? `${frameCount} frames` : '', directionCount > 1 ? `${directionCount} directions` : ''].filter(Boolean);
   const scaleLabel = finalScale !== 1 ? ` @${finalScale}x` : '';
@@ -230,23 +238,23 @@ async function drawSheet(session: BackendSession, request: RenderRequest): Promi
 }
 
 /** Renders the sheets of a request into one image (`--grid`, `--compact`), with an atlas of where each member went (D-40). */
-export async function renderGroup(session: BackendSession, request: RenderGroupRequest, caching?: RenderCaching): Promise<RenderedSheet> {
-  if (!caching) return drawGroup(session, request);
-  const lock = (await caching.lockReads?.()) ?? {};
+export async function renderGroup(session: BackendSession, request: RenderGroupRequest, caching?: RenderCaching, lock?: LockSource): Promise<RenderedSheet> {
+  const stamp = (await lock?.()) ?? null;
+  if (!caching) return drawGroup(session, request, stamp);
   const key = await caching.keyer.groupKey(request).catch(() => null);
-  const hit = key === null ? null : await lookup(caching, key, lock);
+  const hit = key === null ? null : await lookup(caching, key, stamp?.reads ?? {});
   if (hit) return hit;
-  return keep(caching, key, lock, await drawGroup(session, request));
+  return keep(caching, key, lock, stamp, await drawGroup(session, request, stamp));
 }
 
-async function drawGroup(session: BackendSession, request: RenderGroupRequest): Promise<RenderedSheet> {
+async function drawGroup(session: BackendSession, request: RenderGroupRequest, stamp: LockStamp | null): Promise<RenderedSheet> {
   if (!session.renderGroup) throw new SheetError('this backend cannot draw group sheets (--grid, --compact)');
   const started = Date.now();
   const output = await session.renderGroup(request);
   const backendMs = Date.now() - started;
   const scale = output.scale;
   const { imageName } = groupTarget(request, output.format);
-  const atlas = buildGroupAtlas(output, request, imageName);
+  const atlas = buildGroupAtlas(output, request, imageName, lockHashOf(stamp, output.reads));
   const scaleLabel = scale !== 1 ? ` @${scale}x` : '';
   return {
     pages: [output.image],

@@ -270,7 +270,7 @@ try {
 
     d = run('diff', baseManifest, atlasManifest, '--expect', 'atlas-only');
     assert.equal(d.status, 0, `an atlas-only difference passes: ${d.stdout}${d.stderr}`);
-    assert.match(d.stdout, /atlas: 1\n\s+a \[atlas\]/, 'the sheet is listed with its kind');
+    assert.match(d.stdout, /changed: 1\n\s+a \[atlas\]/, 'the sheet is listed with its kind');
     assert.match(d.stdout, /1 sheet changed: 1 atlas, 0 pixels, 0 both/);
     d = run('diff', baseManifest, atlasManifest);
     assert.equal(d.status, 1, 'without --expect any difference exits 1');
