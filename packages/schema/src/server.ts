@@ -91,3 +91,15 @@ export const progressLineSchema = z.strictObject({
  * strict `atlasSchema` is what `check` and the export hold an atlas to.
  */
 export const atlasMetaReadSchema = z.looseObject({ meta: z.looseObject({}).optional() });
+
+/**
+ * The query of `GET /__api/preview`: a sheet page's image from the render cache. `project` and `sheet` are ids that the server's
+ * workspace resolves (never paths it opens as given); `page` is the page of a trimmed sheet, 0 when left out; `v` is a cache-buster
+ * the viewer adds (the asset's modification times), which the server ignores. Strict: any other field is an error.
+ */
+export const previewQuerySchema = z.strictObject({
+  project: str.min(1),
+  sheet: str.min(1),
+  page: z.string().regex(/^\d{1,4}$/).optional(),
+  v: str.max(200).optional(),
+});

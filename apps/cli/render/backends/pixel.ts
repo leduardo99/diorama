@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { parseStyleLock, type StyleLock } from '@diorama/schema';
 import { encodeIndexedPng } from '../../png.js';
 import { lockValueAt, orderPath } from '../lock-hash.js';
+import { pixelVersion } from '../versions.js';
 import {
   SheetError,
   type BackendOutput, type BackendProject, type BackendSession, type RenderBackend, type RenderRequest, type SheetMeta,
@@ -247,7 +248,7 @@ export function pixelBackend(options: PixelBackendOptions = {}): PixelBackend {
     timings: { server: 0, browser: 0 },
     async version() {
       // The encoded bytes depend on the zlib that deflated them, so it is part of what a cached image was made by.
-      return `pixel 1 (indexed PNG, zlib ${process.versions.zlib}) on ${process.platform}-${process.arch}`;
+      return pixelVersion(process);
     },
     async open(project) {
       return new PixelSession(rootDir, project, timeoutMs);

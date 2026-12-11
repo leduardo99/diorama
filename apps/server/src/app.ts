@@ -14,7 +14,7 @@
 
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { join } from 'node:path';
+import { join, relative, sep } from 'node:path';
 import { deleteBodySchema, deleteProjectBodySchema, jobRequestSchema, parseJson, restoreBodySchema, restoreProjectBodySchema } from '@diorama/schema';
 import type { z } from 'zod';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
@@ -26,6 +26,7 @@ import type { Job, JobProgress } from './contract';
 import { EventHub, watchCatalog, type ChangeSource } from './events';
 import { JobQueue, parseProgressLine, type CommandResult, type JobRequest } from './jobs';
 import { buildAssetCatalog, buildProjectCatalog } from './catalog';
+import { createPreview } from './preview';
 import { deleteAsset, deleteProject, planDelete, restoreAsset, restoreProject } from './assets-fs';
 import { STATE_DIR, SERVER_POLICY, SchemaError, WorkspaceError, createWorkspace, projectName, type Workspace } from './workspace';
 
@@ -44,6 +45,7 @@ export const API_ROUTES = [
   '/__api/delete-project',
   '/__api/restore-project',
   '/__api/example-run',
+  '/__api/preview',
 ] as const;
 
 /** The routes of the jobs and their events: `/__api/jobs`, `/__api/jobs/<id>` and `/__api/events` (GET). */
@@ -222,6 +224,19 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
   });
   if (changes) watchCatalog({ root, changes, hub, lock: EXAMPLE_LOCK, onLock: notifyExample });
 
+  // The preview route (preview.ts) never renders: on a miss it asks for the export of that one sheet. A sheet already on its way
+  // (queued, or running as its own job) answers with that job, so many requests for one sheet queue one export (T-02-51); a queued
+  // export of its whole project or of a folder of it covers it too.
+  const queueExport = async (project: string, sheet: string): Promise<Job> => {
+    const covers = (job: Job) => job.subpaths.length === 0 || job.subpaths.some((path) => path === sheet || (path.endsWith('/') && sheet.startsWith(path)));
+    const active = queue.list().find((job) => job.command === 'export' && job.project === project && (job.state === 'queued' ? covers(job) : job.state === 'running' && job.subpaths.length === 1 && job.subpaths[0] === sheet));
+    if (active) return active;
+    return queue.submit(await jobRequestOf(ws, { command: 'export', project, subpaths: [sheet] })).job;
+  };
+  const preview = createPreview({ ws, queueExport });
+  // The engine hash is computed again when a file it covers changes (the dev server's watcher sees the whole repository).
+  changes?.((path) => preview.engineChanged(relative(root, path).split(sep).join('/')));
+
   const handlers: Record<(typeof API_ROUTES)[number], (c: Context) => Promise<Response> | Response> = {
     // Who this server is: `npm run game` asks, to tell this repository's dev server from any other program on its port.
     '/__api/server': (c) => json(c, 200, { app: 'diorama', root }),
@@ -275,6 +290,16 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
     }),
 
     '/__api/example-run': (c) => json(c, 200, exampleRun()),
+
+    // A sheet page's image from the render cache, or the export job that makes it (preview.ts).
+    '/__api/preview': async (c) => {
+      if (c.req.method !== 'GET') return json(c, 405, { ok: false, error: 'Use GET.' });
+      try {
+        return await preview.handle(c);
+      } catch (err) {
+        return sendError(c, err);
+      }
+    },
   };
 
   for (const route of API_ROUTES) {
