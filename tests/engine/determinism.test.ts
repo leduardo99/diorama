@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
+import { createNoise2D } from '@diorama/core/noise';
 import { createRng } from '@diorama/core/random';
 import { lintSource } from '../../apps/cli/lint.js';
 
@@ -22,6 +23,22 @@ for (const seed of [7, 'crate', 0, '']) {
   const a = createRng(seed);
   const b = createRng(seed);
   assert.deepEqual([a.random(), a.random(), a.random()], [b.random(), b.random(), b.random()], `the seed ${JSON.stringify(seed)} draws the same values twice`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// 1b. createNoise2D needs a seed too: without one simplex-noise reaches for Math.random.
+// ---------------------------------------------------------------------------------------------
+
+assert.throws(
+  () => createNoise2D(undefined as unknown as number),
+  (error: unknown) => error instanceof Error && error.message.includes('createNoise2D needs a seed'),
+  'a seedless createNoise2D throws and names the missing seed',
+);
+for (const seed of [7, 'wobble', 0]) {
+  const a = createNoise2D(seed);
+  const b = createNoise2D(seed);
+  const samples = (noise: typeof a) => [noise(0, 0), noise(1.5, 2.5), noise(-3, 9)];
+  assert.deepEqual(samples(a), samples(b), `the seed ${JSON.stringify(seed)} gives the same noise twice`);
 }
 
 // ---------------------------------------------------------------------------------------------

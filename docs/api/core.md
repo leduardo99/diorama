@@ -11,6 +11,7 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`createCanvas`](#createcanvas)
   - [`createRng`](#createrng)
   - [`createNoise2D`](#createnoise2d)
+  - [`BAYER_4X4_LEVELS`](#bayer_4x4_levels)
   - [`BAYER_4X4`](#bayer_4x4)
   - [`packGrid`](#packgrid)
   - [`packCompact`](#packcompact)
@@ -92,11 +93,25 @@ function createRng(seed: string | number): Rng
 
 ### `createNoise2D`
 
-Creates a simplex noise function of x and y, with an optional seed.
+Creates a simplex noise function of x and y from a seed.
 Returns values roughly in range [-1, 1].
 
+The seed is required and throws when it is missing: without one simplex-noise draws from `Math.random`, and the same
+source would draw other pixels on every export.
+
 ```ts
-function createNoise2D(seed?: string | number | undefined): NoiseFunction2D
+function createNoise2D(seed: string | number): NoiseFunction2D
+```
+
+---
+
+### `BAYER_4X4_LEVELS`
+
+The 4x4 Bayer threshold matrix as integer levels 0..15, the one definition of it in the repository. The export runner
+pages import it through `BAYER_4X4`.
+
+```ts
+const BAYER_4X4_LEVELS: readonly (readonly number[])[]
 ```
 
 ---
