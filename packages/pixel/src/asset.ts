@@ -12,12 +12,16 @@ import { createRng, type Rng } from '@diorama/core/random';
 import { IndexedBuffer } from './buffer.js';
 import { paletteOf, type Palette, type PaletteSource, type ReadRecorder } from './palette.js';
 import { createDrawing, type Drawing } from './primitives.js';
+import { outline, type OutlineRule } from './outline.js';
+import { shadeByNormal, type NormalAt, type ShadeRegion } from './shade.js';
+import type { LightSource } from './light.js';
 
 /** What a pixel asset may read of a style lock besides its tokens: the lock is the JSON itself, so every field here is optional. */
 export interface StyleSource extends PaletteSource {
+  palette: PaletteSource['palette'] & { ramps?: Record<string, readonly string[]> };
   pixel?: { size?: number };
   outline?: { mode?: string; token?: string };
-  light?: { direction?: string; vector?: readonly number[] };
+  light?: LightSource;
   facings?: number;
 }
 
@@ -32,6 +36,8 @@ export interface PixelStyle {
   readonly outline: StyleSource['outline'];
   /** `light` of the lock: a direction or a vector. */
   readonly light: StyleSource['light'];
+  /** `palette.ramps` of the lock: token names from dark to light, by ramp name. Reading it reads every ramp. */
+  readonly ramps: Record<string, readonly string[]>;
   /** `facings` of the lock: 4 or 8, undefined when the lock leaves it to the default. */
   readonly facings: number | undefined;
 }
@@ -58,6 +64,19 @@ export interface PixelContext<T extends string = string> extends Drawing<T> {
   readonly directionCount: number;
   /** The name of the direction: `S` for one, `S W N E` for four, `S SW W NW N NE E SE` for eight, `D<index>` otherwise. */
   readonly directionName: string;
+  /**
+   * Runs the lock's outline pass on the cell (D-10, PX-06): the finishing pass, called last, once the parts are drawn. It reads
+   * `outline`, and for a selective outline the light and the ramps, so the sheet's read-set lists them. It draws nothing for `none`,
+   * and it is an Error for an asset that declared `outline: false`.
+   */
+  outline(): void;
+  /** The tokens of a ramp of the lock, dark to light; an Error with the ramp names when there is none. Reads every ramp. */
+  ramp(name: string): readonly T[];
+  /**
+   * Shades the pixels of `region` that are not clear from their normal against the lock's light (D-11), with the steps of `ramp`
+   * (token names, dark to light, for example `ctx.ramp('amber')`). `light` defaults to the lock's. See `shadeByNormal`.
+   */
+  shade(region: ShadeRegion, normal: NormalAt, ramp: readonly T[], light?: LightSource): void;
   /** The facing in radians, as `Frame3.facing` takes it: row 0 is π/2. */
   readonly facing: number;
   /** A seeded random generator: the same seed gives the same numbers, so the same source draws the same pixels. */
@@ -84,6 +103,12 @@ export interface PixelAssetInput<L extends StyleSource> {
   animations?: Record<string, number[]>;
   /** How many facings go down the sheet as rows (1, 4 or 8 have named directions); default 1. */
   directions?: number;
+  /**
+   * `false` switches the outline pass off for this asset, which then draws its outline by hand (D-10). The lock allows it only through
+   * an override recorded in `style.lock.json` with a reason (D-06): `{ "target": "<asset id>", "field": "outline", "value": false, "reason": "..." }`.
+   * Without one the export of the sheet fails.
+   */
+  outline?: false;
   /** The anchor of every cell in whole pixels from its top left corner, usually where the object meets the ground. */
   pivot: { x: number; y: number };
   /** Extra data for the game, written to the atlas as `meta.data`. */
@@ -106,6 +131,8 @@ export interface PixelAsset {
   readonly directions: number;
   readonly pivot: { x: number; y: number };
   readonly data?: Record<string, unknown>;
+  /** Whether the asset declared `outline: false`: the backend then needs an override of the lock for it (D-06, D-10). */
+  readonly outlineOff: boolean;
   /** The palette of the lock the asset was defined with. Reading its lists reads the whole palette. */
   readonly palette: Palette;
   /** The paths of the style lock that every cell drawn so far read (LOCK-03), sorted: `palette.tokens.<name>`, `pixel.size`, `outline`, `light`, `facings`, or `palette.tokens` for the whole palette. */
@@ -161,7 +188,13 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
       record('facings');
       return input.lock.facings;
     },
+    get ramps() {
+      record('palette.ramps');
+      return input.lock.palette.ramps ?? {};
+    },
   };
+  if (input.outline !== undefined && input.outline !== false) throw new Error(`pixel: definePixelAsset: outline is false (the pass is off, with an override in the lock) or left out, got ${String(input.outline)}`);
+  const outlineOff = input.outline === false;
   const names = DIRECTION_NAMES[directions];
 
   return {
@@ -176,6 +209,7 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
     directions,
     pivot,
     ...(input.data ? { data: input.data } : {}),
+    outlineOff,
     palette,
     reads: () => [...read].sort(),
     renderCell(frame, direction) {
@@ -197,9 +231,37 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
         directionName: names?.[direction] ?? `D${direction}`,
         facing: Math.PI / 2 + (direction * 2 * Math.PI) / directions,
         rng: (seed) => createRng(seed),
+        outline() {
+          if (outlineOff) throw new Error('pixel: outline() was called by an asset that declared outline: false: draw its outline by hand, or take outline: false out');
+          const rule = ruleOf(palette, style);
+          outline(buffer, rule, rule.mode === 'selective' ? style.light : undefined);
+        },
+        ramp: (name) => rampOf(style.ramps, name),
+        shade(region, normal, ramp, light) {
+          shadeByNormal(buffer, region, normal, ramp.map((token) => palette.index(token)), light ?? style.light);
+        },
       };
       input.render(context);
       return buffer;
     },
+  };
+}
+
+/** The lock's ramp `name`, or an Error that lists the ramps there are. */
+function rampOf<T extends string>(ramps: Record<string, readonly string[]>, name: string): readonly T[] {
+  if (!Object.hasOwn(ramps, name)) throw new Error(`pixel: the style lock has no ramp "${name}": its ramps are ${Object.keys(ramps).map((ramp) => `"${ramp}"`).join(', ') || '(none)'}`);
+  return ramps[name] as readonly T[];
+}
+
+/** The lock's outline rule as palette indices (reading `outline`, and for a selective one the ramps, through the recorded accessors). */
+function ruleOf(palette: Palette, style: PixelStyle): OutlineRule {
+  const lock = style.outline;
+  const mode = lock?.mode;
+  if (mode !== 'none' && mode !== 'single' && mode !== 'selective') throw new Error(`pixel: the style lock's outline.mode is none, single or selective, got ${String(mode)}`);
+  const color = lock?.token !== undefined ? palette.index(lock.token) : undefined;
+  return {
+    mode,
+    ...(color !== undefined ? { color } : {}),
+    ...(mode === 'selective' ? { ramps: Object.values(style.ramps).map((ramp) => ramp.map((token) => palette.index(token))) } : {}),
   };
 }

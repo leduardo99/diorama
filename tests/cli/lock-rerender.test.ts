@@ -69,8 +69,8 @@ const setToken = (project: { dir: string }, name: string, from: string, to: stri
   assert.equal(lockValueAt(lock, 'palette.tokens.neutral.1'), '#35333b', 'a token (its name holds a dot) reads as its color');
   assert.equal(lockValueAt(lock, '*'), lockHashOf(lock), '"*" is the hash of the whole lock');
   assert.equal(lockValueAt(lock, 'pixel.size'), '32', 'a number reads as canonical JSON');
-  assert.equal(lockValueAt(lock, 'outline'), '{"mode":"single","token":"neutral.0"}', 'a section reads as canonical JSON');
-  assert.equal(lockValueAt(lock, 'outline.mode'), 'single', 'a string reads as it is');
+  assert.equal(lockValueAt(lock, 'outline'), '{"mode":"selective","token":"neutral.0"}', 'a section reads as canonical JSON');
+  assert.equal(lockValueAt(lock, 'outline.mode'), 'selective', 'a string reads as it is');
   assert.equal(lockValueAt(lock, 'light'), '{"direction":"nw"}');
   assert.equal(lockValueAt(lock, 'facings'), '4');
   assert.equal(lockValueAt(lock, 'version'), '1');
@@ -92,7 +92,8 @@ function copyPixel(): { name: string; dir: string; rel: string } {
   const dir = resolve('projects', name);
   pixelCopies.push(dir);
   mkdirSync(resolve('projects'), { recursive: true });
-  cpSync(resolve(PIXEL), dir, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)/.test(source) });
+  // The test's project is the two sheets it writes below: the fixture's other sheets (the emblem, the ground tile) are not copied.
+  cpSync(resolve(PIXEL), dir, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)|[\\/]sheets[\\/](sprites|tiles)([\\/]|$)/.test(source) });
   const sheet = (id: string, tokens: [string, string, string]) => `import { definePixelAsset } from '@diorama/pixel';
 import lock from '../style.lock.json' with { type: 'json' };
 

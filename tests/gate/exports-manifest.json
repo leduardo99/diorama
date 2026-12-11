@@ -5,7 +5,9 @@
     "pixel": {
       "platform": "any",
       "sheets": {
-        "props/crate": {"pixels":"ecd76fe78ac4db39a043772599885fe8bc16c45179e40c656dc58f197f3c4a62","atlas":"e69888650536addfa1338d4a956682adaee1928217bbb6acd6a6073ccc022a48","size":"18x18"}
+        "props/crate": {"pixels":"ecd76fe78ac4db39a043772599885fe8bc16c45179e40c656dc58f197f3c4a62","atlas":"e69888650536addfa1338d4a956682adaee1928217bbb6acd6a6073ccc022a48","size":"18x18"},
+        "sprites/emblem": {"pixels":"c3dc756232bcb5b7789abc44d30aa4d80b8c5a84088d359d46ba968ec1fd4744","atlas":"5eb4b7f47a58fe8f63f4e06c7e5210e5dd68785c533c58c2d92a26aa85ed581e","size":"26x26"},
+        "tiles/ground": {"pixels":"4070400db5de6dbd84e6277438966b5b6e7404fb54adb00ca497021a1c13c70b","atlas":"2877ab3e495e8b42d4cde2602bb3badd5ebf375b48e866473aa09319da4911e1","size":"18x18"}
       }
     },
     "sample": {

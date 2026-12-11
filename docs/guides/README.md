@@ -37,8 +37,9 @@ Reference: [rig](../api/rig.md).
 | Guide | Read it to |
 | :--- | :--- |
 | [01 Presets and palettes](pixel/01-presets-and-palettes.md) | start a pixel project from a size preset or your own palette, and read what its style lock holds |
+| [02 Drawing](pixel/02-drawing.md) | draw a pixel asset from tokens: primitives, ASCII matrices, vector silhouettes, the outline pass, shading from the light, integer transforms and a repeating tile |
 
-Reference: [core](../api/core.md) for `tokensOf` and the color helpers.
+Reference: [core](../api/core.md) for `tokensOf` and the color helpers, [pixel](../api/pixel.md) for the drawing calls.
 
 ## `@diorama/runtime`: playing the exports
 

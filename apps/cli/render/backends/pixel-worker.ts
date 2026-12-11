@@ -69,6 +69,7 @@ async function render(input: PixelWorkerInput): Promise<PixelWorkerMessage> {
       directions: asset.directions,
       pivot: asset.pivot,
       data: asset.data,
+      outlineOff: asset.outlineOff,
     },
   };
 }
