@@ -50,10 +50,10 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { pathToFileURL } from 'node:url';
 import { decodePng as decodePngFile, encodePng, type Decoded } from './png';
 import pc from 'picocolors';
-import { outfitSchema, parseJson, projectConfigSchema, renderRequestSchema, sceneSchema, validate, formatIssues, type AtlasDocument, type ProjectConfig } from '@diorama/schema';
+import { outfitSchema, parseJson, parseStyleLock, projectConfigSchema, renderRequestSchema, sceneSchema, validate, formatIssues, type AtlasDocument, type ProjectConfig, type StyleLock } from '@diorama/schema';
 import { readAtlasFile, readAtlasText } from './atlas-file.js';
 import { runCache } from './commands/cache.js';
-import { runStyleLock } from './commands/style-lock.js';
+import { formatStyleLock, runStyleLock } from './commands/style-lock.js';
 import { SheetError } from './render/backend.js';
 import { chromiumBackend } from './render/backends/chromium.js';
 import { createRenderCache } from './render/cache.js';
@@ -66,6 +66,7 @@ import { FIRST_PIECE, KIT_KINDS, kitFiles, readKitTheme, type KitKind, type KitT
 import { serverOn } from './dev-server.js';
 import { checkLayout, type LayoutReport } from './layout.js';
 import { MIGRATABLE_EXTENSIONS, migrateSource } from './codemod.js';
+import { DEFAULT_PRESET, readPreset } from './presets.js';
 import { lintProject, type LintIssue } from './lint.js';
 import { EXAMPLE_LOCK, takeLock } from './lock.js';
 import { GENERATED_SHEETS, LAYOUT, PROJECT_ROOTS, REVIEW, findProject, generatedHeader, listProjects, listSheets, missingProject, walkFiles, type ProjectRef } from './project.js';
@@ -89,7 +90,7 @@ function fail(message: string, hint?: string): never {
   process.exit(1);
 }
 
-const VALUE_FLAGS = ['engine', 'size', 'frames', 'fps', 'directions', 'out', 'zoom', 'bg', 'rows', 'skeleton', 'clip', 'with', 'from', 'outfit', 'scene', 'on', 'genre', 'character', 'port', 'jobs'];
+const VALUE_FLAGS = ['engine', 'size', 'frames', 'fps', 'directions', 'out', 'zoom', 'bg', 'rows', 'skeleton', 'clip', 'with', 'from', 'outfit', 'scene', 'on', 'genre', 'character', 'direction', 'preset', 'port', 'jobs'];
 
 function parseFlags(argv: string[]): { positionals: string[]; flags: Record<string, string | true> } {
   const positionals: string[] = [];
@@ -176,14 +177,39 @@ async function newProject(positionals: string[], flags: Record<string, string | 
     if (!presets[genre]) fail(`unknown genre "${genre}". Presets:\n${Object.entries(presets).map(([k, v]) => `  ${k}: ${v.label}. ${v.description}`).join('\n')}`);
   }
 
+  // The direction of the style lock (D-04): `pixel` starts from a size preset and has no src/theme.ts (its assets read the
+  // lock's tokens); `painted` and `volume` keep the template and set the lock's `direction`.
+  const direction = flags['direction'];
+  if (direction !== undefined && direction !== 'pixel' && direction !== 'painted' && direction !== 'volume') fail('--direction takes pixel, painted or volume, e.g. --direction pixel');
+  if (flags['preset'] === true) fail(`--preset takes a preset id, e.g. --preset ${DEFAULT_PRESET}`);
+  if (flags['preset'] !== undefined && direction !== 'pixel') fail('--preset needs --direction pixel: a size preset is the style lock of a pixel project. Run: npm run new-project -- <project> --direction pixel --preset <id>');
+  if (direction === 'pixel' && genre) fail('--genre and --direction pixel cannot be used together: the space profile reads the CAMERA of src/theme.ts, and a pixel project has no theme. Start the project with --direction pixel alone.');
+  let lock: StyleLock | undefined;
+  let presetId: string | undefined;
+  if (direction === 'pixel') {
+    presetId = typeof flags['preset'] === 'string' ? flags['preset'] : DEFAULT_PRESET;
+    lock = readPreset(ROOT, presetId);
+  }
+
   // The layout of docs/ARCHITECTURE.md: src/theme.ts from the template, an empty sheets/, and a
   // .gitignore for review/ (a project can be its own repository). assets/ appears with the first export.
   // STYLE.md is optional and added on request. OS metadata files (Finder's .DS_Store, Windows'
-  // Thumbs.db) in a local checkout of the template are not copied.
+  // Thumbs.db) in a local checkout of the template are not copied. A pixel project takes neither the theme nor the template's
+  // lock: its lock is the preset.
   const osMetadata = /(^|[\\/])(\.DS_Store|Thumbs\.db)$/;
-  cpSync(resolve(TEMPLATES, 'project'), target, { recursive: true, errorOnExist: true, force: false, filter: (src) => !osMetadata.test(src) });
+  const template = resolve(TEMPLATES, 'project');
+  const pixelOwn = new Set([resolve(template, 'src', 'theme.ts'), resolve(template, 'style.lock.json')]);
+  cpSync(template, target, { recursive: true, errorOnExist: true, force: false, filter: (src) => !osMetadata.test(src) && !(lock && direction === 'pixel' && pixelOwn.has(resolve(src))) });
+  mkdirSync(resolve(target, LAYOUT.src), { recursive: true });
   mkdirSync(resolve(target, LAYOUT.sheets), { recursive: true });
   writeFileSync(resolve(target, '.gitignore'), `# Review renders (contact sheets, scenery tests, mockups): scratch, safe to delete.\n${LAYOUT.review}/\n# The render cache and other local state: rebuilt by the next export.\n.diorama/\n`, 'utf8');
+  if (lock) {
+    writeFileSync(resolve(target, 'style.lock.json'), formatStyleLock(lock), 'utf8');
+  } else if (direction === 'painted') {
+    const own = parseStyleLock(readFileSync(resolve(target, 'style.lock.json'), 'utf8'), 'style.lock.json');
+    if (!own.ok) fail(`the template's style.lock.json does not fit its schema:\n${own.lines.join('\n')}`);
+    writeFileSync(resolve(target, 'style.lock.json'), formatStyleLock({ ...own.value, direction }), 'utf8');
+  }
 
   if (flags['style']) {
     const content = readFileSync(resolve(TEMPLATES, 'optional', 'STYLE.md'), 'utf8').replace('[Project Name]', name);
@@ -192,6 +218,14 @@ async function newProject(positionals: string[], flags: Record<string, string | 
 
   if (genre) writeSpace(target, genre, character);
 
+  if (direction === 'pixel') {
+    console.log(pc.green(`Created projects/${name}/: style.lock.json (the ${presetId} preset), ${flags['style'] ? 'STYLE.md, ' : ''}an empty src/ and sheets/ and a .gitignore for review/ and .diorama/.`));
+    if (example) console.log(pc.yellow(`  It hides the example of the same name (examples/${name}): commands now find projects/${name} first.`));
+    console.log('Next steps:');
+    console.log(`  1. npm run style-lock -- show ${name}: the palette, outline and light the project starts from. Edit projects/${name}/style.lock.json to make them its own, or import a palette: npm run palette -- import <file> --project ${name} --write`);
+    console.log(`  2. npm run check -- ${name}`);
+    return;
+  }
   console.log(pc.green(`Created projects/${name}/: src/theme.ts, ${flags['style'] ? 'STYLE.md, ' : ''}an empty sheets/ and a .gitignore for review/ and .diorama/.`));
   if (example) console.log(pc.yellow(`  It hides the example of the same name (examples/${name}): commands now find projects/${name} first.`));
   if (genre) console.log(`  src/space.ts: the ${genre} space profile (grid, scale, wall placement) for scenery and characters.`);
@@ -2102,7 +2136,7 @@ const [command, ...rest] = process.argv.slice(2);
 const { positionals, flags } = parseFlags(rest);
 
 const USAGE: Record<string, string> = {
-  'new-project': 'npm run new-project -- <project> [--style] [--genre <preset>] [--character <height>]\n  Creates projects/<project>/ with the layout of docs/ARCHITECTURE.md: src/theme.ts (from templates/project/: a neutral volume theme with palettes, ramps, line weights, the 2.5D CAMERA and the VOLUMES materials, to make the project\'s own), an empty sheets/ and a .gitignore for review/.\n  --genre      add src/space.ts, the space profile (grid, scale against the characters, wall placement) from the preset of a kind of game (listed below); change it later in src/space.ts\n  --character  height of a standing character in world units for the profile (default 80)\n  --style      add STYLE.md (style first, or theme first with a summary). Only when the project is created: for an existing project copy templates/optional/STYLE.md to projects/<project>/STYLE.md',
+  'new-project': 'npm run new-project -- <project> [--style] [--genre <preset>] [--character <height>] [--direction pixel|painted|volume] [--preset <id>]\n  Creates projects/<project>/ with the layout of docs/ARCHITECTURE.md: src/theme.ts (from templates/project/: a neutral volume theme with palettes, ramps, line weights, the 2.5D CAMERA and the VOLUMES materials, to make the project\'s own), an empty sheets/ and a .gitignore for review/.\n  --genre      add src/space.ts, the space profile (grid, scale against the characters, wall placement) from the preset of a kind of game (listed below); change it later in src/space.ts\n  --character  height of a standing character in world units for the profile (default 80)\n  --style      add STYLE.md (style first, or theme first with a summary). Only when the project is created: for an existing project copy templates/optional/STYLE.md to projects/<project>/STYLE.md\n  --direction  the direction of the style lock: pixel, painted or volume (default: the template\'s volume theme). pixel starts from a size preset and has no src/theme.ts; its colors are the lock\'s tokens\n  --preset     the size preset of a pixel project, named by the character\'s height in pixels: pixel-16, pixel-32 (default) or pixel-48, each a style lock with a palette of 16 or 32 colors in ramps, an outline and a light; needs --direction pixel',
   'new-asset': 'npm run new-asset -- <project> <subpath> [--engine volume|rig] [--size WxH] [--frames N] [--fps N] [--directions N] [--skeleton humanoid|quadruped] [--clip walk|run|idle|attack|hit|death]\n  <subpath>     kebab-case names joined by "/": the sheet is sheets/<subpath>.ts and the export assets/<subpath>.png. For rig it is <character-folder>/<clip>, e.g. characters/goblin/walk: the folder is the character, the file name is the clip key\n  --engine      volume (default: a prop, scenery piece or effect built from 2.5D volumes, turned to face each direction; the drawing goes in src/<subpath>.ts, exported by name, and the sheet re-exports it) or rig (an animated character clip on a @diorama/rig skeleton)\n  --size        logical size of one frame; the export is size × scale 2 (default 128x128; rig: 96x112 humanoid, 112x96 quadruped)\n  --frames      frames in an animation strip (default 1; rig 8)\n  --fps         playback speed hint (default 6; not for rig: the clip sets it)\n  --directions  facings rendered as rows (default 8: S, SW, W, NW, N, NE, E, SE; 4: S, W, N, E; 1 for a piece that never turns)\n  --skeleton    rig only: humanoid (default) or quadruped\n  --clip        rig only: walk, run, idle, attack, hit or death. Default: the file name when it is one of these, else walk\n  The first clip of a character creates src/<character-folder>/character.ts (defineCharacter, with a mannequin block-out skin to replace: diorama-rig skill). --skeleton, --size, --frames and --directions apply to that first clip only; a later clip prints the line to add to `clips` there.',
   'new-kit': 'npm run new-kit -- <project> scenery|gear|vfx|items [--force] [--json]\n  Starts a kit in src/<kit>/ (docs/ARCHITECTURE.md, Kits): catalog.ts (what editors and the generator command read), index.ts (what other code imports) and a first piece in a family file, written with the engine\'s types and the project\'s theme (CAMERA, the VOLUMES materials) and space profile (src/space.ts, when it has one):\n    scenery  src/scenery/props.ts, a crate prop (SCENERY)                then scenery-items, export scenery/, scenery-test; new-scene works on it\n    gear     src/gear/heads.ts, a helm, and bodies.ts, a mannequin body (CATALOG, and CHARACTERS with a mannequin that wears it)   then gear-items, export gear/\n    vfx      src/vfx/bursts.ts, a spark burst (VFX)                       then vfx-items, export vfx/\n    items    src/items/gems.ts, a gem with its rarity tiers (ITEMS)       then item-icons, export icons/\n  The first piece is a block-out that renders, so the kit\'s generator, the export and check --strict pass on it; make it the project\'s own. Refuses to overwrite an existing kit\'s files unless --force (the kit\'s other files stay).',
   list: 'npm run list -- [project] [--json]\n  Sheets, exported assets and review files (review/) of one project or of all of them: yours in projects/, then the samples of examples/, labelled as samples ("sample": true in --json; npm run example copies one into projects/, where the viewer shows it).',
