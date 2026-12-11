@@ -43,3 +43,16 @@ export function chromiumVersion(manifestText: string, process: { platform: strin
   const revision = chromiumRevisionOf(manifestText);
   return revision === null ? null : `${revision} on ${platformOf(process)}`;
 }
+
+/**
+ * What a backend is called in a cache key, by its id: `pixel` needs nothing but the process, `chromium` needs Playwright's
+ * manifest (null when the text is not available or names no Chromium, so the caller says the key cannot be told without
+ * starting a browser). The exporter's backends and the server's preview route key a sheet from this alone.
+ */
+export function backendVersion(
+  id: 'chromium' | 'pixel',
+  facts: { process: { platform: string; arch: string; versions: { zlib?: string } }; playwrightManifest: string | null },
+): string | null {
+  if (id === 'pixel') return pixelVersion(facts.process);
+  return facts.playwrightManifest === null ? null : chromiumVersion(facts.playwrightManifest, facts.process);
+}

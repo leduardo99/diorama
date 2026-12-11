@@ -25,7 +25,7 @@ import type { ListDir, SourceRead } from '../../cli/render/closure';
 import { engineHash, isEngineFile } from '../../cli/render/engine-hash';
 import { createKeyer, type KeyBackend } from '../../cli/render/key';
 import { createLockStamp, readValueOf } from '../../cli/render/lock-hash';
-import { PLAYWRIGHT_MANIFEST, chromiumVersion, pixelVersion } from '../../cli/render/versions';
+import { PLAYWRIGHT_MANIFEST, backendVersion } from '../../cli/render/versions';
 import type { Job, PreviewQueued } from './contract';
 import { SchemaError, WorkspaceError, projectName, sheetId, type Workspace } from './workspace';
 
@@ -150,25 +150,20 @@ export function createPreview({ ws, queueExport }: PreviewOptions): Preview {
     return cache;
   };
 
-  // Chromium's version is read once from Playwright's manifest, the way the backend reads it.
-  let chromium: Promise<string | null> | undefined;
-  const chromiumOf = () =>
-    (chromium ??= (async () => {
-      const bytes = await readBytes(ws, PLAYWRIGHT_MANIFEST).catch(() => null);
-      return bytes ? chromiumVersion(new TextDecoder().decode(bytes), process) : null;
-    })());
+  // Playwright's manifest is read once: it names the Chromium the exporter draws with.
+  let manifest: Promise<string | null> | undefined;
+  const manifestOf = () => (manifest ??= readBytes(ws, PLAYWRIGHT_MANIFEST).then((bytes) => (bytes ? new TextDecoder().decode(bytes) : null), () => null));
 
-  /** The backend a project's lock names, as the exporter keys it; null when this server cannot tell Chromium's version without starting it. */
+  /** The backend a project's lock names, as the exporter keys it; null when this server cannot tell its version without starting it (Chromium, no manifest). */
   async function backendOf(lockText: string | null): Promise<KeyBackend | null> {
-    let direction;
+    let id;
     try {
-      direction = directionOfLock(lockText);
+      id = directionOfLock(lockText).backend;
     } catch (err) {
       throw new SchemaError({ code: 'schema.invalid-value', path: ['direction'], hint: (err as Error).message }, 'style.lock.json');
     }
-    if (direction.backend === 'pixel') return { id: 'pixel', version: pixelVersion(process) };
-    const version = await chromiumOf();
-    return version === null ? null : { id: 'chromium', version };
+    const version = backendVersion(id, { process, playwrightManifest: id === 'chromium' ? await manifestOf() : null });
+    return version === null ? null : { id, version };
   }
 
   return {

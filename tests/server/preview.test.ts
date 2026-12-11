@@ -12,7 +12,7 @@ import { createKeyer } from '../../apps/cli/render/key';
 import { createLockStamp } from '../../apps/cli/render/lock-hash';
 import { nodeCacheStore, nodeSourceReader } from '../../apps/cli/render/node-store';
 import { renderSheet } from '../../apps/cli/render/render-sheet';
-import { PLAYWRIGHT_MANIFEST, chromiumVersion } from '../../apps/cli/render/versions';
+import { PLAYWRIGHT_MANIFEST, backendVersion } from '../../apps/cli/render/versions';
 
 console.log('🧪 Checking the preview route: sheet images from the render cache, through the workspace ...\n');
 
@@ -190,7 +190,9 @@ try {
     }
     // Chromium's version comes from Playwright's manifest the same way whether or not a browser could start.
     const manifest = readFileSync(resolve(REPO, PLAYWRIGHT_MANIFEST), 'utf8');
-    assert.equal(await chromiumBackend({ rootDir: REPO }).version(), chromiumVersion(manifest, process), 'Chromium\'s version as the key names it');
+    assert.equal(await chromiumBackend({ rootDir: REPO }).version(), backendVersion('chromium', { process, playwrightManifest: manifest }), 'Chromium\'s version as the key names it');
+    assert.equal(await pixelBackend({ rootDir: REPO }).version(), backendVersion('pixel', { process, playwrightManifest: null }), 'and the pixel backend\'s');
+    assert.equal(backendVersion('chromium', { process, playwrightManifest: null }), null, 'a Chromium that cannot be told is no key');
     // The cache folder written by the exporter is the one the server's store lists, in the same names and sizes.
     const fromNode = await nodeCacheStore(dir).list('blob');
     const fromServer = await workspaceCacheStore(ws, name).list('blob');
