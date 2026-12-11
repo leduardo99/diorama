@@ -215,6 +215,16 @@ function parseArguments(): CliArgs {
     console.error(pc.red('Error: --trim cuts the frames of each sheet; --grid and --compact pack a folder of sheets into one. Use one or the other.'));
     process.exit(1);
   }
+  const scaleValue = flags['scale'] ? Number(flags['scale']) : undefined;
+  if (scaleValue !== undefined && !(scaleValue > 0)) {
+    console.error(pc.red(`Error: --scale must be a number above 0, got "${flags['scale']}".`));
+    process.exit(1);
+  }
+  const gapValue = flags['gap'] !== undefined ? Number(flags['gap']) : undefined;
+  if (gapValue !== undefined && !(gapValue >= 0)) {
+    console.error(pc.red(`Error: --gap must be a number of px, 0 or more, got "${flags['gap']}".`));
+    process.exit(1);
+  }
   const formatValue = flags['format'] !== undefined ? String(flags['format']) : undefined;
   if (formatValue !== undefined && formatValue !== 'png' && formatValue !== 'jpeg') {
     console.error(pc.red(`Error: --format must be "png" or "jpeg", got "${formatValue}".`));
@@ -225,14 +235,14 @@ function parseArguments(): CliArgs {
     project: positionals[0],
     subpath: positionals[1],
     subpaths: positionals.slice(1),
-    scale: flags['scale'] ? Number(flags['scale']) : undefined,
+    scale: scaleValue,
     format: formatValue as 'png' | 'jpeg' | undefined,
     serverUrl: flags['server'] ? String(flags['server']) : undefined,
     outDir: flags['out-dir'] ? String(flags['out-dir']) : undefined,
     sheet: sheetValue,
     grid: gridFlag,
     compact: compactFlag,
-    gap: flags['gap'] !== undefined ? Number(flags['gap']) : undefined,
+    gap: gapValue,
     cols: flags['cols'] !== undefined ? Number(flags['cols']) : undefined,
     sheetName: flags['sheet-name'] ? String(flags['sheet-name']) : undefined,
     noJson: Boolean(flags['no-json']),

@@ -11,9 +11,11 @@
 
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { createServer, type ViteDevServer } from 'vite';
-import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pc from 'picocolors';
+import { jsonValueSchema, parseJson } from '@diorama/schema';
 import { serverOn } from '../../dev-server.js';
 import {
   SheetError,
@@ -321,9 +323,17 @@ class ChromiumSession implements BackendSession {
 /** The Chromium revision this Playwright launches, read from its manifest: no browser is started to ask. */
 function bundledChromium(): string | null {
   try {
-    const manifest = createRequire(import.meta.url)('playwright-core/browsers.json') as { browsers: Array<{ name: string; revision: string; browserVersion?: string }> };
-    const entry = manifest.browsers.find((browser) => browser.name === 'chromium');
-    return entry ? `chromium ${entry.browserVersion ?? 'unknown'} (revision ${entry.revision})` : null;
+    const text = readFileSync(fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core'))), 'utf8');
+    const manifest = parseJson(text, jsonValueSchema, 'playwright-core/browsers.json');
+    if (!manifest.ok || typeof manifest.value !== 'object' || manifest.value === null || Array.isArray(manifest.value)) return null;
+    const browsers = (manifest.value as Record<string, unknown>).browsers;
+    if (!Array.isArray(browsers)) return null;
+    for (const entry of browsers) {
+      if (typeof entry !== 'object' || entry === null || (entry as Record<string, unknown>).name !== 'chromium') continue;
+      const { revision, browserVersion } = entry as Record<string, unknown>;
+      return `chromium ${typeof browserVersion === 'string' ? browserVersion : 'unknown'} (revision ${String(revision)})`;
+    }
+    return null;
   } catch {
     return null;
   }

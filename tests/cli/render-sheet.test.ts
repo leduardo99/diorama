@@ -109,6 +109,8 @@ try {
     const idle = chromiumBackend({ rootDir: ROOT });
     assert.equal(idle.started, false, 'a backend nobody opened has started neither Vite nor Chromium');
     assert.deepEqual(idle.timings, { server: 0, browser: 0 });
+    assert.match(await idle.version(), /^chromium \d+\./, 'the backend names its Chromium');
+    assert.equal(idle.started, false, 'asking the version starts nothing either');
     await idle.close();
   }
 
@@ -174,6 +176,8 @@ try {
   }
 } finally {
   for (const dir of created) rmSync(dir, { recursive: true, force: true });
+  // The group sheet of Test 6 is not one of the fixtures' sheets: it must not be left where a later hash of assets/ would see it.
+  for (const leftover of ['props/props-grid.png', 'props/props-grid.json']) rmSync(resolve(ref.dir, 'assets', leftover), { force: true });
 }
 
 console.log('✅ renderSheet checks passed');
