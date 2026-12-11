@@ -1,44 +1,22 @@
 /**
- * Project theme: the single source of truth for colors, line weights, the camera and the materials.
- * Asset files compose these tokens; they never write raw hex colors or stroke settings.
+ * Project theme: line weights, the camera and the materials, built on the colors of style.lock.json (the one place a color is
+ * written). Asset files compose these tokens; they never write raw hex colors or stroke settings.
  *
  * The values are a neutral start (muted materials, one warm accent, a 3/4 view from above lit from
  * the upper left). Make them the project's own (the diorama-style skill says how), keep the structure:
  * PALETTES -> RAMPS -> STROKES -> CONTOUR and CAMERA -> VOLUMES, and SHAPE_STYLES for flat marks.
  */
 
+import { tokensOf } from '@diorama/core';
 import { ShapeStyle, StrokeStyle, alpha, lerpColor } from '@diorama/draw';
 import { Camera, type VolumeStyle } from '@diorama/volume';
+import lock from '../style.lock.json' with { type: 'json' };
 
-/** Named colors. Each material has a lit, a base and a dark step that differ clearly in value. */
-export const PALETTES = {
-  ink: '#15131a',
-  white: '#f4f1ea',
-  // Cloth: a muted slate blue. The block-out material of new characters (the first key of VOLUMES).
-  clothLit: '#8e9ab0',
-  cloth: '#5a647a',
-  clothDark: '#30364a',
-  // Skin: a warm, desaturated tan.
-  skinLit: '#e8c8aa',
-  skin: '#b88d6e',
-  skinDark: '#6d4c3d',
-  // Wood: brown timber, darker than the skin.
-  woodLit: '#a27c5a',
-  wood: '#6c4f38',
-  woodDark: '#3a2a20',
-  // Stone: a cool grey for floors, walls and plinths.
-  stoneLit: '#b8b4ac',
-  stone: '#7e7a72',
-  stoneDark: '#45423e',
-  // Metal: a blue-grey that shines (highlight in VOLUMES).
-  metalLit: '#d0d4dc',
-  metal: '#868c98',
-  metalDark: '#3f434d',
-  // Accent: the one saturated color (a gem, a flame, eyes, a selected slot). Keep it small.
-  accentLit: '#ffd889',
-  accent: '#eaa13a',
-  accentDark: '#94601c',
-};
+/**
+ * Named colors, read from the project's style lock (style.lock.json): the values live there, and a name that is not in the lock
+ * is an error. Each material has a lit, a base and a dark step that differ clearly in value.
+ */
+export const PALETTES = tokensOf(lock);
 
 /** Three tones per material: faces and round parts pick one from the light they receive. */
 export const RAMPS = {

@@ -55,6 +55,7 @@ import { imageExtension } from './render/atlas.js';
 import { chromiumBackend } from './render/backends/chromium.js';
 import { createRenderCache } from './render/cache.js';
 import { createKeyer } from './render/key.js';
+import { createLockReads } from './render/lock-hash.js';
 import { nodeCacheStore, nodeSourceReader } from './render/node-store.js';
 import { lazySession, renderGroup, renderSheet, type RenderCaching } from './render/render-sheet.js';
 import { groupTarget, writeRenderedSheet } from './render/write.js';
@@ -697,6 +698,8 @@ async function main() {
     : {
         cache: createRenderCache(nodeCacheStore(projectDir)),
         keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: ref.rel, backend: { id: backend.id, version: await backend.version() } }),
+        // A Chromium sheet's theme may read any token of the style lock: it is stored with the lock's hash and served only while it holds (D-38).
+        lockReads: createLockReads(sources.read, sources.list, ref.rel),
       };
 
   let successCount = 0;

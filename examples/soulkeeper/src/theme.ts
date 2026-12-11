@@ -1,133 +1,17 @@
 /**
  * Project Design System & Theme Tokens
  *
- * Single source of truth for palettes, ramps, strokes, and shape styles.
+ * The colors are in style.lock.json (the one place a color is written); this file builds ramps, strokes, and shape styles on them.
  * Never hardcode raw hex colors or stroke settings in asset files.
  */
 
+import { tokensOf } from '@diorama/core';
 import { StrokeStyle, ShapeStyle, Stipple, alpha, lerpColor } from '@diorama/draw';
 import { Camera, type VolumeStyle } from '@diorama/volume';
+import lock from '../style.lock.json' with { type: 'json' };
 
-export const PALETTES = {
-  bg: '#14121a',
-  surface: '#242030',
-  surfaceLit: '#38324a',
-  accent: '#e6a15c',
-  accentLit: '#ffc885',
-  ink: '#0d0b12',
-  white: '#f5f3fa',
-
-  // Characters: cloth, bone, flesh, wood, iron and the spectral "soul fire".
-  robeLit: '#54407a',
-  robe: '#33284d',
-  robeDark: '#1c1530',
-  sash: '#7c2a3e',
-  sashLit: '#a8435a',
-  sashDark: '#4a1626',
-  boneLit: '#f2ead4',
-  bone: '#cdbf9d',
-  boneDark: '#8a7b61',
-  fleshLit: '#d9d4e6',
-  flesh: '#a49fbc',
-  fleshDark: '#655f80',
-  // Living skin: a warm, muted rose-tan, desaturated to sit in the dusk palette; `flesh` above is
-  // paler and cold on purpose — it serves smoke wisps and glyph highlights, not people.
-  skinLit: '#e3bfa3',
-  skin: '#b08d79',
-  skinDark: '#5e443c',
-  // Warm golden-brown skin: deeper and warmer than `skin`, its shadow a warm brown, never grey.
-  skinWarmLit: '#e2a983',
-  skinWarm: '#c3845e',
-  skinWarmDark: '#8b573d',
-  // Lips: a muted rose-brown, between the warm skin's shadow and a red, so a closed mouth reads as
-  // lips, not a dark line.
-  lipsLit: '#b65e4a',
-  lips: '#963f33',
-  lipsDark: '#6a2a24',
-  // Dark brown hair, almost black: a warm near-black with a lit step that still reads as brown.
-  hairLit: '#3b2a20',
-  hair: '#231812',
-  hairDark: '#120b08',
-  woodLit: '#715749',
-  wood: '#47362e',
-  woodDark: '#2a1f1b',
-  ironLit: '#8a8799',
-  iron: '#535064',
-  ironDark: '#2b2935',
-  // Armour plate: a darker steel than `steel` with a bright lit step, so fitted plates read as
-  // polished metal (a dark base, lit edges, a deep core shadow) and not as flat grey.
-  armorLit: '#dedce8',
-  armor: '#7a778c',
-  armorDark: '#383545',
-  soulLit: '#d6fff2',
-  soul: '#5cf0c4',
-  soulDark: '#1d8a76',
-  // Ghoul fur: cold slate, darker than stone so creatures stand out from graves.
-  furLit: '#8a86a0',
-  fur: '#5b576f',
-  furDark: '#34313f',
-  // Weathered grave stone (tombstones, plinths): cool grey with a violet cast, lighter than iron.
-  stoneLit: '#b3adbd',
-  stone: '#7a7489',
-  stoneDark: '#433e52',
-  // Worn leather (belts, straps, grips) and the dark of hollow bodies (rib cages, mouths).
-  leatherLit: '#9a6b4b',
-  leather: '#6a4632',
-  leatherDark: '#3a251c',
-  hollow: '#1f1726',
-  // Ghoul fur belly and muzzle: a paler slate.
-  furPale: '#b4afc4',
-  // Gilded fittings (ossuary captain): a muted brass, far from the soul fire's saturation.
-  brassLit: '#ecd29a',
-  brass: '#b58c45',
-  brassDark: '#654722',
-  // Scenery floors (graveyard kit): calm and darker than the actors on them. Packed grave earth, a
-  // cool grey flagstone darker than the wall stone, the dark mortar between stones, dead moss and
-  // bone gravel. Muted on purpose: the soul green stays the only saturated accent.
-  dirtLit: '#7c6c62',
-  dirt: '#4a3f40',
-  dirtDark: '#211a1f',
-  flagLit: '#7a7581',
-  flag: '#585460',
-  flagDark: '#36323f',
-  mortarLit: '#3a3445',
-  mortar: '#1c1823',
-  mortarDark: '#100d16',
-  mossLit: '#80815a',
-  moss: '#4b4c37',
-  mossDark: '#23251b',
-  gravelLit: '#8c867e',
-  gravel: '#585350',
-  gravelDark: '#27242b',
-  // Weathered grey timber (fences): lighter than the dark wood of chests and shields so it reads against dirt.
-  timberLit: '#9a8f82',
-  timber: '#695f55',
-  timberDark: '#3f3733',
-  // Murky water (flooded crypts): a dark, cool slate with a violet cast, darker than the flagstones it floods, a pale wet rim.
-  waterLit: '#566c7d',
-  water: '#212d39',
-  waterDark: '#10161e',
-  // Glazed funerary ceramic (urns): a dusk violet-grey clay glaze, lighter than the dirt and the flagstones it stands on, darker than the wall stone.
-  ceramicLit: '#aa91b4',
-  ceramic: '#6c5575',
-  ceramicDark: '#392a45',
-  // Item kit (src/items). Rarity tiers above bone and iron grey are muted metals too: a steel blue and a dusk violet;
-  // legendary is the only tier that burns soul green. Each has a lit and a dark step for the slot frames' bevels.
-  steelBlueLit: '#a9c4e2',
-  steelBlue: '#6a92bd',
-  steelBlueDark: '#2f4a6e',
-  violetLit: '#c4aef0',
-  violet: '#9672cc',
-  violetDark: '#45306f',
-  // Flask glass: a pale cool blue-grey, thin and bright next to the steel blue.
-  glassLit: '#d5e0ee',
-  glass: '#8696b2',
-  glassDark: '#4a5470',
-  // Old vellum (scrolls): a warmer, yellower pale than bone, so a scroll and a bone key never merge.
-  parchmentLit: '#eee3c4',
-  parchment: '#c7b68b',
-  parchmentDark: '#7d6c4a',
-};
+/** Named colors, read from the project's style lock (style.lock.json): the values live there, and a name that is not in the lock is an error. */
+export const PALETTES = tokensOf(lock);
 
 export const RAMPS = {
   surface: {
@@ -138,7 +22,7 @@ export const RAMPS = {
   accent: {
     lit: PALETTES.accentLit,
     base: PALETTES.accent,
-    dark: '#9e6231',
+    dark: PALETTES.accentDark,
   },
   robe: { lit: PALETTES.robeLit, base: PALETTES.robe, dark: PALETTES.robeDark },
   sash: { lit: PALETTES.sashLit, base: PALETTES.sash, dark: PALETTES.sashDark },
@@ -153,7 +37,7 @@ export const RAMPS = {
   soul: { lit: PALETTES.soulLit, base: PALETTES.soul, dark: PALETTES.soulDark },
   stone: { lit: PALETTES.stoneLit, base: PALETTES.stone, dark: PALETTES.stoneDark },
   fur: { lit: PALETTES.furLit, base: PALETTES.fur, dark: PALETTES.furDark },
-  furPale: { lit: '#d8d4e4', base: PALETTES.furPale, dark: PALETTES.furLit },
+  furPale: { lit: PALETTES.furPaleLit, base: PALETTES.furPale, dark: PALETTES.furLit },
   leather: { lit: PALETTES.leatherLit, base: PALETTES.leather, dark: PALETTES.leatherDark },
   hollow: { lit: PALETTES.robeDark, base: PALETTES.hollow, dark: PALETTES.ink },
 };
@@ -284,7 +168,7 @@ const inner = (ramp: { dark: string }, width = 0.9) => STROKES.detail.with({ col
 export const VOLUMES = {
   wood: { ramp: RAMPS.wood, stroke: inner(RAMPS.wood, 1), edge },
   // Painted shield planks: a lighter wood so the disc reads as a surface, not a hole.
-  shield: { ramp: { lit: '#a3805f', base: PALETTES.woodLit, dark: PALETTES.wood }, stroke: inner(RAMPS.wood, 0.9), edge },
+  shield: { ramp: { lit: PALETTES.shieldLit, base: PALETTES.woodLit, dark: PALETTES.wood }, stroke: inner(RAMPS.wood, 0.9), edge },
   iron: { ramp: RAMPS.iron, stroke: inner(RAMPS.iron), edge: inner(RAMPS.iron, 0.6), form: { highlight: { ratio: 0.2, min: 0.6, max: 1.6 } } },
   bone: { ramp: RAMPS.bone, stroke: inner(RAMPS.bone), edge },
   boneLimb: { ramp: RAMPS.bone, stroke: inner(RAMPS.bone, 0.8), edge },
@@ -311,7 +195,7 @@ export const VOLUMES = {
   fur: { ramp: RAMPS.fur, stroke: inner(RAMPS.fur, 1), edge, form: { highlight: { ratio: 0.1, min: 0.5, max: 1.2 } } },
   furLimb: { ramp: RAMPS.fur, stroke: inner(RAMPS.fur, 0.9), edge },
   // Mane clumps: a darker value than the body, so the ruff reads as one mass.
-  mane: { ramp: { lit: PALETTES.fur, base: PALETTES.furDark, dark: '#211e29' }, stroke: inner({ dark: '#211e29' }, 0.8), form: { highlight: { ratio: 0.12, min: 0.4, max: 0.9 } } },
+  mane: { ramp: { lit: PALETTES.fur, base: PALETTES.furDark, dark: PALETTES.maneDark }, stroke: inner({ dark: PALETTES.maneDark }, 0.8), form: { highlight: { ratio: 0.12, min: 0.4, max: 0.9 } } },
   furPale: { ramp: RAMPS.furPale, stroke: inner(RAMPS.fur, 0.8), edge, form: { highlight: false } },
   // Weapon blades: lighter than plain iron so they read against dark floors.
   blade: { ramp: { lit: PALETTES.white, base: PALETTES.stoneLit, dark: PALETTES.ironLit }, stroke: inner(RAMPS.iron, 0.8), edge: inner(RAMPS.iron, 0.6) },
@@ -379,10 +263,10 @@ export const VOLUMES = {
 
 /** Tones that only the interface uses: the blood of the health bar and the dark parchment under panels, slots and tooltips. */
 export const UI_PALETTES = {
-  // Blood: the crimson of `sash` made brighter and wetter, so a fill reads at a sliver against dark stone.
-  bloodLit: '#e0606e',
-  blood: '#b02a3e',
-  bloodDark: '#5c1424',
+  // Blood: the crimson of `sash` made brighter and wetter, so a fill reads at a sliver against dark stone (the tokens are in PALETTES).
+  bloodLit: PALETTES.bloodLit,
+  blood: PALETTES.blood,
+  bloodDark: PALETTES.bloodDark,
   // Parchment, dark: bone-dark ground down toward the ink, three steps.
   parchmentLit: lerpColor(PALETTES.boneDark, PALETTES.ink, 0.5),
   parchment: lerpColor(PALETTES.boneDark, PALETTES.ink, 0.72),

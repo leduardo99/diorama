@@ -6,6 +6,7 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
+import { parseStyleLock } from '@diorama/schema';
 import { restoreProject } from '../../apps/cli/trash';
 import { decodePng } from '../../apps/cli/png';
 import { exportTypeErrors } from '../../apps/viewer/src/lib/export-errors';
@@ -99,7 +100,8 @@ try {
   }
   assert.deepEqual(readdirSync(resolve(projectDir, 'sheets')), [], 'sheets/ starts empty');
   assert.ok(/^review\/$/m.test(readFileSync(resolve(projectDir, '.gitignore'), 'utf8')), 'the project .gitignore ignores review/');
-  assert.deepEqual(readdirSync(projectDir).filter(n => n !== '.DS_Store').sort(), ['.gitignore', 'sheets', 'src'], 'a new project holds only src/, sheets/ and its .gitignore');
+  assert.deepEqual(readdirSync(projectDir).filter(n => n !== '.DS_Store').sort(), ['.gitignore', 'sheets', 'src', 'style.lock.json'], 'a new project holds only src/, sheets/, its style.lock.json and its .gitignore');
+  assert.ok(parseStyleLock(readFileSync(resolve(projectDir, 'style.lock.json'), 'utf8')).ok, 'the template\'s style lock fits its schema, and the new project\'s theme reads its colors from it');
   assert.ok(!existsSync(resolve(projectDir, 'STYLE.md')), 'STYLE.md is optional and must not be created by default');
   assert.ok(!existsSync(resolve(projectDir, 'src', 'space.ts')), 'space.ts is only written with --genre');
   const withOptional = run(`npm run --silent new-project -- ${project}-opt --style`);
@@ -954,6 +956,9 @@ export default defineAsset({
   stampAll(resolve(kitsDir, 'src'), 3600);
   stampAll(resolve(kitsDir, 'sheets'), 3600);
   stampAll(resolve(kitsDir, 'assets'), 1800);
+  // The style lock is what the theme imports, so it is part of the code the images are compared with: an edit of it makes every sheet stale.
+  const lockTime = Date.now() / 1000 - 3600;
+  utimesSync(resolve(kitsDir, 'style.lock.json'), lockTime, lockTime);
   const exportChanged = (paths = '') => {
     const result = run(`npm run --silent export -- ${kitsProject} ${paths} --changed --json`);
     assert.equal(result.code, 0, `export --changed failed: ${result.stderr}`);

@@ -36,10 +36,10 @@ Pick by these proportions, not by the name. If none fits, start from the closest
 npm run new-project -- my-game --style --genre tactics --character 64
 ```
 
-`--style` adds `STYLE.md`, `--genre` the space profile, `--character` the character height in world units (default 80). The theme starts as a neutral template: muted materials, one warm accent. Replace its values, keep its order, and edit `src/theme.ts` only (colors are literals nowhere else; `npm run check` enforces it):
+`--style` adds `STYLE.md`, `--genre` the space profile, `--character` the character height in world units (default 80). The theme starts as a neutral template: muted materials, one warm accent. Replace its values and keep its order. The colors are written in `style.lock.json` at the project root (`palette.tokens`, and `palette.ramps` as token names from dark to light) and nowhere else: `src/theme.ts` builds `PALETTES` from it with `tokensOf(lock)`, so a color is a token name in code and `npm run check` refuses a literal. The rest of the theme stays in `src/theme.ts`. A project whose colors still live in its theme gets a lock with `npm run style-lock -- init <project> --from-theme`; `style-lock show <project>` lists what the lock holds.
 
-1. **`PALETTES`**: named colors, each material with a `Lit`, a base and a `Dark` step that differ clearly in value.
-2. **`RAMPS`**: the three tones per material.
+1. **`PALETTES`** (the lock's `palette.tokens`): named colors, each material with a `Lit`, a base and a `Dark` step that differ clearly in value. A new color is a new token in the lock, never a literal in a file.
+2. **`RAMPS`**: the three tones per material, written in the theme from those tokens.
 3. **`STROKES`**: line weights and the renderer (`'ribbon'`, calligraphic, or `'clean'`, uniform).
 4. **`CONTOUR` and `CAMERA`**: the outline around every object, and the `tilt`, `heightBoost` and `light` (`azimuth`, `elevation`, `ambient`) of the view. One camera and one light for the whole project.
 5. **`VOLUMES`**: the materials of volume assets, each with a `ramp`, an inner-line `stroke`, a crease `edge` and optional form shading (`form`, `bands`, `texture`).
@@ -143,12 +143,12 @@ Only when the user asks to explore ("let's brainstorm", "show me variations"). D
 
 ## 8. Changing the look later
 
-Change tokens in `src/theme.ts` (and the notes in `STYLE.md`), never an asset. A theme edit makes every sheet stale, so export everything (`npm run export -- <project> --changed` exports them all) and compare a few assets before and after with `contact --with`. A change to the space profile or the character height also changes sizes: update the reference sizes, then check every kit piece against the figure.
+Change tokens in `style.lock.json` for a color and in `src/theme.ts` for the rest (and the notes in `STYLE.md`), never an asset. A theme edit makes every sheet stale, so export everything (`npm run export -- <project> --changed` exports them all) and compare a few assets before and after with `contact --with`. A change to the space profile or the character height also changes sizes: update the reference sizes, then check every kit piece against the figure.
 
 ## Rules
 
 - The look comes from the user's brief and the project's files, not from another project and not from a default of this repository. The template's palette is a neutral start, not a recommendation.
-- Colors, line weights and the camera live in `src/theme.ts` only. An asset that needs a new color gets a token.
+- Colors live in `style.lock.json` only; line weights and the camera live in `src/theme.ts`. An asset that needs a new color gets a token in the lock.
 - One camera, one light and one world scale per project.
 - Do not ship a look the user has not seen on the probes.
 
