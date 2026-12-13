@@ -2,6 +2,7 @@ import { toast } from 'sonner';
 import { currentTranslator } from '../i18n/store';
 import { ApiUnauthorizedError, AUTH_RELOAD_KEY, authRecovery, readLastReload } from './auth-reload';
 import { jobs, type JobHooks } from './server-events';
+import type { PaletteImport } from '@diorama/schema';
 import type { AssetFileMeta, DeletePlan, DeleteResult, Job, ProjectMeta } from './types';
 
 /** Set once the page is on its way to a reload, so calls that fail together do not read it as a second refusal. */
@@ -37,11 +38,19 @@ function unauthorized(): Promise<never> {
   return Promise.reject(new ApiUnauthorizedError(message));
 }
 
+/** A request the server refused: its message, and the `code` its answer carried when it had one (`palette.bad-type`, `workspace.outside`, ...). */
+export class ApiError extends Error {
+  constructor(message: string, readonly code?: string) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const res = await fetch(url, init);
   if (res.status === 401) return unauthorized();
   const body = await res.json().catch(() => null);
-  if (!res.ok) throw new Error(body?.error ?? body?.output ?? currentTranslator().t('errors.request', { status: res.status }));
+  if (!res.ok) throw new ApiError(body?.error ?? body?.output ?? currentTranslator().t('errors.request', { status: res.status }), typeof body?.code === 'string' ? body.code : undefined);
   return body as T;
 }
 
@@ -63,6 +72,12 @@ export interface CliResult {
   job?: Job;
 }
 
+/** What the server made of a palette file: the name it stored the file under (the only form a `new-project` job takes) and the ramps it proposes. */
+export interface PaletteUpload {
+  upload: string;
+  proposal: PaletteImport;
+}
+
 /** Whether `npm run example` is bringing the sample in: from the viewer, a terminal or another server (apps/cli/lock.ts). */
 export interface ExampleRun {
   running: boolean;
@@ -80,6 +95,8 @@ export const api = {
     post<{ ok: true; restored: string[] }>('/__api/restore', input),
   deleteProject: (input: { project: string }) => post<{ ok: true; project: string; trashId: string }>('/__api/delete-project', input),
   restoreProject: (input: { project: string; trashId: string }) => post<{ ok: true; restored: string }>('/__api/restore-project', input),
+  // The palette file of the New project tab, as base64: the server parses it, stores it only when it parses, and answers the proposal.
+  paletteUpload: (input: { name: string; content: string }) => post<PaletteUpload & { ok: true }>('/__api/palette-upload', input),
   exampleRun: () => request<ExampleRun>('/__api/example-run'),
   // Queues a command as a job (`POST /__api/jobs`) and resolves once it has finished, from the server's events
   // (server-events.ts). A failed command resolves with ok:false and its output; a bad request rejects. An `example`

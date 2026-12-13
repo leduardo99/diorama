@@ -30,12 +30,36 @@ const textOrNumber = z.union([str, z.number()]);
 
 const onProject = { project: str };
 
+/** What a new project may start from (`new-project --direction`): a pixel project, a painted 2D one, or a 2.5D one (`volume`). */
+export const NEW_PROJECT_DIRECTIONS = ['pixel', 'painted', 'volume'] as const;
+
+/** The size presets of a pixel project (`new-project --preset`, templates/presets/): named by the height of a standing character in pixels. */
+export const PIXEL_PRESET_IDS = ['pixel-16', 'pixel-32', 'pixel-48'] as const;
+
+/**
+ * The name an uploaded palette is stored and passed to a job by: the SHA-256 of its bytes and its extension. It is the only
+ * form of an upload a job accepts, so no name a person typed, and no path, ever becomes a command-line argument.
+ */
+export const PALETTE_UPLOAD_NAME = /^[0-9a-f]{64}\.(hex|gpl|png)$/;
+
+/** The most a palette upload may weigh once decoded: a palette is a few hundred colors, a swatch picture a few kilobytes. */
+export const PALETTE_UPLOAD_MAX_BYTES = 1024 * 1024;
+
 /**
  * A request to run a command as a job (`POST /__api/jobs`), by `command`: each command's fields are typed and a field it
  * does not read is refused (`schema.unknown-key`), so a body carries nothing `apps/server/src/cli-args.ts` would not use.
  */
 export const jobRequestSchema = z.discriminatedUnion('command', [
-  z.strictObject({ command: z.literal('new-project'), name: str, style: z.boolean().optional(), genre: str.optional(), character: textOrNumber.optional() }),
+  z.strictObject({
+    command: z.literal('new-project'),
+    name: str,
+    style: z.boolean().optional(),
+    genre: str.optional(),
+    character: textOrNumber.optional(),
+    direction: z.enum(NEW_PROJECT_DIRECTIONS).optional(),
+    preset: z.enum(PIXEL_PRESET_IDS).optional(),
+    palette: z.string().regex(PALETTE_UPLOAD_NAME, 'the name `POST /__api/palette-upload` answered: 64 hex digits, a dot and hex, gpl or png').optional(),
+  }),
   z.strictObject({
     command: z.literal('new-asset'),
     ...onProject,
@@ -65,6 +89,16 @@ export const jobRequestSchema = z.discriminatedUnion('command', [
   }),
   z.strictObject({ command: z.literal('example') }),
 ]);
+
+/**
+ * A palette upload (`POST /__api/palette-upload`): the file's bytes in base64, and its name, of which only the extension is read
+ * (`.hex`, `.gpl` or `.png`); the name is never stored or echoed. The base64 alphabet is checked here so nothing else is decoded;
+ * the size is checked by the handler against `PALETTE_UPLOAD_MAX_BYTES`, with its own code.
+ */
+export const paletteUploadBodySchema = z.strictObject({
+  name: str.min(1).max(255),
+  content: z.string().regex(/^[A-Za-z0-9+/]*={0,2}$/, 'the file\'s bytes in base64'),
+});
 
 /** The manifest a delete leaves in the trash beside the files it moved (`apps/server/src/assets-fs.ts`). */
 export const trashManifestSchema = z.strictObject({
