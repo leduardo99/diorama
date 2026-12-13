@@ -112,7 +112,7 @@ export interface PixelAssetInput<L extends StyleSource> {
   height: number;
   /** How many frames across, a whole number from 1; default 1. Left out when the asset has `states` or `clips`: the strip is then made of them. */
   frames?: number;
-  /** The playback speed recommended in frames per second; default 5. */
+  /** The playback speed recommended in frames per second; default 5. An asset with one clip that has its own `fps` takes the clip's. */
   fps?: number;
   /** Named animations over the frames, written to the atlas as `meta.animations`. */
   animations?: Record<string, number[]>;
@@ -206,6 +206,9 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
   const derived = layout ? clipData(clips, stateNames) : undefined;
   if (derived && input.data) for (const key of Object.keys(derived)) if (Object.hasOwn(input.data, key)) throw new Error(`pixel: definePixelAsset: data.${key} is written from the states and clips: take it out of data`);
   const animations = layout ? { ...input.animations, ...layout.animations } : input.animations;
+  // A player reads one speed for the sheet (`meta.fps`): an asset with one clip and no `fps` of its own plays at the clip's, so the two never disagree.
+  const clipNames = Object.keys(clips);
+  const fps = input.fps ?? (clipNames.length === 1 ? clips[clipNames[0]].fps : undefined);
   const data = derived ? { ...input.data, ...derived } : input.data;
   const read = new Set<string>();
   const record: ReadRecorder = (path) => void read.add(path);
@@ -243,7 +246,7 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
     width,
     height,
     frames,
-    ...(input.fps !== undefined ? { fps: input.fps } : {}),
+    ...(fps !== undefined ? { fps } : {}),
     ...(animations ? { animations } : {}),
     directions,
     pivot,

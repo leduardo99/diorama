@@ -1196,7 +1196,7 @@ interface PixelAssetInput<L extends StyleSource> {
   height: number;
   /** How many frames across, a whole number from 1; default 1. Left out when the asset has `states` or `clips`: the strip is then made of them. */
   frames?: number;
-  /** The playback speed recommended in frames per second; default 5. */
+  /** The playback speed recommended in frames per second; default 5. An asset with one clip that has its own `fps` takes the clip's. */
   fps?: number;
   /** Named animations over the frames, written to the atlas as `meta.animations`. */
   animations?: Record<string, number[]>;

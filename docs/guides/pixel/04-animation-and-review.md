@@ -30,7 +30,7 @@ The sheet's strip is the still states first (section 3) and then the frames of e
 | :--- | :--- |
 | `frames` | How many frames the clip draws. |
 | `loop` | The clip plays its last frame and then its first again. Default false. |
-| `fps` | The speed of this clip; it defaults to the asset's. |
+| `fps` | The speed of this clip, written to `meta.data.clips`; it defaults to the asset's. A sheet has one `meta.fps` for players: an asset with one clip and no `fps` of its own takes the clip's, and an asset with several clips keeps its own `fps` (default 5), so give it one. |
 | `holds` | How many ticks each frame stays, one whole number from 1 per frame. A hold is written to the atlas as the same index again: `holds: [2, 1, 1, 2]` over 4 frames is `animations: [0, 0, 1, 2, 3, 3]`, so a player needs nothing new. |
 | `offsets` | A whole-pixel `{ x, y }` shift for each frame (section 2). |
 | `events` | Named moments, `{ frame, name }`, each on a frame of the clip. |

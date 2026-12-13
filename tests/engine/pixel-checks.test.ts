@@ -289,6 +289,10 @@ const LEGEND = { o: 'neutral.0', f: 'amber.1', l: 'amber.2', d: 'amber.0', h: 'n
       render: ({ clip, rect }) => rect(0, 0, 1 + clip!.frame, 1, 'amber.1'),
     });
     assert.deepEqual(asset.animations, { flicker: [0, 0, 1, 2, 3, 3] }, 'a clip of 4 frames with holds 2, 1, 1, 2 plays cells 0 0 1 2 3 3');
+    assert.equal(asset.fps, undefined, 'a clip with no fps leaves the asset at its default');
+    assert.equal(definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, clips: { c: { frames: 2, fps: 9 } }, render: () => {} }).fps, 9, 'an asset with one clip takes the clip\'s fps for the sheet');
+    assert.equal(definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, fps: 4, clips: { c: { frames: 2, fps: 9 } }, render: () => {} }).fps, 4, 'an fps of the asset wins');
+    assert.equal(definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, clips: { c: { frames: 2, fps: 9 }, d: { frames: 2, fps: 3 } }, render: () => {} }).fps, undefined, 'with several clips there is no one speed to take');
     assert.equal(asset.frames, 4, 'the strip has one cell for each drawn frame, not for each tick');
     assert.deepEqual(asset.data, { clips: { flicker: { frames: 4, loop: true } } }, 'the atlas data says what a game reads of the clip');
     const withStates = definePixelAsset({
