@@ -62,7 +62,7 @@ export const tileCoverage: Check = {
         y: 0,
         measured: count,
         threshold: THRESHOLDS['TL-03'],
-        hint: `a ${table.connect === 'blob' ? 'blob' : 'edges'} tile set answers ${need}, and this table has ${parts.join(' and ')}: draw the missing tiles through definePixelTileSet, which writes the whole table; to accept it, add an override { "target": "${input.sheet}", "field": "rule:TL-03", "reason": "..." }`,
+        hint: `${table.connect === 'blob' ? 'a blob' : 'an edges'} tile set answers ${need}, and this table has ${parts.join(' and ')}: draw the missing tiles through definePixelTileSet, which writes the whole table; to accept it, add an override { "target": "${input.sheet}", "field": "rule:TL-03", "reason": "..." }`,
       } satisfies Finding,
     ];
   },

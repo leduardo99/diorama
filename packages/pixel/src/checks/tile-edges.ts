@@ -165,7 +165,7 @@ export const tileEdges: Check = {
         y,
         measured: list.length,
         threshold: THRESHOLDS['TL-04'],
-        hint: `the ${first.edge} edge of this tile (mask ${first.firstMask}) does not match the ${first.edge === 'east' ? 'west' : 'north'} edge of the tile at frame ${first.second} (mask ${first.secondMask}) where they meet, first at ${first.edge === 'east' ? 'row' : 'column'} ${first.at}, and ${list.length} join${list.length === 1 ? '' : 's'} of this tile differ in all: draw the facing edge of every tile that is open on that side the same, so the two tiles meet without a step; to accept it, add an override { "target": "${input.sheet}", "field": "rule:TL-04", "reason": "..." }`,
+        hint: `the ${first.edge} edge of this tile (mask ${first.firstMask}) does not match the ${first.edge === 'east' ? 'west' : 'north'} edge of the tile at frame ${first.second} (mask ${first.secondMask}) where they meet, first at ${first.edge === 'east' ? 'row' : 'column'} ${first.at}, and ${list.length} join${list.length === 1 ? '' : 's'} of this tile differ in all: draw the facing edge of every tile that is open on that side as the same material, so the two tiles meet without a step; to accept it, add an override { "target": "${input.sheet}", "field": "rule:TL-04", "reason": "..." }`,
       });
     }
     return findings;
