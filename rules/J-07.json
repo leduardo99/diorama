@@ -2,7 +2,7 @@
   "id": "J-07",
   "title": "Even out the spacing in the onion skin",
   "statement": "In the onion skin the ghosts before and after each frame show the spacing: the same step on both sides for a steady motion, a planned change for an eased one.",
-  "why": "How far a part moves from one frame to the next is the spacing of the motion, and it is what makes a motion feel steady, snappy or heavy. The two Pixelblog lessons are about scrolling layers, and they say that for a steady movement the layer should move the same number of pixels in every frame, whatever the frame rate. The encyclopedia page on the principles of animation says that motion which starts and stops eases: more frames near its ends and fewer in the middle. So a steady motion has equal steps and an eased one has steps that change on purpose. The onion skin draws each frame of a clip with the frame before it in the darkest color of the style lock and the frame after it in the lightest, behind it; the ends of a loop meet, so the first frame shows the last one behind it. Look for a frame whose two ghosts are at unlike distances in a motion meant to be even, a frame that hardly moves from its neighbor, and a jump that is not an ease. These sources are about scrolling and about animation in general, not about the small clips of a prop or an effect, so reading them as a rule for such clips is Diorama's own judgment, and the exact check of a one-pixel shift is AN-03.",
+  "why": "How far a part moves from one frame to the next is the spacing of the motion, and it is what makes a motion feel steady, snappy or heavy. The first two lessons cited are about scrolling layers, and they say that for a steady movement the layer should move the same number of pixels in every frame, whatever the frame rate. The third is about melee attacks, and it shows the other half: spacing that changes on purpose. It says weight is shown by holding certain frames a little longer, that a heavy weapon is expected to have a slower anticipation and recovery, and that the smear frames between should always be few and fast; it also moves a stance by one pixel for one frame after a stop so that the stop overshoots. So a steady motion has equal steps, and an eased one is slow at its ends and quick between them, with each change planned. The onion skin draws each frame of a clip with the frame before it in the darkest color of the style lock and the frame after it in the lightest, behind it; the ends of a loop meet, so the first frame shows the last one behind it. Look for a frame whose two ghosts are at unlike distances in a motion meant to be even, a frame that hardly moves from its neighbor, and a jump that is not part of a planned ease. These sources are about scrolling layers and about melee attacks, not about the small clips of a prop or an effect, so reading them as a rule for such clips is Diorama's own judgment, and the exact check of a one-pixel shift is AN-03.",
   "tier": "J",
   "direction": [
     "pixel"
@@ -46,16 +46,17 @@
       "sourceLicence": "none-stated"
     },
     {
-      "title": "Twelve basic principles of animation",
-      "author": "Wikipedia contributors",
-      "url": "https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation",
+      "title": "Pixelblog - 9 - Melee Attacks",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/9/8/pixelblog-9-melee-attacks",
       "accessed": "2026-12-13",
-      "sourceLicence": "CC BY-SA 4.0"
+      "sourceLicence": "none-stated"
     }
   ],
   "content": {
     "origin": "original",
     "licence": "MIT"
   },
-  "status": "draft"
+  "status": "approved",
+  "approvedBy": "leduardo99"
 }
