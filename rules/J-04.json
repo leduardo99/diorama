@@ -1,0 +1,52 @@
+{
+  "id": "J-04",
+  "title": "Read the piece at its own size",
+  "statement": "At its own size, one art pixel for one image pixel, the piece still reads: what it is, where its edges are and which way it faces can be told at a glance.",
+  "why": "Pixel art is drawn at one pixel to a pixel, and a game shows it at a whole-number scale of that, the display scale of the style lock, so the small size is the one that counts. The first source says the art is made at that size, one pixel unit to one pixel on screen, and usually animated at it. The second says the smaller a sprite gets, the less it looks like what it stands for and the more each pixel has to do, and that at 32 pixels color does more of the work than the outline. A zoomed picture hides this, because a detail that is one pixel wide looks like something when it is large and is lost when it is not. The one-to-one image is never enlarged, while the other review images are enlarged four times unless asked otherwise. It is the smallest the piece will ever be seen, so if it reads there it reads larger. Look at it for a part that vanishes, an edge that sinks into what is behind it, and details that are single pixels with no shape to join. The size at which a part stops reading is Diorama's own judgment.",
+  "tier": "J",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "size",
+      "scale",
+      "readable",
+      "readability",
+      "small",
+      "tiny",
+      "1x",
+      "actual",
+      "native",
+      "pixel",
+      "zoom",
+      "detail"
+    ]
+  },
+  "check": null,
+  "review": [
+    "one-to-one"
+  ],
+  "fix": "Simplify what only reads when enlarged: drop details that are single pixels without a shape, give the parts that matter more room and more contrast against what is behind them, and look at the one-to-one image again.",
+  "sources": [
+    {
+      "title": "Pixelblog - 23 - Parallax Scrolling",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2019/11/12/pixelblog-23-parallax-scrolling",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "PIXEL ART TUTORIAL: BASICS",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart.html",
+      "accessed": "2026-12-13",
+      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

@@ -80,6 +80,25 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`tileCoverage`](#tilecoverage)
   - [`tileEdges`](#tileedges)
   - [`tileWrap`](#tilewrap)
+  - [`REVIEW_KINDS`](#review_kinds)
+  - [`cropPicture`](#croppicture)
+  - [`enlarged`](#enlarged)
+  - [`extremes`](#extremes)
+  - [`filmstrip`](#filmstrip)
+  - [`flipped`](#flipped)
+  - [`gray`](#gray)
+  - [`layColumn`](#laycolumn)
+  - [`layRow`](#layrow)
+  - [`lumaOf`](#lumaof)
+  - [`middleGray`](#middlegray)
+  - [`oneToOne`](#onetoone)
+  - [`onBackground`](#onbackground)
+  - [`onionSkin`](#onionskin)
+  - [`pictureOf`](#pictureof)
+  - [`shrunk`](#shrunk)
+  - [`sideBySide`](#sidebyside)
+  - [`silhouette`](#silhouette)
+  - [`unify`](#unify)
 - [Types & Interfaces](#types--interfaces)
   - [`Palette`](#palette)
   - [`PaletteSource`](#palettesource)
@@ -121,6 +140,9 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`EdgeMismatch`](#edgemismatch)
   - [`NearPair`](#nearpair)
   - [`RampStep`](#rampstep)
+  - [`Picture`](#picture)
+  - [`ReviewKind`](#reviewkind)
+  - [`Rgb`](#rgb)
 
 ---
 
@@ -897,6 +919,200 @@ const tileWrap: Check
 
 ---
 
+### `REVIEW_KINDS`
+
+The seven review images, in the order the command writes them. The rule schema lists the same names (`@diorama/schema`, `REVIEW_KINDS`).
+
+```ts
+const REVIEW_KINDS: readonly ["gray", "silhouette", "flipped", "one-to-one", "side-by-side", "filmstrip", "onion-skin"]
+```
+
+---
+
+### `cropPicture`
+
+The part of the picture inside the box `[x, x + w)` by `[y, y + h)`.
+
+```ts
+function cropPicture(picture: Picture, x: number, y: number, w: number, h: number): Picture
+```
+
+---
+
+### `enlarged`
+
+The picture with every pixel `factor` times as big (a whole number from 1): the same art, easier to see.
+
+```ts
+function enlarged(picture: Picture, factor: number): Picture
+```
+
+---
+
+### `extremes`
+
+The darkest and the lightest of some colors by `lumaOf`, the first of equals winning: the two tokens the silhouette and the onion skin are drawn with.
+
+```ts
+function extremes(colors: readonly Rgb[]): { dark: Rgb; light: Rgb; }
+```
+
+---
+
+### `filmstrip`
+
+The frames of a clip in one row, `gap` apart, in the order given: the motion as a strip, to be read left to right.
+
+```ts
+function filmstrip(cells: readonly Picture[], gap: number): Picture
+```
+
+---
+
+### `flipped`
+
+The picture mirrored left to right.
+
+```ts
+function flipped(picture: Picture): Picture
+```
+
+---
+
+### `gray`
+
+The same picture with every color replaced by its gray (`lumaOf`): the value test. The indices do not change, so two tokens of one value become one look.
+
+```ts
+function gray(picture: Picture): Picture
+```
+
+---
+
+### `layColumn`
+
+Pictures laid in one column, `gap` clear pixels apart, their left edges on one line.
+
+```ts
+function layColumn(pictures: readonly Picture[], gap: number): Picture
+```
+
+---
+
+### `layRow`
+
+Pictures laid in one row, `gap` clear pixels apart, their bottoms on one line (what stands on the ground stands on the same ground).
+
+```ts
+function layRow(pictures: readonly Picture[], gap: number): Picture
+```
+
+---
+
+### `lumaOf`
+
+How light a color is, a whole number from 0 to 255: weights of 299, 587 and 114 per mille, rounded half up, with no float color math.
+
+```ts
+function lumaOf(color: Rgb): number
+```
+
+---
+
+### `middleGray`
+
+The gray of the middle between the darkest and the lightest of some colors: the flat background the review images sit on.
+
+```ts
+function middleGray(colors: readonly Rgb[]): Rgb
+```
+
+---
+
+### `oneToOne`
+
+The picture exactly as it is, in a new buffer: the look at its own size, one art pixel for one pixel of the image, with no enlargement.
+
+```ts
+function oneToOne(picture: Picture): Picture
+```
+
+---
+
+### `onBackground`
+
+The picture with its clear pixels filled with `color`: every review image is shown on one flat ground, so nothing depends on the viewer's own background.
+
+```ts
+function onBackground(picture: Picture, color: Rgb): Picture
+```
+
+---
+
+### `onionSkin`
+
+Frame `current` with its neighbours behind it: every drawn pixel of `before` in the `tints.before` color, then every drawn pixel of `after` in the
+`tints.after` color, then `current` in its own colors on top. Where the three overlap the motion is slow, where the ghosts part it is fast; an even
+step reads as ghosts of one distance on both sides. Either neighbour may be absent (the first frame of a clip that does not loop has no `before`).
+The three must be the same size.
+
+```ts
+function onionSkin(before: Picture | null, current: Picture, after: Picture | null, tints: { before: Rgb; after: Rgb; }): Picture
+```
+
+---
+
+### `pictureOf`
+
+A picture of a buffer and its colors; an index with no color, or a color that is not three bytes, is an Error that says which.
+
+```ts
+function pictureOf(buffer: IndexedBuffer, colors: readonly Rgb[]): Picture
+```
+
+---
+
+### `shrunk`
+
+The picture with each block of `factor` by `factor` pixels replaced by its first pixel: the inverse of an enlargement. The size must be a multiple of `factor`.
+
+```ts
+function shrunk(picture: Picture, factor: number): Picture
+```
+
+---
+
+### `sideBySide`
+
+Two pictures next to each other, `gap` apart: a piece against the piece it must belong with.
+
+```ts
+function sideBySide(a: Picture, b: Picture, gap: number): Picture
+```
+
+---
+
+### `silhouette`
+
+Every drawn pixel in one color, `ink`: the shape alone.
+
+```ts
+function silhouette(picture: Picture, ink: Rgb): Picture
+```
+
+---
+
+### `unify`
+
+The pictures on one list of colors, so they can share a canvas. The first picture's indices stay as they are; a color of a later one that the list does
+not have yet is added after them, in the order it is first met. More than 255 colors in all is an Error.
+
+```ts
+function unify(pictures: readonly Picture[]): Picture[]
+```
+
+---
+
 ## Types & Interfaces
 
 ### `Palette`
@@ -1543,5 +1759,32 @@ interface RampStep {
   /** The OKLab lightness gained from `from` to `to`; at or below the threshold it is a finding. */
   gain: number;
 }
+```
+
+### `Picture`
+
+An indexed picture: `buffer` holds indices, 0 is clear and `colors[i - 1]` is the color of index `i`.
+
+```ts
+interface Picture {
+  buffer: IndexedBuffer;
+  colors: readonly Rgb[];
+}
+```
+
+### `ReviewKind`
+
+One review image.
+
+```ts
+type ReviewKind = "gray" | "silhouette" | "flipped" | "one-to-one" | "side-by-side" | "filmstrip" | "onion-skin"
+```
+
+### `Rgb`
+
+Red, green and blue, whole numbers from 0 to 255.
+
+```ts
+type Rgb = readonly [number, number, number]
 ```
 

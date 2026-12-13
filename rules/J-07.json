@@ -1,0 +1,61 @@
+{
+  "id": "J-07",
+  "title": "Even out the spacing in the onion skin",
+  "statement": "In the onion skin the ghosts before and after each frame show the spacing: the same step on both sides for a steady motion, a planned change for an eased one.",
+  "why": "How far a part moves from one frame to the next is the spacing of the motion, and it is what makes a motion feel steady, snappy or heavy. The two Pixelblog lessons are about scrolling layers, and they say that for a steady movement the layer should move the same number of pixels in every frame, whatever the frame rate. The encyclopedia page on the principles of animation says that motion which starts and stops eases: more frames near its ends and fewer in the middle. So a steady motion has equal steps and an eased one has steps that change on purpose. The onion skin draws each frame of a clip with the frame before it in the darkest color of the style lock and the frame after it in the lightest, behind it; the ends of a loop meet, so the first frame shows the last one behind it. Look for a frame whose two ghosts are at unlike distances in a motion meant to be even, a frame that hardly moves from its neighbor, and a jump that is not an ease. These sources are about scrolling and about animation in general, not about the small clips of a prop or an effect, so reading them as a rule for such clips is Diorama's own judgment, and the exact check of a one-pixel shift is AN-03.",
+  "tier": "J",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "spacing",
+      "onion",
+      "skin",
+      "ease",
+      "easing",
+      "timing",
+      "step",
+      "steady",
+      "even",
+      "jolt",
+      "stall",
+      "frames",
+      "motion",
+      "loop"
+    ]
+  },
+  "check": null,
+  "review": [
+    "onion-skin"
+  ],
+  "fix": "Move the frame so its two neighbors sit at the distance the motion calls for, equal for a steady motion and a planned ease for an eased one, and change the clip's offsets rather than the drawing when only the position is off.",
+  "sources": [
+    {
+      "title": "Pixelblog - 23 - Parallax Scrolling",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2019/11/12/pixelblog-23-parallax-scrolling",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixelblog - 63 - Horizontal Shmup",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2026/7/26/pixelblog-63-horizontal-shmup",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Twelve basic principles of animation",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Twelve_basic_principles_of_animation",
+      "accessed": "2026-12-13",
+      "sourceLicence": "CC BY-SA 4.0"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

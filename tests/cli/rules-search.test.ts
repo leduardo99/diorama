@@ -82,10 +82,23 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
   assert.equal(buildIndexText(loadRules(ROOT).map(loaded => loaded.rule)), readFileSync('rules/index.json', 'utf8'), 'the committed index is the one the committed rules build');
 }
 
+// Test 2f, D-26: a judgment rule is found, has no check and names the review image that serves it; an exact rule names none.
+{
+  const found = searchRules('silhouette', {}, ROOT);
+  const judgment = found.results.find(result => result.id === 'J-02');
+  assert.ok(judgment, 'J-02 answers a question about silhouettes');
+  assert.equal(judgment.tier, 'J');
+  assert.equal(judgment.check, null, 'a judgment rule has no check');
+  assert.deepEqual(judgment.review, ['silhouette']);
+  assert.ok(found.results.filter(result => result.tier !== 'J').every(result => result.review === undefined), 'an exact rule has no review image');
+  assert.equal(rulesSearchResultSchema.safeParse(found).success, true, 'the result fits its schema');
+  assert.ok(searchRules('colors budget', {}, ROOT).results.every(result => result.review === undefined));
+}
+
 // Test 2e: show and the errors.
 {
   assert.equal(showRule('px-02', ROOT).id, 'PX-02', 'an id is found in any case');
-  assert.throws(() => showRule('AN-77', ROOT), (err: unknown) => err instanceof RulesError && /no rule "AN-77"/.test(err.message) && /The rules: AN-01, AN-02, AN-03, CL-02, CL-04, OL-01, OL-02, PX-01, PX-02, PX-03, PX-04, PX-05, PX-06, PX-10, TL-01, TL-03, TL-04 \(/.test(err.message), 'an unknown id lists the rules');
+  assert.throws(() => showRule('AN-77', ROOT), (err: unknown) => err instanceof RulesError && /no rule "AN-77"/.test(err.message) && /The rules: AN-01, AN-02, AN-03, CL-02, CL-04, J-01, J-02, J-03, J-04, J-05, J-06, J-07, OL-01, OL-02, PX-01, PX-02, PX-03, PX-04, PX-05, PX-06, PX-10, TL-01, TL-03, TL-04 \(/.test(err.message), 'an unknown id lists the rules');
   assert.throws(() => showRule('PX-2', ROOT), (err: unknown) => err instanceof RulesError && /Did you mean PX-01, PX-02, PX-03, PX-04, PX-05, PX-06, PX-10\?/.test(err.message), 'a near miss is guessed (every id of the area is within two edits of PX-2)');
   assert.throws(() => searchRules('x', {}, join(scratch, 'missing')), (err: unknown) => err instanceof RulesError && /npm run rules:index/.test(err.message), 'a missing index says how to build it');
   const broken = join(scratch, 'broken');

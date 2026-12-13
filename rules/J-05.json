@@ -1,0 +1,53 @@
+{
+  "id": "J-05",
+  "title": "Make the piece look like its set",
+  "statement": "Beside the others of its set the piece looks drawn by the same hand: the same outline, the same number of steps, the same light and the same level of detail.",
+  "why": "A set of assets is read as one thing, and one piece that is drawn differently is read as a mistake. The first source builds a palette so that everything in the game has consistent colors. The second designs a batch of units to share a look that marks them as one group while each stays distinct in shape and color. The style lock already holds the colors the same, so what is left to look at is what a palette cannot hold: whether the outline is the same kind and the same thickness, how many steps the shading uses, how large the lit cluster is, how much detail each pixel carries and whether the sizes agree with each other, a chest that is as tall as a door being one case. The side by side image puts the first frame of the sheet next to the first frame of another sheet, by default the first other sheet of its folder, or the one named with `--with`. Whether two pieces belong together is Diorama's own judgment, not a measurement, and one pair is a small sample, so try more than one partner.",
+  "tier": "J",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "set",
+      "cohesion",
+      "consistent",
+      "consistency",
+      "style",
+      "same",
+      "together",
+      "family",
+      "faction",
+      "match",
+      "outline",
+      "detail",
+      "palette"
+    ]
+  },
+  "check": null,
+  "review": [
+    "side-by-side"
+  ],
+  "fix": "Bring the piece to the set rather than the set to the piece: redraw it with the outline, the number of steps and the level of detail the set already uses, and change its colors only to other tokens of the same lock.",
+  "sources": [
+    {
+      "title": "Pixelblog - 1 - Color Palettes",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixelblog - 31 - Shmup Design Part 1",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2020/12/14/pixelblog-31-shmup-sprite-design",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

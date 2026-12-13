@@ -1,6 +1,6 @@
-# Animation (pixel projects)
+# Animation and review (pixel projects)
 
-**Purpose.** Animate a pixel prop or effect frame by frame and keep it honest: clips with holds, offsets and events, still states and the transitions between them, and the three exact checks that hold an animation together.
+**Purpose.** Animate a pixel prop or effect frame by frame and keep it honest: clips with holds, offsets and events, still states and the transitions between them, the three exact checks that hold an animation together, and the review images that show what no check can judge.
 
 **Reference.** The calls are in [`docs/api/pixel.md`](../../api/pixel.md). The drawing calls are in [02 Drawing](02-drawing.md) and the atlas fields in [the atlas contract](../rig/04-atlas-contract.md). The code is in `packages/pixel/src/`.
 
@@ -87,3 +87,43 @@ Every frame of a clip is a cell, so the palette and alpha checks (PX-01, PX-03) 
 AN-03 judges a shift of the whole drawn part, the box around every drawn pixel keeping its size and moving its corner. A frame that changes the box (a flame that grows, a lid that lifts) is not a shift and is left to the eye. A clip that deliberately bounces one pixel declares it as an offset, which is what turns a jitter into a move.
 
 When one of them is deliberate, accept it in the lock with an override `{ "target": "<sheet>", "field": "rule:AN-03", "reason": "..." }`; the finding is then listed as a deviation and does not fail `check`.
+
+## 5. Review images
+
+An exact check says what is wrong in numbers. A lot of what makes a piece look hand-made cannot be measured: whether the form has volume, whether the outline tells the shape, whether the motion reads. Those are the **judgment rules**, `J-01` to `J-07`: each has no check and no threshold, so it never passes, fails or scores. It names the review image that shows what it asks of a reviewer, and the reviewer, you or the person you work for, looks at that image and judges.
+
+```sh
+npm run review -- <project> <sheet> [--with <sheet>] [--kind <kind>] [--clip <name>] [--zoom N]
+```
+
+The images are made from the same render `export` writes (the project's render cache), so what you look at is what ships, and they are written to `<project>/review/<sheet>.<kind>.png`, never to `assets/`. The command prints where it wrote each one and which judgment rule asks what to look for in it, and says nothing else. Every image sits on one flat gray, the middle of the darkest and lightest colors of the style lock, and is enlarged by a whole number (`--zoom`, default 4) except the one-to-one image, which never is.
+
+| Image | What it shows | Rule | Look for |
+| :--- | :--- | :--- | :--- |
+| `gray` | Every color as its gray, with whole-number weights. | J-01 | A lit side and a shaded side in a few large clusters; steps that are plainly different grays. A form of two flat grays has no volume, a gradient of near-equal grays has no steps, and rings of value that follow the outline inward are pillow shading. |
+| `silhouette` | Every drawn pixel in the darkest color of the lock, on the lightest. | J-02 | The piece told from the others of its set by its outline alone; a part that hides inside the body. |
+| `flipped` | Each frame mirrored left to right. | J-03 | A shoulder higher than the other, a lean nobody asked for, parts that do not match their twin. The light now comes from the other side; that is the mirror. |
+| `one-to-one` | Each frame at its own size, never enlarged. | J-04 | Whether it still reads at the smallest size it will ever be seen. |
+| `side-by-side` | The first frame of the sheet beside the first frame of another sheet. | J-05 | The same outline, the same number of steps, the same light and detail. By default the partner is the first other sheet of its folder; `--with` names one. |
+| `filmstrip` | The frames of a clip in a row, a held frame counted once, and the still states a transition joins at its ends. | J-06 | Poses that show the action beginning, happening and ending; a frame that only repeats the one before. |
+| `onion-skin` | Each frame of a clip with the frame before it in the darkest color of the lock and the frame after it in the lightest, behind it. The ends of a loop meet. | J-07 | Ghosts at the same distance on both sides for a steady motion; a planned change for an eased one. |
+
+`--kind` writes one image, `--clip` limits the strips to one clip (a file name ends in the clip's name only when a sheet declares more than one), and a sheet of one frame has no onion skin, which the command says. Read a rule's reasons and sources with `npm run rules -- show J-01`.
+
+<!-- docs:allow-long -->
+```ts
+import { filmstrip, onionSkin, pictureOf, IndexedBuffer, type Rgb } from '@diorama/pixel';
+
+const ink: Rgb = [20, 20, 30];
+const paper: Rgb = [230, 225, 210];
+function frame(x: number) {
+  const buffer = new IndexedBuffer(8, 8);
+  buffer.set(x, 4, 1);
+  return pictureOf(buffer, [ink]);
+}
+// Three frames of a dot that moves two pixels a frame, with the frame before and the frame after behind the middle one.
+const ghosted = onionSkin(frame(1), frame(3), frame(5), { before: ink, after: paper });
+const strip = filmstrip([frame(1), frame(3), frame(5)], 2);
+```
+
+The images are pictures made of whole numbers and nothing else: the same sheet gives the same bytes. They are not exports and are not gated by the image check, so a change to how one is drawn is held by its unit test only.
