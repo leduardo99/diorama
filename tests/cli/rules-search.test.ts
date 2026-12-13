@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseJson, parseRule, rulesSearchResultSchema, type Rule } from '@diorama/schema';
@@ -134,6 +134,24 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
   assert.match(checked.stdout, /PX-02 A1 props\/over-budget/);
   const json = JSON.parse(cli('check', 'tests/fixtures/pixel-bad', '--json').stdout);
   assert.deepEqual([json.ok, json.checks.ok, json.checks.findings.length, json.checks.deviations.length], [false, false, 1, 0]);
+  // A lock override with a reason accepts the finding: `check` exits 0 and lists a declared deviation; without the reason it stays open.
+  const copy = resolve('projects', `zz-02-10-${process.pid}`);
+  mkdirSync(resolve('projects'), { recursive: true });
+  cpSync(resolve('tests/fixtures/pixel-bad'), copy, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)/.test(source) });
+  process.on('exit', () => rmSync(copy, { recursive: true, force: true }));
+  const lockFile = join(copy, 'style.lock.json');
+  const lock = JSON.parse(readFileSync(lockFile, 'utf8'));
+  const name = copy.split(/[\\/]/).pop()!;
+  lock.overrides = [{ target: 'props/over-budget', field: 'rule:PX-02', value: true, reason: 'a hand-colored cover' }];
+  writeFileSync(lockFile, JSON.stringify(lock, null, 2));
+  const accepted = cli('check', `projects/${name}`);
+  assert.equal(accepted.status, 0, `${accepted.stdout}${accepted.stderr}`);
+  assert.match(accepted.stdout, /1 declared deviation\(s\)/);
+  assert.match(accepted.stdout, /\[accepted: a hand-colored cover\]/);
+  lock.overrides = [{ target: 'props/over-budget', field: 'rule:PX-02', value: true, reason: '  ' }];
+  writeFileSync(lockFile, JSON.stringify(lock, null, 2));
+  assert.equal(cli('check', `projects/${name}`).status, 1, 'a blank reason accepts nothing');
+
   const good = cli('check', 'tests/fixtures/pixel');
   assert.equal(good.status, 0, `${good.stdout}${good.stderr}`);
   assert.doesNotMatch(good.stdout, /PX-02/, 'the good fixture has no finding');

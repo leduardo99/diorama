@@ -50,7 +50,8 @@
   },
   "pixel": {
     "size": 32,
-    "colors": 4,
+    "colors": 32,
+    "cellColors": 4,
     "exportScale": 1,
     "displayScale": 3
   },

@@ -14,6 +14,7 @@
 | :--- | :--- |
 | `pixel.size` | The height of a standing character in pixels: 16, 32 or 48. Everything is drawn to this measure. |
 | `pixel.colors` | How many colors the palette keeps (2 to 255). It follows the palette when you import one. |
+| `pixel.cellColors` | Optional. The most colors one cell of a sheet may use (2 to 255), checked by rule PX-02. Without it a cell may use as many as the palette keeps (`pixel.colors`). Set it lower to hold every image to a few colors out of a wider palette; the presets leave it out. |
 | `pixel.exportScale`, `pixel.displayScale` | The whole-number scale the sheet is written at, and the scale a game or the viewer shows it at. |
 | `palette.tokens` | Every color of the project by name, each `#rrggbb` in lowercase. |
 | `palette.ramps` | Token names from dark to light, in the order written. A token may be in several ramps. |

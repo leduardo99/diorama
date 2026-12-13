@@ -51,7 +51,7 @@ const finding: Finding = { rule: 'PX-02', tier: 'A1', sheet: 'props/crate', cell
 }
 
 /** A sheet of `rows` of `width` palette indices, with the cells given (default: one cell for the whole image). */
-function sheet(rows: number[][], options: { scale?: number; colors?: number; cells?: CheckCell[]; indices?: boolean } = {}): CheckInput {
+function sheet(rows: number[][], options: { scale?: number; colors?: number; cellColors?: number; cells?: CheckCell[]; indices?: boolean } = {}): CheckInput {
   const height = rows.length;
   const width = rows[0].length;
   return {
@@ -64,7 +64,7 @@ function sheet(rows: number[][], options: { scale?: number; colors?: number; cel
     palette: null,
     cells: options.cells ?? [{ index: 0, frame: 0, x: 0, y: 0, width, height }],
     atlas: null,
-    lock: { pixel: { colors: options.colors ?? 2 } },
+    lock: { pixel: { colors: options.colors ?? 2, ...(options.cellColors !== undefined ? { cellColors: options.cellColors } : {}) } },
   };
 }
 
@@ -90,6 +90,23 @@ function sheet(rows: number[][], options: { scale?: number; colors?: number; cel
   assert.deepEqual(colorBudget.run(sheet([[1, 2, 3]], { colors: 1, indices: false })), [], 'an RGBA sheet has no palette to count');
   assert.deepEqual(colorBudget.run({ ...sheet([[1, 2, 3]]), lock: {} }), [], 'a lock without a pixel block is left to the backend and the layout rules');
   assert.deepEqual(colorBudget.run({ ...sheet([[1, 2, 3]]), lock: null }), [], 'a project without a lock has no budget');
+}
+
+// Test 1c2 (option b): the per-cell budget is `pixel.cellColors`; without it the palette's `pixel.colors` is the budget.
+{
+  const rows = [
+    [0, 1, 1, 0],
+    [0, 2, 3, 0],
+  ];
+  assert.equal(colorBudget.run(sheet(rows, { colors: 32, cellColors: 2 })).length, 1, 'cellColors holds a cell to fewer colors than the palette keeps');
+  assert.equal(colorBudget.run(sheet(rows, { colors: 32, cellColors: 2 }))[0].threshold, 2, 'the threshold is the per-cell budget');
+  assert.match(colorBudget.run(sheet(rows, { colors: 32, cellColors: 2 }))[0].hint, /pixel\.cellColors/, 'the hint names the field that holds the cell');
+  assert.deepEqual(colorBudget.run(sheet(rows, { colors: 2, cellColors: 3 })), [], 'cellColors above the palette size wins: it is the cell budget');
+  assert.deepEqual(colorBudget.run(sheet(rows, { colors: 32 })), [], 'without cellColors the palette size is the budget');
+  const fallback = colorBudget.run(sheet(rows, { colors: 2 }));
+  assert.deepEqual([fallback.length, fallback[0].threshold], [1, 2], 'without cellColors a cell is held to pixel.colors');
+  assert.match(fallback[0].hint, /pixel\.colors/, 'and the hint names it');
+  assert.deepEqual(colorBudget.run({ ...sheet(rows), lock: { pixel: { cellColors: 'x', colors: 5 } } }), [], 'a cellColors that is not a number falls back to colors (the schema refuses it elsewhere)');
 }
 
 // Test 1e: each cell is counted alone, in cell numbers and art pixels; a sheet written at a scale reports the pixel of the art, not of the image.
