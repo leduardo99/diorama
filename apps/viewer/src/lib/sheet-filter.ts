@@ -33,15 +33,14 @@ export function renderingOf(meta: FilterMeta | null | undefined): 'pixelated' | 
 }
 
 /**
- * The whole-number zoom to show a sheet at in `available` pixels when the image is `size` pixels across: the scale it is meant to
- * be shown at (`displayScale`) when that fits, else the largest whole number that does, and never below 1 (a sheet larger than the
- * room scrolls). A sheet with no scale takes the largest that fits. A fraction, zero or NaN in the atlas is no scale.
+ * The whole-number zoom to show a pixel sheet at in `available` pixels when the image is `size` pixels across: the largest whole
+ * number that fits, and never below 1 (a sheet larger than the room scrolls). It does not read the atlas's `displayScale`: that is the
+ * scale a game shows the sheet at, while Fit is meant to fill the view.
  */
-export function integerZoom(meta: FilterMeta | null | undefined, available: number, size: number): number {
-  const wanted = meta?.displayScale;
-  const cap = typeof wanted === 'number' && Number.isFinite(wanted) && wanted >= 1 ? Math.floor(wanted) : wanted === undefined || wanted === null || Number.isNaN(wanted) ? Infinity : 1;
-  const fits = size > 0 && Number.isFinite(available) ? Math.floor(available / size) : Number.isFinite(available) && available > 0 ? Infinity : 1;
-  return Math.max(1, Math.min(cap, fits));
+export function integerZoom(available: number, size: number): number {
+  if (!Number.isFinite(available)) return 1;
+  const fits = size > 0 ? Math.floor(available / size) : 1;
+  return Math.max(1, fits);
 }
 
 /**

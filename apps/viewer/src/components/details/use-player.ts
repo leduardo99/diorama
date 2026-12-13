@@ -82,9 +82,9 @@ export function usePlayer(asset: AssetFileMeta, directionIndex: number) {
     return () => observer.disconnect();
   }, []);
   const fitScale = current ? Math.min((stage.width - 48) / current.width, (stage.height - 48) / current.height) : 1;
-  // A pixel sheet fits by whole steps only, from the scale its atlas says it is shown at (a fraction would smear its pixels); the others fit by any fraction.
+  // A pixel sheet fits by whole steps only, the largest that fills the view (a fraction would smear its pixels); the others fit by any fraction.
   const pixel = asset.atlasInfo?.filter === 'nearest';
-  const wholeFit = current ? Math.min(integerZoom(asset.atlasInfo, stage.width - 48, current.width), integerZoom(asset.atlasInfo, stage.height - 48, current.height)) : 1;
+  const wholeFit = current ? Math.min(integerZoom(stage.width - 48, current.width), integerZoom(stage.height - 48, current.height)) : 1;
   const scale = zoom === 'fit' ? (pixel ? wholeFit : fitScale >= 1 ? Math.floor(fitScale) : Math.max(0.1, fitScale)) : zoom;
 
   const seek = (to: number) => {

@@ -21,19 +21,17 @@ assert.equal(smoothingOf({ filter: 'nearest' }), false, 'a canvas drawing a pixe
 assert.equal(smoothingOf({ filter: 'linear' }), true);
 assert.equal(smoothingOf(null), true);
 
-// --- integerZoom: whole numbers, never below 1, from the sheet's own scale downward ----------------------------------------
+// --- integerZoom: the largest whole number that fits, never below 1; the atlas's displayScale plays no part -----------------
 {
-  const zoom = integerZoom({ displayScale: 3 }, 100, 16);
-  assert.ok(Number.isInteger(zoom) && zoom >= 1 && zoom * 16 <= 100, 'whole, at least 1, and it fits the space');
-  assert.equal(zoom, 3, 'the scale the sheet is meant to be shown at, when it fits');
-  assert.equal(integerZoom({ displayScale: 8 }, 100, 16), 6, 'steps down to the largest whole zoom that fits');
-  assert.equal(integerZoom({ displayScale: 3 }, 10, 16), 1, 'never below 1, even when it does not fit');
-  assert.equal(integerZoom({}, 100, 16), 6, 'with no displayScale, the largest whole zoom that fits');
-  assert.equal(integerZoom({ displayScale: 2.5 as never }, 100, 16), 2, 'a fraction is cut to a whole number');
-  assert.equal(integerZoom({ displayScale: 0 as never }, 100, 16), 1, 'zero or less is 1');
-  assert.equal(integerZoom({ displayScale: Number.NaN }, 100, 16), 6, 'NaN is no scale');
-  assert.equal(integerZoom({ displayScale: 3 }, 100, 0), 3, 'an empty size does not divide by zero');
-  assert.equal(integerZoom({ displayScale: 3 }, Number.NaN, 16), 1, 'no room is zoom 1');
+  assert.equal(integerZoom(100, 16), 6, 'the largest whole zoom that fits');
+  assert.equal(integerZoom(96, 16), 6, 'an exact fit');
+  assert.equal(integerZoom(95, 16), 5, 'a fraction is cut, never rounded up');
+  assert.equal(integerZoom(656, 16), 41, 'a 16 px sheet fills a large stage');
+  assert.equal(integerZoom(10, 16), 1, 'never below 1, even when it does not fit');
+  assert.equal(integerZoom(0, 16), 1);
+  assert.equal(integerZoom(100, 0), 1, 'an empty size does not divide by zero');
+  assert.equal(integerZoom(Number.NaN, 16), 1, 'no room is zoom 1');
+  assert.ok([100, 333, 1000.7].every((room) => Number.isInteger(integerZoom(room, 16))), 'always whole');
 }
 
 // --- projectDisplay: a live render has no sheet, so it takes the look of the project's exports -----------------------------
