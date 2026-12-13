@@ -48,6 +48,13 @@ export interface AtlasInfo {
    * id for atlases exported before labels; null for any other sheet (a gear sheet names its wearer as text, not a manifest).
    */
   character: { name: string; label: string } | null;
+  /**
+   * How a player samples the image when it shows it scaled (`meta.filter`): `nearest` for pixel art, where a soft edge is a wrong
+   * edge, `linear` for the rest. null when the atlas says nothing or says something that is neither word: the viewer shows it smooth.
+   */
+  filter: 'nearest' | 'linear' | null;
+  /** The whole number the sheet is meant to be shown at (`meta.displayScale`); null when the atlas has none or it is not a whole number of at least 1. */
+  displayScale: number | null;
 }
 
 export interface AssetFileMeta {
@@ -104,6 +111,10 @@ async function readPngSize(ws: Workspace, file: string): Promise<{ width: number
   }
 }
 
+/** What the atlas says about sampling, read as the contract states it and nothing else: the value picks a CSS class and a canvas setting. */
+const filterOf = (value: unknown): AtlasInfo['filter'] => (value === 'nearest' || value === 'linear' ? value : null);
+const displayScaleOf = (value: unknown): number | null => (typeof value === 'number' && Number.isInteger(value) && value >= 1 ? value : null);
+
 const text = (value: unknown): string | null => (typeof value === 'string' && value !== '' ? value : null);
 
 /** The character a sheet is a clip of, from its manifest: a gear sheet's `character` is its wearer's id as text, not one. */
@@ -158,6 +169,8 @@ async function readAtlasInfo(ws: Workspace, rel: string, key: string): Promise<A
         rarity: meta.data?.item && text(meta.data.item.rarity) ? { id: String(meta.data.item.rarity), label: text(meta.data.item.rarityLabel) ?? String(meta.data.item.rarity), color: text(meta.data.item.rarityColor) ?? '#9ca3af' } : null,
         stack: typeof meta.data?.item?.stack === 'number' ? meta.data.item.stack : null,
         character: characterOf(meta),
+        filter: filterOf(meta.filter),
+        displayScale: displayScaleOf(meta.displayScale),
       };
     }
   } catch {

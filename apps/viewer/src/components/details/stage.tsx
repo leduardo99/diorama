@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { useT } from '@/i18n';
+import { filterClass, smoothingOf } from '@/lib/sheet-filter';
 import { cn } from '@/lib/utils';
 import type { AssetFileMeta } from '@/lib/types';
 import type { Player } from './use-player';
@@ -9,12 +10,13 @@ import type { Flight } from './vfx-section';
 
 const backdrops = { checker: 'checker', dark: 'bg-background', light: 'bg-foreground' } as const;
 
-/** Draws the current frame, scaled without smoothing, with the optional pivot and bounds overlays. */
+/** Draws the current frame, scaled the way its atlas says (hard edges for a pixel sheet, smooth for the rest), with the optional pivot and bounds overlays. */
 export function Stage({ player, asset, highlight, ring = null, flight = null }: { player: Player; asset: AssetFileMeta; highlight: string | null; ring?: number | null; flight?: Flight | null }) {
   const { image, current, scale, stageRef, atlas, kind, showPivot, showBounds, backdrop, events, index, stepZoom } = player;
   const { t } = useT();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const flyingRef = useRef<HTMLDivElement>(null);
+  const smooth = smoothingOf(asset.atlasInfo);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -22,10 +24,10 @@ export function Stage({ player, asset, highlight, ring = null, flight = null }: 
     if (!canvas || !ctx || !image || !current) return;
     if (canvas.width !== current.width) canvas.width = current.width;
     if (canvas.height !== current.height) canvas.height = current.height;
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = smooth;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(image, current.x, current.y, current.width, current.height, 0, 0, current.width, current.height);
-  }, [image, current]);
+  }, [image, current, smooth]);
 
   // Wheel zooms the stage; the listener is native because React registers wheel handlers as passive.
   useEffect(() => {
@@ -79,7 +81,7 @@ export function Stage({ player, asset, highlight, ring = null, flight = null }: 
               />
             )}
             <div ref={flyingRef} className="absolute inset-0 will-change-transform">
-            <canvas ref={canvasRef} className="pixelated block size-full" />
+            <canvas ref={canvasRef} className={cn(filterClass(asset.atlasInfo), 'block size-full')} />
             </div>
             {showBounds && <div className="pointer-events-none absolute inset-0 outline-1 -outline-offset-1 outline-primary/80 outline-dashed" />}
             {showPivot && pivot && kind === 'animated' && (

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative, sep } from 'node:path';
 import { buildAssetCatalog } from '../../apps/server/src/catalog';
 import { SERVER_POLICY, createWorkspace } from '../../apps/server/src/workspace';
+import { stringsOf } from '../../apps/viewer/src/i18n/core';
 import { filterClass, integerZoom, projectDisplay, smoothingOf } from '../../apps/viewer/src/lib/sheet-filter';
 
 console.log('🧪 Checking how the viewer filters a sheet when it shows it (the atlas decides: nearest for pixel art, smooth for the rest)...\n');
@@ -84,6 +85,53 @@ try {
   assert.equal(filterClass(info('painted/hero.png')), '');
 } finally {
   rmSync(root, { recursive: true, force: true });
+}
+
+// --- no component fixes the filter: the atlas decides (D-37) ------------------------------------------------------------------
+const SRC = 'apps/viewer/src';
+const sourcesOf = (dir: string): string[] =>
+  readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? sourcesOf(join(dir, entry.name)) : /\.(ts|tsx)$/.test(entry.name) ? [join(dir, entry.name)] : []));
+/** The code of a file: its comments are free to name the class. */
+const codeOf = (file: string) => readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+{
+  // Canvases that copy the engine's own frames at the scale they were drawn at (1:1), so smoothing changes nothing there: the
+  // canvas is shown by CSS, which takes the project's filter. A canvas that draws an exported sheet takes its smoothing from the atlas.
+  const ENGINE_FRAMES = new Set(['lib/scenery/render.ts', 'lib/scenery/overlay.ts', 'lib/outfit/render.ts']);
+  const files = sourcesOf(SRC).filter((file) => !file.endsWith('routeTree.gen.ts'));
+  const fixedClass: string[] = [];
+  const fixedSmoothing: string[] = [];
+  const withFilterClass: string[] = [];
+  for (const file of files) {
+    const rel = relative(SRC, file).split(sep).join('/');
+    const code = codeOf(file);
+    if (rel !== 'lib/sheet-filter.ts' && /\bpixelated\b/.test(code)) fixedClass.push(rel);
+    if (!ENGINE_FRAMES.has(rel) && /imageSmoothingEnabled\s*=\s*(false|true)\b/.test(code)) fixedSmoothing.push(rel);
+    if (rel.startsWith('components/') && /\bfilterClass\b/.test(code)) withFilterClass.push(rel);
+  }
+  assert.deepEqual(fixedClass, [], 'no component puts the `pixelated` class (or image-rendering) on a sheet itself: it comes from filterClass(atlas) in lib/sheet-filter.ts');
+  assert.deepEqual(fixedSmoothing, [], 'no canvas sets imageSmoothingEnabled to a constant where it draws a sheet: it comes from smoothingOf(atlas)');
+  assert.deepEqual(
+    withFilterClass.sort(),
+    [
+      'components/asset-thumb.tsx', 'components/customize/direction-strip.tsx', 'components/customize/preview-panel.tsx', 'components/details/icon-details.tsx',
+      'components/details/stage.tsx', 'components/details/ui-details.tsx', 'components/playground/scene.tsx', 'components/scenery/piece-thumb.tsx',
+      'components/scenery/scene-canvas.tsx', 'components/trimmed-image.tsx',
+    ],
+    'every component that shows a sheet or a live render takes its filter from lib/sheet-filter.ts',
+  );
+  assert.match(readFileSync(join(SRC, 'styles/app.css'), 'utf8'), /@utility pixelated \{\s*image-rendering: pixelated;/, 'the utility filterClass returns is still there');
+}
+
+// --- the live render says it is not the export (D-29) -----------------------------------------------------------------------
+{
+  const en = stringsOf('en');
+  const pt = stringsOf('pt-BR');
+  for (const key of ['live.nonCanonical', 'live.nonCanonicalHint']) {
+    assert.ok(en.has(key) && pt.has(key), `${key} is in both dictionaries`);
+    assert.notEqual(en.get(key), pt.get(key), `${key} is translated`);
+  }
+  assert.match(en.get('live.nonCanonicalHint')!, /export/i, 'the hint says what is canonical: the export');
+  assert.match(pt.get('live.nonCanonicalHint')!, /exports/i);
 }
 
 console.log('✅ Sheet filter checks passed');

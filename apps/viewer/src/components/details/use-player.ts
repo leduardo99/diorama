@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { atlasQuery } from '@/lib/queries';
 import { clipFrames, clipNames, eventsByFrame, playbackKind, type Rect } from '@/lib/atlas';
 import { sheetRows } from '@/lib/rows';
+import { integerZoom } from '@/lib/sheet-filter';
 import { useSheetImage } from '@/lib/sheet-source';
 import { usePref, boolPref } from '@/lib/use-pref';
 import type { AssetFileMeta } from '@/lib/types';
@@ -81,7 +82,10 @@ export function usePlayer(asset: AssetFileMeta, directionIndex: number) {
     return () => observer.disconnect();
   }, []);
   const fitScale = current ? Math.min((stage.width - 48) / current.width, (stage.height - 48) / current.height) : 1;
-  const scale = zoom === 'fit' ? (fitScale >= 1 ? Math.floor(fitScale) : Math.max(0.1, fitScale)) : zoom;
+  // A pixel sheet fits by whole steps only, from the scale its atlas says it is shown at (a fraction would smear its pixels); the others fit by any fraction.
+  const pixel = asset.atlasInfo?.filter === 'nearest';
+  const wholeFit = current ? Math.min(integerZoom(asset.atlasInfo, stage.width - 48, current.width), integerZoom(asset.atlasInfo, stage.height - 48, current.height)) : 1;
+  const scale = zoom === 'fit' ? (pixel ? wholeFit : fitScale >= 1 ? Math.floor(fitScale) : Math.max(0.1, fitScale)) : zoom;
 
   const seek = (to: number) => {
     setPlaying(false);

@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type { OutfitCharacterInfo, Skin } from '@diorama/rig';
 import { useT } from '@/i18n';
+import { filterClass } from '@/lib/sheet-filter';
+import { useProjectDisplay } from '@/lib/use-project-display';
 import { cn } from '@/lib/utils';
 import { DIRECTION_COUNT, directionLabel, paintFrame } from '@/lib/outfit/render';
 
@@ -23,6 +25,7 @@ interface Props {
 /** The eight facings of the sheet, each one a click away from the big preview. */
 export function DirectionStrip({ character, skin, clipKey, frame, playing, direction, onDirection }: Props) {
   const { t } = useT();
+  const filter = filterClass(useProjectDisplay());
   const canvases = useRef<Array<HTMLCanvasElement | null>>([]);
   const frameRef = useRef(frame);
   frameRef.current = frame;
@@ -56,7 +59,7 @@ export function DirectionStrip({ character, skin, clipKey, frame, playing, direc
           aria-checked={index === direction}
           aria-label={directionLabel(index)}
           onClick={() => onDirection(index)}
-          className={cn('checker pixelated relative shrink-0 rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring', index === direction ? 'ring-2 ring-primary' : 'hover:bg-accent/40')}
+          className={cn('checker', filter, 'relative shrink-0 rounded-md border outline-none focus-visible:ring-2 focus-visible:ring-ring', index === direction ? 'ring-2 ring-primary' : 'hover:bg-accent/40')}
         >
           <canvas
             ref={(element) => { canvases.current[index] = element; }}

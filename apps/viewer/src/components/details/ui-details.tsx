@@ -14,6 +14,7 @@ import { clipFrames, type Atlas, type Rect } from '@/lib/atlas';
 import { isTyping, useWindowKeydown } from '@/lib/hotkeys';
 import type { AssetFileMeta } from '@/lib/types';
 import { usePref, boolPref, scalePref } from '@/lib/use-pref';
+import { filterClass, smoothingOf, type FilterMeta } from '@/lib/sheet-filter';
 import { cn } from '@/lib/utils';
 import { DetailsColumns } from './details-shell';
 import { Section } from './inspector';
@@ -79,8 +80,8 @@ function Layout({ stage, controls, backdrop }: { stage: ReactNode; controls: Rea
   );
 }
 
-/** A canvas drawn by `draw` whenever the inputs change, shown at `zoom` with hard edges. */
-function Painted({ width, height, zoom, draw, className, children }: { width: number; height: number; zoom: number; draw: (ctx: CanvasRenderingContext2D) => void; className?: string; children?: ReactNode }) {
+/** A canvas drawn by `draw` whenever the inputs change, shown at `zoom` the way the sheet's atlas says (`meta`: hard edges for a pixel sheet, smooth for the rest). */
+function Painted({ meta, width, height, zoom, draw, className, children }: { meta: FilterMeta; width: number; height: number; zoom: number; draw: (ctx: CanvasRenderingContext2D) => void; className?: string; children?: ReactNode }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const canvas = ref.current;
@@ -88,13 +89,13 @@ function Painted({ width, height, zoom, draw, className, children }: { width: nu
     if (!canvas || !ctx) return;
     if (canvas.width !== width) canvas.width = width;
     if (canvas.height !== height) canvas.height = height;
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = smoothingOf(meta);
     ctx.clearRect(0, 0, width, height);
     draw(ctx);
-  }, [width, height, draw]);
+  }, [width, height, draw, meta]);
   return (
     <div className={cn('relative shrink-0', className)} style={{ width: width * zoom, height: height * zoom }}>
-      <canvas ref={ref} className="pixelated block size-full" />
+      <canvas ref={ref} className={cn(filterClass(meta), 'block size-full')} />
       {children}
     </div>
   );
@@ -133,7 +134,7 @@ function NineSliceDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo &
     <Layout
       backdrop={backdrop}
       stage={
-        <Painted width={size.w * scale} height={size.h * scale} zoom={zoom} draw={draw}>
+        <Painted meta={atlas.meta} width={size.w * scale} height={size.h * scale} zoom={zoom} draw={draw}>
           {guides && (
             <>
               {[insets.left, size.w - insets.right].map((x, i) => <div key={`x${i}`} className="pointer-events-none absolute inset-y-0 w-px border-l border-dashed border-primary/80" style={{ left: x * scale * zoom }} />)}
@@ -271,7 +272,7 @@ function BarDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo & { con
     <Layout
       backdrop={backdrop}
       stage={
-        <Painted width={width * scale} height={height * scale} zoom={zoom} draw={draw}>
+        <Painted meta={atlas.meta} width={width * scale} height={height * scale} zoom={zoom} draw={draw}>
           {guides && <div className="pointer-events-none absolute border border-dashed border-primary/80" style={{ left: box.x * scale * zoom, top: box.y * scale * zoom, width: box.w * scale * zoom, height: box.h * scale * zoom }} />}
         </Painted>
       }
@@ -354,7 +355,7 @@ function FontDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo & { co
     <Layout
       backdrop={backdrop}
       stage={
-        <Painted width={width} height={height} zoom={zoom} draw={draw}>
+        <Painted meta={atlas.meta} width={width} height={height} zoom={zoom} draw={draw}>
           {cells &&
             laid.glyphs.map((g, i) => (
               <div key={i} className="pointer-events-none absolute border border-primary/40" style={{ left: g.x * scale * zoom, top: g.y * scale * zoom, width: (font.advances[g.char] ?? font.cell.w) * scale * zoom, height: font.cell.h * scale * zoom }}>
@@ -436,7 +437,7 @@ function ImageDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo & { c
       backdrop={backdrop}
       stage={
         <>
-          <Painted width={rect.width} height={rect.height} zoom={zoom} draw={draw}>
+          <Painted meta={atlas.meta} width={rect.width} height={rect.height} zoom={zoom} draw={draw}>
             {hotspot && pivot && (
               <>
                 <div className="pointer-events-none absolute inset-y-0 w-px bg-primary/80" style={{ left: pivot.x * zoom }} />
@@ -461,7 +462,7 @@ function ImageDemo({ atlas, image, scale, zoom, controls, backdrop }: Demo & { c
               <Button size="sm" className="cursor-none">{t('details.ui.image.other')}</Button>
               <span className="pointer-events-none absolute top-1.5 left-2 text-xs text-muted-foreground">{t('details.ui.image.tryIt')}</span>
               <div ref={follower} className="pointer-events-none absolute top-0 left-0" style={{ transform: 'translate(-9999px, -9999px)' }}>
-                <Painted width={rect.width} height={rect.height} zoom={zoom} draw={draw} />
+                <Painted meta={atlas.meta} width={rect.width} height={rect.height} zoom={zoom} draw={draw} />
               </div>
             </div>
           )}

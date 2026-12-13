@@ -54,6 +54,10 @@ export const ptBR: Shape<typeof en> = {
   language: {
     label: 'Idioma',
   },
+  live: {
+    nonCanonical: 'Ao vivo, não final',
+    nonCanonicalHint: 'Desenhado ao vivo no navegador para que as edições apareçam na hora. Os exports e as verificações usam a imagem em cache, então a imagem final pode ser diferente.',
+  },
   app: {
     loadError: {
       title: 'Não foi possível carregar o catálogo',

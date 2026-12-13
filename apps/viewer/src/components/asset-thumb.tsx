@@ -4,6 +4,8 @@ import { basename, stripExtension } from '@/lib/format';
 import type { AssetFileMeta, AtlasInfo } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { roleOf } from '@/lib/asset-role';
+import { filterClass } from '@/lib/sheet-filter';
+import { cn } from '@/lib/utils';
 import { acquireSheetImage, useSheetImage } from '@/lib/sheet-source';
 import { TrimmedImage } from './trimmed-image';
 
@@ -19,14 +21,16 @@ function Frame({ asset, frame = 0 }: { asset: AssetFileMeta; frame?: number }) {
   const { src } = useSheetImage(asset);
   const sprite = spriteOf(asset);
   if (!src) return null;
+  // A pixel sheet is shown with hard edges and a painted one smooth: the atlas says which (lib/sheet-filter.ts).
+  const filter = filterClass(asset.atlasInfo);
   if (!sprite) {
-    return <img src={src} alt="" draggable={false} className="pixelated max-h-[88%] max-w-[88%] object-contain" />;
+    return <img src={src} alt="" draggable={false} className={cn(filter, 'max-h-[88%] max-w-[88%] object-contain')} />;
   }
   const cols = Math.max(1, Math.round(sprite.width / sprite.frameWidth));
   const rows = Math.max(1, Math.round(sprite.height / sprite.frameHeight));
   return (
     <div
-      className="pixelated aspect-(--ar) w-[min(88cqw,calc(88cqh*var(--ar)))] bg-no-repeat [background-image:var(--sheet)] [background-position:var(--pos)] [background-size:var(--size)]"
+      className={cn(filter, 'aspect-(--ar) w-[min(88cqw,calc(88cqh*var(--ar)))] bg-no-repeat [background-image:var(--sheet)] [background-position:var(--pos)] [background-size:var(--size)]')}
       style={cssVars({
         '--ar': sprite.frameWidth / sprite.frameHeight,
         '--sheet': `url(${src})`,

@@ -18,6 +18,8 @@ import { framesOf, warm } from '@/lib/scenery/warm';
 import { drawOverlay, footprintOfProp, propBox, type Ghost, type Mark } from '@/lib/scenery/overlay';
 import { cellBox, cellFromPoint, edgeFromPoint, fitScale, geometryOf, paintScene, renderScale, stepZoom, vertexFromPoint } from '@/lib/scenery/render';
 import type { CanvasStatusStore } from '@/lib/scenery/status';
+import { filterClass } from '@/lib/sheet-filter';
+import { useProjectDisplay } from '@/lib/use-project-display';
 import { cn } from '@/lib/utils';
 import { SelectionPopover, type UseBrush } from './selection-popover';
 
@@ -104,8 +106,9 @@ type Pan = { x: number; y: number; left: number; top: number };
 export const SceneCanvas = memo(function SceneCanvas(props: Props) {
   const { catalog, scene, visible, zoom, grid, tool, eraseLayer, brush, propDir, propVariant, placeState, doorFlip, navigation, wallHeight, selection, blocked, empty, status, onCommit, onEdit, onSelect, onPick, onZoom, onDuplicate, onRemove, onUseBrush } = props;
   const { t } = useT();
+  const filter = filterClass(useProjectDisplay());
   const geo = useMemo(() => geometryOf({ cols: scene.cols, rows: scene.rows }, catalog), [scene.cols, scene.rows, catalog]);
-  // The scene is drawn at the export scale at most and shown larger with hard edges: the same pixels a game gets, for a fraction of the work and memory.
+  // The scene is drawn at the export scale at most and shown larger the way the project's exports are (hard edges for pixel art, smooth otherwise): a fraction of the work and memory.
   const scale = fitScale(geo, renderScale(zoom * (window.devicePixelRatio || 1)));
   // Frames are canvases at the drawing scale: the cache keeps a few hundred, not the engine's default of 1500.
   const renderer = useMemo(() => createSceneRenderer(catalog, { limit: 800 }), [catalog]);
@@ -655,12 +658,13 @@ export const SceneCanvas = memo(function SceneCanvas(props: Props) {
       <div ref={box} className="group absolute inset-0 flex overflow-auto bg-muted/30">
         <div className="relative m-auto shrink-0" style={{ width: geo.width * zoom, height: geo.height * zoom }}>
           <div aria-hidden className="checker absolute rounded-xs shadow-lg ring-1 ring-foreground/15" style={stage} />
-          <canvas ref={main} className="pixelated absolute inset-0" style={{ width: geo.width * zoom, height: geo.height * zoom }} aria-label={t('scenery.sceneLabel')} />
+          <canvas ref={main} className={cn(filter, 'absolute inset-0')} style={{ width: geo.width * zoom, height: geo.height * zoom }} aria-label={t('scenery.sceneLabel')} />
           <canvas
             ref={overlay}
             tabIndex={-1}
             className={cn(
-              'pixelated absolute inset-0 touch-none outline-none group-data-over-prop:cursor-grab group-data-carrying:cursor-grabbing group-data-[space=true]:cursor-grab group-data-[panning=true]:cursor-grabbing',
+              filter,
+              'absolute inset-0 touch-none outline-none group-data-over-prop:cursor-grab group-data-carrying:cursor-grabbing group-data-[space=true]:cursor-grab group-data-[panning=true]:cursor-grabbing',
               tool === 'select' ? 'cursor-default' : 'cursor-crosshair',
             )}
             style={{ width: geo.width * zoom, height: geo.height * zoom }}

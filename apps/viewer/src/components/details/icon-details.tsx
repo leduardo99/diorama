@@ -17,6 +17,7 @@ import { DetailsColumns } from './details-shell';
 import { Section } from './inspector';
 import { SheetImg } from '@/components/sheet-img';
 import { useSheetImage } from '@/lib/sheet-source';
+import { filterClass, renderingOf, type FilterMeta } from '@/lib/sheet-filter';
 import { useSheet } from './use-sheet';
 
 const COLUMNS = 8;
@@ -27,6 +28,8 @@ const ZOOMS = [1, 2, 3, 4] as const;
 interface Frame {
   url: string;
   sheet: { width: number; height: number };
+  /** How the slot sheet's atlas says to sample it (lib/sheet-filter.ts). */
+  meta: FilterMeta;
   /** Exported px per logical px of the sheet. */
   scale: number;
   /** The margin round the well (logical px): where the icon goes. */
@@ -48,17 +51,18 @@ function frameOf(atlas: Atlas | undefined, url: string | null): Frame | null {
   return {
     url,
     sheet: { width: atlas.meta.width, height: atlas.meta.height },
+    meta: atlas.meta,
     scale: atlas.meta.scale ?? 1,
     content: data.content,
     rect: (state) => (states.includes(state) ? rects(state) : state === 'empty' ? rects('empty') : undefined),
   };
 }
 
-/** A state of the slot sheet as a background: the frame cut from the sheet, scaled with hard edges. */
+/** A state of the slot sheet as a background: the frame cut from the sheet, scaled the way its atlas says (hard edges for a pixel sheet). */
 const layerOf = (frame: Frame, state: 'empty' | 'hover' | 'selected', zoom: number) => {
   const rect = frame.rect(state);
   if (!rect) return undefined;
-  return { backgroundImage: `url(${frame.url})`, backgroundSize: `${frame.sheet.width * zoom}px ${frame.sheet.height * zoom}px`, backgroundPosition: `${-rect.x * zoom}px ${-rect.y * zoom}px`, backgroundRepeat: 'no-repeat', imageRendering: 'pixelated' as const };
+  return { backgroundImage: `url(${frame.url})`, backgroundSize: `${frame.sheet.width * zoom}px ${frame.sheet.height * zoom}px`, backgroundPosition: `${-rect.x * zoom}px ${-rect.y * zoom}px`, backgroundRepeat: 'no-repeat', imageRendering: renderingOf(frame.meta) };
 };
 
 interface SlotProps {
@@ -96,7 +100,7 @@ function Slot({ asset, selected, box, zoom, frame, onSelect }: SlotProps) {
       {frame && selected && <span aria-hidden className="pointer-events-none absolute inset-0" style={layerOf(frame, 'selected', zoom)} />}
       {asset && (
         <span className="absolute grid place-items-center" style={{ left: well.left, top: well.top, right: well.right, bottom: well.bottom, ...(color ? { boxShadow: `inset 0 0 0 2px ${color}` } : {}) }}>
-          <SheetImg asset={asset} className="pixelated size-full object-contain" />
+          <SheetImg asset={asset} className={cn(filterClass(asset.atlasInfo), 'size-full object-contain')} />
           {stack > 1 && <span className="pointer-events-none absolute right-0.5 bottom-0 font-mono text-[0.6875rem] leading-none text-white tabular-nums [text-shadow:1px_1px_0_#000,-1px_1px_0_#000,1px_-1px_0_#000,-1px_-1px_0_#000]">{stack}</span>}
         </span>
       )}
@@ -179,7 +183,7 @@ export function IconDetails({ asset, projectAssets, onSelect }: { asset: AssetFi
             {item ? (
               <>
                 <div className="flex items-start gap-3">
-                  <SheetImg asset={asset} className="pixelated size-16 shrink-0 object-contain" />
+                  <SheetImg asset={asset} className={cn(filterClass(asset.atlasInfo), 'size-16 shrink-0 object-contain')} />
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate font-medium">{item.label}</span>
                     <div className="flex flex-wrap items-center gap-1.5">

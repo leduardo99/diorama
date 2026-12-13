@@ -20,6 +20,7 @@ import { isKey } from '@/lib/playground/keys';
 import { useSheetImages } from '@/lib/playground/use-sheet-images';
 import { boolPref, readPref, textPref, usePref } from '@/lib/use-pref';
 import type { Atlas } from '@/lib/atlas';
+import { LiveBadge } from '@/components/live-badge';
 import { Palette } from './palette';
 import { Hud } from './hud';
 import { SceneToolbar } from './scene-toolbar';
@@ -204,6 +205,7 @@ export function PlaygroundView() {
             }}
           />
           <Hud info={hud} onUse={() => sceneRef.current?.interact()} />
+          <LiveBadge className="absolute top-3 left-3" />
           <SpeedBadge speed={speed} onReset={() => setSpeed(1)} />
           <SelectionPopover selection={selection} handle={sceneRef} anchorRef={anchorRef} boundaryRef={sceneBoxRef} />
         </div>
