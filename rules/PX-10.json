@@ -1,0 +1,44 @@
+{
+  "id": "PX-10",
+  "title": "Do not let a part stick out one pixel wide and long",
+  "statement": "No part of a picture sticks out as a line one pixel wide for more than 2 pixels, like a limb, a branch or a tail drawn as a single line.",
+  "why": "A part that is only one pixel thick has no room for light and shade, so it cannot read as a form with volume and it looks flat and flimsy. The cited tutorial calls this its chunky pixels rule: avoid rendering anything with a single pixel of thickness, and it names arms, legs and tree branches as the parts beginners draw too thin. The page gives no length, so how long a thin part may be is Diorama's own choice: a run of 2 pixels passes, and a run of 3 or more fails. The check looks for a straight run of opaque pixels, horizontal or vertical, that has clear pixels (or the border of the cell) on both of its sides across the run, that is joined to the rest of the picture at one end, and that ends in clear pixels at the other. The edge of a shape never counts, outline included, because the shape lies along one of its sides, and a one pixel line that is the whole picture is not a part sticking out. Thin diagonal lines are not looked for. The check raises one finding per cell, at the first run in reading order, and its measured value is the run's length.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "protrusion",
+      "thin",
+      "spike",
+      "limb",
+      "arm",
+      "leg",
+      "branch",
+      "tail",
+      "line",
+      "chunky",
+      "single",
+      "flimsy"
+    ]
+  },
+  "check": "protrusions",
+  "threshold": 2,
+  "fix": "Make the part two pixels wide so it can take light and shade, or make it no longer than 2 pixels. If a hair-thin part is the point of the design, accept it with an override that says why.",
+  "sources": [
+    {
+      "title": "PIXEL ART: COMMON MISTAKES",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart2.html",
+      "accessed": "2026-12-13",
+      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}

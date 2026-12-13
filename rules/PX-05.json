@@ -1,0 +1,50 @@
+{
+  "id": "PX-05",
+  "title": "Leave no lone pixel except a highlight",
+  "statement": "A pixel that touches no other pixel of the picture is noise: it is not allowed unless its color is one of the style lock's highlight tokens.",
+  "why": "A single pixel with nothing beside it reads as a speck on the screen, not as part of a shape, and it shows the grid the picture is made on. The cited tutorials ask for the stray pixels of a sprite to be cleaned away, and say a pixel placed alone is only justified for a specular highlight or for a small essential detail such as the eye of a small sprite, the beak of a tiny bird, a star or a bubble. A check cannot judge which lone pixel is an essential detail, so Diorama's own choice is to exempt by color and nothing else: the style lock lists its highlight tokens (palette.highlights, for an eye glint or a spark), a lone pixel of one of those colors passes, and a lone pixel of any other color fails, with no heuristic about size or place. A pixel counts as touching when another opaque pixel is on any of its eight sides, a corner included, so a pixel joined to a shape only by a corner is not alone. Each cell is judged by itself: art in a neighboring cell never joins a pixel. A pixel inside a filled area (a flower on a ground tile) is joined to it and is not alone. The check raises one finding per cell, at the first lone pixel in reading order; its hint counts the lone pixels of the cell.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "orphan",
+      "stray",
+      "lone",
+      "isolated",
+      "single",
+      "pixel",
+      "noise",
+      "speck",
+      "highlight",
+      "clean",
+      "cleanup"
+    ]
+  },
+  "check": "orphans",
+  "threshold": 2,
+  "fix": "Join the pixel to the art, or remove it. If it is a glint or a spark on purpose, draw it in a token that style.lock.json lists under palette.highlights, or add its token there if the whole project uses lone pixels that way.",
+  "sources": [
+    {
+      "title": "Pixel Joint Forum: The Pixel Art Tutorial",
+      "author": "cure",
+      "url": "https://pixeljoint.com/forum/forum_posts.asp?TID=11299",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "PIXEL ART TUTORIAL: BASICS",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart.html",
+      "accessed": "2026-12-13",
+      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}

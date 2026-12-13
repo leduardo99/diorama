@@ -69,5 +69,9 @@
     "character": 32
   },
   "facings": 4,
-  "overrides": []
+  "overrides": [
+    { "target": "sprites/doubles", "field": "outline", "value": false, "reason": "draws its outline by hand, with a bend at every step, to give PX-06 a double to find" },
+    { "target": "sprites/thick-outline", "field": "outline", "value": false, "reason": "draws its outline by hand, two pixels thick, to give OL-01 a thick line to find" },
+    { "target": "sprites/wrong-light", "field": "outline", "value": false, "reason": "draws its outline by hand, leaning away from the light, to give OL-02 a wrong line to find" }
+  ]
 }

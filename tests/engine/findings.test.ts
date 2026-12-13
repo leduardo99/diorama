@@ -269,8 +269,9 @@ function painted(rows: string[], options: { scale?: number; cells?: CheckCell[];
 // The pixel direction registers the checks it names, and each cites the rule that names it.
 {
   const checks: Check[] = pixelDirection.checks;
-  assert.deepEqual(checks.map(check => check.id), ['palette-closure', 'color-budget', 'binary-alpha', 'integer-grid']);
-  assert.deepEqual(checks.map(check => check.rules), [['PX-01'], ['PX-02'], ['PX-03'], ['PX-04']]);
+  assert.deepEqual(checks.map(check => check.id), ['palette-closure', 'color-budget', 'binary-alpha', 'integer-grid', 'orphans', 'doubles', 'protrusions', 'outline-thickness', 'outline-light', 'ramp-order', 'near-duplicates']);
+  assert.deepEqual(checks.map(check => check.rules), [['PX-01'], ['PX-02'], ['PX-03'], ['PX-04'], ['PX-05'], ['PX-06'], ['PX-10'], ['OL-01'], ['OL-02'], ['CL-02'], ['CL-04']]);
+  assert.deepEqual(checks.map(check => check.scope), ['sheet', 'sheet', 'sheet', 'sheet', 'sheet', 'sheet', 'sheet', 'sheet', 'sheet', 'lock', 'lock'], 'the two color rules judge the lock, once per project; the rest judge each sheet');
 }
 
 console.log('✨ findings tests passed.\n');

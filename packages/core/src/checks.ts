@@ -3,9 +3,14 @@
  * while its package imports nothing but `@diorama/core`. A check is a pure function from what a sheet drew to a list of
  * findings, each located (the sheet, the cell, the frame and the pixel) and each citing the rule it enforces.
  *
+ * The one value it holds besides types is `LOCK_SHEET`, the sheet name of a finding about the style lock.
+ *
  * `Finding` is the type of `findingSchema` in `@diorama/schema`, which the CLI and the viewer read; tests/engine/findings.test.ts
  * proves the two fit each other. Core imports nothing, so the shape is written out here too.
  */
+
+/** The sheet name of a finding about the style lock (a check of `scope: 'lock'`), so an override can target it. */
+export const LOCK_SHEET = 'style.lock.json';
 
 /** How a rule is decided: `A1` exact and measured, `A2` measured against a threshold, `J` a judgement for a reviewer. */
 export type CheckTier = 'A1' | 'A2' | 'J';
@@ -69,11 +74,19 @@ export interface CheckInput {
   lock: unknown;
 }
 
+/**
+ * Where a check looks: a `sheet` check judges each sheet of a project and runs once per sheet; a `lock` check judges the project's
+ * style lock (its ramps and colors) and runs once per project, and reports the sheet `style.lock.json` with the names of the tokens in its hint.
+ */
+export type CheckScope = 'sheet' | 'lock';
+
 /** A check: which rules it enforces, how it decides them, and the function that finds. */
 export interface Check {
   id: string;
   /** The rules it enforces, by id: a check cites at least one. */
   rules: string[];
   tier: CheckTier;
+  /** Whether it runs on each sheet or once on the lock. A lock check reads only `input.lock`; its cell, frame, x and y are 0. */
+  scope: CheckScope;
   run(input: CheckInput): Finding[];
 }

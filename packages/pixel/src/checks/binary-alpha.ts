@@ -43,6 +43,7 @@ export const binaryAlpha: Check = {
   id: 'binary-alpha',
   rules: ['PX-03'],
   tier: 'A1',
+  scope: 'sheet',
   run(input) {
     if (input.pixels.length < input.width * input.height * 4) return [];
     const findings: Finding[] = [];
