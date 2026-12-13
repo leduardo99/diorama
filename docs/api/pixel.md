@@ -37,9 +37,21 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`pixelDirection`](#pixeldirection)
   - [`binaryAlpha`](#binaryalpha)
   - [`colorBudget`](#colorbudget)
+  - [`doubles`](#doubles)
   - [`integerGrid`](#integergrid)
+  - [`badRampSteps`](#badrampsteps)
+  - [`nearDuplicateFindings`](#nearduplicatefindings)
+  - [`nearDuplicates`](#nearduplicates)
+  - [`nearPairs`](#nearpairs)
+  - [`orphans`](#orphans)
+  - [`outlineLight`](#outlinelight)
+  - [`outlineThickness`](#outlinethickness)
   - [`paletteClosure`](#paletteclosure)
   - [`pixelChecks`](#pixelchecks)
+  - [`protrusions`](#protrusions)
+  - [`rampOrder`](#ramporder)
+  - [`rampOrderFindings`](#ramporderfindings)
+  - [`THRESHOLDS`](#thresholds)
 - [Types & Interfaces](#types--interfaces)
   - [`Palette`](#palette)
   - [`PaletteSource`](#palettesource)
@@ -60,6 +72,8 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`PixelStyle`](#pixelstyle)
   - [`StyleSource`](#stylesource)
   - [`TokenName`](#tokenname)
+  - [`NearPair`](#nearpair)
+  - [`RampStep`](#rampstep)
 
 ---
 
@@ -392,12 +406,92 @@ const colorBudget: Check
 
 ---
 
+### `doubles`
+
+PX-06: no cell has a double in its outline.
+
+```ts
+const doubles: Check
+```
+
+---
+
 ### `integerGrid`
 
 PX-04: the sheet is written at a whole-number scale and each art pixel is one uniform block of it.
 
 ```ts
 const integerGrid: Check
+```
+
+---
+
+### `badRampSteps`
+
+The first bad step of each ramp of a lock, in the order the lock lists them: a gain at or below `minGain` (the threshold of CL-02 unless a test asks for another) is bad.
+
+```ts
+function badRampSteps(lock: unknown, minGain?: number): RampStep[]
+```
+
+---
+
+### `nearDuplicateFindings`
+
+The findings of CL-04 on a lock: one per pair of tokens too close to tell apart.
+
+```ts
+function nearDuplicateFindings(lock: unknown): Finding[]
+```
+
+---
+
+### `nearDuplicates`
+
+CL-04: no two tokens of the lock are too close to tell apart. Judges the lock, once per project.
+
+```ts
+const nearDuplicates: Check
+```
+
+---
+
+### `nearPairs`
+
+Every pair of tokens of a lock closer than `limit` (the threshold of CL-04 unless a test asks for another), first token first, in lock order. A pair at the limit is not near.
+
+```ts
+function nearPairs(lock: unknown, limit?: number): NearPair[]
+```
+
+---
+
+### `orphans`
+
+PX-05: no cell holds a lone pixel that is not a highlight.
+
+```ts
+const orphans: Check
+```
+
+---
+
+### `outlineLight`
+
+OL-02: in selective mode, no cell has an outline that leans away from the light.
+
+```ts
+const outlineLight: Check
+```
+
+---
+
+### `outlineThickness`
+
+OL-01: no cell has an outline thicker than one pixel.
+
+```ts
+const outlineThickness: Check
 ```
 
 ---
@@ -414,10 +508,55 @@ const paletteClosure: Check
 
 ### `pixelChecks`
 
-Every check of the pixel direction, in the order they run.
+Every check of the pixel direction, in the order they run. The lock checks run once per project, the sheet checks on each sheet.
 
 ```ts
 const pixelChecks: Check[]
+```
+
+---
+
+### `protrusions`
+
+PX-10: no cell has a protrusion one pixel wide and long.
+
+```ts
+const protrusions: Check
+```
+
+---
+
+### `rampOrder`
+
+CL-02: every ramp of the lock gets lighter at every step. Judges the lock, once per project.
+
+```ts
+const rampOrder: Check
+```
+
+---
+
+### `rampOrderFindings`
+
+The findings of CL-02 on a lock: one per ramp with a step that does not get lighter.
+
+```ts
+function rampOrderFindings(lock: unknown): Finding[]
+```
+
+---
+
+### `THRESHOLDS`
+
+The numbers the exact checks hold a sheet or a lock to (CHK-01, T-02-32): one table, so a number is written once in code. Each is the
+`threshold` of its rule file (`rules/<ID>.json`); `tests/engine/pixel-checks.test.ts` reads the rules and fails when the two differ, so
+a check cannot drift from the rule it cites. This package imports nothing from disk, which is why the table is here and the rule is
+pinned to it by a test and not the other way round.
+
+Most of these are Diorama's own choice, not a number a source states; the rule file says so in its `why`.
+
+```ts
+const THRESHOLDS: { readonly 'PX-05': 2; readonly 'PX-06': 0; readonly 'PX-10': 2; readonly 'CL-02': 0.000001; readonly 'CL-04': 0.02; readonly 'OL-01': 1; readonly 'OL-02': 0; }
 ```
 
 ---
@@ -761,5 +900,31 @@ The token names a lock has, as a union of string literals when the lock is a JSO
 
 ```ts
 type TokenName<L extends PaletteSource> = keyof L["palette"]["tokens"] extends string ? string & keyof L["palette"]["tokens"] : never
+```
+
+### `NearPair`
+
+A pair of tokens closer than the threshold.
+
+```ts
+interface NearPair {
+  a: { token: string; hex: string; };
+  b: { token: string; hex: string; };
+  distance: number;
+}
+```
+
+### `RampStep`
+
+A pair of consecutive steps of a ramp that does not get lighter, as the check found it.
+
+```ts
+interface RampStep {
+  ramp: string;
+  from: { token: string; hex: string; };
+  to: { token: string; hex: string; };
+  /** The OKLab lightness gained from `from` to `to`; at or below the threshold it is a finding. */
+  gain: number;
+}
 ```
 

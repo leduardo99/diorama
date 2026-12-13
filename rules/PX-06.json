@@ -1,0 +1,53 @@
+{
+  "id": "PX-06",
+  "title": "Take the double out of a one pixel line",
+  "statement": "A one pixel outline has no double: no pixel that only bends the line by a single step, because its two neighbors would still touch without it.",
+  "why": "A line drawn pixel by pixel looks clean when each step of it is a single pixel that touches the next one corner to corner. A pixel at an L-shaped bend, with one neighbor beside it and one above or below, thickens the line at that step and makes it look jagged: take it out and the line is thinner and still joined. The cited tutorials teach to clean an outline by taking out the pixels that break the flow of a line (they call them jaggies) and to reduce every line to a single pixel in thickness. Neither page names or defines this L-shaped pixel, and neither gives a number, so the definition and the numbers here are Diorama's own formalization: the pixel is a double when it has exactly two outline neighbors on its four sides, one horizontal and one vertical, which is the same predicate the outline pass uses to take its own bends out, so the pass's output never fails this check. A real corner, where both arms run straight for at least 2 pixels (CORNER_ARM, a number calibrated on this repository's fixtures and not taken from a source), is not a double. Which pixels are the outline depends on the lock: with a single outline, the pixels of the outline token; with a selective outline, the pixels on the edge of the picture that are the outline token or have a pixel of another color behind them that is not on the edge itself; with no outline, none. The check raises one finding per cell, at the first double in reading order, and its measured value counts the doubles of the cell. In rare shapes where two parts of a picture meet at a corner the edge reading can name a double the pass would not; accept such a case with an override.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "outline": [
+      "single",
+      "selective"
+    ],
+    "tags": [
+      "double",
+      "doubles",
+      "jaggies",
+      "jaggy",
+      "line",
+      "outline",
+      "corner",
+      "elbow",
+      "staircase",
+      "step",
+      "clean"
+    ]
+  },
+  "check": "doubles",
+  "threshold": 0,
+  "fix": "Remove the pixel at the bend so the two pixels beside it touch at their corners, or let ctx.outline() draw the line. If the bend is a real corner, make both of its arms at least 2 pixels long.",
+  "sources": [
+    {
+      "title": "PIXEL ART TUTORIAL: BASICS",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart.html",
+      "accessed": "2026-12-13",
+      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+    },
+    {
+      "title": "Pixel Joint Forum: The Pixel Art Tutorial",
+      "author": "cure",
+      "url": "https://pixeljoint.com/forum/forum_posts.asp?TID=11299",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

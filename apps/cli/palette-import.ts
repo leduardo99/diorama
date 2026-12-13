@@ -7,28 +7,25 @@
  * The report's shape is `paletteImportSchema` (@diorama/schema).
  */
 
-import { hexToOklab, oklabDistance, type Oklab } from '@diorama/core';
+import { hexToOklab, type Oklab } from '@diorama/core';
+import { badRampSteps, nearPairs } from '@diorama/pixel';
 import type { PaletteImport, PaletteNote } from '@diorama/schema';
 import { decodePng, declaredPngSize } from './png.js';
 
-// The three thresholds below are assumptions to revisit with real palettes: Ottosson's page gives OKLab's matrices, not a
-// just-noticeable difference, and no source fixes where gray ends or how far apart two hues of a ramp may sit.
+// The two thresholds below are assumptions to revisit with real palettes: no source fixes where gray ends or how far apart two hues of a
+// ramp may sit. The other two rules the notes speak of, a ramp that gets lighter at every step (CL-02) and two colors too close to tell
+// apart (CL-04), are decided by the checks of @diorama/pixel, which read their thresholds from the rules, so this file holds neither number.
 
 /** A color whose OKLab chroma is below this reads as gray, and joins the neutral ramp. */
 export const NEUTRAL_CHROMA = 0.02;
 /** Hues whose neighbours sit within this many degrees (going around the wheel) belong to one ramp. */
 export const HUE_STEP_DEGREES = 25;
-/** Two colors closer than this in OKLab are near-duplicates (CL-04): a viewer could not tell them apart. */
-export const NEAR_DUPLICATE = 0.02;
 
 /** A palette has no more colors than this: a bigger one is a picture, not a palette. */
 export const MAX_COLORS = 256;
 /** A ramp shorter than this has nothing to shade with; one longer than `MAX_RAMP` is probably two ramps. */
 export const MIN_RAMP = 2;
 export const MAX_RAMP = 9;
-
-/** Two lightnesses closer than this are the same step: a ramp is meant to be strictly increasing (CL-02). */
-const EQUAL_LIGHTNESS = 1e-6;
 
 const tooMany = (what: string) => new Error(`${what} has more than ${MAX_COLORS} colors: that is a picture, not a palette.`);
 
@@ -100,8 +97,9 @@ const byLightness = (a: Entry, b: Entry) => a.lab.L - b.lab.L || (a.hex < b.hex 
 /**
  * Proposes ramps for a palette: grays (chroma below `NEUTRAL_CHROMA`) together as `neutral`, the rest grouped by hue and named
  * `hueNNN` (the group's mean hue in whole degrees, zero-padded, and a letter when two share it), each ramp ordered dark to
- * light in OKLab with the hex string breaking a tie. The notes say what does not close: equal lightness inside a ramp, two
- * colors a viewer could not tell apart, a ramp shorter than 2 or longer than 9. The same colors always give the same report, and
+ * light in OKLab with the hex string breaking a tie. The notes say what does not close: a ramp that does not get lighter at a step
+ * (CL-02), two colors a viewer could not tell apart (CL-04), a ramp shorter than 2 or longer than 9. The first two are the findings
+ * of the CL-02 and CL-04 checks run on the proposal read as a lock, so the rule is computed in one place. The same colors always give the same report, and
  * the colors of the ramps are the colors given, each once.
  */
 export function proposeRamps(colors: readonly string[]): PaletteImport {
@@ -160,24 +158,21 @@ export function proposeRamps(colors: readonly string[]): PaletteImport {
 
   const ramps = groups.map(({ name, members }) => {
     const ordered = [...members].sort(byLightness);
-    for (let i = 1; i < ordered.length; i++) {
-      if (ordered[i].lab.L - ordered[i - 1].lab.L < EQUAL_LIGHTNESS) {
-        notes.push({ kind: 'equal-lightness', colors: [ordered[i - 1].hex, ordered[i].hex], detail: `${ordered[i - 1].hex} and ${ordered[i].hex} have the same lightness in ${name}: a ramp should get lighter at every step (CL-02).` });
-      }
-    }
     if (ordered.length < MIN_RAMP || ordered.length > MAX_RAMP) {
       notes.push({ kind: 'ramp-length', colors: ordered.map((entry) => entry.hex), detail: `${name} has ${ordered.length} color${ordered.length === 1 ? '' : 's'}: a ramp has ${MIN_RAMP} to ${MAX_RAMP}.` });
     }
     return { name, tokens: ordered.map((entry) => entry.hex) };
   });
 
-  for (let i = 0; i < entries.length; i++) {
-    for (let j = i + 1; j < entries.length; j++) {
-      const distance = oklabDistance(entries[i].lab, entries[j].lab);
-      if (distance < NEAR_DUPLICATE) {
-        notes.push({ kind: 'near-duplicate', colors: [entries[i].hex, entries[j].hex], detail: `${entries[i].hex} and ${entries[j].hex} are ${distance.toFixed(4)} apart in OKLab, under ${NEAR_DUPLICATE}: a viewer could not tell them apart (CL-04).` });
-      }
-    }
+  // The two color rules, decided by their checks on the proposal read as a lock: the same function the project's own `check` runs on its lock.
+  const { tokens, ramps: lockRamps } = tokensOfProposal({ colors: entries.map((entry) => entry.hex), ramps, notes: [] });
+  const lock = { palette: { tokens, ramps: lockRamps } };
+  const hexOf = (token: string): string => tokens[token];
+  for (const step of badRampSteps(lock)) {
+    notes.push({ kind: 'equal-lightness', colors: [hexOf(step.from.token), hexOf(step.to.token)], detail: `${step.from.hex} and ${step.to.hex} do not get lighter in ${step.ramp}: a ramp should get lighter at every step (CL-02).` });
+  }
+  for (const pair of nearPairs(lock)) {
+    notes.push({ kind: 'near-duplicate', colors: [pair.a.hex, pair.b.hex], detail: `${pair.a.hex} and ${pair.b.hex} are ${pair.distance.toFixed(4)} apart in OKLab: a viewer could not tell them apart (CL-04).` });
   }
 
   return { colors: entries.map((entry) => entry.hex), ramps, notes };

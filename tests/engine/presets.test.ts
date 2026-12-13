@@ -9,7 +9,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { hexToOklab, oklabDistance } from '@diorama/core';
 import { parseStyleLock } from '@diorama/schema';
-import { NEAR_DUPLICATE } from '../../apps/cli/palette-import.js';
+import { nearDuplicateFindings, rampOrderFindings } from '@diorama/pixel';
 
 console.log('🧪 Checking the pixel presets ...\n');
 
@@ -36,9 +36,6 @@ assert.throws(() => hexToOklab('red'), /not a #rgb or #rrggbb color/);
 // Test 1 (and 9): every preset file is a valid pixel lock of its measure.
 const files = readdirSync(DIR).filter((file) => file.endsWith('.json')).sort();
 assert.deepEqual(files.map((file) => file.slice(0, -5)), Object.keys(EXPECTED).sort(), 'the presets are exactly the ones named by measure');
-
-/** A color closer than this to another one is a near-duplicate (CL-04): a reader of the sprite could not tell them apart. */
-const NEAR_DUPLICATE = 0.02;
 
 for (const file of files) {
   const id = file.slice(0, -5);
@@ -70,21 +67,14 @@ for (const file of files) {
       assert.equal(token, `${name}.${i}`, `${id}: the ramp ${name} lists its steps dark to light as ${name}.<step>`);
       ramped.add(token);
     });
-    for (let i = 1; i < ramp.length; i++) {
-      const dark = hexToOklab(lock.palette.tokens[ramp[i - 1]]).L;
-      const light = hexToOklab(lock.palette.tokens[ramp[i]]).L;
-      assert.ok(light > dark, `${id}: ${ramp[i - 1]} to ${ramp[i]} must get lighter in OKLab (${dark.toFixed(3)} then ${light.toFixed(3)})`);
-    }
   }
   assert.deepEqual([...ramped].sort(), [...tokens].sort(), `${id}: every token is in a ramp`);
 
+  // The two color rules (CL-02, CL-04) are decided by their checks, the same functions a project's `check` runs on its lock: every ramp gets lighter
+  // at every step and no two colors are too close to tell apart.
+  assert.deepEqual(rampOrderFindings(lock), [], `${id}: every ramp must get lighter at every step in OKLab`);
+  assert.deepEqual(nearDuplicateFindings(lock), [], `${id}: no two colors may be too close to tell apart`);
   const lab = tokens.map((token) => ({ token, ...hexToOklab(lock.palette.tokens[token]) }));
-  for (let i = 0; i < lab.length; i++) {
-    for (let j = i + 1; j < lab.length; j++) {
-      const distance = oklabDistance(lab[i], lab[j]);
-      assert.ok(distance >= NEAR_DUPLICATE, `${id}: ${lab[i].token} and ${lab[j].token} are too close to tell apart (${distance.toFixed(4)})`);
-    }
-  }
 
   // The outline is the darkest color and the one highlight the lightest, as a pixel artist reads a palette.
   const lightest = lab.reduce((a, b) => (b.L > a.L ? b : a));

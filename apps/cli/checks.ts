@@ -14,11 +14,12 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import type { ArtDirection } from '@diorama/core/direction';
-import type { CheckCell, CheckInput, Finding } from '@diorama/core/checks';
+import { LOCK_SHEET, type CheckCell, type CheckInput, type Finding } from '@diorama/core/checks';
 import { findingsReportSchema, jsonValueSchema, parseJson, type AtlasDocument, type FindingsReport } from '@diorama/schema';
 import { readAtlasFile } from './atlas-file.js';
 import { decodePng, declaredPngSize, type Decoded } from './png.js';
 import { directionOf } from './directions.js';
+import { directions } from './direction-registry.js';
 import { listSheets, type ProjectRef } from './project.js';
 import { SheetError } from './render/backend.js';
 import { openProjectRenderer } from './render/project-sheets.js';
@@ -27,7 +28,7 @@ import { targetMatches } from './render/backends/pixel.js';
 
 /** What a project's checks found. */
 export interface ProjectFindings {
-  /** Open findings, in sheet order then cell order. */
+  /** Open findings: the lock's first (sheet `style.lock.json`), then the sheets' in sheet order then cell order. */
   findings: Finding[];
   /** Findings a lock override accepted, each with its reason. */
   deviations: Finding[];
@@ -110,6 +111,24 @@ export function matchOverrides(findings: readonly Finding[], lock: unknown): { o
   return { open, deviations };
 }
 
+/** The checks of a direction that judge one sheet at a time; the others (`scope: 'lock'`) judge the style lock once per project. */
+const sheetChecksOf = (direction: ArtDirection) => direction.checks.filter(check => check.scope === 'sheet');
+
+/**
+ * Runs the lock checks (`scope: 'lock'`) of the direction a lock names, once: the same direction that draws the project's sheets, read from the
+ * lock's own `direction` field, so a lock alone (a file of tests/fixtures/pixel-bad-locks) is judged without a project around it. A lock that
+ * names no direction of the registry, or is not an object, has nothing to judge here (the layout rules say what is wrong with it). The
+ * findings are not yet split into open ones and deviations: `matchOverrides` does that, by the sheet `style.lock.json`.
+ */
+export function runLockChecks(lock: unknown): Finding[] {
+  if (lock === null || typeof lock !== 'object') return [];
+  const id = (lock as { direction?: unknown }).direction;
+  if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(directions, id)) return [];
+  const direction = directions[id as keyof typeof directions];
+  const input: CheckInput = { sheet: LOCK_SHEET, width: 0, height: 0, scale: 1, pixels: new Uint8Array(0), indices: null, palette: null, cells: [], atlas: null, lock };
+  return direction.checks.filter(check => check.scope === 'lock').flatMap(check => check.run(input));
+}
+
 /** Runs the checks of a direction on one drawn sheet. A sheet whose image cannot be read as a PNG is a `SheetError`. */
 export function judgeSheet(direction: ArtDirection, sheet: string, rendered: RenderedSheet, lock: unknown): Finding[] {
   if (direction.checks.length === 0) return [];
@@ -120,7 +139,7 @@ export function judgeSheet(direction: ArtDirection, sheet: string, rendered: Ren
   } catch (err) {
     throw new SheetError(`${sheet}: the checks cannot read the image: ${(err as Error).message}`);
   }
-  return direction.checks.flatMap(check => check.run(input));
+  return sheetChecksOf(direction).flatMap(check => check.run(input));
 }
 
 /**
@@ -132,6 +151,12 @@ export async function runChecks(ref: ProjectRef, rootDir: string, only?: string[
   const result: ProjectFindings = { findings: [], deviations: [], errors: [] };
   if (direction.checks.length === 0) return result;
   const lock = readLockFile(ref.dir);
+  // The lock's own checks run once per project, so a check of one sheet (`only`) leaves them out.
+  if (only === undefined) {
+    const split = matchOverrides(runLockChecks(lock), lock);
+    result.findings.push(...split.open);
+    result.deviations.push(...split.deviations);
+  }
   const sheets = only ?? listSheets(ref.dir);
   const renderer = await openProjectRenderer(ref, rootDir);
   try {
@@ -202,7 +227,7 @@ export function judgeImageFile(direction: ArtDirection, imagePath: string, atlas
   } catch (err) {
     throw new ImageCheckError(`${sheet}: the image cannot be read as a PNG: ${(err as Error).message}`);
   }
-  const split = matchOverrides(direction.checks.flatMap(check => check.run(input)), lock);
+  const split = matchOverrides(sheetChecksOf(direction).flatMap(check => check.run(input)), lock);
   return { sheet, findings: split.open, deviations: split.deviations };
 }
 

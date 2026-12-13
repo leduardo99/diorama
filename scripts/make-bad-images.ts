@@ -14,6 +14,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
+import { IndexedBuffer, outline } from '@diorama/pixel';
 import { parseStyleLock } from '@diorama/schema';
 import { parseColor } from '@diorama/core/color';
 import { encodeIndexedPng, encodePng } from '../apps/cli/png.js';
@@ -41,25 +42,37 @@ const color = (name: string): [number, number, number] => {
   return found;
 };
 
-/** A 16 x 16 gem: an outline (`o`), a body (`r`), a shade (`d`) and a highlight (`h`) on a clear ground (`.`). Fixed, so every image starts the same. */
-const GEM = [
+/** The body of a 16 x 16 gem: a body (`r`), a shade (`d`) and a highlight (`h`) on a clear ground (`.`). Fixed, so every image starts the same. */
+const BODY = [
   '................',
   '................',
-  '.....oooooo.....',
-  '...ooorrrrooo...',
-  '..oorrrhhrrroo..',
-  '..orrrhrrrrrro..',
-  '.orrrrrrrrrrrro.',
-  '.orrrrrrrrrrrdo.',
-  '.orrrrrrrrrrddo.',
-  '.orrrrrrrrdddro.',
-  '..orrrrrdddddo..',
-  '..oorrdddddroo..',
-  '...ooodddooo....',
-  '.....oooooo.....',
+  '................',
+  '......rrrr......',
+  '...rrrhhrrr.....',
+  '...rrhrrrrrr....',
+  '..rrrrrrrrrrrr..',
+  '..rrrrrrrrrrrd..',
+  '..rrrrrrrrrrdd..',
+  '..rrrrrrrrdddr..',
+  '...rrrrrdddddr..',
+  '...rrdddddrr....',
+  '......ddd.......',
+  '................',
   '................',
   '................',
 ];
+
+/**
+ * The gem: the body with the outline pass's line (`o`) around it, in the one color of the outline token, so the line is one pixel thick with no
+ * double. The pass runs on a buffer of indices (1 body, 2 line) and the rows are written back as characters, so the gem is the same on every run.
+ */
+const GEM: string[] = (() => {
+  const buffer = new IndexedBuffer(BODY[0].length, BODY.length);
+  BODY.forEach((row, y) => [...row].forEach((char, x) => buffer.set(x, y, char === '.' ? 0 : char.charCodeAt(0) & 0x7f)));
+  const body = new Uint8Array(buffer.data);
+  outline(buffer, { mode: 'single', color: 255 });
+  return BODY.map((row, y) => [...row].map((char, x) => (buffer.get(x, y) === 255 && body[y * buffer.width + x] === 0 ? 'o' : char)).join(''));
+})();
 
 const LEGEND: Record<string, string> = { o: 'neutral.0', r: 'red.2', d: 'red.1', h: 'red.3' };
 
