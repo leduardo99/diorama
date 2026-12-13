@@ -39,6 +39,7 @@ Reference: [rig](../api/rig.md).
 | [01 Presets and palettes](pixel/01-presets-and-palettes.md) | start a pixel project from a size preset or your own palette, and read what its style lock holds |
 | [02 Drawing](pixel/02-drawing.md) | draw a pixel asset from tokens: primitives, ASCII matrices, vector silhouettes, the outline pass, shading from the light, integer transforms and a repeating tile |
 | [03 Tiles](pixel/03-tiles.md) | make a tile set a game places by neighbours: a blob set from 20 quarters, a Wang set from edges, the table in the atlas, the dither and the checks that hold a set together |
+| [04 Animation](pixel/04-animation-and-review.md) | animate a prop or an effect frame by frame: clips with holds, offsets and events, still states and transitions, and the checks for loops, transitions and jitter |
 
 Reference: [core](../api/core.md) for `tokensOf` and the color helpers, [pixel](../api/pixel.md) for the drawing calls.
 

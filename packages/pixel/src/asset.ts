@@ -15,6 +15,8 @@ import { createDrawing, type Drawing } from './primitives.js';
 import { outline, type OutlineRule } from './outline.js';
 import { shadeByNormal, type NormalAt, type ShadeRegion } from './shade.js';
 import { dither, type DitherRegion } from './dither.js';
+import { clipData, layoutClips, type PixelClipFrame, type PixelClipInput } from './clips.js';
+import { translate } from './transform.js';
 import type { LightSource } from './light.js';
 
 /** What a pixel asset may read of a style lock besides its tokens: the lock is the JSON itself, so every field here is optional. */
@@ -55,11 +57,17 @@ export interface PixelContext<T extends string = string> extends Drawing<T> {
   readonly style: PixelStyle;
   readonly width: number;
   readonly height: number;
-  /** The frame being drawn, from 0 to `frameCount - 1` (0 for a single image). */
+  /** The frame being drawn, from 0 to `frameCount - 1` (0 for a single image). In a clip it is the frame of the clip, and in a still state 0. */
   readonly frame: number;
   readonly frameCount: number;
-  /** The frame as a fraction of the strip, `frame / frameCount`, from 0 up to but not including 1. */
+  /** The frame as a fraction of the strip, `frame / frameCount`, from 0 up to but not including 1. In a clip it is the fraction of the clip. */
   readonly t: number;
+  /** The clip being drawn (`name`, `frame`, `frames` and `t`), or undefined for a still state and for an asset with no clips. */
+  readonly clip: PixelClipFrame | undefined;
+  /** The still state being drawn, or undefined for a frame of a clip and for an asset with no states. */
+  readonly state: string | undefined;
+  /** Draws the still state `name` into this cell: how the first and last frame of a transition are the stills it joins, pixel for pixel. */
+  drawState(name: string): void;
   /** The direction (row) being drawn, from 0 to `directionCount - 1`: row 0 faces the camera and each next row turns clockwise on screen. */
   readonly direction: number;
   readonly directionCount: number;
@@ -102,12 +110,23 @@ export interface PixelAssetInput<L extends StyleSource> {
   width: number;
   /** The height of one cell in pixels, a whole number from 1. */
   height: number;
-  /** How many frames across, a whole number from 1; default 1. */
+  /** How many frames across, a whole number from 1; default 1. Left out when the asset has `states` or `clips`: the strip is then made of them. */
   frames?: number;
   /** The playback speed recommended in frames per second; default 5. */
   fps?: number;
   /** Named animations over the frames, written to the atlas as `meta.animations`. */
   animations?: Record<string, number[]>;
+  /**
+   * Still states, drawn one cell each, first in the strip: `{ closed: (ctx) => ..., open: (ctx) => ... }`. A transition clip joins two of them.
+   * The names are written to `meta.data.states` and each is a one-cell entry of `meta.animations`.
+   */
+  states?: Record<string, (context: PixelContext<TokenName<L>>) => void>;
+  /**
+   * Clips, after the states in the strip, each drawn by `render` with `ctx.clip` saying which frame it is: loops, holds, whole-pixel offsets, events and
+   * transitions (see `PixelClipInput`). Written to `meta.animations` (a hold is a repeated index) and to `meta.data`, which then holds `clips`, `states` and
+   * `offsets`: an engine role's strict data has no field for the offsets, so `data.role` is left out of such an asset.
+   */
+  clips?: Record<string, PixelClipInput>;
   /** How many facings go down the sheet as rows (1, 4 or 8 have named directions); default 1. */
   directions?: number;
   /**
@@ -120,8 +139,8 @@ export interface PixelAssetInput<L extends StyleSource> {
   pivot: { x: number; y: number };
   /** Extra data for the game, written to the atlas as `meta.data`. */
   data?: Record<string, unknown>;
-  /** Draws one cell. */
-  render(context: PixelContext<TokenName<L>>): void;
+  /** Draws one cell. Left out only by an asset whose cells are all still states. */
+  render?(context: PixelContext<TokenName<L>>): void;
 }
 
 /** A pixel asset as `definePixelAsset` returns it and the pixel backend reads it. */
@@ -144,7 +163,7 @@ export interface PixelAsset {
   readonly palette: Palette;
   /** The paths of the style lock that every cell drawn so far read (LOCK-03), sorted: `palette.tokens.<name>`, `pixel.size`, `outline`, `light`, `facings`, or `palette.tokens` for the whole palette. */
   reads(): string[];
-  /** Draws one frame of one direction into a new buffer of the cell's size. */
+  /** Draws one cell of one direction into a new buffer of the cell's size: `frame` is the column of the strip (a still state or a frame of a clip when the asset has them). */
   renderCell(frame: number, direction: number): IndexedBuffer;
 }
 
@@ -169,12 +188,25 @@ function whole(field: string, value: unknown, min: number): number {
 export function definePixelAsset<const L extends StyleSource>(input: PixelAssetInput<L>): PixelAsset {
   const width = whole('width', input.width, 1);
   const height = whole('height', input.height, 1);
-  const frames = whole('frames', input.frames ?? 1, 1);
   const directions = whole('directions', input.directions ?? 1, 1);
   if (!input.pivot || typeof input.pivot !== 'object') throw new Error('pixel: definePixelAsset: pivot is required, for example pivot: { x: 8, y: 15 } (the pixel where the object meets the ground)');
   const pivot = { x: whole('pivot.x', input.pivot.x, 0), y: whole('pivot.y', input.pivot.y, 0) };
   if (input.fps !== undefined && !(typeof input.fps === 'number' && input.fps > 0)) throw new Error(`pixel: definePixelAsset: fps must be a number above 0, got ${String(input.fps)}`);
-  if (typeof input.render !== 'function') throw new Error('pixel: definePixelAsset: render(context) is required: the function that draws one cell');
+  const stateDrawings = input.states ?? {};
+  const stateNames = Object.keys(stateDrawings);
+  const clips = input.clips ?? {};
+  const animated = stateNames.length > 0 || Object.keys(clips).length > 0;
+  if (animated && input.frames !== undefined) throw new Error('pixel: definePixelAsset: frames is left out when the asset has states or clips: its strip is the states first, then the frames of each clip');
+  for (const name of stateNames) if (typeof stateDrawings[name] !== 'function') throw new Error(`pixel: definePixelAsset: state "${name}" is a function that draws the still: (ctx) => { ... }`);
+  if (typeof input.render !== 'function' && !(Object.keys(clips).length === 0 && stateNames.length > 0)) throw new Error('pixel: definePixelAsset: render(context) is required: the function that draws one cell (it may be left out only when the asset has states and no clips)');
+  // The strip: for a plain asset `frames` cells across; for one with states or clips the states and then each clip's frames, and what the atlas says of them.
+  const layout = animated ? layoutClips(clips, stateNames) : undefined;
+  const frames = layout ? layout.cells.length : whole('frames', input.frames ?? 1, 1);
+  if (layout && input.animations) for (const name of Object.keys(input.animations)) if (Object.hasOwn(layout.animations, name)) throw new Error(`pixel: definePixelAsset: animations and the states or clips both name "${name}": a name is written once`);
+  const derived = layout ? clipData(clips, stateNames) : undefined;
+  if (derived && input.data) for (const key of Object.keys(derived)) if (Object.hasOwn(input.data, key)) throw new Error(`pixel: definePixelAsset: data.${key} is written from the states and clips: take it out of data`);
+  const animations = layout ? { ...input.animations, ...layout.animations } : input.animations;
+  const data = derived ? { ...input.data, ...derived } : input.data;
   const read = new Set<string>();
   const record: ReadRecorder = (path) => void read.add(path);
   const palette = paletteOf(input.lock, record);
@@ -212,10 +244,10 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
     height,
     frames,
     ...(input.fps !== undefined ? { fps: input.fps } : {}),
-    ...(input.animations ? { animations: input.animations } : {}),
+    ...(animations ? { animations } : {}),
     directions,
     pivot,
-    ...(input.data ? { data: input.data } : {}),
+    ...(data ? { data } : {}),
     outlineOff,
     palette,
     reads: () => [...read].sort(),
@@ -223,6 +255,8 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
       if (!Number.isInteger(frame) || frame < 0 || frame >= frames) throw new Error(`pixel: frame ${frame} is outside the asset's ${frames} frame(s)`);
       if (!Number.isInteger(direction) || direction < 0 || direction >= directions) throw new Error(`pixel: direction ${direction} is outside the asset's ${directions} direction(s)`);
       const buffer = new IndexedBuffer(width, height);
+      const plan = layout?.cells[frame];
+      const clip = plan?.kind === 'clip' ? { name: plan.name, frame: plan.frame, frames: clips[plan.name].frames, t: plan.frame / clips[plan.name].frames } : undefined;
       const context: PixelContext<TokenName<L>> = {
         ...createDrawing<TokenName<L>>(buffer, palette),
         buffer,
@@ -230,9 +264,15 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
         style,
         width,
         height,
-        frame,
-        frameCount: frames,
-        t: frame / frames,
+        frame: clip ? clip.frame : plan ? 0 : frame,
+        frameCount: clip ? clip.frames : plan ? 1 : frames,
+        t: clip ? clip.t : plan ? 0 : frame / frames,
+        clip,
+        state: plan?.kind === 'state' ? plan.name : undefined,
+        drawState(name) {
+          if (!Object.hasOwn(stateDrawings, name)) throw new Error(`pixel: drawState: no still state "${name}": the states are ${stateNames.map((state) => `"${state}"`).join(', ') || '(none)'}`);
+          stateDrawings[name](context);
+        },
         direction,
         directionCount: directions,
         directionName: names?.[direction] ?? `D${direction}`,
@@ -249,10 +289,20 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
           shadeByNormal(buffer, region, normal, ramp.map((token) => palette.index(token)), light ?? style.light);
         },
       };
-      input.render(context);
-      return buffer;
+      if (plan?.kind === 'state') stateDrawings[plan.name](context);
+      else input.render!(context);
+      const offset = clip ? clips[clip.name].offsets?.[clip.frame] : undefined;
+      return offset && (offset.x !== 0 || offset.y !== 0) ? shifted(buffer, offset, `${clip!.name} frame ${clip!.frame}`) : buffer;
     },
   };
+}
+
+/** A cell moved by its declared offset. An offset that pushes a pixel out of the cell is an Error: the shift would cut the drawing. */
+function shifted(buffer: IndexedBuffer, offset: { x: number; y: number }, where: string): IndexedBuffer {
+  const moved = translate(buffer, offset.x, offset.y);
+  const count = (b: IndexedBuffer) => b.data.reduce((n, v) => n + (v === 0 ? 0 : 1), 0);
+  if (count(moved) !== count(buffer)) throw new Error(`pixel: the offset ${offset.x}, ${offset.y} of ${where} moves a drawn pixel out of the cell: draw the clip with room around it, or make the cell larger`);
+  return moved;
 }
 
 /** The lock's ramp `name`, or an Error that lists the ramps there are. */

@@ -92,8 +92,8 @@ function copyPixel(): { name: string; dir: string; rel: string } {
   const dir = resolve('projects', name);
   pixelCopies.push(dir);
   mkdirSync(resolve('projects'), { recursive: true });
-  // The test's project is the two sheets it writes below: the fixture's other sheets (the emblem, the ground tile) are not copied.
-  cpSync(resolve(PIXEL), dir, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)|[\\/]sheets[\\/](sprites|tiles)([\\/]|$)/.test(source) });
+  // The test's project is the two sheets it writes below: the fixture's other sheets (the emblem, the ground tile, the spark, the torch) are not copied.
+  cpSync(resolve(PIXEL), dir, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)|[\\/]sheets[\\/](sprites|tiles|effects)([\\/]|$)|[\\/]sheets[\\/]props[\\/]torch\.ts$/.test(source) });
   const sheet = (id: string, tokens: [string, string, string]) => `import { definePixelAsset } from '@diorama/pixel';
 import lock from '../style.lock.json' with { type: 'json' };
 

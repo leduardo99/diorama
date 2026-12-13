@@ -26,6 +26,12 @@ export const THRESHOLDS = {
   'TL-01': 0,
   /** TL-03: how many masks a blob or edges tile table may lack or point at the wrong tile; none. */
   'TL-03': 0,
+  /** AN-01: how many pixels the closing step of a loop may be over the biggest step inside it; none. */
+  'AN-01': 0,
+  /** AN-02: how many pixels a transition's first or last frame may differ from its still; none. */
+  'AN-02': 0,
+  /** AN-03: how many pixels of shift that the offsets do not declare a frame may have from the one before it; none, so the smallest shift that counts is 1 pixel. */
+  'AN-03': 0,
   /** TL-04: how many joins of one tile with a neighbouring tile may differ along their facing edge; none. */
   'TL-04': 0,
 } as const;

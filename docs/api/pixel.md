@@ -32,6 +32,8 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`rotate90`](#rotate90)
   - [`scaleInt`](#scaleint)
   - [`translate`](#translate)
+  - [`clipData`](#clipdata)
+  - [`layoutClips`](#layoutclips)
   - [`definePixelAsset`](#definepixelasset)
   - [`isPixelAsset`](#ispixelasset)
   - [`BLOB_BITS`](#blob_bits)
@@ -51,6 +53,11 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`colorBudget`](#colorbudget)
   - [`doubles`](#doubles)
   - [`integerGrid`](#integergrid)
+  - [`jitter`](#jitter)
+  - [`loopClosure`](#loopclosure)
+  - [`transitionEnds`](#transitionends)
+  - [`clipsOf`](#clipsof)
+  - [`stillOf`](#stillof)
   - [`badRampSteps`](#badrampsteps)
   - [`nearDuplicateFindings`](#nearduplicatefindings)
   - [`nearDuplicates`](#nearduplicates)
@@ -87,6 +94,12 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`Normal`](#normal)
   - [`NormalAt`](#normalat)
   - [`ShadeRegion`](#shaderegion)
+  - [`PixelCellPlan`](#pixelcellplan)
+  - [`PixelClipEvent`](#pixelclipevent)
+  - [`PixelClipFrame`](#pixelclipframe)
+  - [`PixelClipInput`](#pixelclipinput)
+  - [`PixelClipLayout`](#pixelcliplayout)
+  - [`PixelOffset`](#pixeloffset)
   - [`PixelAsset`](#pixelasset)
   - [`PixelAssetInput`](#pixelassetinput)
   - [`PixelContext`](#pixelcontext)
@@ -104,6 +117,7 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`WangTileSetInput`](#wangtilesetinput)
   - [`DitherRegion`](#ditherregion)
   - [`CellGrid`](#cellgrid)
+  - [`ClipView`](#clipview)
   - [`EdgeMismatch`](#edgemismatch)
   - [`NearPair`](#nearpair)
   - [`RampStep`](#rampstep)
@@ -389,6 +403,27 @@ function translate(source: IndexedBuffer, dx: number, dy: number): IndexedBuffer
 
 ---
 
+### `clipData`
+
+The part of `meta.data` the clips write: the states, the clips as the scenery pieces write them, and the offsets by clip name. Empty when there is nothing to say.
+
+```ts
+function clipData(clips: Readonly<Record<string, PixelClipInput>>, states: readonly string[]): Record<string, unknown>
+```
+
+---
+
+### `layoutClips`
+
+Checks the clips and the names of the states, and lays the strip out. An Error names the clip and the field it is about, because the
+declaration is written by an agent and read back as one message.
+
+```ts
+function layoutClips(clips: Readonly<Record<string, PixelClipInput>>, states: readonly string[]): PixelClipLayout
+```
+
+---
+
 ### `definePixelAsset`
 
 Declares a pixel asset: its cell, frames, directions, pivot and the `render` that draws a cell from the lock's tokens.
@@ -585,6 +620,56 @@ const integerGrid: Check
 
 ---
 
+### `jitter`
+
+AN-03: between consecutive frames, a shift of the drawn part is the one the offsets declare.
+
+```ts
+const jitter: Check
+```
+
+---
+
+### `loopClosure`
+
+AN-01: no looping clip closes with a bigger step than its own biggest.
+
+```ts
+const loopClosure: Check
+```
+
+---
+
+### `transitionEnds`
+
+AN-02: every transition begins on its `from` still and ends on its `to` still.
+
+```ts
+const transitionEnds: Check
+```
+
+---
+
+### `clipsOf`
+
+The clips of an atlas: each name of `data.clips` that `meta.animations` plays.
+
+```ts
+function clipsOf(atlas: unknown): ClipView[]
+```
+
+---
+
+### `stillOf`
+
+The column of a still state: the one cell `meta.animations` gives its name, or null when there is none.
+
+```ts
+function stillOf(atlas: unknown, state: string): number | null
+```
+
+---
+
 ### `badRampSteps`
 
 The first bad step of each ramp of a lock, in the order the lock lists them: a gain at or below `minGain` (the threshold of CL-02 unless a test asks for another) is bad.
@@ -715,7 +800,7 @@ pinned to it by a test and not the other way round.
 Most of these are Diorama's own choice, not a number a source states; the rule file says so in its `why`.
 
 ```ts
-const THRESHOLDS: { readonly 'PX-05': 2; readonly 'PX-06': 0; readonly 'PX-10': 2; readonly 'CL-02': 0.000001; readonly 'CL-04': 0.02; readonly 'OL-01': 1; readonly 'OL-02': 0; readonly 'TL-01': 0; readonly 'TL-03': 0; readonly 'TL-04': 0; }
+const THRESHOLDS: { readonly 'PX-05': 2; readonly 'PX-06': 0; readonly 'PX-10': 2; readonly 'CL-02': 0.000001; readonly 'CL-04': 0.02; readonly 'OL-01': 1; readonly 'OL-02': 0; readonly 'TL-01': 0; readonly 'TL-03': 0; readonly 'AN-01': 0; readonly 'AN-02': 0; readonly 'AN-03': 0; readonly 'TL-04': 0; }
 ```
 
 ---
@@ -985,6 +1070,85 @@ interface ShadeRegion {
 }
 ```
 
+### `PixelCellPlan`
+
+What one cell of the sheet's strip is.
+
+```ts
+type PixelCellPlan = { kind: "state"; name: string; } | { kind: "clip"; name: string; frame: number; }
+```
+
+### `PixelClipEvent`
+
+A named moment of a clip, on a frame of the clip (0-based): the shape the atlas uses for events.
+
+```ts
+interface PixelClipEvent {
+  frame: number;
+  name: string;
+}
+```
+
+### `PixelClipFrame`
+
+What `render` is told when it draws a frame of a clip: the clip, the frame of it and the fraction of it (`frame / frames`).
+
+```ts
+interface PixelClipFrame {
+  name: string;
+  frame: number;
+  frames: number;
+  t: number;
+}
+```
+
+### `PixelClipInput`
+
+What a clip is declared with.
+
+```ts
+interface PixelClipInput {
+  /** How many frames the clip draws, a whole number from 1. */
+  frames: number;
+  /** The clip repeats from its last frame back to its first (AN-01 holds the last step back to the biggest step inside the clip). Default false. */
+  loop?: boolean;
+  /** The playback speed of this clip, in frames per second; defaults to the asset's. */
+  fps?: number;
+  /** How many ticks each frame stays, one whole number from 1 for each frame: `[2, 1, 1, 2]` shows the first and last frame twice as long. */
+  holds?: readonly number[];
+  /** The whole-pixel shift of each frame, one for each frame, from the drawing as the clip draws it. Default none. */
+  offsets?: readonly PixelOffset[];
+  /** Named moments of the clip, each on one of its frames. */
+  events?: readonly PixelClipEvent[];
+  /** A transition: the still state the first frame of the clip is. */
+  from?: string;
+  /** A transition: the still state the last frame of the clip is. */
+  to?: string;
+}
+```
+
+### `PixelClipLayout`
+
+The strip of a sheet: what each cell is, and the cells each name covers (`animations`, holds written as repeated indices).
+
+```ts
+interface PixelClipLayout {
+  cells: PixelCellPlan[];
+  animations: Record<string, number[]>;
+}
+```
+
+### `PixelOffset`
+
+A whole-pixel shift of one frame.
+
+```ts
+interface PixelOffset {
+  x: number;
+  y: number;
+}
+```
+
 ### `PixelAsset`
 
 A pixel asset as `definePixelAsset` returns it and the pixel backend reads it.
@@ -1009,7 +1173,7 @@ interface PixelAsset {
   palette: Palette;
   /** The paths of the style lock that every cell drawn so far read (LOCK-03), sorted: `palette.tokens.<name>`, `pixel.size`, `outline`, `light`, `facings`, or `palette.tokens` for the whole palette. */
   reads(): string[];
-  /** Draws one frame of one direction into a new buffer of the cell's size. */
+  /** Draws one cell of one direction into a new buffer of the cell's size: `frame` is the column of the strip (a still state or a frame of a clip when the asset has them). */
   renderCell(frame: number, direction: number): IndexedBuffer;
 }
 ```
@@ -1030,12 +1194,16 @@ interface PixelAssetInput<L extends StyleSource> {
   width: number;
   /** The height of one cell in pixels, a whole number from 1. */
   height: number;
-  /** How many frames across, a whole number from 1; default 1. */
+  /** How many frames across, a whole number from 1; default 1. Left out when the asset has `states` or `clips`: the strip is then made of them. */
   frames?: number;
   /** The playback speed recommended in frames per second; default 5. */
   fps?: number;
   /** Named animations over the frames, written to the atlas as `meta.animations`. */
   animations?: Record<string, number[]>;
+  /** Still states, drawn one cell each, first in the strip: `{ closed: (ctx) => ..., open: (ctx) => ... }`. A transition clip joins two of them. The names are written to `meta.data.states` and each is a one-cell entry of `meta.animations`. */
+  states?: Record<string, (context: PixelContext<Extract<keyof L["palette"]["tokens"], string>>) => void>;
+  /** Clips, after the states in the strip, each drawn by `render` with `ctx.clip` saying which frame it is: loops, holds, whole-pixel offsets, events and transitions (see `PixelClipInput`). Written to `meta.animations` (a hold is a repeated index) and to `meta.data`, which then holds `clips`, `states` and `offsets`: an engine role's strict data has no field for the offsets, so `data.role` is left out of such an asset. */
+  clips?: Record<string, PixelClipInput>;
   /** How many facings go down the sheet as rows (1, 4 or 8 have named directions); default 1. */
   directions?: number;
   /** `false` switches the outline pass off for this asset, which then draws its outline by hand (D-10). The lock allows it only through an override recorded in `style.lock.json` with a reason (D-06): `{ "target": "<asset id>", "field": "outline", "value": false, "reason": "..." }`. Without one the export of the sheet fails. */
@@ -1044,8 +1212,8 @@ interface PixelAssetInput<L extends StyleSource> {
   pivot: { x: number; y: number; };
   /** Extra data for the game, written to the atlas as `meta.data`. */
   data?: Record<string, unknown>;
-  /** Draws one cell. */
-  render(context: PixelContext<Extract<keyof L["palette"]["tokens"], string>>): void;
+  /** Draws one cell. Left out only by an asset whose cells are all still states. */
+  render?(context: PixelContext<Extract<keyof L["palette"]["tokens"], string>>): void;
 }
 ```
 
@@ -1062,11 +1230,17 @@ interface PixelContext<T extends string = string> {
   style: PixelStyle;
   width: number;
   height: number;
-  /** The frame being drawn, from 0 to `frameCount - 1` (0 for a single image). */
+  /** The frame being drawn, from 0 to `frameCount - 1` (0 for a single image). In a clip it is the frame of the clip, and in a still state 0. */
   frame: number;
   frameCount: number;
-  /** The frame as a fraction of the strip, `frame / frameCount`, from 0 up to but not including 1. */
+  /** The frame as a fraction of the strip, `frame / frameCount`, from 0 up to but not including 1. In a clip it is the fraction of the clip. */
   t: number;
+  /** The clip being drawn (`name`, `frame`, `frames` and `t`), or undefined for a still state and for an asset with no clips. */
+  clip: PixelClipFrame | undefined;
+  /** The still state being drawn, or undefined for a frame of a clip and for an asset with no states. */
+  state: string | undefined;
+  /** Draws the still state `name` into this cell: how the first and last frame of a transition are the stills it joins, pixel for pixel. */
+  drawState(name: string): void;
   /** The direction (row) being drawn, from 0 to `directionCount - 1`: row 0 faces the camera and each next row turns clockwise on screen. */
   direction: number;
   directionCount: number;
@@ -1308,6 +1482,24 @@ interface CellGrid {
   width: number;
   height: number;
   key: Int32Array<ArrayBufferLike>;
+}
+```
+
+### `ClipView`
+
+A clip of a sheet, as the atlas states it.
+
+```ts
+interface ClipView {
+  name: string;
+  /** The columns of the strip it plays, in order, with the cells a hold repeats counted once: one entry for each frame of the clip. */
+  columns: number[];
+  loop: boolean;
+  /** A transition: the states it joins. */
+  from?: string;
+  to?: string;
+  /** The declared shift of each frame, when the clip declares them for all of its frames. */
+  offsets?: { x: number; y: number; }[];
 }
 ```
 

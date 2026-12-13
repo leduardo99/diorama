@@ -1,0 +1,57 @@
+{
+  "id": "AN-01",
+  "title": "Make a loop close as gently as it runs",
+  "statement": "A looping clip's step from its last frame back to its first is no bigger than the biggest step between two of its own frames, counted in differing pixels.",
+  "why": "Pixel animation in games is mostly short loops, and the first lesson cited says why that is hard: a loop is played over and over, so every detail is noticed and one misplaced pixel becomes an eyesore. The other lessons build their loops so that the end meets the beginning, a leaf that moves up and to the right by one pixel, down by one and left by one to come back to where it started, and a wave drawn first as a pattern that can be tested for looping properly before it is animated. None of them gives a number, so how the check decides is Diorama's own choice. A clip says it loops with loop: true in the atlas. Its steps are counted in pixels: a step between two cells is the number of pixels that differ, a pixel differing when one cell has it clear and the other drawn, or both drawn in different colors. The step from the last frame to the first, the one every pass of the loop takes once, may not be bigger than the biggest step the clip takes between two of its own frames, so a loop never jumps harder where it closes than it moves everywhere else. A frame held for several ticks is one frame, and each direction of a sheet is judged by itself. The check cannot tell whether the motion is good: a clip whose steps are all large closes with a large step and passes. It raises one finding for each clip and direction that fails, on the clip's last frame, at the first pixel where that frame differs from the first one, and its measured value is how many pixels the closing step is over the biggest step.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "animation",
+      "animate",
+      "loop",
+      "looping",
+      "cycle",
+      "closure",
+      "seamless",
+      "flicker",
+      "idle",
+      "frame",
+      "frames",
+      "clip"
+    ]
+  },
+  "check": "loop-closure",
+  "threshold": 0,
+  "fix": "Change the last frame of the loop so it leads into the first frame as gently as the other frames lead into each other, or take loop: true out of a clip that plays once.",
+  "sources": [
+    {
+      "title": "Pixelblog - 8 - Intro to Animation",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/8/19/pixelblog-8-intro-to-animation",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixelblog - 33 - Wind Effects",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2021/7/16/pixelblog-33-wind-effects",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixelblog - 10 - Water in Motion",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/10/12/pixelblog-10-water-in-motion",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "AN-02",
+  "title": "Start a transition on its first still and end it on its last",
+  "statement": "A transition's first frame is its `from` still and its last frame is its `to` still, pixel for pixel.",
+  "why": "A transition is the change from one resting state to another, a chest from closed to open or a door from shut to ajar. The lessons cited treat motion as something that runs between poses that are drawn first: keyframes are the guide frames that fix the start and the end of a motion, and an attack should start from its stance so it follows the pose before it. A game shows the still state before the clip starts and after it ends, so a first or last frame that is not that still is a jump on the screen. How exactly the match is measured is Diorama's own choice, and it is strict: the first frame of a clip with from and to is the still named by from and its last frame is the still named by to, with no pixel that differs, so the way to draw them is to call the same drawing, which the asset offers as ctx.drawState. A still state is a one-cell entry of the atlas animations, and a transition that names a state the sheet does not have fails too. The frames between the ends are free. It is judged in each direction of the sheet. It raises one finding for each end that differs, on that end's cell, at the first differing pixel, and its measured value is how many pixels differ.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "animation",
+      "transition",
+      "state",
+      "states",
+      "still",
+      "chest",
+      "door",
+      "open",
+      "close",
+      "opening",
+      "keyframe",
+      "stance",
+      "lever",
+      "switch"
+    ]
+  },
+  "check": "transition-ends",
+  "threshold": 0,
+  "fix": "Draw the first and last frame of the transition by calling the same drawing as the still it joins (ctx.drawState with its name), and draw only the frames between them anew.",
+  "sources": [
+    {
+      "title": "Pixelblog - 9 - Melee Attacks",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/9/8/pixelblog-9-melee-attacks",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixelblog - 8 - Intro to Animation",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/8/19/pixelblog-8-intro-to-animation",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}
