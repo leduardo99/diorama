@@ -11,8 +11,8 @@ import { createRng } from '@diorama/core/random';
 import { parseColor } from '@diorama/core/color';
 import type { CheckInput } from '@diorama/core/checks';
 import {
-  doubles, IndexedBuffer, nearDuplicateFindings, nearDuplicates, nearPairs, orphans, outline, outlineLight, outlineThickness, protrusions,
-  rampOrder, rampOrderFindings, THRESHOLDS, badRampSteps, type LightSource,
+  definePixelAsset, doubles, IndexedBuffer, jitter, loopClosure, nearDuplicateFindings, nearDuplicates, nearPairs, orphans, outline, outlineLight, outlineThickness, protrusions,
+  rampOrder, rampOrderFindings, THRESHOLDS, badRampSteps, transitionEnds, type LightSource,
 } from '@diorama/pixel';
 import { runLockChecks } from '../../apps/cli/checks.js';
 
@@ -235,6 +235,150 @@ const LEGEND = { o: 'neutral.0', f: 'amber.1', l: 'amber.2', d: 'amber.0', h: 'n
     }
   }
   assert.equal(pictures, 640, 'the population ran');
+}
+
+// The motion checks (AN-01, AN-02, AN-03) read a strip of cells and the atlas that names its clips; `strip` makes one from frames written as rows of letters.
+{
+  /** A sheet of one row: each frame is rows of letters (`.` clear), laid side by side, with the atlas `animations` and `data` given. */
+  function strip(frames: string[][], animations: Record<string, number[]>, data: Record<string, unknown>, lockOf: Lock = lockWith('none')): CheckInput {
+    const w = frames[0][0].length;
+    const h = frames[0].length;
+    const width = w * frames.length;
+    const pixels = new Uint8Array(width * h * 4);
+    frames.forEach((rows, f) => rows.forEach((row, y) => [...row].forEach((letter, x) => {
+      if (letter === '.') return;
+      const { r, g, b } = parseColor(lockOf.palette.tokens[LEGEND[letter as keyof typeof LEGEND]]);
+      pixels.set([r, g, b, 255], (y * width + f * w + x) * 4);
+    })));
+    const cells = frames.map((_, f) => ({ index: f, frame: f, x: f * w, y: 0, width: w, height: h }));
+    return { sheet: 'props/motion', width, height: h, scale: 1, pixels, indices: null, palette: null, cells, atlas: { meta: { animations, data } }, lock: lockOf };
+  }
+  const grow = (n: number): string[] => ['.........', ...Array.from({ length: 3 }, () => 'f'.repeat(n) + '.'.repeat(9 - n)), '.........'];
+  const key = (found: ReturnType<typeof loopClosure.run>) => found.map((f) => [f.rule, f.cell, f.frame, f.x, f.y, f.measured, f.threshold]);
+
+  // AN-01: a loop that closes by a step as big as its biggest passes; one that closes harder fails, with the two step sizes in the hint. Only a clip that says it loops is judged.
+  {
+    const data = { clips: { go: { frames: 4, loop: true } } };
+    const calm = strip([grow(2), grow(3), grow(4), grow(3)], { go: [0, 1, 2, 3] }, data);
+    assert.deepEqual(loopClosure.run(calm), [], 'the last frame is next to the first as the others are next to each other');
+    const jump = strip([grow(2), grow(3), grow(4), grow(5)], { go: [0, 1, 2, 3] }, data);
+    const found = loopClosure.run(jump);
+    assert.deepEqual(key(found), [['AN-01', 3, 3, 2, 1, 6, THRESHOLDS['AN-01']]], 'one finding on the last frame, at the first pixel where it differs from the first; 9 differing pixels against a biggest step of 3');
+    assert.match(found[0].hint, /step of 9 pixels/, 'the hint says the closing step');
+    assert.match(found[0].hint, /biggest step inside it is 3 \(frame 0 to 1\)/, 'and the biggest step, with its frames');
+    const once = strip([grow(2), grow(3), grow(4), grow(5)], { go: [0, 1, 2, 3] }, { clips: { go: { frames: 4 } } });
+    assert.deepEqual(loopClosure.run(once), [], 'a clip that plays once has no closing step');
+    const equal = strip([grow(2), grow(3), grow(4), grow(5), grow(2), grow(3)], { go: [0, 1, 2, 3, 0, 1] }, data);
+    assert.deepEqual(loopClosure.run(equal), [], 'a step equal to the biggest passes (CHK-01)');
+    // The closing step is 3 columns of 3 pixels against a biggest step of 3: grow(5) back to grow(2) is 9, so a clip whose biggest step is 9 passes.
+    const wide = strip([grow(2), grow(5), grow(2), grow(5)], { go: [0, 1, 2, 3] }, data);
+    assert.deepEqual(loopClosure.run(wide), [], 'a loop whose every step is as large as its closing one passes');
+    const held = strip([grow(2), grow(3), grow(4), grow(3)], { go: [0, 0, 1, 2, 3, 3] }, data);
+    assert.deepEqual(loopClosure.run(held), [], 'holds repeat a cell and are one frame');
+    assert.deepEqual(loopClosure.run({ ...jump, atlas: null }), [], 'a sheet with no atlas has no clip');
+    assert.deepEqual(loopClosure.run({ ...jump, atlas: { meta: { animations: { go: [0, 1, 2, 3] } } } }), [], 'an atlas that does not say the clip loops is not judged');
+    assert.deepEqual(loopClosure.run({ ...jump, atlas: { meta: { animations: { go: [0, 9] }, data } } }), [], 'a clip that names a cell the sheet does not have is left alone');
+  }
+
+  // Holds: written to the atlas as repeated indices; the declaration is checked and the strip is states then clips.
+  {
+    const lock = lockWith('none');
+    const asset = definePixelAsset({
+      lock, width: 4, height: 4, pivot: { x: 0, y: 3 },
+      clips: { flicker: { frames: 4, loop: true, holds: [2, 1, 1, 2] } },
+      render: ({ clip, rect }) => rect(0, 0, 1 + clip!.frame, 1, 'amber.1'),
+    });
+    assert.deepEqual(asset.animations, { flicker: [0, 0, 1, 2, 3, 3] }, 'a clip of 4 frames with holds 2, 1, 1, 2 plays cells 0 0 1 2 3 3');
+    assert.equal(asset.fps, undefined, 'a clip with no fps leaves the asset at its default');
+    assert.equal(definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, clips: { c: { frames: 2, fps: 9 } }, render: () => {} }).fps, 9, 'an asset with one clip takes the clip\'s fps for the sheet');
+    assert.equal(definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, fps: 4, clips: { c: { frames: 2, fps: 9 } }, render: () => {} }).fps, 4, 'an fps of the asset wins');
+    assert.equal(definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, clips: { c: { frames: 2, fps: 9 }, d: { frames: 2, fps: 3 } }, render: () => {} }).fps, undefined, 'with several clips there is no one speed to take');
+    assert.equal(asset.frames, 4, 'the strip has one cell for each drawn frame, not for each tick');
+    assert.deepEqual(asset.data, { clips: { flicker: { frames: 4, loop: true } } }, 'the atlas data says what a game reads of the clip');
+    const withStates = definePixelAsset({
+      lock, width: 4, height: 4, pivot: { x: 0, y: 3 }, fps: 6,
+      states: { shut: ({ rect }) => rect(0, 0, 4, 1, 'amber.1'), ajar: ({ rect }) => rect(0, 0, 4, 2, 'amber.1') },
+      clips: { opening: { frames: 3, from: 'shut', to: 'ajar', fps: 12, events: [{ frame: 1, name: 'creak' }], offsets: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 0 }] } },
+      render: ({ clip, rect }) => rect(0, 0, 4, 1 + (clip!.frame === 1 ? 1 : 0), 'amber.1'),
+    });
+    assert.deepEqual(withStates.animations, { shut: [0], ajar: [1], opening: [2, 3, 4] }, 'the states come first in the strip, one cell each, and then the frames of each clip');
+    assert.deepEqual(withStates.data, { states: ['shut', 'ajar'], clips: { opening: { frames: 3, fps: 12, loop: false, from: 'shut', to: 'ajar', events: [{ frame: 1, name: 'creak' }] } }, offsets: { opening: [{ x: 0, y: 0 }, { x: 0, y: 1 }, { x: 0, y: 0 }] } }, 'the states, the clips in the shape scenery pieces use, and the offsets by clip name');
+    const column = (buffer: IndexedBuffer) => Array.from({ length: 4 }, (_, y) => buffer.data[y * 4]);
+    assert.deepEqual(column(withStates.renderCell(3, 0)).map((v) => v !== 0), [false, true, true, false], 'a frame with a declared offset is drawn shifted by it (the frame 1 of the clip: 2 rows, moved down by 1)');
+    assert.throws(() => definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, clips: { c: { frames: 2, offsets: [{ x: 5, y: 0 }, { x: 0, y: 0 }] } }, render: ({ rect }) => rect(0, 0, 4, 4, 'amber.1') }).renderCell(0, 0), /moves a drawn pixel out of the cell/, 'an offset that cuts the drawing is an Error');
+    const bad = (clips: Record<string, any>, states?: Record<string, any>, extra: Record<string, unknown> = {}) => () => definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, clips, ...(states ? { states } : {}), ...extra, render: () => {} });
+    assert.throws(bad({ c: { frames: 2, holds: [1] } }), /holds has one whole number for each of the 2 frames/);
+    assert.throws(bad({ c: { frames: 2, holds: [1, 0] } }), /holds\[1\] must be a whole number of 1 or more/);
+    assert.throws(bad({ c: { frames: 2, offsets: [{ x: 0.5, y: 0 }, { x: 0, y: 0 }] } }), /offsets\[0\]\.x must be a whole number/);
+    assert.throws(bad({ c: { frames: 2, from: 'a', to: 'b' } }, { a: () => {} }), /to is "b"/);
+    assert.throws(bad({ c: { frames: 2, from: 'a' } }, { a: () => {} }), /both from and to/);
+    assert.throws(bad({ c: { frames: 2, events: [{ frame: 2, name: 'x' }] } }), /event "x" is on frame 2/);
+    assert.throws(bad({ a: { frames: 1 } }, { a: () => {} }), /has the name of a still state/);
+    assert.throws(bad({ c: { frames: 2 } }, undefined, { frames: 3 }), /frames is left out/);
+    assert.throws(bad({ c: { frames: 2 } }, undefined, { data: { clips: {} } }), /data\.clips is written from the states and clips/);
+    assert.throws(bad({ c: { frames: 2 } }, undefined, { animations: { c: [0] } }), /animations and the states or clips both name "c"/);
+    assert.deepEqual(definePixelAsset({ lock, width: 4, height: 4, pivot: { x: 0, y: 0 }, frames: 3, animations: { run: [0, 1, 2] }, data: { kind: 'x' }, render: () => {} }).animations, { run: [0, 1, 2] }, 'an asset with no states or clips is what it was: its animations and data are its own');
+  }
+
+  // AN-02: a transition starts on its `from` still and ends on its `to` still, pixel for pixel; one differing pixel is found, at that pixel.
+  {
+    const SHUT = ['....', '.ff.', '.ff.', '....'];
+    const OPEN = ['....', '.ff.', '.dd.', '....'];
+    const MID = ['....', '.ff.', '.fd.', '....'];
+    const data = { states: ['shut', 'open'], clips: { opening: { frames: 3, from: 'shut', to: 'open' } } };
+    const animations = { shut: [0], open: [1], opening: [2, 3, 4] };
+    assert.deepEqual(transitionEnds.run(strip([SHUT, OPEN, SHUT, MID, OPEN], animations, data)), [], 'a transition whose ends are its stills passes');
+    const off = ['....', '.ff.', '.dd.', '..d.'];
+    const found = transitionEnds.run(strip([SHUT, OPEN, SHUT, MID, off], animations, data));
+    assert.deepEqual(key(found), [['AN-02', 4, 4, 2, 3, 1, THRESHOLDS['AN-02']]], 'the last frame differs from the open still by one pixel: found on that frame, at that pixel');
+    assert.match(found[0].hint, /last frame \(2\) of the transition "opening" differs from the still "open" in 1 pixel, the first at 2,3/);
+    const both = transitionEnds.run(strip([SHUT, OPEN, OPEN, MID, SHUT], animations, data));
+    assert.deepEqual(key(both).map((row) => row.slice(0, 3)), [['AN-02', 2, 2], ['AN-02', 4, 4]], 'each end that differs is a finding of its own');
+    const lost = transitionEnds.run(strip([SHUT, SHUT, MID, OPEN], { shut: [0], opening: [1, 2, 3] }, { states: ['shut'], clips: { opening: { frames: 3, from: 'shut', to: 'open' } } }));
+    assert.deepEqual(lost.map((f) => [f.cell, f.measured]), [[3, 'no still "open"']], 'a state the sheet has no still for is a finding on the last frame');
+    assert.deepEqual(transitionEnds.run(strip([SHUT, OPEN, SHUT, MID, OPEN], animations, { states: data.states, clips: { opening: { frames: 3 } } })), [], 'a clip with no from and to is not a transition');
+    assert.deepEqual(transitionEnds.run({ ...strip([SHUT], {}, {}), atlas: null }), [], 'a sheet with no atlas has none');
+  }
+
+  // AN-03: a shift of the drawn part that the offsets do not declare is a finding; the same shift declared passes; the size of the shift is the measure; a frame that changes the box is not a shift.
+  {
+    const A = ['......', '.ff...', '.ff...', '......'];
+    const B = ['......', '..ff..', '..ff..', '......'];
+    const C = ['......', '....ff', '....ff', '......'];
+    const clip = (extra: Record<string, unknown> = {}) => ({ clips: { move: { frames: 2, ...extra } } });
+    const found = jitter.run(strip([A, B], { move: [0, 1] }, clip()));
+    assert.deepEqual(key(found), [['AN-03', 1, 1, 2, 1, 1, THRESHOLDS['AN-03']]], 'a 1 px shift with no offset declared fails at its frame, at the corner of the drawn part');
+    assert.match(found[0].hint, /frame 1 sits 1 pixel right from where frame 0 put the drawing/);
+    assert.deepEqual(jitter.run(strip([A, B], { move: [0, 1] }, { ...clip(), offsets: { move: [{ x: 0, y: 0 }, { x: 1, y: 0 }] } })), [], 'the same shift with a declared 1 px offset passes');
+    assert.equal(jitter.run(strip([A, B], { move: [0, 1] }, { ...clip(), offsets: { move: [{ x: 1, y: 0 }, { x: 2, y: 0 }] } })).length, 0, 'an offset counts as the difference between two frames, not as a place');
+    assert.equal(jitter.run(strip([A, B], { move: [0, 1] }, { ...clip(), offsets: { move: [{ x: 0, y: 0 }, { x: 0, y: 1 }] } })).length, 1, 'a declared move the other way does not explain it');
+    const far = jitter.run(strip([A, C], { move: [0, 1] }, clip()));
+    assert.deepEqual(far.map((f) => f.measured), [3], 'a 3 px shift that nothing declares is reported with its size');
+    assert.match(far[0].hint, /sits 3 pixels right/);
+    const partly = jitter.run(strip([A, C], { move: [0, 1] }, { ...clip(), offsets: { move: [{ x: 0, y: 0 }, { x: 1, y: 0 }] } }));
+    assert.deepEqual(partly.map((f) => f.measured), [2], 'a shift declared in part is reported by what is left');
+    const grown = ['......', '.fff..', '.fff..', '......'];
+    assert.deepEqual(jitter.run(strip([A, grown], { move: [0, 1] }, clip())), [], 'a frame that changes the size of the drawn part is not a shift');
+    assert.deepEqual(jitter.run(strip([A, A], { move: [0, 1] }, clip())), [], 'a clip that stays in place has no shift');
+    assert.deepEqual(jitter.run(strip([A, A, B], { move: [0, 0, 1, 2] }, { clips: { move: { frames: 3 } } })).map((f) => f.cell), [2], 'a held frame is one frame, and the shift is found on the frame reached');
+    const loops = jitter.run(strip([A, B], { move: [0, 1] }, { clips: { move: { frames: 2, loop: true } } }));
+    assert.deepEqual(loops.map((f) => f.cell), [1, 0], 'a loop is judged from its last frame to its first as well: the shift back is a finding on the first frame');
+    assert.deepEqual(jitter.run(strip([A, B], { move: [0, 1] }, { clips: { move: { frames: 2, loop: true } }, offsets: { move: [{ x: 0, y: 0 }, { x: 1, y: 0 }] } })), [], 'the offsets of a loop that end where they began explain both shifts');
+    assert.deepEqual(jitter.run({ ...strip([A, B], {}, {}), atlas: null }), [], 'a sheet with no atlas has none');
+    assert.equal(jitter.run(strip([A, B, A, A], { move: [0, 1] }, clip())).length, 1, 'only the clip is read: the cells outside it are left alone');
+  }
+
+  // The motion checks do not throw on what they cannot read.
+  {
+    const odd = strip([grow(2), grow(3)], { go: [0, 1] }, { clips: { go: { frames: 2, loop: true } } });
+    for (const check of [loopClosure, transitionEnds, jitter]) {
+      assert.doesNotThrow(() => check.run({ ...odd, lock: undefined }), `${check.id} reads no lock`);
+      assert.doesNotThrow(() => check.run({ ...odd, pixels: new Uint8Array(2) }), `${check.id} reads bytes too short`);
+      assert.doesNotThrow(() => check.run({ ...odd, cells: [] }), `${check.id} has no cell to read`);
+      assert.doesNotThrow(() => check.run({ ...odd, atlas: { meta: { animations: 'x', data: { clips: [] } } } }), `${check.id} reads an atlas of the wrong shape`);
+      assert.deepEqual(check.run({ ...odd, atlas: undefined }), [], `${check.id} has nothing to say of a sheet with no atlas`);
+    }
+  }
 }
 
 console.log('✨ exact pixel checks tests passed.\n');
