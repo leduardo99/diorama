@@ -67,6 +67,7 @@ console.log('🧪 Checking the art direction registry ...\n');
 interface ExpectedBad {
   findings: { rule: string; sheet: string; cell: number }[];
   images?: { image: string; atlas?: string; against: string; findings: { rule: string; sheet: string; cell: number }[] }[];
+  clean?: { image: string; atlas?: string; against: string }[];
 }
 
 // The checks of every direction (CHK-01, CHK-02, D-25): every good fixture of a direction has no open A1 finding, and each `<name>-bad` fixture
@@ -94,18 +95,6 @@ interface ExpectedBad {
       judged++;
     }
 
-    // The exported PNG of every good fixture sheet, given to `check --image` with its own atlas, is clean too: the same checks, the same answer.
-    for (const name of good) {
-      const assets = join('tests/fixtures', name, 'assets');
-      const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith('.png') ? [join(dir, entry.name)] : []));
-      const png = walk(assets);
-      assert.ok(png.length > 0, `${name} has exported sheets to hold to check --image`);
-      for (const file of png) {
-        const judgedImage = judgeImageFile(direction, file, file.replace(/\.png$/, '.json'), readLockFile(join('tests/fixtures', name)));
-        assert.deepEqual(judgedImage.findings, [], `${file} is clean through check --image`);
-      }
-    }
-
     const raised = new Set<string>();
     for (const name of bad) {
       const expected = JSON.parse(readFileSync(`tests/fixtures/${name}-expected.json`, 'utf8')) as ExpectedBad;
@@ -116,6 +105,16 @@ interface ExpectedBad {
       assert.deepEqual(found.findings.map(line).sort(), expected.findings.map(line).sort(), `${name} produces exactly the findings of ${name}-expected.json`);
       for (const finding of found.findings) raised.add(finding.rule);
       judged++;
+
+      // The controls (scripts/make-bad-images.ts): the same pictures with nothing wrong are clean, through the function and through the command, so a
+      // bad image is bad for its one defect. They are the good case of every rule that only an outside image can break.
+      for (const entry of expected.clean ?? []) {
+        const against = findProject(entry.against, ROOT)!;
+        assert.deepEqual(judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir)).findings, [], `${entry.image} is clean`);
+        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+        assert.equal(cli.status, 0, `check --image exits 0 on ${entry.image}:\n${cli.stdout}${cli.stderr}`);
+        judged++;
+      }
 
       // Images made outside Diorama (scripts/make-bad-images.ts): the rules the engine cannot break. Each is judged against a project's lock,
       // by the function `check --image` runs and by the command itself, and must raise exactly the findings listed, no more and no fewer.

@@ -26,5 +26,9 @@
         { "rule": "PX-04", "sheet": "px-04-mixed-scale.png", "cell": 0 }
       ]
     }
+  ],
+  "clean": [
+    { "image": "tests/fixtures/pixel-bad-images/control-1x.png", "against": "tests/fixtures/pixel" },
+    { "image": "tests/fixtures/pixel-bad-images/control-2x.png", "atlas": "tests/fixtures/pixel-bad-images/control-2x.json", "against": "tests/fixtures/pixel" }
   ]
 }

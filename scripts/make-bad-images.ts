@@ -1,6 +1,6 @@
 /**
- * Writes the bad images of the exact pixel rules the engine cannot break (D-25): PNGs as an outside tool could make them, each
- * breaking one rule of the pixel direction and no other, to be judged by `npm run check -- tests/fixtures/pixel --image <png>`.
+ * Writes the bad images of the exact pixel rules the engine cannot break (D-25), and two controls with nothing wrong: PNGs as an outside tool could make them, each
+ * bad image breaking one rule of the pixel direction and no other, to be judged by `npm run check -- tests/fixtures/pixel --image <png>`.
  *
  *   tsx scripts/make-bad-images.ts
  *
@@ -104,9 +104,12 @@ mkdirSync(OUT, { recursive: true });
   writeFileSync(join(OUT, 'px-01-off-palette.png'), encodePng(width, height, rgba));
 }
 
-// PX-04: a sheet written at scale 2, indexed like the exporter's, in which every art pixel is a 2x2 block but one: a single pixel of the
-// highlight is drawn at half the pixel size. Its atlas says scale 2, with the one cell on the grid (position and size multiples of 2).
-{
+/**
+ * A sheet written at scale 2, indexed like the exporter's, with its atlas: every art pixel is a 2x2 block. With `defect`, one pixel of the
+ * highlight is drawn at half the pixel size (PX-04); without it the sheet is the control. The atlas says scale 2, with the one cell on the
+ * grid (position and size multiples of 2).
+ */
+function scaledGem(name: string, defect: boolean): void {
   const scale = 2;
   const padding = 1;
   const art = GEM.length + 2 * padding;
@@ -121,8 +124,8 @@ mkdirSync(OUT, { recursive: true });
     }
   }
   // The highlight block of art pixel (7, 4): its top right image pixel is another color, so the block is not one pixel of the art.
-  indices[(4 + padding) * scale * width + (7 + padding) * scale + 1] = order.indexOf('neutral.5') + 1;
-  writeFileSync(join(OUT, 'px-04-mixed-scale.png'), encodeIndexedPng(width, width, indices, order.map(color)));
+  if (defect) indices[(4 + padding) * scale * width + (7 + padding) * scale + 1] = order.indexOf('neutral.5') + 1;
+  writeFileSync(join(OUT, `${name}.png`), encodeIndexedPng(width, width, indices, order.map(color)));
   const cell = GEM.length;
   const atlas = {
     meta: {
@@ -137,7 +140,7 @@ mkdirSync(OUT, { recursive: true });
       height: width,
       scale,
       format: 'png',
-      image: 'px-04-mixed-scale.png',
+      image: `${name}.png`,
       filter: 'nearest',
       displayScale: 3,
       padding: padding * scale,
@@ -152,7 +155,18 @@ mkdirSync(OUT, { recursive: true });
       },
     },
   };
-  writeFileSync(join(OUT, 'px-04-mixed-scale.json'), `${JSON.stringify(atlas, null, 2)}\n`);
+  writeFileSync(join(OUT, `${name}.json`), `${JSON.stringify(atlas, null, 2)}\n`);
 }
+
+// PX-04: the scale 2 sheet with one detail at half the pixel size.
+scaledGem('px-04-mixed-scale', true);
+
+// The controls: the same gem with nothing wrong, at scale 1 (RGBA) and at scale 2 (indexed, with its atlas). Each must pass every check, so a
+// bad image is bad for its one defect and not for how it was made.
+{
+  const { width, height, rgba } = gem(1, 0);
+  writeFileSync(join(OUT, 'control-1x.png'), encodePng(width, height, rgba));
+}
+scaledGem('control-2x', false);
 
 console.log('Wrote the bad images to tests/fixtures/pixel-bad-images.');
