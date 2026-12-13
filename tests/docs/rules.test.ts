@@ -140,8 +140,11 @@ const only = (problems: string[], pattern: RegExp) => problems.filter(problem =>
   assert.ok(lintOf({ 'PX-02.json': { ...good, sources: [] } }).length > 0, 'a rule with no source is refused');
   assert.equal(ruleSchema.safeParse({ ...good, appliesTo: { tags: [] } }).success, true, 'appliesTo.tags may be empty');
   assert.equal(ruleSchema.safeParse({ ...good, appliesTo: { tags: [], size: [48, 16] } }).success, false, 'a size range runs from small to large');
-  assert.equal(ruleSchema.safeParse({ ...good, status: 'approved' }).success, false, 'an approved rule says who approved it');
-  assert.equal(ruleSchema.safeParse({ ...good, status: 'approved', approvedBy: 'the maintainer' }).success, true);
+  const { approvedBy: _who, ...unsigned } = good;
+  assert.equal(ruleSchema.safeParse({ ...unsigned, status: 'approved' }).success, false, 'an approved rule says who approved it');
+  assert.equal(ruleSchema.safeParse({ ...unsigned, status: 'approved', approvedBy: 'the maintainer' }).success, true);
+  assert.equal(ruleSchema.safeParse({ ...unsigned, status: 'draft', approvedBy: 'the maintainer' }).success, false, 'a draft rule has no approver yet');
+  assert.equal(ruleSchema.safeParse({ ...unsigned, status: 'draft' }).success, true);
 }
 
 // Test 4b, RULE-01: the id equals the file name, in case too; ids that differ only in case cannot both exist; ids are uppercase <AREA>-<NN>.
