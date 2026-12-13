@@ -48,7 +48,7 @@ import type { PixelClipInput } from '@diorama/pixel';
 export const sway: PixelClipInput = { frames: 4, loop: true, offsets: [{ x: 0, y: 0 }, { x: 1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: 0 }] };
 ```
 
-Offsets are absolute from the drawing as the clip draws it, so what the checks see between two frames is the difference of their offsets. An offset that would push a drawn pixel out of the cell is an error: draw the clip with room around it.
+Offsets are absolute from the drawing as the clip draws it, so what the checks see between two frames is the difference of their offsets. Leave offsets off the first and last frame of a transition: they shift the drawing, so that frame could no longer equal its still pixel for pixel (AN-02). An offset that would push a drawn pixel out of the cell is an error: draw the clip with room around it.
 
 ## 3. States and transitions
 
