@@ -4,9 +4,12 @@
  */
 
 import type { Check } from '@diorama/core/checks';
+import { binaryAlpha } from './binary-alpha.js';
 import { colorBudget } from './color-budget.js';
+import { integerGrid } from './integer-grid.js';
+import { paletteClosure } from './palette-closure.js';
 
-export { colorBudget };
+export { binaryAlpha, colorBudget, integerGrid, paletteClosure };
 
 /** Every check of the pixel direction, in the order they run. */
-export const pixelChecks: Check[] = [colorBudget];
+export const pixelChecks: Check[] = [paletteClosure, colorBudget, binaryAlpha, integerGrid];
