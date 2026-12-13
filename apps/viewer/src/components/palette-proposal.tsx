@@ -1,6 +1,7 @@
 import type { PaletteImport, PaletteNote } from '@diorama/schema';
 import { ColorSwatch } from '@/components/ui/color-swatch';
 import { useT } from '@/i18n';
+import { noteSentence } from '@/lib/palette-notes';
 
 /** The note kinds the importer reports (`paletteNoteSchema`), each with its dictionary key. */
 const NOTE_KEYS: Record<PaletteNote['kind'], 'palette.notes.equalLightness' | 'palette.notes.nearDuplicate' | 'palette.notes.rampLength'> = {
@@ -21,11 +22,11 @@ function Swatches({ colors }: { colors: readonly string[] }) {
 
 /**
  * What the importer proposes for a palette file, to read before the project is made: its ramps as swatches, dark to light and in
- * the order the importer gave them, and each note it made on what does not close. The notes' sentences are the importer's own
- * (content, like a server error); the kind and the title around them are the dictionary's.
+ * the order the importer gave them, and each note it made on what does not close. Each note's sentence is built here from its kind and data
+ * (`lib/palette-notes.ts`), so it is in the interface language like the kind and the title around it.
  */
 export function PaletteProposal({ proposal }: { proposal: PaletteImport }) {
-  const { t, plural } = useT();
+  const { t, plural, number } = useT();
   return (
     <div className="flex max-h-80 flex-col gap-3 overflow-auto rounded-md border p-3">
       <p className="text-sm font-medium">
@@ -52,7 +53,7 @@ export function PaletteProposal({ proposal }: { proposal: PaletteImport }) {
               <li key={`${note.kind}-${index}`} className="flex flex-col gap-1 text-xs">
                 <span className="font-medium">{t(NOTE_KEYS[note.kind])}</span>
                 <Swatches colors={note.colors} />
-                <span className="text-muted-foreground">{note.detail}</span>
+                <span className="text-muted-foreground">{noteSentence(note, { t, plural, number })}</span>
               </li>
             ))}
           </ul>

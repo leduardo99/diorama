@@ -9,6 +9,9 @@ import { resolve } from 'node:path';
 import { jobRequestSchema, parseStyleLock, validate } from '@diorama/schema';
 import { DIRECTIONS, PIXEL_PRESETS, PRESET_MEASURES, base64Of, newProjectBody, newProjectLine, type NewProjectForm } from '../../apps/viewer/src/lib/new-project';
 import { cliArgs } from '../../apps/server/src/cli-args';
+import { proposeRamps } from '../../apps/cli/palette-import';
+import { createTranslator } from '../../apps/viewer/src/i18n/core';
+import { noteSentence } from '../../apps/viewer/src/lib/palette-notes';
 
 console.log('🧪 Checking the look choices of the New project tab...\n');
 
@@ -61,5 +64,33 @@ for (const id of PIXEL_PRESETS) {
 const big = new Uint8Array(200_000).map((_, i) => i % 251);
 assert.deepEqual(new Uint8Array(Buffer.from(base64Of(big), 'base64')), big, 'base64Of round-trips');
 assert.equal(base64Of(new Uint8Array(0)), '');
+
+// The notes of a proposal are said by the viewer, in the reader's language, from the note's data: no English `detail` reaches Portuguese.
+{
+  // A near pair, a repeated color, a ramp of one color, a ramp of ten and a tie in lightness.
+  const flagged = proposeRamps(['#808080', '#818181', '#202020', '#202020', '#ff8800', ...Array.from({ length: 10 }, (_, i) => `#00${(40 + i * 12).toString(16)}${(40 + i * 12).toString(16)}`)]);
+  const kinds = new Set(flagged.notes.map((note) => note.kind));
+  assert.ok(kinds.has('near-duplicate') && kinds.has('ramp-length'), `the sample has the notes to say: ${[...kinds]}`);
+  assert.ok(flagged.notes.some((note) => note.kind === 'near-duplicate' && note.colors.length === 2 && note.distance !== undefined), 'a near pair carries its distance');
+  assert.ok(flagged.notes.filter((note) => note.kind === 'ramp-length').every((note) => note.ramp), 'a ramp note names its ramp');
+  const en = createTranslator('en');
+  const pt = createTranslator('pt-BR');
+  for (const note of flagged.notes) {
+    const english = noteSentence(note, en);
+    const portuguese = noteSentence(note, pt);
+    assert.notEqual(portuguese, note.detail, `the Portuguese for a ${note.kind} note is not the importer's English: ${portuguese}`);
+    assert.notEqual(portuguese, english, `${note.kind}: translated`);
+    if (note.kind !== 'ramp-length') {
+      for (const color of note.colors) assert.ok(english.includes(color) && portuguese.includes(color), `${note.kind}: names its color ${color}`);
+      assert.equal(english, note.detail, `${note.kind}: English says what the importer says`);
+    }
+    if (note.ramp) assert.ok(english.includes(note.ramp) && portuguese.includes(note.ramp), `${note.kind}: names the ramp`);
+  }
+  const near = flagged.notes.find((note) => note.kind === 'near-duplicate' && note.colors.length === 2)!;
+  assert.match(noteSentence(near, pt), new RegExp(`${String(near.distance!.toFixed(4)).replace('.', ',')}.*\\(CL-04\\)`), 'the number is written the Portuguese way and the rule id stays');
+  assert.match(noteSentence(near, en), new RegExp(`${near.distance!.toFixed(4)}.*\\(CL-04\\)`));
+  // A note without the data its sentence needs falls back to the importer's text.
+  assert.equal(noteSentence({ kind: 'equal-lightness', colors: ['#000000', '#010101'], detail: 'fallback text' }, pt), 'fallback text');
+}
 
 console.log('✨ The New project tab asks for a look and posts what the command reads.\n');

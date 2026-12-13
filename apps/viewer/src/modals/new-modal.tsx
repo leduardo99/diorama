@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import NiceModal from '@ebay/nice-modal-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -125,6 +125,7 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
   const navigate = useNavigate();
   const cli = useCli();
   const upload = usePaletteUpload();
+  const fileInput = useRef<HTMLInputElement>(null);
   const [palette, setPalette] = useState<PaletteChoice | null>(null);
   // Why the last file was refused (a code of the server's answer, or of the dialog's own size check), and the importer's reason.
   const [paletteError, setPaletteError] = useState<{ code?: string; message?: string } | null>(null);
@@ -321,7 +322,12 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
                           </div>
                         </>
                       ) : (
-                        <Input id="new-palette" type="file" accept=".hex,.gpl,.png" disabled={upload.isPending} onChange={(e) => { void choosePalette(e.target.files?.[0]); e.target.value = ''; }} />
+                        <div className="flex items-center gap-2">
+                          {/* The native input is kept for the picker and for assistive tech; the button and the label are the viewer's own, in its language. */}
+                          <input ref={fileInput} id="new-palette" type="file" accept=".hex,.gpl,.png" className="sr-only" tabIndex={-1} disabled={upload.isPending} onChange={(e) => { void choosePalette(e.target.files?.[0]); e.target.value = ''; }} />
+                          <Button type="button" variant="outline" disabled={upload.isPending} onClick={() => fileInput.current?.click()}>{t('modals.new.paletteChoose')}</Button>
+                          <span className="min-w-0 truncate text-sm text-muted-foreground">{t('modals.new.paletteNone')}</span>
+                        </div>
                       )}
                       {upload.isPending && (
                         <FieldDescription className="flex items-center gap-2"><Spinner data-icon="inline-start" />{t('modals.new.paletteReading')}</FieldDescription>

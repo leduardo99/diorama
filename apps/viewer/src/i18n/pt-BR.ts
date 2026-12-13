@@ -60,6 +60,13 @@ export const ptBR: Shape<typeof en> = {
       equalLightness: 'Uma rampa que não fica mais clara',
       nearDuplicate: 'Duas cores parecidas demais para distinguir',
       rampLength: 'Uma rampa de tamanho incomum',
+      sentences: {
+        equalLightness: '{from} e {to} não ficam mais claras em {ramp}: uma rampa deve ficar mais clara a cada passo (CL-02).',
+        nearDuplicate: '{a} e {b} estão a {distance} de distância no OKLab: quem vê não conseguiria distinguir uma da outra (CL-04).',
+        repeated: '{color} aparece mais de uma vez; ela é mantida uma só vez.',
+        rampShort: '{ramp} tem {colors}: uma rampa precisa de pelo menos duas para sombrear.',
+        rampLong: '{ramp} tem {colors}: provavelmente são duas rampas.',
+      },
     },
   },
   keys: {
@@ -553,6 +560,8 @@ export const ptBR: Shape<typeof en> = {
       pixelSizeHint: 'Um personagem em pé tem {size} px de altura, a paleta tem até {colors} cores e o contorno é uma linha só.',
       palette: 'Paleta',
       paletteHint: 'Opcional. Um .hex, .gpl ou PNG de amostras troca as cores do tamanho acima; as rampas propostas aparecem aqui antes de qualquer coisa ser criada.',
+      paletteChoose: 'Escolher arquivo',
+      paletteNone: 'Nenhum arquivo',
       paletteReading: 'Lendo a paleta…',
       paletteFile: 'Arquivo: {file}',
       paletteRemove: 'Usar as cores do próprio tamanho',

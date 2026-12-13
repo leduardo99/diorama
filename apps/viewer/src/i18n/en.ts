@@ -62,6 +62,13 @@ export const en = {
       equalLightness: 'A ramp that does not get lighter',
       nearDuplicate: 'Two colors too close to tell apart',
       rampLength: 'A ramp of an unusual length',
+      sentences: {
+        equalLightness: '{from} and {to} do not get lighter in {ramp}: a ramp should get lighter at every step (CL-02).',
+        nearDuplicate: '{a} and {b} are {distance} apart in OKLab: a viewer could not tell them apart (CL-04).',
+        repeated: '{color} is listed more than once; it is kept once.',
+        rampShort: '{ramp} has {colors}: a ramp needs at least two to shade with.',
+        rampLong: '{ramp} has {colors}: that is probably two ramps.',
+      },
     },
   },
   keys: {
@@ -556,6 +563,8 @@ export const en = {
       pixelSizeHint: 'A standing character is {size} px tall, the palette has up to {colors} colors, and the outline is a single line.',
       palette: 'Palette',
       paletteHint: 'Optional. A .hex, .gpl or PNG of swatches replaces the colors of the size above; its proposed ramps show here before anything is created.',
+      paletteChoose: 'Choose file',
+      paletteNone: 'No file',
       paletteReading: 'Reading the palette…',
       paletteFile: 'File: {file}',
       paletteRemove: 'Use the size\'s own colors',
