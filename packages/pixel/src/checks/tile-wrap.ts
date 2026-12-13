@@ -8,12 +8,12 @@
  */
 
 import type { Check, CheckInput, Finding } from '@diorama/core/checks';
-import { gridOf, opaqueAt, type Grid } from './grid.js';
+import { gridOf, opaqueAt, type CellGrid } from './grid.js';
 import { THRESHOLDS } from './thresholds.js';
 import { isTileable } from './tiles.js';
 
 /** The rows where the two side columns disagree on opacity, then the columns where the top and bottom rows do, as the pixel to point at on the first side. */
-export function seamsOf(grid: Grid): { rows: number[]; columns: number[] } {
+export function seamsOf(grid: CellGrid): { rows: number[]; columns: number[] } {
   const rows: number[] = [];
   const columns: number[] = [];
   if (grid.width < 1 || grid.height < 1) return { rows, columns };

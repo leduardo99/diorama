@@ -9,17 +9,17 @@
  */
 
 import type { Check, CheckInput, Finding } from '@diorama/core/checks';
-import { gridOf, opaqueAt, type Grid } from './grid.js';
+import { gridOf, opaqueAt, type CellGrid } from './grid.js';
 import { THRESHOLDS } from './thresholds.js';
 
 /** Whether a pixel is opaque with no opaque pixel on the two sides across `axis` (`h` for a horizontal run: up and down; `v` for a vertical run: left and right). */
-function thin(grid: Grid, x: number, y: number, axis: 'h' | 'v'): boolean {
+function thin(grid: CellGrid, x: number, y: number, axis: 'h' | 'v'): boolean {
   if (!opaqueAt(grid, x, y)) return false;
   return axis === 'h' ? !opaqueAt(grid, x, y - 1) && !opaqueAt(grid, x, y + 1) : !opaqueAt(grid, x - 1, y) && !opaqueAt(grid, x + 1, y);
 }
 
 /** The thin runs of a cell in reading order of their first pixel: where they start, how long they are, and which way. */
-export function protrusionsOf(grid: Grid, longest: number): { x: number; y: number; length: number; axis: 'h' | 'v' }[] {
+export function protrusionsOf(grid: CellGrid, longest: number): { x: number; y: number; length: number; axis: 'h' | 'v' }[] {
   const found: { x: number; y: number; length: number; axis: 'h' | 'v' }[] = [];
   for (const axis of ['h', 'v'] as const) {
     const [dx, dy] = axis === 'h' ? [1, 0] : [0, 1];

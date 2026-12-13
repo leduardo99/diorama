@@ -14,7 +14,7 @@ export const OUTSIDE = -2;
 export const CLEAR = -1;
 
 /** A cell in art pixels: `key` is `CLEAR` for a pixel with alpha 0, otherwise its color as `(r << 16) | (g << 8) | b`. */
-export interface Grid {
+export interface CellGrid {
   readonly width: number;
   readonly height: number;
   readonly key: Int32Array;
@@ -27,7 +27,7 @@ export const rgbKey = (r: number, g: number, b: number): number => (r << 16) | (
 export const hexOfKey = (key: number): string => `#${key.toString(16).padStart(6, '0')}`;
 
 /** The cell of a sheet in art pixels. Only the part of the cell inside the image is read; a pixel that is not alpha 0 is part of the picture (PX-03 judges the soft ones). */
-export function gridOf(input: CheckInput, cell: CheckCell): Grid {
+export function gridOf(input: CheckInput, cell: CheckCell): CellGrid {
   const scale = Number.isInteger(input.scale) && input.scale >= 1 ? input.scale : 1;
   // Bytes that are not an RGBA image of the size the input says are not read: an empty cell, nothing to judge.
   const readable = input.pixels.length >= input.width * input.height * 4;
@@ -44,10 +44,10 @@ export function gridOf(input: CheckInput, cell: CheckCell): Grid {
 }
 
 /** The key at a pixel: `OUTSIDE` beyond the cell. */
-export const keyAt = (grid: Grid, x: number, y: number): number => (x < 0 || y < 0 || x >= grid.width || y >= grid.height ? OUTSIDE : grid.key[y * grid.width + x]);
+export const keyAt = (grid: CellGrid, x: number, y: number): number => (x < 0 || y < 0 || x >= grid.width || y >= grid.height ? OUTSIDE : grid.key[y * grid.width + x]);
 
 /** Whether a pixel is inside the cell and not clear. */
-export const opaqueAt = (grid: Grid, x: number, y: number): boolean => keyAt(grid, x, y) >= 0;
+export const opaqueAt = (grid: CellGrid, x: number, y: number): boolean => keyAt(grid, x, y) >= 0;
 
 /** The four orthogonal steps, up, right, down, left. */
 export const ORTHOGONAL: ReadonlyArray<readonly [number, number]> = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -57,7 +57,7 @@ export const ORTHOGONAL: ReadonlyArray<readonly [number, number]> = [[0, -1], [1
  * opposite sides (left and right, or up and down), which a pocket (all four sides) is too. The outline pass leaves such slits where it takes
  * out the line between two shapes or a bend of its line, and the fill pixels beside a slit are not the edge of the picture.
  */
-export function openClear(grid: Grid, x: number, y: number): boolean {
+export function openClear(grid: CellGrid, x: number, y: number): boolean {
   if (keyAt(grid, x, y) !== CLEAR) return false;
   if (opaqueAt(grid, x - 1, y) && opaqueAt(grid, x + 1, y)) return false;
   if (opaqueAt(grid, x, y - 1) && opaqueAt(grid, x, y + 1)) return false;
@@ -65,7 +65,7 @@ export function openClear(grid: Grid, x: number, y: number): boolean {
 }
 
 /** Whether a pixel is on the edge of the picture: not clear, with an open clear pixel on one of its four sides. The cell's own border is not an edge. */
-export function boundaryAt(grid: Grid, x: number, y: number): boolean {
+export function boundaryAt(grid: CellGrid, x: number, y: number): boolean {
   return opaqueAt(grid, x, y) && ORTHOGONAL.some(([dx, dy]) => openClear(grid, x + dx, y + dy));
 }
 
@@ -75,7 +75,7 @@ export function boundaryAt(grid: Grid, x: number, y: number): boolean {
  * borders). A fill pixel that the outline pass left exposed beside a bend it took out has fill of its own color behind it, or a line pixel, which
  * is on the edge, so it is not a line pixel.
  */
-export function lineAt(grid: Grid, x: number, y: number, outlineKey: number | null): boolean {
+export function lineAt(grid: CellGrid, x: number, y: number, outlineKey: number | null): boolean {
   const key = keyAt(grid, x, y);
   if (key < 0) return false;
   let open = false;

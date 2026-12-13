@@ -11,7 +11,7 @@ import type { CheckInput } from '@diorama/core/checks';
 import { BAYER_4X4_LEVELS } from '@diorama/core/noise';
 import {
   BLOB_BITS, BLOB_MASKS, CLEAR, DITHER_LEVELS, EDGE_BITS, IndexedBuffer, QUADRANTS, QUADRANT_STATES, THRESHOLDS, composeBlob, coverageOf, definePixelTileSet, dither,
-  mismatchesOf, paletteOf, quadrantState, reduceBlob, sameMaterial, seamsOf, tileCoverage, tileEdges, tileWrap, tokensOfLock, wangMasks, type Grid, type Quadrant, type QuadrantBuffers, type QuadrantState,
+  mismatchesOf, paletteOf, quadrantState, reduceBlob, sameMaterial, seamsOf, tileCoverage, tileEdges, tileWrap, tokensOfLock, wangMasks, type CellGrid, type Quadrant, type QuadrantBuffers, type QuadrantState,
 } from '@diorama/pixel';
 
 console.log('🧪 Checking autotile sets, the dither and the tile checks ...\n');
@@ -217,7 +217,7 @@ const palette = paletteOf(lock);
   // Grids and the lock's materials.
   const tokens = tokensOfLock(lock);
   const key = (token: string): number => tokens.get(token)!;
-  const flat = (width: number, height: number, fill: number): Grid => ({ width, height, key: new Int32Array(width * height).fill(fill) });
+  const flat = (width: number, height: number, fill: number): CellGrid => ({ width, height, key: new Int32Array(width * height).fill(fill) });
   const same = sameMaterial(lock);
   assert.ok(same(key('blue.1'), key('blue.1')), 'one color is one material');
   assert.ok(same(key('blue.1'), key('blue.2')), 'two steps of one ramp are one material: a dither is not a seam');
@@ -285,7 +285,7 @@ const palette = paletteOf(lock);
   }
   assert.ok(all.length > 0, 'the odd tile is found in joins');
   // The facing pixels, one by one: an edge that is clear in one place and drawn in the same place of its neighbour.
-  const stripe = (f: number): Grid => {
+  const stripe = (f: number): CellGrid => {
     const g = flat(3, 3, key('green.1'));
     if (f === 2) g.key[1 * 3 + 2] = CLEAR; // tile 2: the east column is clear at row 1
     return g;

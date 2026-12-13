@@ -103,8 +103,8 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`TileSetInput`](#tilesetinput)
   - [`WangTileSetInput`](#wangtilesetinput)
   - [`DitherRegion`](#ditherregion)
+  - [`CellGrid`](#cellgrid)
   - [`EdgeMismatch`](#edgemismatch)
-  - [`Grid`](#grid)
   - [`NearPair`](#nearpair)
   - [`RampStep`](#rampstep)
 
@@ -735,7 +735,7 @@ function coverageOf(connect: "blob" | "edges", frames: Map<number, number>): { m
 The joins that do not match among the tiles of a set, by the first tile of each join, in the order the pairs of masks are tried.
 
 ```ts
-function mismatchesOf(connect: Connect, frames: Map<number, number>, gridOfFrame: (frame: number) => Grid | undefined, same: (a: number, b: number) => boolean): EdgeMismatch[]
+function mismatchesOf(connect: Connect, frames: Map<number, number>, gridOfFrame: (frame: number) => CellGrid | undefined, same: (a: number, b: number) => boolean): EdgeMismatch[]
 ```
 
 ---
@@ -757,7 +757,7 @@ function sameMaterial(lock: unknown): (a: number, b: number) => boolean
 The rows where the two side columns disagree on opacity, then the columns where the top and bottom rows do, as the pixel to point at on the first side.
 
 ```ts
-function seamsOf(grid: Grid): { rows: number[]; columns: number[]; }
+function seamsOf(grid: CellGrid): { rows: number[]; columns: number[]; }
 ```
 
 ---
@@ -1299,6 +1299,18 @@ Where a dither paints: a rectangle `[x, x + w)` by `[y, y + h)` of the buffer, o
 type DitherRegion = IndexedBuffer | { readonly x: number; readonly y: number; readonly w: number; readonly h: number; }
 ```
 
+### `CellGrid`
+
+A cell in art pixels: `key` is `CLEAR` for a pixel with alpha 0, otherwise its color as `(r << 16) | (g << 8) | b`.
+
+```ts
+interface CellGrid {
+  width: number;
+  height: number;
+  key: Int32Array<ArrayBufferLike>;
+}
+```
+
 ### `EdgeMismatch`
 
 A join between two tiles that disagree: the tile before (left or above), the tile after, the edge of the first, and the first pixel of that edge that differs.
@@ -1312,18 +1324,6 @@ interface EdgeMismatch {
   edge: "east" | "south";
   /** The position along the facing edge, in art pixels (a row for the east edge, a column for the south edge). */
   at: number;
-}
-```
-
-### `Grid`
-
-A cell in art pixels: `key` is `CLEAR` for a pixel with alpha 0, otherwise its color as `(r << 16) | (g << 8) | b`.
-
-```ts
-interface Grid {
-  width: number;
-  height: number;
-  key: Int32Array<ArrayBufferLike>;
 }
 ```
 

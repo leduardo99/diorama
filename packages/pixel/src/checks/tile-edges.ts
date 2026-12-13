@@ -19,7 +19,7 @@
 
 import type { Check, CheckInput, CheckCell, Finding } from '@diorama/core/checks';
 import { BLOB_BITS, EDGE_BITS } from '../autotile.js';
-import { CLEAR, gridOf, keyAt, lockViewOf, type Grid } from './grid.js';
+import { CLEAR, gridOf, keyAt, lockViewOf, type CellGrid } from './grid.js';
 import { THRESHOLDS } from './thresholds.js';
 import { tileTableOf, type Connect } from './tiles.js';
 
@@ -103,7 +103,7 @@ export function sameMaterial(lock: unknown): (a: number, b: number) => boolean {
 }
 
 /** The joins that do not match among the tiles of a set, by the first tile of each join, in the order the pairs of masks are tried. */
-export function mismatchesOf(connect: Connect, frames: Map<number, number>, gridOfFrame: (frame: number) => Grid | undefined, same: (a: number, b: number) => boolean): EdgeMismatch[] {
+export function mismatchesOf(connect: Connect, frames: Map<number, number>, gridOfFrame: (frame: number) => CellGrid | undefined, same: (a: number, b: number) => boolean): EdgeMismatch[] {
   const found: EdgeMismatch[] = [];
   const seen = new Set<string>();
   const arrangement = arrangements(connect);
@@ -140,8 +140,8 @@ export const tileEdges: Check = {
     const table = tileTableOf(input.atlas);
     if (table === null) return [];
     const cells = new Map<number, CheckCell>(input.cells.map((cell) => [cell.index, cell]));
-    const grids = new Map<number, Grid | undefined>();
-    const gridOfFrame = (frame: number): Grid | undefined => {
+    const grids = new Map<number, CellGrid | undefined>();
+    const gridOfFrame = (frame: number): CellGrid | undefined => {
       if (!grids.has(frame)) grids.set(frame, cells.has(frame) ? gridOf(input, cells.get(frame)!) : undefined);
       return grids.get(frame);
     };

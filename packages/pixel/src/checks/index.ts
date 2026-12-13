@@ -24,7 +24,7 @@ export { nearDuplicateFindings, nearPairs, type NearPair } from './near-duplicat
 export { badRampSteps, rampOrderFindings, type RampStep } from './ramp-order.js';
 export { coverageOf } from './tile-coverage.js';
 export { mismatchesOf, sameMaterial, type EdgeMismatch } from './tile-edges.js';
-export { CLEAR, tokensOfLock, type Grid } from './grid.js';
+export { CLEAR, tokensOfLock, type CellGrid } from './grid.js';
 export { seamsOf } from './tile-wrap.js';
 export { THRESHOLDS } from './thresholds.js';
 

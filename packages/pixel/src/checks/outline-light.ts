@@ -15,7 +15,7 @@
 import { hexToOklab } from '@diorama/core/color';
 import type { Check, CheckInput, Finding } from '@diorama/core/checks';
 import { lightStep } from '../light.js';
-import { boundaryAt, gridOf, hexOfKey, keyAt, lockViewOf, openClear, opaqueAt, ORTHOGONAL, type Grid, type LockView } from './grid.js';
+import { boundaryAt, gridOf, hexOfKey, keyAt, lockViewOf, openClear, opaqueAt, ORTHOGONAL, type CellGrid, type LockView } from './grid.js';
 import { THRESHOLDS } from './thresholds.js';
 
 const lightness = (key: number): number => hexToOklab(hexOfKey(key)).L;
@@ -28,7 +28,7 @@ export interface WrongLight {
 }
 
 /** The straight-edge outline pixels of a cell that lean the wrong way, in reading order. A lock with no usable light judges nothing. */
-export function wrongLightOf(grid: Grid, lock: LockView): WrongLight[] {
+export function wrongLightOf(grid: CellGrid, lock: LockView): WrongLight[] {
   if (lock.outlineMode !== 'selective') return [];
   let step: readonly [number, number];
   try {
