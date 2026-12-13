@@ -85,7 +85,7 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
 // Test 2e: show and the errors.
 {
   assert.equal(showRule('px-02', ROOT).id, 'PX-02', 'an id is found in any case');
-  assert.throws(() => showRule('AN-77', ROOT), (err: unknown) => err instanceof RulesError && /no rule "AN-77"/.test(err.message) && /The rules: CL-02, CL-04, OL-01, OL-02, PX-01, PX-02, PX-03, PX-04, PX-05, PX-06, PX-10 \(/.test(err.message), 'an unknown id lists the rules');
+  assert.throws(() => showRule('AN-77', ROOT), (err: unknown) => err instanceof RulesError && /no rule "AN-77"/.test(err.message) && /The rules: CL-02, CL-04, OL-01, OL-02, PX-01, PX-02, PX-03, PX-04, PX-05, PX-06, PX-10, TL-01, TL-03, TL-04 \(/.test(err.message), 'an unknown id lists the rules');
   assert.throws(() => showRule('PX-2', ROOT), (err: unknown) => err instanceof RulesError && /Did you mean PX-01, PX-02, PX-03, PX-04, PX-05, PX-06, PX-10\?/.test(err.message), 'a near miss is guessed (every id of the area is within two edits of PX-2)');
   assert.throws(() => searchRules('x', {}, join(scratch, 'missing')), (err: unknown) => err instanceof RulesError && /npm run rules:index/.test(err.message), 'a missing index says how to build it');
   const broken = join(scratch, 'broken');
@@ -133,12 +133,12 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
   assert.equal(checked.status, 1, 'check fails on an open A1 finding');
   assert.match(checked.stdout, /PX-02 A1 props\/over-budget/);
   const json = JSON.parse(cli('check', 'tests/fixtures/pixel-bad', '--json').stdout);
-  assert.deepEqual([json.ok, json.checks.ok, json.checks.findings.length, json.checks.deviations.length], [false, false, 6, 0], 'PX-02 on the first sheet, and one finding on each of the five sprites');
+  assert.deepEqual([json.ok, json.checks.ok, json.checks.findings.length, json.checks.deviations.length], [false, false, 9, 0], 'PX-02 on the first sheet, one finding on each of the five sprites and one on each of the three tile sheets');
   // A lock override with a reason accepts the finding: `check` exits 0 and lists a declared deviation; without the reason it stays open.
-  // The copy keeps the one sheet that breaks PX-02 only: the sprites that break the other rules stay behind, so the one override can accept everything.
+  // The copy keeps the one sheet that breaks PX-02 only: the sprites and tile sheets that break the other rules stay behind, so the one override can accept everything.
   const copy = resolve('projects', `zz-02-10-${process.pid}`);
   mkdirSync(resolve('projects'), { recursive: true });
-  cpSync(resolve('tests/fixtures/pixel-bad'), copy, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)/.test(source) && !/[\\/]sheets[\\/]sprites([\\/]|$)/.test(source) });
+  cpSync(resolve('tests/fixtures/pixel-bad'), copy, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)/.test(source) && !/[\\/]sheets[\\/](sprites|tiles)([\\/]|$)/.test(source) });
   process.on('exit', () => rmSync(copy, { recursive: true, force: true }));
   const lockFile = join(copy, 'style.lock.json');
   const lock = JSON.parse(readFileSync(lockFile, 'utf8'));

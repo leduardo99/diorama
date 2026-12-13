@@ -7,13 +7,13 @@
  */
 
 import type { Check, CheckInput, Finding } from '@diorama/core/checks';
-import { gridOf, hexOfKey, keyAt, lockViewOf, opaqueAt, type Grid, type LockView } from './grid.js';
+import { gridOf, hexOfKey, keyAt, lockViewOf, opaqueAt, type CellGrid, type LockView } from './grid.js';
 import { THRESHOLDS } from './thresholds.js';
 
 const EIGHT: ReadonlyArray<readonly [number, number]> = [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]];
 
 /** The orphans of a cell in reading order: opaque pixels with no opaque neighbour that are not a highlight. */
-export function orphansOf(grid: Grid, lock: LockView): { x: number; y: number; key: number }[] {
+export function orphansOf(grid: CellGrid, lock: LockView): { x: number; y: number; key: number }[] {
   const found: { x: number; y: number; key: number }[] = [];
   for (let y = 0; y < grid.height; y++) {
     for (let x = 0; x < grid.width; x++) {

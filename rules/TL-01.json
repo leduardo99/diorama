@@ -1,0 +1,51 @@
+{
+  "id": "TL-01",
+  "title": "Make a tile that repeats wrap at its edges",
+  "statement": "A tile that repeats is drawn or clear at its left and right edges alike, row by row, and at its top and bottom edges alike, column by column.",
+  "why": "A tile that fills a plane puts its last column beside its own first column and its last row beside its own first row, so whatever stops at one edge has to start at the other. The cited lessons ask for exactly this: the base texture of a set must loop well on all four sides, and clusters that overlap the edges should loop around the tile to hide the seams. They give no way to measure it, so how the check decides is Diorama's own choice. A sheet declares that its tiles repeat with tileable: true in its atlas data (that flag is Diorama's convention, not the source's), and each cell of it is then held to this: in every row, the pixel at the left edge and the pixel at the right edge are both drawn or both clear, and in every column the pixel at the top edge and the pixel at the bottom edge are both drawn or both clear. Where one is drawn and the other clear, a shape is cut straight along the cell's edge, and the cut shows again every time the tile repeats. The check judges drawn against clear only. Whether the colors across the seam suit each other is a matter of the art, and a texture that continues across the seam is not made of equal pixels, so a color is never compared. A tile that is fully drawn has no seam to find, and its colors are left to review. The check raises one finding per cell, at the first disagreeing row or, if no row disagrees, the first disagreeing column, and its measured value counts every disagreeing row and column.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "tile",
+      "tiles",
+      "tileable",
+      "seamless",
+      "seam",
+      "repeat",
+      "wrap",
+      "loop",
+      "edge",
+      "texture",
+      "ground",
+      "pattern"
+    ]
+  },
+  "check": "tile-wrap",
+  "threshold": 0,
+  "fix": "Carry whatever leaves one edge of the tile around to the opposite edge, so the pixels at the two edges are both drawn or both clear; if the sheet is not meant to repeat, take tileable: true out of its data.",
+  "sources": [
+    {
+      "title": "Pixelblog - 43 - Top Down Tiles Part 2",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2023/3/26/pixelblog-43-top-down-tiles-part-2",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixelblog - 20 - Top Down Tiles",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2019/8/27/pixelblog-20-top-down-tiles",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}

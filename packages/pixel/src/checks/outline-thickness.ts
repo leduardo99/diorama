@@ -10,11 +10,11 @@
  */
 
 import type { Check, CheckInput, Finding } from '@diorama/core/checks';
-import { gridOf, keyAt, lockViewOf, openClear, ORTHOGONAL, type Grid, type LockView } from './grid.js';
+import { gridOf, keyAt, lockViewOf, openClear, ORTHOGONAL, type CellGrid, type LockView } from './grid.js';
 import { THRESHOLDS } from './thresholds.js';
 
 /** The side of the largest square of one color that has `(x, y)` as its outer corner and runs away from the open side `(dx, dy)` and along `(sx, sy)`: how thick the stroke is there. */
-function thickness(grid: Grid, x: number, y: number, dx: number, dy: number, sx: number, sy: number, key: number): number {
+function thickness(grid: CellGrid, x: number, y: number, dx: number, dy: number, sx: number, sy: number, key: number): number {
   let k = 1;
   for (;;) {
     const next = k + 1;
@@ -26,7 +26,7 @@ function thickness(grid: Grid, x: number, y: number, dx: number, dy: number, sx:
 }
 
 /** The thick places of a cell in reading order: the outer pixel of the block, which way the open side lies, and how deep the color runs. */
-export function thickOutlinesOf(grid: Grid, lock: LockView): { x: number; y: number; thickness: number }[] {
+export function thickOutlinesOf(grid: CellGrid, lock: LockView): { x: number; y: number; thickness: number }[] {
   if (lock.outlineMode !== 'single' && lock.outlineMode !== 'selective') return [];
   const found: { x: number; y: number; thickness: number }[] = [];
   for (let y = 0; y < grid.height; y++) {

@@ -12,11 +12,11 @@
 import type { Check, CheckInput, Finding } from '@diorama/core/checks';
 import { IndexedBuffer } from '../buffer.js';
 import { isDoublePixel } from '../outline.js';
-import { gridOf, keyAt, lineAt, lockViewOf, type Grid, type LockView } from './grid.js';
+import { gridOf, keyAt, lineAt, lockViewOf, type CellGrid, type LockView } from './grid.js';
 import { THRESHOLDS } from './thresholds.js';
 
 /** The pixels of a cell that are its outline under the lock's mode, as a buffer of 1 (line) and 0 (not). Null when the lock draws no outline. */
-export function lineMaskOf(grid: Grid, lock: LockView): IndexedBuffer | null {
+export function lineMaskOf(grid: CellGrid, lock: LockView): IndexedBuffer | null {
   if (lock.outlineMode !== 'single' && lock.outlineMode !== 'selective') return null;
   if (lock.outlineMode === 'single' && lock.outlineKey === null) return null;
   if (grid.width < 1 || grid.height < 1) return null;
@@ -31,7 +31,7 @@ export function lineMaskOf(grid: Grid, lock: LockView): IndexedBuffer | null {
 }
 
 /** The doubles of a cell in reading order. */
-export function doublesOf(grid: Grid, lock: LockView): { x: number; y: number }[] {
+export function doublesOf(grid: CellGrid, lock: LockView): { x: number; y: number }[] {
   const mask = lineMaskOf(grid, lock);
   if (mask === null) return [];
   const found: { x: number; y: number }[] = [];

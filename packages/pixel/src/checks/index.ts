@@ -15,11 +15,18 @@ import { outlineThickness } from './outline-thickness.js';
 import { paletteClosure } from './palette-closure.js';
 import { protrusions } from './protrusions.js';
 import { rampOrder } from './ramp-order.js';
+import { tileCoverage } from './tile-coverage.js';
+import { tileEdges } from './tile-edges.js';
+import { tileWrap } from './tile-wrap.js';
 
-export { binaryAlpha, colorBudget, doubles, integerGrid, nearDuplicates, orphans, outlineLight, outlineThickness, paletteClosure, protrusions, rampOrder };
+export { binaryAlpha, colorBudget, doubles, integerGrid, nearDuplicates, orphans, outlineLight, outlineThickness, paletteClosure, protrusions, rampOrder, tileCoverage, tileEdges, tileWrap };
 export { nearDuplicateFindings, nearPairs, type NearPair } from './near-duplicates.js';
 export { badRampSteps, rampOrderFindings, type RampStep } from './ramp-order.js';
+export { coverageOf } from './tile-coverage.js';
+export { mismatchesOf, sameMaterial, type EdgeMismatch } from './tile-edges.js';
+export { CLEAR, tokensOfLock, type CellGrid } from './grid.js';
+export { seamsOf } from './tile-wrap.js';
 export { THRESHOLDS } from './thresholds.js';
 
 /** Every check of the pixel direction, in the order they run. The lock checks run once per project, the sheet checks on each sheet. */
-export const pixelChecks: Check[] = [paletteClosure, colorBudget, binaryAlpha, integerGrid, orphans, doubles, protrusions, outlineThickness, outlineLight, rampOrder, nearDuplicates];
+export const pixelChecks: Check[] = [paletteClosure, colorBudget, binaryAlpha, integerGrid, orphans, doubles, protrusions, outlineThickness, outlineLight, rampOrder, nearDuplicates, tileWrap, tileCoverage, tileEdges];

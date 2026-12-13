@@ -16,5 +16,8 @@ export { DIRECTIONS_8, lightStep, type Direction8, type LightSource } from './li
 export { shadeByNormal, type Normal, type NormalAt, type ShadeRegion } from './shade.js';
 export { crop, flipH, flipV, pad, rotate90, scaleInt, translate } from './transform.js';
 export { definePixelAsset, isPixelAsset, type PixelAsset, type PixelAssetInput, type PixelContext, type PixelStyle, type StyleSource, type TokenName } from './asset.js';
+export { BLOB_BITS, BLOB_MASKS, EDGE_BITS, QUADRANTS, QUADRANT_STATES, composeBlob, quadrantState, reduceBlob, wangMasks, type Quadrant, type QuadrantBuffers, type QuadrantState } from './autotile.js';
+export { definePixelTileSet, type BlobTileSetInput, type QuarterDrawings, type TileContext, type TileDrawing, type TileSetInput, type WangTileSetInput } from './tileset.js';
+export { DITHER_LEVELS, dither, type DitherRegion } from './dither.js';
 export { pixelDirection } from './direction.js';
-export { binaryAlpha, colorBudget, doubles, integerGrid, badRampSteps, nearDuplicateFindings, nearDuplicates, nearPairs, orphans, outlineLight, outlineThickness, paletteClosure, pixelChecks, protrusions, rampOrder, rampOrderFindings, THRESHOLDS, type NearPair, type RampStep } from './checks/index.js';
+export { binaryAlpha, colorBudget, doubles, integerGrid, badRampSteps, nearDuplicateFindings, nearDuplicates, nearPairs, orphans, outlineLight, outlineThickness, paletteClosure, pixelChecks, protrusions, rampOrder, rampOrderFindings, THRESHOLDS, coverageOf, mismatchesOf, sameMaterial, seamsOf, CLEAR, tokensOfLock, tileCoverage, tileEdges, tileWrap, type CellGrid, type EdgeMismatch, type NearPair, type RampStep } from './checks/index.js';
