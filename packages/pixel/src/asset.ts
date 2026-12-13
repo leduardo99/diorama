@@ -14,6 +14,7 @@ import { paletteOf, type Palette, type PaletteSource, type ReadRecorder } from '
 import { createDrawing, type Drawing } from './primitives.js';
 import { outline, type OutlineRule } from './outline.js';
 import { shadeByNormal, type NormalAt, type ShadeRegion } from './shade.js';
+import { dither, type DitherRegion } from './dither.js';
 import type { LightSource } from './light.js';
 
 /** What a pixel asset may read of a style lock besides its tokens: the lock is the JSON itself, so every field here is optional. */
@@ -77,6 +78,12 @@ export interface PixelContext<T extends string = string> extends Drawing<T> {
    * (token names, dark to light, for example `ctx.ramp('amber')`). `light` defaults to the lock's. See `shadeByNormal`.
    */
   shade(region: ShadeRegion, normal: NormalAt, ramp: readonly T[], light?: LightSource): void;
+  /**
+   * Paints `region` (a rectangle `{ x, y, w, h }` or a mask buffer) with `tokenA` and `tokenB` in an ordered pattern (D-13): `level` is a
+   * whole number from 0 (all `tokenA`) to 16 (all `tokenB`). The tokens must be neighbouring steps of one ramp of the lock, so the
+   * pattern is a soft step and not a jump. Reads every ramp. See `dither`.
+   */
+  dither(region: DitherRegion, tokenA: T, tokenB: T, level: number): void;
   /** The facing in radians, as `Frame3.facing` takes it: row 0 is π/2. */
   readonly facing: number;
   /** A seeded random generator: the same seed gives the same numbers, so the same source draws the same pixels. */
@@ -237,6 +244,7 @@ export function definePixelAsset<const L extends StyleSource>(input: PixelAssetI
           outline(buffer, rule, rule.mode === 'selective' ? style.light : undefined);
         },
         ramp: (name) => rampOf(style.ramps, name),
+        dither: (region, tokenA, tokenB, level) => dither(buffer, palette, style.ramps, region, tokenA, tokenB, level),
         shade(region, normal, ramp, light) {
           shadeByNormal(buffer, region, normal, ramp.map((token) => palette.index(token)), light ?? style.light);
         },

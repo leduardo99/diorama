@@ -1,0 +1,53 @@
+{
+  "id": "TL-03",
+  "title": "Give a tile set a tile for every neighbour mask",
+  "statement": "A blob tile set holds the 47 tiles and an atlas table that answers all 256 neighbour masks; an edges set holds 16 tiles and answers all 16 masks.",
+  "why": "An autotile set is looked up by the mask of the cells around a cell, and a game that finds no tile for a mask has a hole in its map. The blob set of the cited page has 47 tiles because a diagonal neighbour only matters when both edge neighbours beside it are also set, so the 256 combinations of eight neighbours reduce to 47; the same page shows that a tile can be made from four quarters in five looks each. Diorama keeps those 47 and the reduction, and numbers the eight neighbours clockwise from north (the page numbers them in another order, so its table is remapped in the tests): that bit order is Diorama's own. A game should need no reduction code, which is Diorama's own choice and not the source's, so the atlas lists all 256 raw masks, each with the frame of its reduced mask, and the check holds the table to that: a mask with no entry, or a raw mask that does not point at the tile of its reduced mask, is a finding. An edges set is read by four edge bits, open or closed on each side, so it has 2 to the power 4, 16 masks; that count is Diorama's own arithmetic. The cited Wang tile page supports the idea behind it, a square tile with a color on each edge and tiles placed side by side where the edges match, without rotating or reflecting them. The check raises one finding for the sheet, at its first cell, and its measured value counts the masks without an entry plus the masks that point at the wrong tile.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "tile",
+      "tiles",
+      "tileset",
+      "autotile",
+      "blob",
+      "wang",
+      "mask",
+      "coverage",
+      "47",
+      "256",
+      "16",
+      "neighbour",
+      "neighbor",
+      "edges",
+      "missing"
+    ]
+  },
+  "check": "tile-coverage",
+  "threshold": 0,
+  "fix": "Make the set with definePixelTileSet, which draws all 47 blob tiles from 20 quarters (or all 16 edge tiles) and writes the whole table; if a table was written by hand, add the masks it lacks.",
+  "sources": [
+    {
+      "title": "Tileset Roundup",
+      "author": "Boris the Brave",
+      "url": "https://www.boristhebrave.com/2013/07/14/tileset-roundup/",
+      "accessed": "2026-12-13",
+      "sourceLicence": "text: none-stated; the tileset images on the page: CC BY 3.0 (stated in its Credits)"
+    },
+    {
+      "title": "Wang tile",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Wang_tile",
+      "accessed": "2026-12-13",
+      "sourceLicence": "CC BY-SA 4.0"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

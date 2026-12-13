@@ -1,0 +1,53 @@
+{
+  "id": "TL-04",
+  "title": "Make tiles that meet share their edge",
+  "statement": "Where two tiles of a set are laid side by side, the pixels along their facing edges are the same material, so the join shows no step.",
+  "why": "In a tile set the corner tiles have to connect to the side tiles and to the other corners, and the lesson that says so advises keeping every connection in view while drawing, because it takes many passes to smooth them out. A Wang set is defined the same way, by matching what is on the facing edges of two tiles. The check does this for the whole set at once, and the way it does it is Diorama's own. It tries every way two tiles can really sit side by side: for each arrangement of the cells around a pair of neighbours (a window 4 cells wide and 3 high for a pair side by side, 3 wide and 4 high for a pair one above the other, with the pair itself set), it reads the mask of each cell, looks both tiles up in the table of the atlas, and compares the east column of the left tile with the west column of the right one, and the south row of the upper tile with the north row of the lower one. A blob set reads eight neighbours, so only arrangements that can occur are tried; an edges set reads four bits, so every arrangement is. Two facing pixels agree when both are clear, or both drawn in the same color, or both drawn in two steps of the same ramp of the style lock. The ramp is the unit because a dither or a speck does not repeat in the neighbouring column, so a tile that continues its pattern across the join is not made of equal pixels, and an exact match would call it a seam. A drawn pixel against a clear one, or against a color of another ramp, is a step in the join. Two steps of one ramp that are lines of different weight, such as a rim and its fill, are not told apart. The check raises one finding for each tile that has a mismatching join on its east or south side, at the first pixel along that edge that disagrees, and its measured value counts the mismatching joins of that tile.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "tile",
+      "tiles",
+      "tileset",
+      "autotile",
+      "blob",
+      "wang",
+      "edge",
+      "edges",
+      "join",
+      "connect",
+      "neighbour",
+      "neighbor",
+      "match",
+      "seam",
+      "corner"
+    ]
+  },
+  "check": "tile-edges",
+  "threshold": 0,
+  "fix": "Redraw the tile on one side of the join so its edge row or column has the same material, pixel by pixel, as the one it meets: a river or a path arm must reach the edge at the same pixels in every tile that is open on that side.",
+  "sources": [
+    {
+      "title": "Pixelblog - 43 - Top Down Tiles Part 2",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2023/3/26/pixelblog-43-top-down-tiles-part-2",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Wang tile",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Wang_tile",
+      "accessed": "2026-12-13",
+      "sourceLicence": "CC BY-SA 4.0"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

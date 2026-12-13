@@ -34,6 +34,18 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`translate`](#translate)
   - [`definePixelAsset`](#definepixelasset)
   - [`isPixelAsset`](#ispixelasset)
+  - [`BLOB_BITS`](#blob_bits)
+  - [`BLOB_MASKS`](#blob_masks)
+  - [`EDGE_BITS`](#edge_bits)
+  - [`QUADRANTS`](#quadrants)
+  - [`QUADRANT_STATES`](#quadrant_states)
+  - [`composeBlob`](#composeblob)
+  - [`quadrantState`](#quadrantstate)
+  - [`reduceBlob`](#reduceblob)
+  - [`wangMasks`](#wangmasks)
+  - [`definePixelTileSet`](#definepixeltileset)
+  - [`DITHER_LEVELS`](#dither_levels)
+  - [`dither`](#dither)
   - [`pixelDirection`](#pixeldirection)
   - [`binaryAlpha`](#binaryalpha)
   - [`colorBudget`](#colorbudget)
@@ -52,6 +64,15 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`rampOrder`](#ramporder)
   - [`rampOrderFindings`](#ramporderfindings)
   - [`THRESHOLDS`](#thresholds)
+  - [`coverageOf`](#coverageof)
+  - [`mismatchesOf`](#mismatchesof)
+  - [`sameMaterial`](#samematerial)
+  - [`seamsOf`](#seamsof)
+  - [`CLEAR`](#clear)
+  - [`tokensOfLock`](#tokensoflock)
+  - [`tileCoverage`](#tilecoverage)
+  - [`tileEdges`](#tileedges)
+  - [`tileWrap`](#tilewrap)
 - [Types & Interfaces](#types--interfaces)
   - [`Palette`](#palette)
   - [`PaletteSource`](#palettesource)
@@ -72,6 +93,18 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`PixelStyle`](#pixelstyle)
   - [`StyleSource`](#stylesource)
   - [`TokenName`](#tokenname)
+  - [`Quadrant`](#quadrant)
+  - [`QuadrantBuffers`](#quadrantbuffers)
+  - [`QuadrantState`](#quadrantstate)
+  - [`BlobTileSetInput`](#blobtilesetinput)
+  - [`QuarterDrawings`](#quarterdrawings)
+  - [`TileContext`](#tilecontext)
+  - [`TileDrawing`](#tiledrawing)
+  - [`TileSetInput`](#tilesetinput)
+  - [`WangTileSetInput`](#wangtilesetinput)
+  - [`DitherRegion`](#ditherregion)
+  - [`EdgeMismatch`](#edgemismatch)
+  - [`Grid`](#grid)
   - [`NearPair`](#nearpair)
   - [`RampStep`](#rampstep)
 
@@ -376,6 +409,132 @@ function isPixelAsset(value: unknown): value is PixelAsset
 
 ---
 
+### `BLOB_BITS`
+
+The bits of a blob mask, clockwise from north. The atlas writes them as `maskBits`.
+
+```ts
+const BLOB_BITS: { readonly N: 1; readonly NE: 2; readonly E: 4; readonly SE: 8; readonly S: 16; readonly SW: 32; readonly W: 64; readonly NW: 128; }
+```
+
+---
+
+### `BLOB_MASKS`
+
+The 47 distinct reduced masks, in ascending order: the tiles of a blob set, frame `i` being `BLOB_MASKS[i]`.
+
+```ts
+const BLOB_MASKS: readonly number[]
+```
+
+---
+
+### `EDGE_BITS`
+
+The bits of an edge mask, the ones `masksOf('edges')` and the scenery walls use: north, east, south, west.
+
+```ts
+const EDGE_BITS: { readonly N: 1; readonly E: 2; readonly S: 4; readonly W: 8; }
+```
+
+---
+
+### `QUADRANTS`
+
+The quarters in the order a tile is composed.
+
+```ts
+const QUADRANTS: readonly Quadrant[]
+```
+
+---
+
+### `QUADRANT_STATES`
+
+The looks in the order a set lists them.
+
+```ts
+const QUADRANT_STATES: readonly QuadrantState[]
+```
+
+---
+
+### `composeBlob`
+
+Assembles the 47 blob tiles from the twenty quarters: each tile copies, for each of its four quarters, the drawing of the look its
+mask selects (never rotated, never flipped: a quarter is a drawing of its own place). `size` is the tile's side and must be even,
+so the four quarters meet at the middle; every buffer is `size / 2` square. The tiles are keyed by reduced mask.
+
+```ts
+function composeBlob(size: number, quadrants: Readonly<Record<Quadrant, Readonly<Record<QuadrantState, IndexedBuffer>>>>): Map<...>
+```
+
+---
+
+### `quadrantState`
+
+The look of one quarter of the tile for a blob mask (reduced or not: a corner that does not count is not read).
+
+```ts
+function quadrantState(mask: number, quadrant: Quadrant): QuadrantState
+```
+
+---
+
+### `reduceBlob`
+
+The blob mask with every corner bit that does not matter cleared: a corner neighbour counts only when both edge neighbours beside
+it are set (a diagonal neighbour changes nothing about a tile that is open to neither of its sides). Every one of the 256 masks
+reduces to one of 47.
+
+```ts
+function reduceBlob(mask: number): number
+```
+
+---
+
+### `wangMasks`
+
+The 16 edge masks of a Wang set in the order `masksOf('edges')` of the scenery uses: 0 to 15.
+
+```ts
+function wangMasks(): number[]
+```
+
+---
+
+### `definePixelTileSet`
+
+Declares a tile set (see the file's header).
+
+```ts
+function definePixelTileSet<const L extends StyleSource>(input: TileSetInput<L>): PixelAsset
+```
+
+---
+
+### `DITHER_LEVELS`
+
+The highest level: every pixel of the region takes the second token.
+
+```ts
+const DITHER_LEVELS: 16
+```
+
+---
+
+### `dither`
+
+Paints `region` of `buffer` with `tokenA` and `tokenB` in the ordered pattern of `level` (see the file's header). The two tokens must be
+adjacent steps of one ramp of `ramps` (the lock's `palette.ramps`): anything else, a level that is not a whole number from 0 to 16, or
+a mask of another size is an Error that says what to change, and nothing is drawn. A region that reaches past the buffer is clipped.
+
+```ts
+function dither(buffer: IndexedBuffer, palette: Palette, ramps: Readonly<Record<string, readonly string[]>>, region: DitherRegion, tokenA: string, tokenB: string, level: number): void
+```
+
+---
+
 ### `pixelDirection`
 
 The pixel art direction.
@@ -556,7 +715,99 @@ pinned to it by a test and not the other way round.
 Most of these are Diorama's own choice, not a number a source states; the rule file says so in its `why`.
 
 ```ts
-const THRESHOLDS: { readonly 'PX-05': 2; readonly 'PX-06': 0; readonly 'PX-10': 2; readonly 'CL-02': 0.000001; readonly 'CL-04': 0.02; readonly 'OL-01': 1; readonly 'OL-02': 0; }
+const THRESHOLDS: { readonly 'PX-05': 2; readonly 'PX-06': 0; readonly 'PX-10': 2; readonly 'CL-02': 0.000001; readonly 'CL-04': 0.02; readonly 'OL-01': 1; readonly 'OL-02': 0; readonly 'TL-01': 0; readonly 'TL-03': 0; readonly 'TL-04': 0; }
+```
+
+---
+
+### `coverageOf`
+
+The masks a table lacks, and (for a blob set) the masks it points at a tile that is not the tile of the reduced mask.
+
+```ts
+function coverageOf(connect: "blob" | "edges", frames: Map<number, number>): { missing: number[]; wrong: number[]; }
+```
+
+---
+
+### `mismatchesOf`
+
+The joins that do not match among the tiles of a set, by the first tile of each join, in the order the pairs of masks are tried.
+
+```ts
+function mismatchesOf(connect: Connect, frames: Map<number, number>, gridOfFrame: (frame: number) => Grid | undefined, same: (a: number, b: number) => boolean): EdgeMismatch[]
+```
+
+---
+
+### `sameMaterial`
+
+Which pixels are the same material: two clear pixels, two drawn pixels of one color, or two drawn pixels whose tokens are steps of the same
+ramp of the lock (a dither between two steps, a speck of the next shade). A drawn pixel against a clear one, or against a color of
+another ramp, is not. A color that is on no ramp is a material of its own.
+
+```ts
+function sameMaterial(lock: unknown): (a: number, b: number) => boolean
+```
+
+---
+
+### `seamsOf`
+
+The rows where the two side columns disagree on opacity, then the columns where the top and bottom rows do, as the pixel to point at on the first side.
+
+```ts
+function seamsOf(grid: Grid): { rows: number[]; columns: number[]; }
+```
+
+---
+
+### `CLEAR`
+
+What a grid says of a clear pixel.
+
+```ts
+const CLEAR: -1
+```
+
+---
+
+### `tokensOfLock`
+
+The token names and colors of a lock, in the order the lock declares them; a token that is not `#rrggbb` is left out.
+
+```ts
+function tokensOfLock(lock: unknown): Map<string, number>
+```
+
+---
+
+### `tileCoverage`
+
+TL-03: the tile table of a blob or edges set answers every mask.
+
+```ts
+const tileCoverage: Check
+```
+
+---
+
+### `tileEdges`
+
+TL-04: every join of two tiles of a set matches.
+
+```ts
+const tileEdges: Check
+```
+
+---
+
+### `tileWrap`
+
+TL-01: no cell of a tileable sheet has a seam.
+
+```ts
+const tileWrap: Check
 ```
 
 ---
@@ -827,6 +1078,8 @@ interface PixelContext<T extends string = string> {
   ramp(name: string): readonly T[];
   /** Shades the pixels of `region` that are not clear from their normal against the lock's light (D-11), with the steps of `ramp` (token names, dark to light, for example `ctx.ramp('amber')`). `light` defaults to the lock's. See `shadeByNormal`. */
   shade(region: ShadeRegion, normal: NormalAt, ramp: readonly T[], light?: LightSource | undefined): void;
+  /** Paints `region` (a rectangle `{ x, y, w, h }` or a mask buffer) with `tokenA` and `tokenB` in an ordered pattern (D-13): `level` is a whole number from 0 (all `tokenA`) to 16 (all `tokenB`). The tokens must be neighbouring steps of one ramp of the lock, so the pattern is a soft step and not a jump. Reads every ramp. See `dither`. */
+  dither(region: DitherRegion, tokenA: T, tokenB: T, level: number): void;
   /** The facing in radians, as `Frame3.facing` takes it: row 0 is π/2. */
   facing: number;
   /** A seeded random generator: the same seed gives the same numbers, so the same source draws the same pixels. */
@@ -900,6 +1153,178 @@ The token names a lock has, as a union of string literals when the lock is a JSO
 
 ```ts
 type TokenName<L extends PaletteSource> = keyof L["palette"]["tokens"] extends string ? string & keyof L["palette"]["tokens"] : never
+```
+
+### `Quadrant`
+
+The four quarters of a tile.
+
+```ts
+type Quadrant = "ne" | "se" | "sw" | "nw"
+```
+
+### `QuadrantBuffers`
+
+The twenty drawings of a blob set, each a square buffer of half the tile: one for each quarter in each look.
+
+```ts
+type QuadrantBuffers = { readonly ne: Readonly<Record<QuadrantState, IndexedBuffer>>; readonly se: Readonly<Record<QuadrantState, IndexedBuffer>>; readonly sw: Readonly<Record<QuadrantState, IndexedBuffer>>; readonly nw: Readonly<Record<QuadrantState, IndexedBuffer>>; }
+```
+
+### `QuadrantState`
+
+The five looks of a quarter, by the two edge neighbours beside it (the horizontal one, west or east, and the vertical one, north or
+south) and the corner neighbour between them:
+- `inner`: both edge neighbours and the corner are set, the quarter is solid;
+- `notch`: both edge neighbours are set and the corner is not, the quarter has the small bite of an inner corner;
+- `edgeA`: only the horizontal neighbour is set, so the quarter's edge runs along its top or bottom (a horizontal divide);
+- `edgeB`: only the vertical neighbour is set, so the quarter's edge runs along its left or right (a vertical divide);
+- `outer`: neither edge neighbour is set, the quarter is the rounded outer corner.
+
+```ts
+type QuadrantState = "inner" | "edgeA" | "edgeB" | "outer" | "notch"
+```
+
+### `BlobTileSetInput`
+
+A blob set: 4 quarters in 5 looks, or the north west quarter alone with `mirrorOk`.
+
+```ts
+interface BlobTileSetInput<L extends StyleSource> {
+  template: "blob47";
+  /** The twenty drawings, by quarter and look. With `mirrorOk: true` only `nw` is read. */
+  quadrants: Readonly<Partial<Record<Quadrant, Readonly<Record<QuadrantState, TileDrawing<Extract<keyof L["palette"]["tokens"], string>>>>>>>;
+  /** The art is symmetric: draw `nw` only, and the other quarters are its mirrors. Default false: all 20 are drawn. */
+  mirrorOk?: boolean;
+  /** The project's style lock. */
+  lock: L;
+  id?: string;
+  name?: string;
+  /** The side of a tile in pixels. A blob set needs an even side, so its four quarters meet at the middle. */
+  size: number;
+  /** What each character of an ASCII matrix is, as a token of the lock; needed when a drawing is a matrix. */
+  legend?: Readonly<Record<string, Extract<keyof L["palette"]["tokens"], string>>>;
+}
+```
+
+### `QuarterDrawings`
+
+The five drawings of one quarter.
+
+```ts
+type QuarterDrawings<T extends string = string> = { readonly inner: TileDrawing<T>; readonly edgeA: TileDrawing<T>; readonly edgeB: TileDrawing<T>; readonly outer: TileDrawing<T>; readonly notch: TileDrawing<T>; }
+```
+
+### `TileContext`
+
+What a drawing of a quarter or of a tile is given: the drawing calls, its buffer and the lock's ramps.
+
+```ts
+interface TileContext<T extends string = string> {
+  buffer: IndexedBuffer;
+  width: number;
+  height: number;
+  /** The tokens of a ramp of the lock, dark to light. */
+  ramp(name: string): readonly T[];
+  /** A dither inside this drawing (see `dither`): coordinates are the drawing's own, so a quarter at a multiple of 4 keeps the pattern. */
+  dither(region: DitherRegion, tokenA: T, tokenB: T, level: number): void;
+  /** Sets one pixel to a token's color. */
+  set(x: number, y: number, token: T): void;
+  /** A horizontal run of `length` pixels from `(x, y)` to the right. */
+  hLine(x: number, y: number, length: number, token: T): void;
+  /** A vertical run of `length` pixels from `(x, y)` downward. */
+  vLine(x: number, y: number, length: number, token: T): void;
+  /** A filled rectangle of `w` by `h` pixels with its top left corner at `(x, y)`. */
+  rect(x: number, y: number, w: number, h: number, token: T): void;
+  /** The one-pixel outline of a rectangle of `w` by `h` pixels, inside the same box `rect` fills. */
+  rectOutline(x: number, y: number, w: number, h: number, token: T): void;
+  /** A straight line from `(x0, y0)` to `(x1, y1)`, both ends included (Bresenham). */
+  line(x0: number, y0: number, x1: number, y1: number, token: T): void;
+  /** The ellipse inscribed in the box `[x, x + w)` by `[y, y + h)`, by the integer midpoint method: its outline, or all of it when `fill` is true. A side of 1 is a line, 1 by 1 is one pixel. `w` and `h` are at most 8192. */
+  ellipse(x: number, y: number, w: number, h: number, token: T, fill?: boolean | undefined): void;
+  /** Recolors the region of pixels around `(x, y)` that share its index, 4-connected (up, down, left, right, never diagonal). It uses an explicit stack, so a large region cannot overflow the call stack, and gives the same result on every run. A seed outside the buffer, or one that already has the token's color, changes nothing. */
+  floodFill(x: number, y: number, token: T): void;
+  /** Flips the box `[x, x + w)` by `[y, y + h)` left to right; with no box, the whole buffer. The box must lie inside the buffer. */
+  mirrorH(x?: number | undefined, y?: number | undefined, w?: number | undefined, h?: number | undefined): void;
+  /** Flips the box `[x, x + w)` by `[y, y + h)` top to bottom; with no box, the whole buffer. The box must lie inside the buffer. */
+  mirrorV(x?: number | undefined, y?: number | undefined, w?: number | undefined, h?: number | undefined): void;
+  /** Copies `source` onto the buffer with its top left corner at `(x, y)`: index 0 (clear) is skipped, so what is under it stays; clipped at the edges. */
+  stamp(source: IndexedBuffer, x: number, y: number): void;
+  /** Fills closed outlines by scanline (D-09 path 3, packages/pixel/src/raster.ts): a pixel is filled if its centre is inside under `rule`, with no antialiasing, so a silhouette from a shape's points becomes clean pixels. `contours` are lists of `{ x, y }` points in buffer pixels, for example `shape.regions.map((region) => region.outer)`; with `nonzero` a hole is a contour of opposite winding. */
+  fillContours(contours: readonly Contour[], rule: FillRule, token: T): void;
+  /** Draws an ASCII matrix: one string per row, each character a pixel, `legend` mapping a character to a token. `.` is clear unless the legend gives it a token. Rows of different lengths, or a character the legend lacks, are an Error that names the row and the character; an empty matrix draws nothing. The top left of the matrix is at `(ox, oy)`, default `(0, 0)`. */
+  drawMatrix(rows: readonly string[], legend: Readonly<Record<string, T>>, ox?: number | undefined, oy?: number | undefined): void;
+}
+```
+
+### `TileDrawing`
+
+One drawing of a quarter or a tile: an ASCII matrix (one string per row, `legend` says what each character is) or a function that draws.
+
+```ts
+type TileDrawing<T extends string = string> = readonly string[] | ((context: TileContext<T>) => void)
+```
+
+### `TileSetInput`
+
+```ts
+type TileSetInput<L extends StyleSource> = BlobTileSetInput<L> | WangTileSetInput<L>
+```
+
+### `WangTileSetInput`
+
+A Wang set of 16 tiles: one drawing for each combination of the four edges, keyed by its mask (north 1, east 2, south 4, west 8).
+
+```ts
+interface WangTileSetInput<L extends StyleSource> {
+  template: "wang16";
+  /** The sixteen tiles, keyed by edge mask 0 to 15. Each drawing is given the whole tile. */
+  tiles: Readonly<Record<number, TileDrawing<Extract<keyof L["palette"]["tokens"], string>>>>;
+  /** The project's style lock. */
+  lock: L;
+  id?: string;
+  name?: string;
+  /** The side of a tile in pixels. A blob set needs an even side, so its four quarters meet at the middle. */
+  size: number;
+  /** What each character of an ASCII matrix is, as a token of the lock; needed when a drawing is a matrix. */
+  legend?: Readonly<Record<string, Extract<keyof L["palette"]["tokens"], string>>>;
+}
+```
+
+### `DitherRegion`
+
+Where a dither paints: a rectangle `[x, x + w)` by `[y, y + h)` of the buffer, or a mask buffer of the same size whose pixels that are not clear are in the region.
+
+```ts
+type DitherRegion = IndexedBuffer | { readonly x: number; readonly y: number; readonly w: number; readonly h: number; }
+```
+
+### `EdgeMismatch`
+
+A join between two tiles that disagree: the tile before (left or above), the tile after, the edge of the first, and the first pixel of that edge that differs.
+
+```ts
+interface EdgeMismatch {
+  first: number;
+  second: number;
+  firstMask: number;
+  secondMask: number;
+  edge: "east" | "south";
+  /** The position along the facing edge, in art pixels (a row for the east edge, a column for the south edge). */
+  at: number;
+}
+```
+
+### `Grid`
+
+A cell in art pixels: `key` is `CLEAR` for a pixel with alpha 0, otherwise its color as `(r << 16) | (g << 8) | b`.
+
+```ts
+interface Grid {
+  width: number;
+  height: number;
+  key: Int32Array<ArrayBufferLike>;
+}
 ```
 
 ### `NearPair`

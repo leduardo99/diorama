@@ -22,4 +22,10 @@ export const THRESHOLDS = {
   'OL-01': 1,
   /** OL-02: the lightness difference, taken toward the side the outline should lean (lighter on the lit side, darker on the shaded one), that must be passed. */
   'OL-02': 0,
+  /** TL-01: how many edge rows and columns of a tileable cell may disagree on opacity across its seam; none. */
+  'TL-01': 0,
+  /** TL-03: how many masks a blob or edges tile table may lack or point at the wrong tile; none. */
+  'TL-03': 0,
+  /** TL-04: how many joins of one tile with a neighbouring tile may differ along their facing edge; none. */
+  'TL-04': 0,
 } as const;

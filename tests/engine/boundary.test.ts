@@ -109,7 +109,7 @@ const report = (message: string) => problems.push(message);
 // The engine is five packages. Which may import which (ARCH-01, D-44):
 //   core <- draw <- volume <- rig, and core <- pixel <- rig
 // core imports nothing of the others; draw takes only the basics of core (random, noise, color); pixel imports core alone
-// (random, color, direction and checks), never draw or volume, so a pixel sheet needs no browser; rig may use pixel.
+// (random, noise, color, direction and checks), never draw or volume, so a pixel sheet needs no browser; rig may use pixel.
 // ---------------------------------------------------------------------------------------------
 
 type Layer = 'core' | 'draw' | 'volume' | 'rig' | 'pixel';
@@ -158,8 +158,8 @@ assert.ok(allowed('rig', 'pixel'), 'rig may import pixel');
 /** What `draw` may take from `@diorama/core`: the basics (random, noise, color), never the barrel, which builds assets. */
 const DRAW_MAY_USE_CORE = new Set(['@diorama/core/random', '@diorama/core/noise', '@diorama/core/color']);
 
-/** What `pixel` may take from `@diorama/core`: random, color and the two type-only modules, never the barrel, which builds assets for the browser. */
-const PIXEL_MAY_USE_CORE = new Set(['@diorama/core/random', '@diorama/core/color', '@diorama/core/direction', '@diorama/core/checks']);
+/** What `pixel` may take from `@diorama/core`: random, color, noise (the one integer Bayer matrix, for the dither) and the two type-only modules, never the barrel, which builds assets for the browser. */
+const PIXEL_MAY_USE_CORE = new Set(['@diorama/core/random', '@diorama/core/noise', '@diorama/core/color', '@diorama/core/direction', '@diorama/core/checks']);
 
 /** The layer a repository path is in, if it is in an engine package. */
 const layerOf = (path: string): Layer | undefined => LAYERS.find(layer => inside(path, `packages/${layer}`));
