@@ -9,7 +9,7 @@
 
 import { hexToOklab, oklabDistance, type Oklab } from '@diorama/core';
 import type { PaletteImport, PaletteNote } from '@diorama/schema';
-import { decodePng } from './png.js';
+import { decodePng, declaredPngSize } from './png.js';
 
 // The three thresholds below are assumptions to revisit with real palettes: Ottosson's page gives OKLab's matrices, not a
 // just-noticeable difference, and no source fixes where gray ends or how far apart two hues of a ramp may sit.
@@ -70,11 +70,8 @@ const MAX_SWATCH_PIXELS = 1 << 22;
 /** The distinct opaque colors of a PNG in raster order. A picture with more than 256 of them is refused as not a swatch file. */
 export function swatchesFromPng(bytes: Buffer): string[] {
   // The header comes first in a PNG: a small file that declares a huge picture is refused before anything is inflated.
-  if (bytes.length >= 24 && bytes.toString('ascii', 12, 16) === 'IHDR') {
-    const width = bytes.readUInt32BE(16);
-    const height = bytes.readUInt32BE(20);
-    if (width * height > MAX_SWATCH_PIXELS) throw new Error(`the picture is ${width}x${height}: that is a picture, not a palette (swatch files are at most ${MAX_SWATCH_PIXELS} pixels).`);
-  }
+  const declared = declaredPngSize(bytes);
+  if (declared && declared.width * declared.height > MAX_SWATCH_PIXELS) throw new Error(`the picture is ${declared.width}x${declared.height}: that is a picture, not a palette (swatch files are at most ${MAX_SWATCH_PIXELS} pixels).`);
   const image = decodePng(bytes);
   const seen = new Set<number>();
   const colors: string[] = [];

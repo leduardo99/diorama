@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "project": "pixel",
+    "mode": "strip",
+    "frameCount": 1,
+    "pivot": {
+      "x": 16,
+      "y": 30,
+      "logical": {
+        "x": 8,
+        "y": 15
+      }
+    },
+    "frameWidth": 32,
+    "frameHeight": 32,
+    "fps": 5,
+    "width": 36,
+    "height": 36,
+    "scale": 2,
+    "format": "png",
+    "image": "control-2x.png",
+    "filter": "nearest",
+    "displayScale": 3,
+    "padding": 2
+  },
+  "frames": {
+    "frame_0": {
+      "x": 2,
+      "y": 2,
+      "width": 32,
+      "height": 32,
+      "logical": {
+        "x": 1,
+        "y": 1,
+        "width": 16,
+        "height": 16
+      }
+    }
+  }
+}

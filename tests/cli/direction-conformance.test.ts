@@ -5,9 +5,11 @@
  */
 
 import assert from 'node:assert/strict';
-import { readdirSync, readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { runChecks } from '../../apps/cli/checks.js';
+import { ImageCheckError, judgeImageFile, readLockFile, runChecks } from '../../apps/cli/checks.js';
 import { backendFor, directionOf, directionOfLock, directions } from '../../apps/cli/directions.js';
 import { findProject } from '../../apps/cli/project.js';
 import { loadRules } from '../../apps/cli/rules.js';
@@ -61,6 +63,13 @@ console.log('🧪 Checking the art direction registry ...\n');
   assert.deepEqual(found, [], `these files test for the pixel direction outside apps/cli/directions.ts:\n${found.join('\n')}`);
 }
 
+/** What a `<name>-bad-expected.json` lists: the findings of the project's sheets, and of the images made outside Diorama to hold against another project's lock. */
+interface ExpectedBad {
+  findings: { rule: string; sheet: string; cell: number }[];
+  images?: { image: string; atlas?: string; against: string; findings: { rule: string; sheet: string; cell: number }[] }[];
+  clean?: { image: string; atlas?: string; against: string }[];
+}
+
 // The checks of every direction (CHK-01, CHK-02, D-25): every good fixture of a direction has no open A1 finding, and each `<name>-bad` fixture
 // produces exactly the findings its `<name>-bad-expected.json` lists, no more and no fewer. Every exact rule of a direction has a bad case
 // that raises it and a good fixture that does not. The suite reads the registry and the fixtures folder, so a direction or a fixture added
@@ -88,7 +97,7 @@ console.log('🧪 Checking the art direction registry ...\n');
 
     const raised = new Set<string>();
     for (const name of bad) {
-      const expected = JSON.parse(readFileSync(`tests/fixtures/${name}-expected.json`, 'utf8')) as { findings: { rule: string; sheet: string; cell: number }[] };
+      const expected = JSON.parse(readFileSync(`tests/fixtures/${name}-expected.json`, 'utf8')) as ExpectedBad;
       const ref = findProject(`tests/fixtures/${name}`, ROOT)!;
       const found = await runChecks(ref, ROOT);
       assert.deepEqual(found.errors, [], `every sheet of ${name} draws`);
@@ -96,12 +105,80 @@ console.log('🧪 Checking the art direction registry ...\n');
       assert.deepEqual(found.findings.map(line).sort(), expected.findings.map(line).sort(), `${name} produces exactly the findings of ${name}-expected.json`);
       for (const finding of found.findings) raised.add(finding.rule);
       judged++;
+
+      // The controls (scripts/make-bad-images.ts): the same pictures with nothing wrong are clean, through the function and through the command, so a
+      // bad image is bad for its one defect. They are the good case of every rule that only an outside image can break.
+      for (const entry of expected.clean ?? []) {
+        const against = findProject(entry.against, ROOT)!;
+        assert.deepEqual(judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir)).findings, [], `${entry.image} is clean`);
+        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+        assert.equal(cli.status, 0, `check --image exits 0 on ${entry.image}:\n${cli.stdout}${cli.stderr}`);
+        judged++;
+      }
+
+      // Images made outside Diorama (scripts/make-bad-images.ts): the rules the engine cannot break. Each is judged against a project's lock,
+      // by the function `check --image` runs and by the command itself, and must raise exactly the findings listed, no more and no fewer.
+      for (const entry of expected.images ?? []) {
+        const against = findProject(entry.against, ROOT)!;
+        assert.equal(directionOf(against).id, direction.id, `${entry.image} is held to the lock of a ${direction.id} project`);
+        const judgedImage = judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir));
+        assert.deepEqual(judgedImage.findings.map(line).sort(), entry.findings.map(line).sort(), `${entry.image} produces exactly the findings of ${name}-expected.json`);
+        for (const finding of judgedImage.findings) raised.add(finding.rule);
+        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+        const output = `${cli.stdout}${cli.stderr}`.replace(/\u001b\[[0-9;]*m/g, '');
+        assert.equal(cli.status, 1, `check --image exits 1 on ${entry.image}:\n${output}`);
+        for (const finding of entry.findings) assert.ok(output.includes(`${finding.rule} A1 ${finding.sheet} cell ${finding.cell}`), `check --image names ${finding.rule} on ${finding.sheet}:\n${output}`);
+        judged++;
+      }
     }
 
+    // The same image with nothing wrong must pass: a good case for the rules the bad images break is the good fixtures, judged above.
     const exact = rules.filter((rule) => rule.tier === 'A1' && rule.direction.includes(direction.id));
     for (const rule of exact) assert.ok(raised.has(rule.id), `${rule.id} is an exact rule of ${direction.id} and no bad fixture raises it`);
   }
   assert.ok(judged > 0, 'at least one direction has checks, and the suite judged its fixtures');
+
+  // `check --image` refuses what it cannot judge with a message, never a stack (T-02-29): a missing file, a file that is not a PNG, a picture that
+  // declares more pixels than it may, an atlas that does not fit, an option that needs the other, and a direction with no checks to run.
+  {
+    const pixel = directions.pixel;
+    const lock = readLockFile('tests/fixtures/pixel');
+    const scratch = mkdtempSync(join(tmpdir(), 'diorama-02-11-'));
+    try {
+      const refuses = (file: string, atlas?: string) => assert.throws(() => judgeImageFile(pixel, file, atlas, lock), ImageCheckError);
+      refuses(join(scratch, 'missing.png'));
+      refuses(scratch);
+      writeFileSync(join(scratch, 'text.png'), 'not a png at all, just text that is long enough to have a header');
+      refuses(join(scratch, 'text.png'));
+      const huge = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from([0, 0, 0, 13]), Buffer.from('IHDR'), Buffer.from([0, 0, 0xff, 0xff, 0, 0, 0xff, 0xff, 8, 6, 0, 0, 0])]);
+      writeFileSync(join(scratch, 'huge.png'), huge);
+      assert.throws(() => judgeImageFile(pixel, join(scratch, 'huge.png'), undefined, lock), /not read/, 'a small file that declares a huge picture is refused before it is inflated');
+      writeFileSync(join(scratch, 'cut.png'), huge.subarray(0, 20));
+      refuses(join(scratch, 'cut.png'));
+      writeFileSync(join(scratch, 'atlas.json'), '{ "meta": 1 }');
+      refuses('tests/fixtures/pixel-bad-images/px-03-soft-alpha.png', join(scratch, 'atlas.json'));
+      refuses('tests/fixtures/pixel-bad-images/px-03-soft-alpha.png', join(scratch, 'absent.json'));
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+    const cli = (...args: string[]) => {
+      const done = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', ...args], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+      return { status: done.status, text: `${done.stdout}${done.stderr}`.replace(/\u001b\[[0-9;]*m/g, '') };
+    };
+    const noAtlas = cli('tests/fixtures/pixel', '--atlas', 'x.json');
+    assert.equal(noAtlas.status, 1);
+    assert.match(noAtlas.text, /--atlas goes with --image/, '--atlas alone says it needs --image');
+    const missing = cli('tests/fixtures/pixel', '--image', 'tests/fixtures/pixel-bad-images/nope.png');
+    assert.equal(missing.status, 1);
+    assert.match(missing.text, /no such file/, 'a missing image is an error with its name');
+    const volume = cli('tests/fixtures/primitives', '--image', 'tests/fixtures/pixel-bad-images/px-03-soft-alpha.png');
+    assert.equal(volume.status, 1);
+    assert.match(volume.text, /volume art direction, which has no checks/, 'a project whose direction has no checks says so');
+    const json = cli('tests/fixtures/pixel', '--image', 'tests/fixtures/pixel-bad-images/px-03-soft-alpha.png', '--json');
+    assert.equal(json.status, 1);
+    const report = JSON.parse(json.text) as { ok: boolean; checks: { findings: { rule: string }[] } };
+    assert.deepEqual([report.ok, report.checks.findings.map((finding) => finding.rule)], [false, ['PX-03']], '--json prints the findings as data');
+  }
   // A direction with no checks draws nothing here: `check` on it starts no renderer.
   assert.deepEqual(await runChecks(findProject('tests/fixtures/primitives', ROOT)!, ROOT), { findings: [], deviations: [], errors: [] }, 'a volume project is not judged, and so is not rendered');
 }

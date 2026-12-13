@@ -71,8 +71,8 @@ const lit = (buffer: IndexedBuffer) => [...buffer.data].filter((index) => index 
 // Test 5c: there is nothing to express a gradient, a blend, an alpha or an angle (D-09): not in the package, not in what a drawing is given.
 {
   const names = [...Object.keys(pixel), ...Object.keys(drawing()), ...Object.getOwnPropertyNames(IndexedBuffer.prototype)];
-  const banned = names.filter((name) => /gradient|blend|alpha|rotat/i.test(name) && name !== 'rotate90');
-  assert.deepEqual(banned, [], 'no function named gradient, blend, alpha or rotate (the quarter turn `rotate90` aside: it moves whole pixels)');
+  const banned = names.filter((name) => /gradient|blend|alpha|rotat/i.test(name) && name !== 'rotate90' && name !== 'binaryAlpha');
+  assert.deepEqual(banned, [], 'no function named gradient, blend, alpha or rotate (the quarter turn `rotate90` aside: it moves whole pixels; `binaryAlpha` is the PX-03 check, which judges a sheet and draws nothing)');
   const asset = definePixelAsset({ lock, width: 2, height: 2, pivot: { x: 0, y: 1 }, render: () => {} });
   const cell = asset.renderCell(0, 0);
   assert.equal(cell.data.every((index) => index === 0), true, 'a cell nobody drew into is all clear');

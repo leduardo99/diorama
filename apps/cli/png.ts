@@ -19,6 +19,15 @@ export interface Decoded {
   palette?: Buffer;
 }
 
+/**
+ * The size a PNG's header declares, read before anything is inflated, or null for bytes that do not start with a PNG header. A small
+ * file can declare a huge picture, so every reader of a file it did not make checks this against its own limit first (T-02-29).
+ */
+export function declaredPngSize(bytes: Buffer): { width: number; height: number } | null {
+  if (bytes.length < 24 || bytes.toString('ascii', 12, 16) !== 'IHDR') return null;
+  return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
+}
+
 /** The raw size a file may declare: a few bytes of header must not be able to ask for gigabytes. */
 const MAX_RAW_BYTES = 1 << 30;
 
