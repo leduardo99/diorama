@@ -162,6 +162,18 @@ try {
       assert.equal(body.code, code, `${path} is refused as ${code}`);
     }
     assert.equal((await app.request(`http://127.0.0.1:${port}${preview}`, { method: 'POST', headers: { ...cookie, 'content-type': 'application/json' }, body: '{}' })).status, 405, 'the route only reads');
+
+    // Test 6b: the palette upload (D-28) is behind the same guard, and a refused file leaves nothing in the store.
+    const upload = `http://127.0.0.1:${port}/__api/palette-upload`;
+    const body = JSON.stringify({ name: 'c.hex', content: Buffer.from('101018\n').toString('base64') });
+    const json = { 'content-type': 'application/json' };
+    assert.equal((await app.request(upload, { method: 'POST', headers: { ...host, ...json }, body })).status, 401, 'the upload wants the token');
+    assert.equal((await app.request(upload, { method: 'POST', headers: { host: 'evil.example', ...json, ...bearer(token) }, body })).status, 403, 'a foreign Host is refused');
+    assert.equal((await app.request(upload, { method: 'POST', headers: { ...host, origin: 'http://evil.example', ...json, ...bearer(token) }, body })).status, 403, 'a foreign Origin is refused: another site cannot fill the store');
+    assert.equal(existsSync(join(root, '.diorama', 'uploads')), false, 'a refused request stored nothing');
+    assert.equal((await app.request(upload, { method: 'POST', headers: { ...cookie, ...json }, body })).status, 200, 'with the token it is stored');
+    // The state folder is the token writer's to make (mode 0700, Test 5): this in-process app made it with the default mode.
+    rmSync(join(root, '.diorama'), { recursive: true, force: true });
   }
 
   // ---- Test 5: the standalone server binds 127.0.0.1 and keeps a 0600 token file while it runs ----

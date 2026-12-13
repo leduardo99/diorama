@@ -15,6 +15,11 @@ export const paletteNoteSchema = z.strictObject({
   kind: z.enum(['equal-lightness', 'near-duplicate', 'ramp-length']),
   /** The colors the note is about. */
   colors: z.array(color),
+  /** The ramp an `equal-lightness` or `ramp-length` note is about. */
+  ramp: str.optional(),
+  /** How far apart (OKLab) the two colors of a `near-duplicate` note are. */
+  distance: z.number().optional(),
+  /** The importer's English sentence: for the command's text and for a reader with no sentence of its own for the note. */
   detail: str,
 });
 

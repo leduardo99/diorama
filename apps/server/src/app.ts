@@ -15,7 +15,7 @@
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { join, relative, sep } from 'node:path';
-import { deleteBodySchema, deleteProjectBodySchema, jobRequestSchema, parseJson, restoreBodySchema, restoreProjectBodySchema } from '@diorama/schema';
+import { deleteBodySchema, deleteProjectBodySchema, jobRequestSchema, paletteUploadBodySchema, parseJson, restoreBodySchema, restoreProjectBodySchema } from '@diorama/schema';
 import type { z } from 'zod';
 import { Hono, type Context, type MiddlewareHandler } from 'hono';
 import { streamSSE } from 'hono/streaming';
@@ -26,6 +26,7 @@ import type { Job, JobProgress } from './contract';
 import { EventHub, watchCatalog, type ChangeSource } from './events';
 import { JobQueue, parseProgressLine, type CommandResult, type JobRequest } from './jobs';
 import { buildAssetCatalog, buildProjectCatalog } from './catalog';
+import { PALETTE_UPLOAD_MAX_BASE64, PaletteError, storePaletteUpload } from './palette-upload';
 import { createPreview } from './preview';
 import { deleteAsset, deleteProject, planDelete, restoreAsset, restoreProject } from './assets-fs';
 import { STATE_DIR, SERVER_POLICY, SchemaError, WorkspaceError, createWorkspace, projectName, type Workspace } from './workspace';
@@ -46,6 +47,7 @@ export const API_ROUTES = [
   '/__api/restore-project',
   '/__api/example-run',
   '/__api/preview',
+  '/__api/palette-upload',
 ] as const;
 
 /** The routes of the jobs and their events: `/__api/jobs`, `/__api/jobs/<id>` and `/__api/events` (GET). */
@@ -130,6 +132,7 @@ const STATUS: Record<WorkspaceError['code'], ContentfulStatusCode> = {
 
 /** The answer to a failed request: a body that does not fit its schema or a path the workspace refuses is data the viewer maps by `code`. */
 function failure(err: unknown): { status: ContentfulStatusCode; body: Record<string, unknown> } {
+  if (err instanceof PaletteError) return { status: 400, body: { ok: false, error: err.message, code: err.code } };
   if (err instanceof WorkspaceError) return { status: STATUS[err.code], body: { ok: false, error: err.message, code: err.code } };
   if (err instanceof SchemaError) return { status: 400, body: { ok: false, error: err.message, code: err.issue.code, path: err.issue.path, hint: err.issue.hint } };
   return { status: 500, body: { ok: false, error: err instanceof Error ? err.message : String(err) } };
@@ -309,6 +312,14 @@ export function createApp({ root, run = runCommand, changes, heartbeatMs = HEART
     }),
 
     '/__api/example-run': (c) => json(c, 200, exampleRun()),
+
+    // A palette file of the New project dialog: parsed and answered with the ramps proposed, and stored (content-addressed, under
+    // .diorama/uploads/) only when it parses, for the new-project job to read (palette-upload.ts).
+    '/__api/palette-upload': postOnly(async (c) => {
+      // A body far over the cap is refused before it is read; the handler checks what is left against the cap again, decoded.
+      if (Number(c.req.header('content-length') ?? 0) > PALETTE_UPLOAD_MAX_BASE64 + 4096) throw new PaletteError('palette.too-large', 'The file is bigger than 1 MB: that is not a palette.');
+      return json(c, 200, { ok: true, ...(await storePaletteUpload(ws, await readJsonBody(c, paletteUploadBodySchema))) });
+    }),
 
     // A sheet page's image from the render cache, or the export job that makes it (preview.ts).
     '/__api/preview': async (c) => {
