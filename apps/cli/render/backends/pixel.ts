@@ -6,8 +6,12 @@
  * atlas, with `filter: 'nearest'`, the lock's `displayScale` and the clear `padding` around each cell.
  *
  * One fresh worker per sheet, terminated after it: the project's code is never imported into this process, so a module graph that
- * is stale after an edit cannot be served (Pitfall 6). Until plan 02-08 makes them exact, a pixel sheet reports no reads, so the
- * pipeline stamps it with the whole lock like any other sheet, which keeps the render cache right.
+ * is stale after an edit cannot be served (Pitfall 6).
+ *
+ * A pixel sheet reports exact reads of the style lock (LOCK-03, D-38): the tokens and fields its drawing read, what the backend itself
+ * read to draw and describe it (the lock's `version`, `pixel.exportScale` unless a scale was asked for, `pixel.displayScale`) and which
+ * of the colors it uses come first in the lock (the PNG lists them in that order). Editing anything else in the lock changes neither the
+ * sheet's cache entry nor its atlas.
  */
 
 import { Worker } from 'node:worker_threads';
@@ -16,6 +20,8 @@ import { relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseStyleLock, type StyleLock } from '@diorama/schema';
 import { encodeIndexedPng } from '../../png.js';
+import { lockValueAt, orderPath } from '../lock-hash.js';
+import { pixelVersion } from '../versions.js';
 import {
   SheetError,
   type BackendOutput, type BackendProject, type BackendSession, type RenderBackend, type RenderRequest, type SheetMeta,
@@ -29,6 +35,10 @@ const RENDER_TIMEOUT_MS = 45_000;
 
 /** The most colors a pixel sheet holds besides the clear one. */
 const MAX_COLORS = 255;
+
+/** The most paths of the lock a drawing may report, and the longest one: more is a loop that names tokens without end. */
+const MAX_READS = 4096;
+const MAX_READ_PATH = 512;
 
 /** What the main thread tells a worker: the sheet to import and the padding to lay around each cell. */
 export interface PixelWorkerInput {
@@ -54,6 +64,8 @@ export type PixelWorkerMessage =
       /** The sheet's indices, row after row: 0 is clear, `n` is `colors[n - 1]`. */
       indices: Uint8Array;
       colors: PixelWorkerColor[];
+      /** The paths of the style lock the drawing read, such as `palette.tokens.skin.2` or `pixel.size`. */
+      reads: string[];
       asset: {
         id?: string;
         name?: string;
@@ -65,6 +77,8 @@ export type PixelWorkerMessage =
         directions: number;
         pivot: { x: number; y: number };
         data?: Record<string, unknown>;
+        /** The asset declared `outline: false`: the lock must hold an override for it (D-06, D-10). */
+        outlineOff?: boolean;
       };
     }
   | { ok: false; error: string };
@@ -106,6 +120,26 @@ function drawInWorker(input: PixelWorkerInput, timeoutMs: number): Promise<Pixel
   });
 }
 
+/** Whether a pattern of an override's `target` names the asset: `*` is any run of characters but a slash, `**` any run at all, `?` one character. */
+export function targetMatches(pattern: string, id: string): boolean {
+  const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*|\?/g, (wild) => (wild === '**' ? '.*' : wild === '*' ? '[^/]*' : '[^/]'));
+  return new RegExp(`^${source}$`).test(id);
+}
+
+/**
+ * D-06, D-10: an asset leaves the outline rule of the lock only through an override recorded in it: an entry of `overrides` for the
+ * asset (its id, or a glob that matches it), with `field` `outline` and a reason. The reason is required by the lock's schema and is
+ * checked here to say something. Without the entry the export of the sheet fails and the message says how to record it.
+ */
+function requireOutlineOverride(lock: StyleLock, sheet: string, id: string): void {
+  const found = lock.overrides.some((o) => o.field === 'outline' && o.reason.trim() !== '' && targetMatches(o.target, id));
+  if (found) return;
+  throw new SheetError(
+    `${sheet}: this asset switched the outline pass off (outline: false), and an asset leaves the lock only through an override with a reason (D-06): ` +
+      `add { "target": "${id}", "field": "outline", "value": false, "reason": "<why this asset draws its outline by hand>" } to "overrides" in style.lock.json`,
+  );
+}
+
 const whole = (value: unknown, min: number, max: number): value is number => typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max;
 
 /**
@@ -114,11 +148,12 @@ const whole = (value: unknown, min: number, max: number): value is number => typ
  */
 function validated(sheet: string, message: PixelWorkerMessage): Extract<PixelWorkerMessage, { ok: true }> {
   if (!message.ok) throw new SheetError(`${sheet}: ${message.error}`);
-  const { width, height, indices, colors, asset } = message;
+  const { width, height, indices, colors, asset, reads } = message;
   const bad = (what: string) => new SheetError(`${sheet}: the pixel worker returned ${what}`);
   if (!whole(width, 1, 65535) || !whole(height, 1, 65535)) throw bad(`a ${String(width)}x${String(height)} sheet`);
   if (!(indices instanceof Uint8Array) || indices.length !== width * height) throw bad(`${indices?.length} indices for a ${width}x${height} sheet`);
   if (!Array.isArray(colors) || colors.length > MAX_COLORS) throw bad('a palette of more than 255 colors');
+  if (!Array.isArray(reads) || reads.length > MAX_READS || reads.some((path) => typeof path !== 'string' || path.length === 0 || path.length > MAX_READ_PATH)) throw bad('a list of reads of the style lock that is not a list of short paths');
   for (const color of colors) {
     if (!Array.isArray(color.rgb) || color.rgb.length !== 3 || !color.rgb.every((v) => whole(v, 0, 255))) throw bad(`a color of token "${String(color.token)}" that is not a red, green and blue byte`);
   }
@@ -127,6 +162,7 @@ function validated(sheet: string, message: PixelWorkerMessage): Extract<PixelWor
   }
   if (!asset || !whole(asset.cellWidth, 1, 65535) || !whole(asset.cellHeight, 1, 65535) || !whole(asset.frames, 1, 65535) || !whole(asset.directions, 1, 65535)) throw bad('a cell, frame or direction count that is not a whole number');
   if (width !== asset.frames * (asset.cellWidth + 2 * PIXEL_PADDING) || height !== asset.directions * (asset.cellHeight + 2 * PIXEL_PADDING)) throw bad(`a ${width}x${height} sheet that does not fit its ${asset.frames} frames and ${asset.directions} directions`);
+  if (asset.outlineOff !== undefined && typeof asset.outlineOff !== 'boolean') throw bad('an outline declaration that is not true or false');
   return message;
 }
 
@@ -145,6 +181,27 @@ function replicated(indices: Uint8Array, width: number, height: number, scale: n
   return out;
 }
 
+/**
+ * The exact read-set of a drawn sheet: each path the drawing read and each the backend read, with its value in the lock the sheet was
+ * drawn from (`lockValueAt`, the resolver the cache uses to check it). A path that is not a field of the lock is a SheetError: the
+ * entry could never be told from a stale one.
+ */
+function readsOf(lock: unknown, sheet: string, readsExportScale: boolean, drawn: Extract<PixelWorkerMessage, { ok: true }>): Record<string, string> {
+  const paths = new Set(drawn.reads);
+  paths.add('version');
+  paths.add('pixel.displayScale');
+  if (readsExportScale) paths.add('pixel.exportScale');
+  paths.add(orderPath(drawn.colors.map((color) => color.token)));
+  if (drawn.asset.outlineOff === true) paths.add('overrides');
+  const reads: Record<string, string> = {};
+  for (const path of paths) {
+    const value = lockValueAt(lock, path);
+    if (value === undefined) throw new SheetError(`${sheet}: the drawing read "${path}", which is not a field of the style lock`);
+    reads[path] = value;
+  }
+  return reads;
+}
+
 class PixelSession implements BackendSession {
   constructor(private rootDir: string, private project: BackendProject, private timeoutMs: number) {}
 
@@ -156,7 +213,7 @@ class PixelSession implements BackendSession {
     }
 
     const projectDir = resolve(this.rootDir, this.project.dir);
-    const lock = await this.lock(projectDir, request.sheet);
+    const { lock, raw } = await this.lock(projectDir, request.sheet);
     const sheetsDir = resolve(projectDir, 'sheets');
     const file = resolve(sheetsDir, request.sheet);
     if (relative(sheetsDir, file).split(sep)[0] === '..') throw new SheetError(`${request.sheet}: a sheet is a file under ${this.project.dir}/sheets/`);
@@ -166,6 +223,7 @@ class PixelSession implements BackendSession {
     const image = encodeIndexedPng(drawn.width * scale, drawn.height * scale, replicated(drawn.indices, drawn.width, drawn.height, scale), drawn.colors.map((c) => c.rgb));
 
     const asset = drawn.asset;
+    if (asset.outlineOff === true) requireOutlineOverride(lock, request.sheet, asset.id ?? request.sheet.replace(/\.[cm]?[jt]s$/, ''));
     const names = DIRECTION_NAMES[asset.directions] ?? Array.from({ length: asset.directions }, (_, d) => `D${d}`);
     const meta: SheetMeta = {
       width: drawn.width,
@@ -186,12 +244,11 @@ class PixelSession implements BackendSession {
       pivot: asset.pivot,
       data: asset.data ?? null,
     };
-    // No exact reads yet (plan 02-08): the pipeline stamps the sheet with the whole lock, so the cache and the atlas's lockHash stay right.
-    return { image, format: 'png', scale, meta, reads: {}, pixel: { displayScale: lock.pixel!.displayScale, padding: PIXEL_PADDING } };
+    return { image, format: 'png', scale, meta, reads: readsOf(raw, request.sheet, options.scale === undefined, drawn), pixel: { displayScale: lock.pixel!.displayScale, padding: PIXEL_PADDING } };
   }
 
   /** The project's style lock, checked by the schema before anything is drawn: a pixel sheet is drawn from a lock that fits it. */
-  private async lock(projectDir: string, sheet: string): Promise<StyleLock> {
+  private async lock(projectDir: string, sheet: string): Promise<{ lock: StyleLock; raw: unknown }> {
     let text: string;
     try {
       text = await readFile(resolve(projectDir, 'style.lock.json'), 'utf8');
@@ -201,7 +258,7 @@ class PixelSession implements BackendSession {
     const parsed = parseStyleLock(text, `${this.project.dir}/style.lock.json`);
     if (!parsed.ok) throw new SheetError(`${sheet}: the style lock does not fit its schema:\n${parsed.lines.join('\n')}`);
     if (!parsed.value.pixel) throw new SheetError(`${sheet}: the style lock has no pixel block (size, colors, exportScale, displayScale)`);
-    return parsed.value;
+    return { lock: parsed.value, raw: JSON.parse(text) as unknown };
   }
 
   async close(): Promise<void> {}
@@ -216,7 +273,7 @@ export function pixelBackend(options: PixelBackendOptions = {}): PixelBackend {
     timings: { server: 0, browser: 0 },
     async version() {
       // The encoded bytes depend on the zlib that deflated them, so it is part of what a cached image was made by.
-      return `pixel 1 (indexed PNG, zlib ${process.versions.zlib}) on ${process.platform}-${process.arch}`;
+      return pixelVersion(process);
     },
     async open(project) {
       return new PixelSession(rootDir, project, timeoutMs);

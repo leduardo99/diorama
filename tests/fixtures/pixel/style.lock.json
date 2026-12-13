@@ -55,7 +55,7 @@
     "displayScale": 3
   },
   "outline": {
-    "mode": "single",
+    "mode": "selective",
     "token": "neutral.0"
   },
   "light": {

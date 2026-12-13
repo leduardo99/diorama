@@ -320,7 +320,7 @@ try {
   }
 
   // The app's route table is what the dev server forwards (vite.config.ts reads it).
-  assert.ok(API_ROUTES.includes('/__api/delete') && API_ROUTES.length === 9, 'every route of the API is mounted');
+  assert.ok(API_ROUTES.includes('/__api/delete') && API_ROUTES.includes('/__api/preview') && API_ROUTES.length === 10, 'every route of the API is mounted');
   assert.ok(!isApiPath('/__api/cli'), 'the old command route is gone: commands are jobs');
   for (const path of ['/__api/jobs', '/__api/jobs/job-1', '/__api/events']) assert.ok(isApiPath(path), `${path} reaches the API`);
   assert.ok(!isApiPath('/__api/jobsx') && !isApiPath('/__api/eventsource'), 'the job routes border on "/", "." or the end too');

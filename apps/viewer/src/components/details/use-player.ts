@@ -4,7 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { atlasQuery } from '@/lib/queries';
 import { clipFrames, clipNames, eventsByFrame, playbackKind, type Rect } from '@/lib/atlas';
 import { sheetRows } from '@/lib/rows';
-import { useImage } from '@/lib/use-image';
+import { useSheetImage } from '@/lib/sheet-source';
 import { usePref, boolPref } from '@/lib/use-pref';
 import type { AssetFileMeta } from '@/lib/types';
 
@@ -20,7 +20,7 @@ export function usePlayer(asset: AssetFileMeta, directionIndex: number) {
   const atlasResult = useQuery(atlasQuery(asset));
   const atlas = atlasResult.data;
   const kind = playbackKind(atlas);
-  const { image, failed } = useImage(`${asset.url}?t=${asset.mtime}`);
+  const { image, failed } = useSheetImage(asset);
 
   const directions = atlas?.meta.directions ?? [];
   // What the rows are: facings, or a scenery clip's variants, a wall's heights (`lib/rows.ts`).

@@ -12,13 +12,28 @@ const num = z.number();
 /** One sheet's hashes (`apps/cli/sheet-hash.ts`): the decoded pixels, the canonical atlas (null without one) and `<w>x<h>`. */
 const sheetHash = z.strictObject({ pixels: str, atlas: str.nullable(), size: str });
 
-/** `tests/gate/exports-manifest.json`: named sets of sheets, each with its hashes. */
-export const manifestSchema = z.strictObject({
-  version: z.literal(1),
-  /** `<platform>-<arch>` of the machine that hashed the sheets. */
-  platform: str,
-  sets: z.record(str, z.record(str, sheetHash)),
-});
+/**
+ * `tests/gate/exports-manifest.json`: named sets of sheets, each with its hashes. Version 1 is a record of sheets per set; version 2
+ * (D-42) gives each set an optional `platform` next to its `sheets`: `any` for a set drawn with no browser, whose pixels and atlases are
+ * the same on every machine, and none for a set that is only comparable on the manifest's own `platform`. A reader accepts both.
+ */
+export const manifestSchema = z.discriminatedUnion('version', [
+  z.strictObject({
+    version: z.literal(1),
+    /** `<platform>-<arch>` of the machine that hashed the sheets. */
+    platform: str,
+    sets: z.record(str, z.record(str, sheetHash)),
+  }),
+  z.strictObject({
+    version: z.literal(2),
+    /** `<platform>-<arch>` of the machine that hashed the sheets: the platform of every set that records none. */
+    platform: str,
+    sets: z.record(str, z.strictObject({ platform: str.optional(), sheets: z.record(str, sheetHash) })),
+  }),
+]);
+
+/** A manifest file as it is read: version 1 or 2. */
+export type ManifestFile = z.infer<typeof manifestSchema>;
 
 /** The run that holds the example lock (`apps/cli/lock.ts`). */
 export const lockSchema = z.strictObject({ pid: z.number().int(), startedAt: str, command: str });

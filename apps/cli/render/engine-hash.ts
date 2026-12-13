@@ -26,6 +26,11 @@ export const ENGINE_FILES = [
 /** The folders hashed whole: every package's `src/` (found under `packages/`) and the render path. */
 const ENGINE_FOLDERS = ['apps/cli/render'] as const;
 
+/** Whether a file, by path from the repository root, is one the engine hash covers: a change to it changes every key. */
+export function isEngineFile(rel: string): boolean {
+  return (ENGINE_FILES as readonly string[]).includes(rel) || /^packages\/[^/]+\/src\//.test(rel) || ENGINE_FOLDERS.some((folder) => rel.startsWith(`${folder}/`));
+}
+
 const memo = new WeakMap<SourceRead, Promise<string>>();
 
 /** The engine hash: sha256 of the sorted `[path, sha256]` pairs. Computed once per `read` (that is, once per process). */

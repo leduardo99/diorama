@@ -12,41 +12,13 @@
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ArtDirection, ArtDirectionId } from '@diorama/core/direction';
-import { pixelDirection } from '@diorama/pixel';
+import type { ArtDirection } from '@diorama/core/direction';
+import { directionOfLock } from './direction-registry.js';
 import type { RenderBackend } from './render/backend.js';
 import { chromiumBackend } from './render/backends/chromium.js';
 import { pixelBackend } from './render/backends/pixel.js';
 
-const painted: ArtDirection = { id: 'painted', backend: 'chromium', checks: [], ruleTags: [], presets: [], trim: true };
-const volume: ArtDirection = { id: 'volume', backend: 'chromium', checks: [], ruleTags: [], presets: [], trim: true };
-
-/** Every art direction, by the id a style lock names. */
-export const directions: Readonly<Record<ArtDirectionId, ArtDirection>> = { pixel: pixelDirection, painted, volume };
-
-/** The direction of a project with no style lock, and of one whose lock does not say. */
-export const DEFAULT_DIRECTION: ArtDirectionId = 'volume';
-
-/** Whether an id is one of the registry's. */
-const isKnown = (id: string): id is ArtDirectionId => Object.prototype.hasOwnProperty.call(directions, id);
-
-/**
- * The direction a style lock's text names: the default for no lock or a lock that does not say (`npm run check` reports a lock that
- * is broken), and an Error that lists the known directions for one that names another.
- */
-export function directionOfLock(text: string | null): ArtDirection {
-  let named: unknown;
-  try {
-    named = text === null ? undefined : (JSON.parse(text) as { direction?: unknown } | null)?.direction;
-  } catch {
-    named = undefined;
-  }
-  if (named === undefined) return directions[DEFAULT_DIRECTION];
-  if (typeof named !== 'string' || !isKnown(named)) {
-    throw new Error(`style.lock.json: the direction ${JSON.stringify(named)} is not one of the known art directions (${Object.keys(directions).join(', ')}): set "direction" to one of them`);
-  }
-  return directions[named];
-}
+export { DEFAULT_DIRECTION, directionOfLock, directions } from './direction-registry.js';
 
 /** The direction of the project in a folder, read from its `style.lock.json` (the default without one). */
 export function directionOf(project: { dir: string }): ArtDirection {

@@ -1,5 +1,5 @@
 import { queryOptions } from '@tanstack/react-query';
-import { currentTranslator } from '../i18n/store';
+import { loadSheetImage } from './sheet-source';
 import type { AssetFileMeta } from './types';
 
 /** An image cut out of a sheet: a data URL and its size in px. */
@@ -22,14 +22,6 @@ export function thumbCell(asset: AssetFileMeta) {
   const row = Math.max(0, rows.indexOf(PREFERRED_FACINGS.find((name) => rows.includes(name)) ?? ''));
   return { x: 0, y: row * info.frameHeight, width: info.frameWidth, height: info.frameHeight };
 }
-
-const decode = (src: string) =>
-  new Promise<HTMLImageElement>((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error(currentTranslator().t('errors.readFile', { path: src })));
-    image.src = src;
-  });
 
 /** The part of a canvas that holds drawn pixels, cut out as its own image; null when nothing is drawn. */
 export function trimCanvas(canvas: HTMLCanvasElement): Trimmed | null {
@@ -56,22 +48,26 @@ export function trimCanvas(canvas: HTMLCanvasElement): Trimmed | null {
 }
 
 /** The cell cut to the smallest box that holds every drawn pixel, or null when it is empty. */
-export async function trimCell(asset: AssetFileMeta): Promise<Trimmed | null> {
+export async function trimCell(asset: AssetFileMeta, signal?: AbortSignal): Promise<Trimmed | null> {
   const cell = thumbCell(asset);
   if (!cell) return null;
-  const image = await decode(`${asset.url}?t=${asset.mtime}`);
-  const canvas = document.createElement('canvas');
-  canvas.width = cell.width;
-  canvas.height = cell.height;
-  canvas.getContext('2d')?.drawImage(image, cell.x, cell.y, cell.width, cell.height, 0, 0, cell.width, cell.height);
-  return trimCanvas(canvas);
+  const sheet = await loadSheetImage(asset, 0, signal);
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = cell.width;
+    canvas.height = cell.height;
+    canvas.getContext('2d')?.drawImage(sheet.image, cell.x, cell.y, cell.width, cell.height, 0, 0, cell.width, cell.height);
+    return trimCanvas(canvas);
+  } finally {
+    sheet.release();
+  }
 }
 
-/** The trimmed thumbnail of a sheet. Cut once per export: its mtime is part of the key. */
+/** The trimmed thumbnail of a sheet. Cut once per export or edit of the sheet: both modification times are part of the key. */
 export const trimmedQuery = (asset: AssetFileMeta) =>
   queryOptions({
-    queryKey: ['trimmed', asset.project, asset.subpath, asset.mtime],
-    queryFn: () => trimCell(asset),
+    queryKey: ['trimmed', asset.project, asset.subpath, asset.mtime, asset.sourceMtime],
+    queryFn: ({ signal }) => trimCell(asset, signal),
     staleTime: Infinity,
     gcTime: 30 * 60_000,
   });

@@ -27,6 +27,7 @@ This skill covers how to plan, build and check volume assets. It does not repeat
 
 - Props, scenery, equipment, effects, icons and the skins of characters are all built on `@diorama/volume`. Use it when the asset has depth in the game's 3/4 view, must match other 2.5D assets, or needs more than one facing.
 - Animated bodies with a skeleton (characters and creatures) are `@diorama/rig`; read `diorama-rig` for them. Their skins and equipment are still volume parts.
+- A project whose `style.lock.json` says `direction: "pixel"` draws with no volumes: its props, tiles and sprites are indexed pixels from the lock's tokens and whole numbers, with an outline pass and shading from the light. Read [pixel guide 02](../../../docs/guides/pixel/02-drawing.md) instead of this skill's volume guides for them.
 - Flat art that is not part of the world (a nine-slice panel, a bar, a cursor, a bitmap font) is drawn with `@diorama/draw` through the HUD helpers of guide 06. The test: if it stands in the world, turns with the camera or casts light and shadow, it is a volume; if it is a screen element or a mark lying flat, it is drawn. Volume parts are `@diorama/draw` shapes, so its styles and textures still apply.
 
 ## Before the first volume asset of a project

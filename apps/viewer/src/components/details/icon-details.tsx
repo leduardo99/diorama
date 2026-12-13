@@ -15,13 +15,13 @@ import { usePref, scalePref } from '@/lib/use-pref';
 import { cn } from '@/lib/utils';
 import { DetailsColumns } from './details-shell';
 import { Section } from './inspector';
+import { SheetImg } from '@/components/sheet-img';
+import { useSheetImage } from '@/lib/sheet-source';
 import { useSheet } from './use-sheet';
 
 const COLUMNS = 8;
 const ROWS = 5;
 const ZOOMS = [1, 2, 3, 4] as const;
-
-const sheetUrl = (asset: AssetFileMeta) => `${asset.url}?t=${asset.mtime}`;
 
 /** The project's slot sheet (`kind: 'slot'`, nine-slice with `states` and `content`): what a framed inventory draws its slots with. */
 interface Frame {
@@ -40,13 +40,13 @@ const slotSheetOf = (assets: AssetFileMeta[]) => {
 };
 
 /** What the slot sheet says about itself; null when it does not tell where the icon goes (`data.content`). */
-function frameOf(asset: AssetFileMeta, atlas: Atlas | undefined): Frame | null {
+function frameOf(atlas: Atlas | undefined, url: string | null): Frame | null {
   const data = atlas?.meta.data;
-  if (!atlas || !data?.content || !atlas.meta.width || !atlas.meta.height) return null;
+  if (!url || !atlas || !data?.content || !atlas.meta.width || !atlas.meta.height) return null;
   const states = data.states ?? ['empty'];
   const rects = (name: string) => clipFrames(atlas, 'default', Math.max(0, states.indexOf(name)))[0];
   return {
-    url: `${asset.url}?t=${asset.mtime}`,
+    url,
     sheet: { width: atlas.meta.width, height: atlas.meta.height },
     scale: atlas.meta.scale ?? 1,
     content: data.content,
@@ -96,7 +96,7 @@ function Slot({ asset, selected, box, zoom, frame, onSelect }: SlotProps) {
       {frame && selected && <span aria-hidden className="pointer-events-none absolute inset-0" style={layerOf(frame, 'selected', zoom)} />}
       {asset && (
         <span className="absolute grid place-items-center" style={{ left: well.left, top: well.top, right: well.right, bottom: well.bottom, ...(color ? { boxShadow: `inset 0 0 0 2px ${color}` } : {}) }}>
-          <img src={sheetUrl(asset)} alt="" draggable={false} className="pixelated size-full object-contain" />
+          <SheetImg asset={asset} className="pixelated size-full object-contain" />
           {stack > 1 && <span className="pointer-events-none absolute right-0.5 bottom-0 font-mono text-[0.6875rem] leading-none text-white tabular-nums [text-shadow:1px_1px_0_#000,-1px_1px_0_#000,1px_-1px_0_#000,-1px_-1px_0_#000]">{stack}</span>}
         </span>
       )}
@@ -140,7 +140,9 @@ export function IconDetails({ asset, projectAssets, onSelect }: { asset: AssetFi
   // The project's slot art, when it has some and says where the icon goes.
   const slotAsset = useMemo(() => slotSheetOf(projectAssets), [projectAssets]);
   const slotAtlas = useQuery({ ...atlasQuery(slotAsset ?? asset), enabled: slotAsset !== null }).data;
-  const frame = useMemo(() => (slotAsset ? frameOf(slotAsset, slotAtlas) : null), [slotAsset, slotAtlas]);
+  // The slot sheet's image like every sheet's, from the render cache (the hook needs an asset, so the icon's own stands in when there is no slot art).
+  const slotSrc = useSheetImage(slotAsset ?? asset).src;
+  const frame = useMemo(() => (slotAsset ? frameOf(slotAtlas, slotSrc) : null), [slotAsset, slotAtlas, slotSrc]);
   const emptyRect = frame?.rect('empty');
   // The icon's own size in exported px, so the slot is as big as the art (or as big as the slot sheet's frame).
   const base = atlas?.meta.frameWidth ?? image?.naturalWidth ?? 64;
@@ -177,7 +179,7 @@ export function IconDetails({ asset, projectAssets, onSelect }: { asset: AssetFi
             {item ? (
               <>
                 <div className="flex items-start gap-3">
-                  <img src={sheetUrl(asset)} alt="" draggable={false} className="pixelated size-16 shrink-0 object-contain" />
+                  <SheetImg asset={asset} className="pixelated size-16 shrink-0 object-contain" />
                   <div className="flex min-w-0 flex-col gap-1">
                     <span className="truncate font-medium">{item.label}</span>
                     <div className="flex flex-wrap items-center gap-1.5">

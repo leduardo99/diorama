@@ -138,6 +138,17 @@ export function assetId(raw: unknown): AssetId {
   return { path, base: path.slice(0, -ext.length), ext };
 }
 
+/**
+ * A sheet by its path under `sheets/`: plain names joined by `/`, with or without its `.ts`. Returns the path without the
+ * extension (`props/crate`), which is how an export names a sheet; a name a sheet cannot have is a 400.
+ */
+export function sheetId(raw: unknown): string {
+  const path = safeSubpath(raw);
+  const base = path.replace(/\.ts$/, '');
+  if (base.split('/').some((part) => !NAME_RE.test(part) || part.includes('..'))) throw new WorkspaceError('workspace.bad-path', 'The path has a name a sheet cannot have.');
+  return base;
+}
+
 type Entry = string[];
 const entryOf = (policy: string): Entry => (policy === '.' ? [] : policy.split('/'));
 const grants = (entry: Entry, segments: string[]): boolean => segments.length >= entry.length && entry.every((name, i) => name === '*' || name === segments[i]);

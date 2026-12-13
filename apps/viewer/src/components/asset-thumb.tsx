@@ -4,6 +4,7 @@ import { basename, stripExtension } from '@/lib/format';
 import type { AssetFileMeta, AtlasInfo } from '@/lib/types';
 import { Badge } from '@/components/ui/badge';
 import { roleOf } from '@/lib/asset-role';
+import { acquireSheetImage, useSheetImage } from '@/lib/sheet-source';
 import { TrimmedImage } from './trimmed-image';
 
 /** The atlas describes a strip or direction sheet whose frames can be cropped out one by one. */
@@ -13,12 +14,13 @@ function spriteOf(asset: AssetFileMeta): AtlasInfo | null {
   return animated && info.frameWidth > 0 && info.frameHeight > 0 && info.width > 0 ? info : null;
 }
 
-const sheetUrl = (asset: AssetFileMeta) => `${asset.url}?t=${asset.mtime}`;
-
 function Frame({ asset, frame = 0 }: { asset: AssetFileMeta; frame?: number }) {
+  // The image the render cache holds (lib/sheet-source.ts): what export writes, so the thumbnail is never a stale copy of it.
+  const { src } = useSheetImage(asset);
   const sprite = spriteOf(asset);
+  if (!src) return null;
   if (!sprite) {
-    return <img src={sheetUrl(asset)} alt="" loading="lazy" draggable={false} className="pixelated max-h-[88%] max-w-[88%] object-contain" />;
+    return <img src={src} alt="" draggable={false} className="pixelated max-h-[88%] max-w-[88%] object-contain" />;
   }
   const cols = Math.max(1, Math.round(sprite.width / sprite.frameWidth));
   const rows = Math.max(1, Math.round(sprite.height / sprite.frameHeight));
@@ -27,7 +29,7 @@ function Frame({ asset, frame = 0 }: { asset: AssetFileMeta; frame?: number }) {
       className="pixelated aspect-(--ar) w-[min(88cqw,calc(88cqh*var(--ar)))] bg-no-repeat [background-image:var(--sheet)] [background-position:var(--pos)] [background-size:var(--size)]"
       style={cssVars({
         '--ar': sprite.frameWidth / sprite.frameHeight,
-        '--sheet': `url(${sheetUrl(asset)})`,
+        '--sheet': `url(${src})`,
         '--size': `${cols * 100}% ${rows * 100}%`,
         // The first row faces the camera, so only frames in that row are played.
         '--pos': `${cols > 1 ? (frame / (cols - 1)) * 100 : 0}% 0%`,
@@ -77,8 +79,9 @@ export function GroupThumb({ clips, hovering = false }: { clips: AssetFileMeta[]
 
   useEffect(() => {
     if (!hovering) return;
-    // Other animations' sheets are fetched on the first hover, not on page load.
-    for (const clip of clips) new Image().src = sheetUrl(clip);
+    // Other animations' sheets are fetched on the first hover, not on page load, and kept while it lasts.
+    const held = clips.map((clip) => acquireSheetImage(clip));
+    return () => held.forEach((one) => one.release());
   }, [hovering, clips]);
 
   useEffect(() => {
