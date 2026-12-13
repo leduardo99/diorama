@@ -43,7 +43,7 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
   assert.deepEqual([found.results[0].tier, found.results[0].check], ['A1', 'color-budget']);
   assert.match(found.results[0].citation.url, /^https:\/\//, 'with a citation');
   assert.equal(rulesSearchResultSchema.safeParse(found).success, true, 'the result fits its schema');
-  assert.equal(searchRules('palette', {}, ROOT).results[0]?.id, 'PX-02', 'a tag finds it too');
+  assert.equal(searchRules('limit', {}, ROOT).results[0]?.id, 'PX-02', 'a tag finds it too ("palette" is a tag of PX-01 as well, and its title)');
   assert.equal(searchRules('PX-02', {}, ROOT).results[0]?.id, 'PX-02', 'so does its id');
   assert.equal(searchRules('colour budgit', {}, ROOT).results[0]?.id, 'PX-02', 'a near spelling still finds it (fuzzy matching)');
   assert.deepEqual(searchRules('', {}, ROOT).results, [], 'an empty query finds nothing');
@@ -85,8 +85,8 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
 // Test 2e: show and the errors.
 {
   assert.equal(showRule('px-02', ROOT).id, 'PX-02', 'an id is found in any case');
-  assert.throws(() => showRule('PX-20', ROOT), (err: unknown) => err instanceof RulesError && /no rule "PX-20"/.test(err.message) && /The rules: PX-02/.test(err.message), 'an unknown id lists the rules');
-  assert.throws(() => showRule('PX-2', ROOT), (err: unknown) => err instanceof RulesError && /Did you mean PX-02\?/.test(err.message), 'a near miss is guessed');
+  assert.throws(() => showRule('AN-77', ROOT), (err: unknown) => err instanceof RulesError && /no rule "AN-77"/.test(err.message) && /The rules: PX-01, PX-02, PX-03, PX-04/.test(err.message), 'an unknown id lists the rules');
+  assert.throws(() => showRule('PX-2', ROOT), (err: unknown) => err instanceof RulesError && /Did you mean PX-01, PX-02, PX-03, PX-04\?/.test(err.message), 'a near miss is guessed (every id of the area is within two edits of PX-2)');
   assert.throws(() => searchRules('x', {}, join(scratch, 'missing')), (err: unknown) => err instanceof RulesError && /npm run rules:index/.test(err.message), 'a missing index says how to build it');
   const broken = join(scratch, 'broken');
   mkdirSync(join(broken, 'rules'), { recursive: true });
@@ -96,7 +96,7 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
 
 // Test 2f: the command line.
 {
-  const search = cli('rules', 'search', 'colors', '--project', 'tests/fixtures/pixel', '--json');
+  const search = cli('rules', 'search', 'budget', '--project', 'tests/fixtures/pixel', '--json');
   assert.equal(search.status, 0, search.stderr);
   const parsed = parseJson(search.stdout, rulesSearchResultSchema, 'rules search --json');
   assert.ok(parsed.ok, 'the JSON fits its schema');
@@ -116,7 +116,7 @@ const cli = (...args: string[]) => run('apps/cli/cli.ts', args);
   assert.equal(parseRule(JSON.stringify(shown)).ok, true, 'show --json is the rule file');
   const unknown = cli('rules', 'show', 'PX-2');
   assert.equal(unknown.status, 1);
-  assert.match(unknown.stderr, /Did you mean PX-02/);
+  assert.match(unknown.stderr, /Did you mean PX-01, PX-02, PX-03, PX-04/);
   assert.equal(cli('rules', 'search').status, 1, 'a search with no words is refused');
   assert.equal(cli('rules', 'search', 'x', '--bogus').status, 1, 'an unknown option is refused');
   assert.equal(cli('rules', 'search', 'x', '--project', 'no-such-project').status, 1, 'an unknown project is refused');
