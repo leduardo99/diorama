@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import type { Check, CheckCell, CheckInput, Finding } from '@diorama/core/checks';
-import { colorBudget, pixelDirection } from '@diorama/pixel';
+import { binaryAlpha, colorBudget, pixelDirection } from '@diorama/pixel';
 import { findingsReportSchema, parseJson, findingSchema, type FindingData, validateFindingsReport } from '@diorama/schema';
 import { formatFinding, matchOverrides } from '../../apps/cli/checks.js';
 
@@ -162,11 +162,59 @@ function sheet(rows: number[][], options: { scale?: number; colors?: number; cel
   assert.equal(matchOverrides([finding], { overrides: 'x' }).open.length, 1, 'a lock whose overrides are not a list is left to the schema');
 }
 
-// The pixel direction registers the check it names, and it cites the rule that names it.
+/** An RGBA image of `rows` of [r, g, b, a] pixels (all rows the same width), the way a PNG made elsewhere decodes. */
+function image(rows: number[][][], options: { scale?: number; cells?: CheckCell[] } = {}): CheckInput {
+  const height = rows.length;
+  const width = rows[0].length;
+  return {
+    sheet: 'outside.png',
+    width,
+    height,
+    scale: options.scale ?? 1,
+    pixels: Uint8Array.from(rows.flat(2)),
+    indices: null,
+    palette: null,
+    cells: options.cells ?? [{ index: 0, frame: 0, x: 0, y: 0, width, height }],
+    atlas: null,
+    lock: { pixel: { colors: 32, exportScale: options.scale ?? 1 } },
+  };
+}
+
+const CLEAR: [number, number, number, number] = [0, 0, 0, 0];
+const INK: [number, number, number, number] = [13, 15, 21, 255];
+
+// Test 1 (PX-03): any alpha but 0 and 255 is a finding at its pixel, with that alpha; clear and opaque pixels pass.
+{
+  const soft = binaryAlpha.run(image([[CLEAR, INK, INK], [INK, [13, 15, 21, 128], CLEAR]]));
+  assert.equal(soft.length, 1, 'one cell with a soft pixel is one finding');
+  assert.deepEqual([soft[0].rule, soft[0].tier, soft[0].x, soft[0].y, soft[0].measured, soft[0].threshold], ['PX-03', 'A1', 1, 1, 128, '0 or 255'], 'at its pixel, with its alpha');
+  assert.equal(findingSchema.safeParse(soft[0]).success, true, 'what the check returns fits the schema');
+  assert.match(soft[0].hint, /1 pixel of this cell is partly transparent/);
+  assert.deepEqual(binaryAlpha.run(image([[CLEAR, INK], [INK, CLEAR]])), [], 'clear and opaque pixels only: nothing found');
+  for (const alpha of [1, 127, 254]) assert.equal(binaryAlpha.run(image([[[1, 2, 3, alpha]]])).length, 1, `alpha ${alpha} is partly transparent`);
+  assert.deepEqual(binaryAlpha.run(image([[[1, 2, 3, 0]]])), [], 'alpha 0 passes');
+  assert.deepEqual(binaryAlpha.run(image([[[1, 2, 3, 255]]])), [], 'alpha 255 passes');
+  const many = binaryAlpha.run(image([[[1, 2, 3, 9], [1, 2, 3, 10]]]));
+  assert.deepEqual([many.length, many[0].x, many[0].measured], [1, 0, 9], 'a cell with several soft pixels is one finding, at the first in reading order');
+  assert.match(many[0].hint, /2 pixels of this cell are partly transparent/, 'and the hint counts them');
+}
+
+// Test 1b (PX-03): each cell is judged alone, in art pixels of the atlas's cells at any scale; a cell past the image is read only where it lies in it.
+{
+  const rows = [[INK, INK, [1, 2, 3, 100], [1, 2, 3, 100]], [INK, INK, INK, INK]];
+  const cells: CheckCell[] = [{ index: 0, frame: 0, x: 0, y: 0, width: 2, height: 2 }, { index: 1, frame: 1, x: 2, y: 0, width: 2, height: 2 }];
+  const two = binaryAlpha.run(image(rows, { scale: 2, cells }));
+  assert.deepEqual(two.map(found => [found.cell, found.frame, found.x, found.y]), [[1, 1, 0, 0]], 'only the second cell has a soft pixel, and the position is of the art, not of the image');
+  assert.deepEqual(binaryAlpha.run(image(rows, { cells: [{ index: 0, frame: 0, x: 0, y: 0, width: 2, height: 2 }] })), [], 'a pixel outside every cell is not judged');
+  assert.deepEqual(binaryAlpha.run(image(rows, { cells: [{ index: 0, frame: 0, x: 3, y: 1, width: 40, height: 40 }] })), [], 'a cell that runs past the image is read only inside it');
+  assert.deepEqual(binaryAlpha.run({ ...image(rows), pixels: new Uint8Array(3) }), [], 'bytes that are not an RGBA image have no alpha to read');
+}
+
+// The pixel direction registers the checks it names, and each cites the rule that names it.
 {
   const checks: Check[] = pixelDirection.checks;
-  assert.deepEqual(checks.map(check => check.id), ['color-budget']);
-  assert.deepEqual(checks[0].rules, ['PX-02']);
+  assert.deepEqual(checks.map(check => check.id), ['color-budget', 'binary-alpha']);
+  assert.deepEqual(checks.map(check => check.rules), [['PX-02'], ['PX-03']]);
 }
 
 console.log('✨ findings tests passed.\n');

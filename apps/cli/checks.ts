@@ -11,12 +11,13 @@
  * a glob) and whose `reason` says something. An override of any other field (`outline`) changes how a sheet is drawn and exempts no rule.
  */
 
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import type { ArtDirection } from '@diorama/core/direction';
 import type { CheckCell, CheckInput, Finding } from '@diorama/core/checks';
 import { findingsReportSchema, jsonValueSchema, parseJson, type AtlasDocument, type FindingsReport } from '@diorama/schema';
-import { decodePng } from './png.js';
+import { readAtlasFile } from './atlas-file.js';
+import { decodePng, declaredPngSize, type Decoded } from './png.js';
 import { directionOf } from './directions.js';
 import { listSheets, type ProjectRef } from './project.js';
 import { SheetError } from './render/backend.js';
@@ -54,16 +55,32 @@ function cellsOf(atlas: AtlasDocument | null, width: number, height: number): Ch
   return Object.entries(atlas.frames).map(([name, frame], index) => ({ index, frame: frameOf(name, index), x: frame.x, y: frame.y, width: frame.width, height: frame.height }));
 }
 
-/** What a check is given for a sheet: the decoded image (with its palette indices when it is an indexed PNG), the cells, the atlas and the lock. */
-export function checkInputOf(sheet: string, png: Uint8Array, atlas: AtlasDocument | null, lock: unknown): CheckInput {
+/** The pixels of a decoded PNG as RGBA bytes: a type 2 file (no alpha channel) has every pixel opaque. */
+function rgbaOf(decoded: Decoded): Uint8Array {
+  if (decoded.channels === 4) return decoded.pixels;
+  const out = new Uint8Array(decoded.width * decoded.height * 4);
+  for (let i = 0; i < decoded.width * decoded.height; i++) {
+    out[i * 4] = decoded.pixels[i * decoded.channels];
+    out[i * 4 + 1] = decoded.pixels[i * decoded.channels + 1];
+    out[i * 4 + 2] = decoded.pixels[i * decoded.channels + 2];
+    out[i * 4 + 3] = 255;
+  }
+  return out;
+}
+
+/**
+ * What a check is given for a sheet: the decoded image (with its palette indices when it is an indexed PNG), the cells, the atlas and the lock.
+ * The scale is the atlas's `meta.scale`; an image with no atlas is read at `fallbackScale` (the lock's `pixel.exportScale` for an image made elsewhere), else 1.
+ */
+export function checkInputOf(sheet: string, png: Uint8Array, atlas: AtlasDocument | null, lock: unknown, fallbackScale = 1): CheckInput {
   const decoded = decodePng(Buffer.from(png));
-  const scale = atlas && typeof atlas.meta.scale === 'number' && atlas.meta.scale >= 1 ? atlas.meta.scale : 1;
+  const scale = atlas && typeof atlas.meta.scale === 'number' && Number.isFinite(atlas.meta.scale) && atlas.meta.scale > 0 ? atlas.meta.scale : fallbackScale;
   return {
     sheet,
     width: decoded.width,
     height: decoded.height,
     scale,
-    pixels: decoded.pixels,
+    pixels: rgbaOf(decoded),
     indices: decoded.indices ?? null,
     palette: decoded.palette ?? null,
     cells: cellsOf(atlas, decoded.width, decoded.height),
@@ -133,6 +150,60 @@ export async function runChecks(ref: ProjectRef, rootDir: string, only?: string[
     await renderer.close();
   }
   return result;
+}
+
+/** An image given to `check --image` is refused above this many pixels (4096 x 4096), judged from its header before anything is inflated (T-02-29). */
+export const MAX_IMAGE_PIXELS = 1 << 24;
+
+/** ... and above this many bytes on disk. */
+export const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
+
+/** Why an image or its atlas cannot be judged: a message for the person who gave it, never a stack. */
+export class ImageCheckError extends Error {}
+
+/** The lock's `pixel.exportScale` when it is a whole number of at least 1, the scale an image with no atlas is held to; 1 otherwise. */
+function exportScaleOf(lock: unknown): number {
+  const pixel = lock !== null && typeof lock === 'object' ? (lock as { pixel?: unknown }).pixel : null;
+  const scale = pixel !== null && typeof pixel === 'object' ? (pixel as { exportScale?: unknown }).exportScale : null;
+  return typeof scale === 'number' && Number.isInteger(scale) && scale >= 1 ? scale : 1;
+}
+
+/**
+ * Judges a PNG made outside Diorama against a project's lock (`check --image`, CHK-02): the checks of the direction run on it exactly
+ * as on a sheet the exporter wrote, with the image's file name as the sheet. With `atlasPath` its cells and scale are the atlas's;
+ * without one it is a single cell at the lock's `pixel.exportScale`. A file that is not a PNG, is too large or cannot be decoded
+ * is an `ImageCheckError`, never a crash: the input is as untrusted as a swatch file.
+ */
+export function judgeImageFile(direction: ArtDirection, imagePath: string, atlasPath: string | undefined, lock: unknown): { sheet: string; findings: Finding[]; deviations: Finding[] } {
+  const sheet = basename(imagePath);
+  let size: number;
+  try {
+    const info = statSync(imagePath);
+    if (!info.isFile()) throw new ImageCheckError(`${imagePath} is not a file.`);
+    size = info.size;
+  } catch (err) {
+    if (err instanceof ImageCheckError) throw err;
+    throw new ImageCheckError(`${imagePath} cannot be read: ${(err as NodeJS.ErrnoException).code === 'ENOENT' ? 'no such file' : (err as Error).message}.`);
+  }
+  if (size > MAX_IMAGE_BYTES) throw new ImageCheckError(`${sheet} is ${size} bytes: images of more than ${MAX_IMAGE_BYTES} bytes are not read.`);
+  const bytes = readFileSync(imagePath);
+  const declared = declaredPngSize(bytes);
+  if (declared === null || bytes.toString('hex', 0, 8) !== '89504e470d0a1a0a') throw new ImageCheckError(`${sheet} is not a PNG file.`);
+  if (declared.width * declared.height > MAX_IMAGE_PIXELS) throw new ImageCheckError(`${sheet} is ${declared.width}x${declared.height}: images of more than ${MAX_IMAGE_PIXELS} pixels are not read.`);
+  let atlas: AtlasDocument | null = null;
+  if (atlasPath !== undefined) {
+    const read = readAtlasFile(atlasPath);
+    if (!read.ok) throw new ImageCheckError(read.lines.join('\n'));
+    atlas = read.atlas;
+  }
+  let input: CheckInput;
+  try {
+    input = checkInputOf(sheet, bytes, atlas, lock, exportScaleOf(lock));
+  } catch (err) {
+    throw new ImageCheckError(`${sheet}: the image cannot be read as a PNG: ${(err as Error).message}`);
+  }
+  const split = matchOverrides(direction.checks.flatMap(check => check.run(input)), lock);
+  return { sheet, findings: split.open, deviations: split.deviations };
 }
 
 /** The report of a project's findings, checked against its schema. */

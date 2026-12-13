@@ -35,6 +35,7 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`definePixelAsset`](#definepixelasset)
   - [`isPixelAsset`](#ispixelasset)
   - [`pixelDirection`](#pixeldirection)
+  - [`binaryAlpha`](#binaryalpha)
   - [`colorBudget`](#colorbudget)
   - [`pixelChecks`](#pixelchecks)
 - [Types & Interfaces](#types--interfaces)
@@ -365,6 +366,16 @@ The pixel art direction.
 
 ```ts
 const pixelDirection: ArtDirection
+```
+
+---
+
+### `binaryAlpha`
+
+PX-03: no pixel of a pixel sheet is partly transparent. A sheet whose pixel bytes are not RGBA has no alpha to read.
+
+```ts
+const binaryAlpha: Check
 ```
 
 ---

@@ -2,5 +2,14 @@
   "project": "pixel-bad",
   "findings": [
     { "rule": "PX-02", "sheet": "props/over-budget", "cell": 0 }
+  ],
+  "images": [
+    {
+      "image": "tests/fixtures/pixel-bad-images/px-03-soft-alpha.png",
+      "against": "tests/fixtures/pixel",
+      "findings": [
+        { "rule": "PX-03", "sheet": "px-03-soft-alpha.png", "cell": 0 }
+      ]
+    }
   ]
 }

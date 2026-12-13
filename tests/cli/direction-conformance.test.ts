@@ -5,9 +5,10 @@
  */
 
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { runChecks } from '../../apps/cli/checks.js';
+import { judgeImageFile, readLockFile, runChecks } from '../../apps/cli/checks.js';
 import { backendFor, directionOf, directionOfLock, directions } from '../../apps/cli/directions.js';
 import { findProject } from '../../apps/cli/project.js';
 import { loadRules } from '../../apps/cli/rules.js';
@@ -61,6 +62,12 @@ console.log('🧪 Checking the art direction registry ...\n');
   assert.deepEqual(found, [], `these files test for the pixel direction outside apps/cli/directions.ts:\n${found.join('\n')}`);
 }
 
+/** What a `<name>-bad-expected.json` lists: the findings of the project's sheets, and of the images made outside Diorama to hold against another project's lock. */
+interface ExpectedBad {
+  findings: { rule: string; sheet: string; cell: number }[];
+  images?: { image: string; atlas?: string; against: string; findings: { rule: string; sheet: string; cell: number }[] }[];
+}
+
 // The checks of every direction (CHK-01, CHK-02, D-25): every good fixture of a direction has no open A1 finding, and each `<name>-bad` fixture
 // produces exactly the findings its `<name>-bad-expected.json` lists, no more and no fewer. Every exact rule of a direction has a bad case
 // that raises it and a good fixture that does not. The suite reads the registry and the fixtures folder, so a direction or a fixture added
@@ -88,7 +95,7 @@ console.log('🧪 Checking the art direction registry ...\n');
 
     const raised = new Set<string>();
     for (const name of bad) {
-      const expected = JSON.parse(readFileSync(`tests/fixtures/${name}-expected.json`, 'utf8')) as { findings: { rule: string; sheet: string; cell: number }[] };
+      const expected = JSON.parse(readFileSync(`tests/fixtures/${name}-expected.json`, 'utf8')) as ExpectedBad;
       const ref = findProject(`tests/fixtures/${name}`, ROOT)!;
       const found = await runChecks(ref, ROOT);
       assert.deepEqual(found.errors, [], `every sheet of ${name} draws`);
@@ -96,8 +103,24 @@ console.log('🧪 Checking the art direction registry ...\n');
       assert.deepEqual(found.findings.map(line).sort(), expected.findings.map(line).sort(), `${name} produces exactly the findings of ${name}-expected.json`);
       for (const finding of found.findings) raised.add(finding.rule);
       judged++;
+
+      // Images made outside Diorama (scripts/make-bad-images.ts): the rules the engine cannot break. Each is judged against a project's lock,
+      // by the function `check --image` runs and by the command itself, and must raise exactly the findings listed, no more and no fewer.
+      for (const entry of expected.images ?? []) {
+        const against = findProject(entry.against, ROOT)!;
+        assert.equal(directionOf(against).id, direction.id, `${entry.image} is held to the lock of a ${direction.id} project`);
+        const judgedImage = judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir));
+        assert.deepEqual(judgedImage.findings.map(line).sort(), entry.findings.map(line).sort(), `${entry.image} produces exactly the findings of ${name}-expected.json`);
+        for (const finding of judgedImage.findings) raised.add(finding.rule);
+        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+        const output = `${cli.stdout}${cli.stderr}`.replace(/\u001b\[[0-9;]*m/g, '');
+        assert.equal(cli.status, 1, `check --image exits 1 on ${entry.image}:\n${output}`);
+        for (const finding of entry.findings) assert.ok(output.includes(`${finding.rule} A1 ${finding.sheet} cell ${finding.cell}`), `check --image names ${finding.rule} on ${finding.sheet}:\n${output}`);
+        judged++;
+      }
     }
 
+    // The same image with nothing wrong must pass: a good case for the rules the bad images break is the good fixtures, judged above.
     const exact = rules.filter((rule) => rule.tier === 'A1' && rule.direction.includes(direction.id));
     for (const rule of exact) assert.ok(raised.has(rule.id), `${rule.id} is an exact rule of ${direction.id} and no bad fixture raises it`);
   }

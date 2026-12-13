@@ -1,7 +1,7 @@
 /**
  * The pixel art direction (ARCH-04, D-44): what the registry of apps/cli/directions.ts holds for `direction: "pixel"`. Its sheets
  * are drawn by the pixel backend with no browser, they keep their cells whole (no `--trim`), and the size presets start a project.
- * Its checks are the exact ones of `./checks/`: PX-02 so far.
+ * Its checks are the exact ones of `./checks/`: PX-02 and PX-03 so far.
  */
 
 import type { ArtDirection } from '@diorama/core/direction';

@@ -1,0 +1,30 @@
+{
+  "id": "PX-03",
+  "title": "Keep every pixel fully clear or fully opaque",
+  "statement": "Every pixel of a pixel sheet is fully transparent (alpha 0) or fully opaque (alpha 255); no pixel is partly transparent.",
+  "why": "A pixel sheet is palette art: each pixel is one color of the project's palette, and the only way to see through it is a single clear slot, as in an indexed image. A partly transparent pixel is neither: it mixes the art with whatever lies behind it, so the color it shows is no palette color and changes with the background. Pixel-art communities treat blending effects (blur, smudge, transparency) as outside the craft, and soften an edge by placing opaque pixels by hand. Diorama's own reasoning, which no cited source states: a player that scales or filters a sheet spreads partial alpha into a halo around the art. The check reads every pixel of every cell and raises one finding per cell, at the first pixel whose alpha is neither 0 nor 255; the finding's measured value is that alpha and the hint counts the cell's partly transparent pixels.",
+  "tier": "A1",
+  "direction": ["pixel"],
+  "appliesTo": { "tags": ["alpha", "transparency", "transparent", "opacity", "semi-transparent", "translucent", "antialiasing", "soft", "edge", "halo"] },
+  "check": "binary-alpha",
+  "threshold": "alpha 0 or 255 for every pixel; any other alpha is a finding",
+  "fix": "Make the pixel fully opaque in a ramp color of the palette, or clear it; to soften an edge, place opaque pixels of a nearby ramp color by hand instead of using partial alpha, and export without a smooth resize.",
+  "sources": [
+    {
+      "title": "Pixel Joint Forum: The Pixel Art Tutorial",
+      "author": "cure",
+      "url": "https://pixeljoint.com/forum/forum_posts.asp?TID=11299",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Aseprite Docs: Color Mode",
+      "author": "Igara Studio S.A.",
+      "url": "https://www.aseprite.org/docs/color-mode/",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": { "origin": "original", "licence": "MIT" },
+  "status": "draft"
+}
