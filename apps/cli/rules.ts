@@ -63,6 +63,8 @@ interface IndexedRule {
   tags: string;
   tier: Rule['tier'];
   check: string | null;
+  /** The review images of a judgment rule, empty for any other. */
+  review: string[];
   direction: Rule['direction'];
   sizeMin: number | null;
   sizeMax: number | null;
@@ -79,7 +81,7 @@ interface IndexedRule {
 export const rulesIndexOptions: Options<IndexedRule> = {
   idField: 'id',
   fields: ['id', 'title', 'statement', 'tags'],
-  storeFields: ['id', 'title', 'statement', 'tier', 'check', 'direction', 'sizeMin', 'sizeMax', 'outline', 'citation'],
+  storeFields: ['id', 'title', 'statement', 'tier', 'check', 'review', 'direction', 'sizeMin', 'sizeMax', 'outline', 'citation'],
   searchOptions: { boost: { id: 3, title: 2 }, prefix: true, fuzzy: 0.2, combineWith: 'AND' },
 };
 
@@ -93,6 +95,7 @@ function documentOf(rule: Rule): IndexedRule {
     tags: rule.appliesTo.tags.join(' '),
     tier: rule.tier,
     check: rule.check,
+    review: rule.review ?? [],
     direction: rule.direction,
     sizeMin: rule.appliesTo.size?.[0] ?? null,
     sizeMax: rule.appliesTo.size?.[1] ?? null,
@@ -145,6 +148,7 @@ export function searchRules(query: string, scope: RulesScope, root: string): Rul
         statement: String(result['statement']),
         tier: result['tier'] as Rule['tier'],
         check: (result['check'] as string | null) ?? null,
+        ...((result['review'] as string[]).length > 0 ? { review: result['review'] as RulesSearchResult['results'][number]['review'] } : {}),
         citation: { title: citation.title, author: citation.author, url: citation.url, accessed: citation.accessed },
         score: result.score,
       };

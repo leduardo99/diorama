@@ -1,0 +1,55 @@
+{
+  "id": "J-06",
+  "title": "Read the motion in the filmstrip",
+  "statement": "Read the filmstrip from left to right: the poses show the action beginning, happening and ending, and no frame is there only to fill the row.",
+  "why": "Animation is read as a sequence of poses before it is read as a motion. The first source says the key poses should be the most telling ones, so that the gist of the movement can be read from them alone, and that too many in-between frames make a motion sluggish instead of smoother. The second adds what a game needs: anticipation and recovery frames add realism, but too much anticipation feels like input lag and too much recovery makes the character feel stuck, because the player expects an answer at once. The filmstrip lays the frames of a clip in a row, one cell for each frame with a hold counted once, and puts the still state a transition starts from and ends on at its ends, so the opening and the ending can be read next to the motion. Look for an action you could name from the extreme poses, an opening that is readable and short, a frame that only repeats the one before it, and an ending that leads into the next state or back to the first frame. The number of frames, and how long a hold is, is the author's call and is not measured here.",
+  "tier": "J",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "animation",
+      "animate",
+      "motion",
+      "frames",
+      "frame",
+      "clip",
+      "keyframe",
+      "keyframes",
+      "pose",
+      "anticipation",
+      "recovery",
+      "sluggish",
+      "filmstrip",
+      "readable"
+    ]
+  },
+  "check": null,
+  "review": [
+    "filmstrip"
+  ],
+  "fix": "Make the key poses stronger before adding frames: exaggerate the extremes, take out or merge the in-between frames that change little, and shorten the opening and the recovery of an action the player starts.",
+  "sources": [
+    {
+      "title": "Pixelblog - 8 - Intro to Animation",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/8/19/pixelblog-8-intro-to-animation",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixelblog - 9 - Melee Attacks",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/9/8/pixelblog-9-melee-attacks",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}
