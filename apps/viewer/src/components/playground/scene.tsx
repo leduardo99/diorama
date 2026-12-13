@@ -8,6 +8,9 @@ import { isModalOpen, isTyping } from '@/lib/hotkeys';
 import { actionIndexOf, inputOf, isKey, keyOf, PLAYGROUND_KEYS } from '@/lib/playground/keys';
 import type { World } from '@/lib/scenery/background';
 import { useT } from '@/i18n';
+import { filterClass, smoothingOf } from '@/lib/sheet-filter';
+import { useProjectDisplay } from '@/lib/use-project-display';
+import { cn } from '@/lib/utils';
 import { useLabel } from '@/lib/scenery/labels';
 import type { Live } from '@/lib/scenery/living';
 import { drawActor, drawEffects, drawFx, drawGround, drawNavLayer, drawStanding, drawWorldGround, pick, stableBox, worldAt, type SceneOptions } from './canvas-draw';
@@ -91,8 +94,10 @@ export function Scene({ player, images, options, armed, resetKey, onPlaced, onSe
   const held = useRef(new Set<string>());
   // The loop and the handlers read the latest props through this ref instead of restarting on every change.
   const { t } = useT();
-  const live = useRef({ images, options, armed, onPlaced, onSelect, onHud, onControl, t });
-  live.current = { images, options, armed, onPlaced, onSelect, onHud, onControl, t };
+  // One canvas draws the project's characters (exported sheets) and its scenery (the engine, live): both are shown the way the project's exports say (lib/sheet-filter.ts).
+  const display = useProjectDisplay();
+  const live = useRef({ images, options, armed, onPlaced, onSelect, onHud, onControl, t, smooth: smoothingOf(display) });
+  live.current = { images, options, armed, onPlaced, onSelect, onHud, onControl, t, smooth: smoothingOf(display) };
 
   const isMoving = () => PLAYGROUND_KEYS.move.some((k) => held.current.has(k));
   const isBusy = (actor: Actor | null) => actor !== null && (drag.current?.actor === actor || (actor === playerActor.current && isMoving()));
@@ -308,7 +313,7 @@ export function Scene({ player, images, options, armed, resetKey, onPlaced, onSe
     let lastHud = 0;
 
     const tick = (now: number) => {
-      const { images: sheets, options: opts } = live.current;
+      const { images: sheets, options: opts, smooth } = live.current;
       const dt = Math.min(0.05, (now - last) / 1000) * opts.speed;
       last = now;
 
@@ -320,7 +325,7 @@ export function Scene({ player, images, options, armed, resetKey, onPlaced, onSe
         canvas.height = Math.round(height * dpr);
       }
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      ctx.imageSmoothingEnabled = false;
+      ctx.imageSmoothingEnabled = smooth;
       drawGround(ctx, width, height, opts.zoom);
 
       // The scene the actors live in: its ground goes behind them; what stands on it is sorted in among them below.
@@ -503,7 +508,7 @@ export function Scene({ player, images, options, armed, resetKey, onPlaced, onSe
       id="playground-canvas"
       tabIndex={0}
       aria-label={t('playground.sceneLabel')}
-      className="pixelated block size-full touch-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid"
+      className={cn(filterClass(display), 'block size-full touch-none outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring focus-visible:outline-solid')}
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}

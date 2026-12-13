@@ -12,8 +12,12 @@ import { Toggle } from '@/components/ui/toggle';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useT } from '@/i18n';
+import { filterClass } from '@/lib/sheet-filter';
+import { useProjectDisplay } from '@/lib/use-project-display';
+import { cn } from '@/lib/utils';
 import { buildSkin, clipOf, directionLabel, framesOf, paintFrame } from '@/lib/outfit/render';
 import { usePref, scalePref } from '@/lib/use-pref';
+import { LiveBadge } from '@/components/live-badge';
 import { DirectionStrip } from './direction-strip';
 
 const ZOOMS = ['1', '2', '3'] as const;
@@ -34,6 +38,7 @@ interface Props {
  */
 export function PreviewPanel({ character, catalog, outfit, unusable }: Props) {
   const { t, plural, number } = useT();
+  const filter = filterClass(useProjectDisplay());
   // Building a skin is the engine's work: only an edit of the outfit redoes it, never a frame of the animation.
   const built = useMemo(() => buildSkin(outfit, catalog), [outfit, catalog]);
   // An outfit with problems cannot be built: the last one that could stays on screen, with the problems above it.
@@ -136,6 +141,7 @@ export function PreviewPanel({ character, catalog, outfit, unusable }: Props) {
           </TooltipTrigger>
           <TooltipContent>{t('customize.preview.compareHint')}</TooltipContent>
         </Tooltip>
+        <LiveBadge />
         <span className="font-mono text-muted-foreground tabular-nums">{t('customize.preview.status', { direction: directionLabel(direction), frame, last: frames - 1, fps: number(fps, { maximumFractionDigits: 1 }) })}</span>
       </div>
 
@@ -159,7 +165,7 @@ export function PreviewPanel({ character, catalog, outfit, unusable }: Props) {
         </Alert>
       )}
 
-      <div className="checker pixelated relative grid min-h-0 flex-1 place-items-center overflow-auto rounded-lg border p-4">
+      <div className={cn('checker', filter, 'relative grid min-h-0 flex-1 place-items-center overflow-auto rounded-lg border p-4')}>
         {skin && compare ? (
           <>
             {/* The saved outfit on the left of the handle, the edited one on its right: Dice UI's "before" layer is the one

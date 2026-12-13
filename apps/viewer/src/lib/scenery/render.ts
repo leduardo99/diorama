@@ -77,8 +77,8 @@ export const EXPORT_SCALE = 2;
  * The scale to draw the scene at, given how many device pixels a logical pixel gets on screen (`zoom × devicePixelRatio`).
  * The art is made for the export scale, so there is nothing to gain from drawing it larger: a bigger canvas only costs
  * more to draw and to keep (frames are cached at this scale, and a canvas at 4× is 16 times the area of one at 1×). Up
- * to the export scale it is drawn at exactly that; beyond it, at a whole divisor when there is one, so the page can
- * show it larger with hard edges (`image-rendering: pixelated`) and every drawn pixel is a whole block of screen pixels.
+ * to the export scale it is drawn at exactly that; beyond it, at a whole divisor when there is one, so a pixel project's page
+ * can show it larger with hard edges (`filterClass`, lib/sheet-filter.ts) and every drawn pixel is a whole block of screen pixels.
  */
 export function renderScale(deviceScale: number): number {
   if (deviceScale <= EXPORT_SCALE) return deviceScale;

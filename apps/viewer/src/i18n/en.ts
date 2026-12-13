@@ -56,6 +56,11 @@ export const en = {
   language: {
     label: 'Language',
   },
+  // The Playground and the Customize tab draw the engine live in the browser for quick edits: not the image that exports and checks use.
+  live: {
+    nonCanonical: 'Live, not final',
+    nonCanonicalHint: 'Drawn live in the browser so edits show at once. Exports and checks use the cached render, so the final image can differ.',
+  },
   app: {
     loadError: {
       title: 'Could not load the catalog',
