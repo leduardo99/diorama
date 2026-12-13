@@ -35,6 +35,8 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`definePixelAsset`](#definepixelasset)
   - [`isPixelAsset`](#ispixelasset)
   - [`pixelDirection`](#pixeldirection)
+  - [`colorBudget`](#colorbudget)
+  - [`pixelChecks`](#pixelchecks)
 - [Types & Interfaces](#types--interfaces)
   - [`Palette`](#palette)
   - [`PaletteSource`](#palettesource)
@@ -363,6 +365,26 @@ The pixel art direction.
 
 ```ts
 const pixelDirection: ArtDirection
+```
+
+---
+
+### `colorBudget`
+
+PX-02: every cell of a pixel sheet stays within the lock's color budget. Image sheets (no palette indices) have nothing to count.
+
+```ts
+const colorBudget: Check
+```
+
+---
+
+### `pixelChecks`
+
+Every check of the pixel direction, in the order they run.
+
+```ts
+const pixelChecks: Check[]
 ```
 
 ---

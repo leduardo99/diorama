@@ -21,6 +21,8 @@ Go up the ladder only as far as the change needs. Each step is cheaper than the 
 4. **Looked at.** Make a contact sheet (`npm run contact -- <output.png>`) and open it with the image viewer (the `Read` tool, using the absolute path it prints). Judge form, color and style against `STYLE.md`, in every row and every frame.
 5. **In context.** Open the viewer to see a character or a prop move from its exported atlas (Playground), a scene laid out the way a game would (Scenery), or an outfit on a body (Customize). Only when the change needs it. For a game, `diorama-game`.
 
+**Rules and findings.** Before drawing, `npm run rules -- search <words> --project <name>` lists the few rules that apply to the project, each with the check that enforces it; `npm run rules -- show <id>` gives the why and the fix. In step 1, `npm run check -- <project>` also runs the exact checks of the project's art direction and prints each finding with its sheet, cell and pixel; `export` prints the same findings and still exits 0. Fix every open finding. A deviation is accepted only by an override in `style.lock.json` with `field: "rule:<ID>"`, the sheet as `target` and a reason, and it is then listed apart, never silently dropped.
+
 Do not skip step 3 for sprites. A sprite can look right and still be clipped, have an empty facing, or fail the quality bar.
 
 ## Reading `inspect`

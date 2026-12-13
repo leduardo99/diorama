@@ -38,6 +38,8 @@ const pixel = z.strictObject({
   size: z.union([z.literal(16), z.literal(32), z.literal(48)]),
   /** How many colors the project's palette keeps, 2 to 255. */
   colors: z.number().int().min(2).max(255),
+  /** The most colors one cell of a sheet may use (rule PX-02), 2 to 255. Absent: a cell may use as many as the palette keeps (`colors`). Set it lower to hold every image to a few colors out of a wider palette. */
+  cellColors: z.number().int().min(2).max(255).optional(),
   /** The scale the export writes the sheet at, a whole number. */
   exportScale: z.number().int().min(1),
   /** The scale a game or the viewer shows it at, a whole number. */

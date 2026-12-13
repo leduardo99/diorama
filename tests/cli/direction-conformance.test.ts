@@ -6,8 +6,11 @@
 
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import { runChecks } from '../../apps/cli/checks.js';
 import { backendFor, directionOf, directionOfLock, directions } from '../../apps/cli/directions.js';
+import { findProject } from '../../apps/cli/project.js';
+import { loadRules } from '../../apps/cli/rules.js';
 
 console.log('🧪 Checking the art direction registry ...\n');
 
@@ -56,6 +59,51 @@ console.log('🧪 Checking the art direction registry ...\n');
     .filter((file) => !file.endsWith(join('apps', 'cli', 'directions.ts')) && !file.endsWith(join('packages', 'schema', 'src', 'style-lock.ts')))
     .filter((file) => /\.direction\s*[!=]==?\s*['"]pixel['"]|\.backend\s*[!=]==?\s*['"]pixel['"]/.test(readFileSync(file, 'utf8')));
   assert.deepEqual(found, [], `these files test for the pixel direction outside apps/cli/directions.ts:\n${found.join('\n')}`);
+}
+
+// The checks of every direction (CHK-01, CHK-02, D-25): every good fixture of a direction has no open A1 finding, and each `<name>-bad` fixture
+// produces exactly the findings its `<name>-bad-expected.json` lists, no more and no fewer. Every exact rule of a direction has a bad case
+// that raises it and a good fixture that does not. The suite reads the registry and the fixtures folder, so a direction or a fixture added
+// later is held to the same rules with no change here.
+{
+  const ROOT = resolve('.');
+  const fixtures = readdirSync('tests/fixtures', { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
+  const rules = loadRules(ROOT).map((loaded) => loaded.rule);
+  let judged = 0;
+  for (const direction of Object.values(directions)) {
+    if (direction.checks.length === 0) continue;
+    const mine = fixtures.filter((name) => directionOf({ dir: join('tests/fixtures', name) }).id === direction.id);
+    const bad = mine.filter((name) => name.endsWith('-bad'));
+    const good = mine.filter((name) => !name.endsWith('-bad'));
+    assert.ok(good.length > 0, `${direction.id} has checks and no good fixture to hold them to`);
+    assert.ok(bad.length > 0, `${direction.id} has checks and no bad fixture (tests/fixtures/<name>-bad) that raises them`);
+
+    for (const name of good) {
+      const ref = findProject(`tests/fixtures/${name}`, ROOT)!;
+      const found = await runChecks(ref, ROOT);
+      assert.deepEqual(found.errors, [], `every sheet of ${name} draws`);
+      assert.deepEqual(found.findings.filter((finding) => finding.tier === 'A1').map((finding) => `${finding.rule} ${finding.sheet} cell ${finding.cell}`), [], `${name} is a good fixture: no open A1 finding`);
+      judged++;
+    }
+
+    const raised = new Set<string>();
+    for (const name of bad) {
+      const expected = JSON.parse(readFileSync(`tests/fixtures/${name}-expected.json`, 'utf8')) as { findings: { rule: string; sheet: string; cell: number }[] };
+      const ref = findProject(`tests/fixtures/${name}`, ROOT)!;
+      const found = await runChecks(ref, ROOT);
+      assert.deepEqual(found.errors, [], `every sheet of ${name} draws`);
+      const line = (finding: { rule: string; sheet: string; cell: number }) => `${finding.rule} ${finding.sheet} cell ${finding.cell}`;
+      assert.deepEqual(found.findings.map(line).sort(), expected.findings.map(line).sort(), `${name} produces exactly the findings of ${name}-expected.json`);
+      for (const finding of found.findings) raised.add(finding.rule);
+      judged++;
+    }
+
+    const exact = rules.filter((rule) => rule.tier === 'A1' && rule.direction.includes(direction.id));
+    for (const rule of exact) assert.ok(raised.has(rule.id), `${rule.id} is an exact rule of ${direction.id} and no bad fixture raises it`);
+  }
+  assert.ok(judged > 0, 'at least one direction has checks, and the suite judged its fixtures');
+  // A direction with no checks draws nothing here: `check` on it starts no renderer.
+  assert.deepEqual(await runChecks(findProject('tests/fixtures/primitives', ROOT)!, ROOT), { findings: [], deviations: [], errors: [] }, 'a volume project is not judged, and so is not rendered');
 }
 
 console.log('✅ art direction registry checks passed\n');

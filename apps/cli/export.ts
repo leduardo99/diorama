@@ -53,11 +53,13 @@ import { DEFAULT_MAX_PAGE } from './trim.js';
 import { SheetError, type BackendSession } from './render/backend.js';
 import { imageExtension } from './render/atlas.js';
 import { backendFor, directionOf } from './directions.js';
+import { formatFinding, judgeSheet, matchOverrides, readLockFile } from './checks.js';
+import type { Finding } from '@diorama/core/checks';
 import { createRenderCache } from './render/cache.js';
 import { createKeyer } from './render/key.js';
 import { createLockStamp, type LockSource } from './render/lock-hash.js';
 import { nodeCacheStore, nodeSourceReader } from './render/node-store.js';
-import { lazySession, renderGroup, renderSheet, type RenderCaching } from './render/render-sheet.js';
+import { lazySession, renderGroup, renderSheet, type RenderCaching, type RenderedSheet } from './render/render-sheet.js';
 import { groupTarget, writeRenderedSheet } from './render/write.js';
 
 interface CliArgs {
@@ -386,7 +388,12 @@ interface SingleResult {
   /** For --timings: the time to import and render the sheet in the page, and the time to write its outputs. */
   renderMs: number;
   writeMs: number;
+  /** What the art direction's checks found in the sheet (open findings, then the deviations its lock accepts); never fails the export (D-22). */
+  judged?: { open: Finding[]; deviations: Finding[] };
 }
+
+/** Judges a drawn sheet with the checks of its art direction; absent for a direction with none. */
+type Judge = (sheet: string, rendered: RenderedSheet) => { open: Finding[]; deviations: Finding[] };
 
 /** The options every sheet of this run renders with, as the render request carries them. */
 function renderOptions(args: CliArgs) {
@@ -434,12 +441,15 @@ async function exportSingleAsset(
   args: CliArgs,
   caching?: RenderCaching,
   lock?: LockSource,
+  judge?: Judge,
 ): Promise<SingleResult> {
   const taskStart = Date.now();
 
   // Draw, build the atlas and trim (apps/cli/render/render-sheet.ts), then write.
   const rendered = await renderSheet(session, sheetRequest(task, args), caching, lock);
   const written = await writeRenderedSheet(rendered, assetsDir, task.outRelBase, { noJson: args.noJson });
+  // The checks of the art direction look at the sheet that was written: their findings are printed, and never stop the export (D-22).
+  const judged = judge && !args.mockup ? judge(task.outRelBase, rendered) : undefined;
 
   const elapsed = Date.now() - taskStart;
   return {
@@ -453,6 +463,7 @@ async function exportSingleAsset(
     bytes: rendered.trim,
     renderMs: rendered.backendMs,
     writeMs: elapsed - rendered.backendMs,
+    ...(judged ? { judged } : {}),
   };
 }
 
@@ -639,6 +650,9 @@ async function main() {
     upToDate?: number;
     outputs: Array<{ asset: string; path: string; absolutePath: string; size: string; resolution: string; frames?: number; atlas?: string }>;
     errors: Array<{ asset: string; message: string }>;
+    /** What the art direction's checks found in the sheets this run drew: open findings, and the deviations the style lock accepts. They never fail the export. */
+    findings: Finding[];
+    deviations: Finding[];
   } = {
     project: projectName,
     mode: args.mockup ? 'mockup' : 'official',
@@ -648,6 +662,8 @@ async function main() {
     ...(changed ? { upToDate: selected.length - tasks.length } : {}),
     outputs: [],
     errors: [],
+    findings: [],
+    deviations: [],
   };
 
   // Nothing to export: no type check, no browser.
@@ -706,6 +722,13 @@ async function main() {
         cache: createRenderCache(nodeCacheStore(projectDir)),
         keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: ref.rel, backend: { id: backend.id, version: await backend.version() } }),
       };
+
+  // The checks of the art direction (apps/cli/checks.ts) judge each sheet right after it is drawn; a direction with none judges nothing.
+  const styleLock = direction.checks.length ? readLockFile(projectDir) : null;
+  const judge: Judge | undefined = direction.checks.length ? (sheet, rendered) => {
+    const split = matchOverrides(judgeSheet(direction, sheet, rendered, styleLock), styleLock);
+    return { open: split.open, deviations: split.deviations };
+  } : undefined;
 
   let successCount = 0;
   let failCount = 0;
@@ -811,6 +834,8 @@ async function main() {
         console.log(
           `     ${pc.cyan('↳ Open to review:')} "${result.outputPath.replace(/\\/g, '/')}"`
         );
+        for (const finding of result.judged?.open ?? []) console.log(`     ${pc.yellow('⚠')} ${formatFinding(finding)}`);
+        for (const finding of result.judged?.deviations ?? []) console.log(`     ${pc.dim('↳ declared deviation:')} ${pc.dim(formatFinding(finding))}`);
       };
 
       await Promise.all(lanes.map(async (lane) => {
@@ -818,7 +843,7 @@ async function main() {
           for (let index = next++; index < tasks.length; index = next++) {
             const task = tasks[index];
             try {
-              const result = await exportSingleAsset(lane, task, assetsDir, args, caching, lock);
+              const result = await exportSingleAsset(lane, task, assetsDir, args, caching, lock, judge);
               await printResult(result);
               outcomes[index] = { result };
             } catch (err: any) {
@@ -851,6 +876,8 @@ async function main() {
           trimTotals.before += result.bytes.before;
           trimTotals.after += result.bytes.after;
         }
+        report.findings.push(...(result.judged?.open ?? []));
+        report.deviations.push(...(result.judged?.deviations ?? []));
         report.outputs.push({
           asset: task.outRelBase,
           path: relative(rootDir, result.outputPath).replace(/\\/g, '/'),
@@ -888,6 +915,11 @@ async function main() {
     (failCount > 0 ? pc.red(`${failCount} failed`) : pc.gray('0 failed')) +
     pc.dim(` in ${totalTime}s\n`)
   );
+
+  if (report.findings.length || report.deviations.length) {
+    const open = report.findings.length;
+    console.log(pc.yellow(`  Checks: ${open} finding${open === 1 ? '' : 's'}${report.deviations.length ? `, ${report.deviations.length} declared deviation${report.deviations.length === 1 ? '' : 's'}` : ''}. The export wrote every sheet; npm run check -- ${projectName} fails on the open ones, and npm run rules -- show <id> says why each rule exists.\n`));
+  }
 
   const served = caching?.cache.stats;
   if (served && served.hits > 0) {
