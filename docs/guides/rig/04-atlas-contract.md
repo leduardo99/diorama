@@ -56,6 +56,14 @@ The export writes only the fields of this contract. It checks each atlas against
 | `grips` | For a character holding an item that says how it is held: the export's check of its hands (`checkGrips` of `@diorama/rig`; what each check means and how to fix it is in [guide 06](06-holding-items.md)). `gripGap`, `openHandHolding`, `wristLimit`, `reachStretch`, `gripDrift` and `handleTooShort`, each the worst value over the sheet's facings and frames with its `frame`, `hand`, `failing` and `of`, then `errors`, `warnings` and `notes`. Absent otherwise. Not needed to play the clip. |
 | `character` | The manifest (§4). |
 
+### Tile sets (`connect`, `maskBits`, `tiles`)
+
+A sheet whose `role` is `'tile'` and whose `connect` is not `'none'` is a set a game places by the cells around each cell, one cell of the sheet for each tile. `tiles` is `[{ frame, mask, variant }]`: the frame of the tile a neighbour mask takes. `maskBits` names the bits of the mask.
+
+- `connect: 'edges'`: four bits, `{ N: 1, E: 2, S: 4, W: 8 }`, and `tiles` lists the 16 masks (a wall, a fence, a river made from edges).
+- `connect: 'corners'`: four corner bits, `{ NW: 1, NE: 2, SE: 4, SW: 8 }`, the dual-grid floor transitions.
+- `connect: 'blob'`: eight bits, `{ N: 1, NE: 2, E: 4, SE: 8, S: 16, SW: 32, W: 64, NW: 128 }`, clockwise from north. The set has 47 tiles, but `tiles` lists **all 256 raw masks**, each with the frame of its reduced mask (a corner bit counts only when both edge bits beside it are set), so a player builds the mask from its eight neighbours and finds the tile with `tiles.find((tile) => tile.mask === mask)`, with no reduction code. The contract did not change: these are the fields the other sets already write. `definePixelTileSet` of `@diorama/pixel` writes this table.
+
 ## 4. The manifest (`meta.data.character`)
 
 - `name` (the character's id) and `label` (the name to show; atlases exported before labels have none: show `name`).
