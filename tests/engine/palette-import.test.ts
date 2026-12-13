@@ -119,6 +119,8 @@ const kinds = flagged.notes.map((n) => n.kind);
 assert.deepEqual(flagged.colors, ['#808080', '#818181', '#202020', '#ff8800'], 'a repeated color is kept once');
 assert.ok(flagged.notes.some((n) => n.kind === 'near-duplicate' && n.colors.length === 2 && n.colors.includes('#808080') && n.colors.includes('#818181')), `the near pair is named: ${JSON.stringify(flagged.notes)}`);
 assert.ok(flagged.notes.some((n) => n.kind === 'near-duplicate' && n.colors.length === 1 && n.colors[0] === '#202020'), 'the repeat is said');
+assert.ok(flagged.notes.filter((n) => n.kind === 'near-duplicate' && n.colors.length === 2).every((n) => typeof n.distance === 'number' && n.distance < 0.02), 'a near pair carries its distance, for a reader that says it in its own language');
+assert.ok(flagged.notes.filter((n) => n.kind === 'ramp-length').every((n) => typeof n.ramp === 'string'), 'a ramp note names its ramp');
 assert.ok(kinds.includes('ramp-length') && flagged.notes.some((n) => n.kind === 'ramp-length' && n.colors[0] === '#ff8800'), 'a ramp of one color is flagged');
 assert.deepEqual(proposeRamps([...TWELVE].reverse()).ramps, proposal.ramps, 'the ramps do not depend on the order of the file');
 const long = proposeRamps(Array.from({ length: 10 }, (_, i) => `#${(i * 20 + 20).toString(16).padStart(2, '0').repeat(3)}`));
