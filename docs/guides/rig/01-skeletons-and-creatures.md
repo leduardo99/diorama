@@ -1,4 +1,4 @@
-# Skeletons and creatures (`@core/rig`)
+# Skeletons and creatures (`@diorama/rig`)
 
 **Purpose.** Describe any body as data so one engine walks a person, a dog, a crab or a bird. This guide covers choosing and writing a `SkeletonSpec`. Gaits and clips are in [guide 02](02-gaits-and-clips.md), drawing a body in [guide 03](03-skins-and-character-assets.md).
 

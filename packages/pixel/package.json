@@ -1,0 +1,18 @@
+{
+  "name": "@diorama/pixel",
+  "version": "0.1.0",
+  "description": "Pixel-art assets: an indexed buffer, a palette from the style lock and drawing calls that take token names and whole numbers. Private to the workspace.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "dependencies": {
+    "@diorama/core": "*"
+  }
+}

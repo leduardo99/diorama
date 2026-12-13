@@ -12,8 +12,8 @@
  *   light bleeding inside and sparks lifting off. Ends empty.
  */
 
-import { alpha } from '@core/draw';
-import { effectRng, vec3, type Camera, type EffectContext } from '@core/volume';
+import { alpha } from '@diorama/draw';
+import { effectRng, vec3, type Camera, type EffectContext } from '@diorama/volume';
 import { paintEmber } from '../gear/fire';
 import { CELL, TAU, clamp01, easeOut, floorSquash, glint, keys, lerp, ramp, softDisc, softPool, tongue } from './fx';
 

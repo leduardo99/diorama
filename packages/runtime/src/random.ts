@@ -1,6 +1,6 @@
 /**
  * A seeded generator for game rules (battle damage, a wanderer's next stop): the same seed gives the same draws, so the
- * rules can be tested. Mulberry32, the generator of `@core`'s `createRng`: a numeric seed gives the same sequence.
+ * rules can be tested. Mulberry32, the generator of `@diorama/core`'s `createRng`: a numeric seed gives the same sequence.
  */
 
 /** Draws in [0, 1), one per call, from a seed. */

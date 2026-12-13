@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Camera, add3, scale3, vec3 } from '../../core/volume/index.js';
+import { Camera, add3, scale3, vec3 } from '@diorama/volume';
 import {
   GRIP_TOLERANCE,
   HAND,
@@ -23,7 +23,7 @@ import {
   type Part,
   type Pose,
   type SkeletonSpec,
-} from '../../core/rig/index.js';
+} from '@diorama/rig';
 
 console.log('🧪 Starting the grip-check suite (gripGap, openHandHolding, wristLimit, reachStretch, gripDrift, handleTooShort)...\n');
 

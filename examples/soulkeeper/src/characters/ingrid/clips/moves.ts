@@ -9,7 +9,7 @@
  * are left as they are, so the gait's ground speed and planted feet hold.
  */
 
-import { defineClip, idle, locomotion, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { defineClip, idle, locomotion, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 import { holdArms } from '../hold';
 
 const TAU = Math.PI * 2;

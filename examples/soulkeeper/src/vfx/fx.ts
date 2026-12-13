@@ -11,9 +11,9 @@
  * a loop closes and a one-shot ends where its last keys say (every effect here ends empty).
  */
 
-import type { Rng } from '@core';
-import { alpha, lerpColor } from '@core/draw';
-import { vec3, type Camera, type EffectContext, type ShadeRamp } from '@core/volume';
+import type { Rng } from '@diorama/core';
+import { alpha, lerpColor } from '@diorama/draw';
+import { vec3, type Camera, type EffectContext, type ShadeRamp } from '@diorama/volume';
 import { flamePath } from '../gear/fire';
 import { CAMERA, PALETTES } from '../theme';
 import { SPACE } from '../space';

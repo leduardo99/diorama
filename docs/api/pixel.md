@@ -1,0 +1,710 @@
+# @diorama/pixel - Pixel Art on an Indexed Buffer
+
+> Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
+
+Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the palette of the project's style lock, and drawing calls that take token names and whole numbers (`set`, `rect`, `line`, `ellipse`, `floodFill`, `mirrorH`, `stamp`, `drawMatrix` for ASCII matrices with a legend), so a pixel sheet has no antialiased, semi-transparent or off-palette pixel. `definePixelAsset` declares a sheet and records which tokens and fields of the lock its drawing read.
+
+## Table of Contents
+
+- [Classes & Constructors](#classes--constructors)
+  - [`IndexedBuffer`](#indexedbuffer)
+- [Functions & Operations](#functions--operations)
+  - [`MAX_BUFFER_SIDE`](#max_buffer_side)
+  - [`MAX_PALETTE_COLORS`](#max_palette_colors)
+  - [`WHOLE_PALETTE`](#whole_palette)
+  - [`paletteOf`](#paletteof)
+  - [`snapToPalette`](#snaptopalette)
+  - [`tokenPath`](#tokenpath)
+  - [`MAX_COORDINATE`](#max_coordinate)
+  - [`createDrawing`](#createdrawing)
+  - [`fillContours`](#fillcontours)
+  - [`MAX_CONTOUR_POINTS`](#max_contour_points)
+  - [`CORNER_ARM`](#corner_arm)
+  - [`isDoublePixel`](#isdoublepixel)
+  - [`outline`](#outline)
+  - [`DIRECTIONS_8`](#directions_8)
+  - [`lightStep`](#lightstep)
+  - [`shadeByNormal`](#shadebynormal)
+  - [`crop`](#crop)
+  - [`flipH`](#fliph)
+  - [`flipV`](#flipv)
+  - [`pad`](#pad)
+  - [`rotate90`](#rotate90)
+  - [`scaleInt`](#scaleint)
+  - [`translate`](#translate)
+  - [`definePixelAsset`](#definepixelasset)
+  - [`isPixelAsset`](#ispixelasset)
+  - [`pixelDirection`](#pixeldirection)
+- [Types & Interfaces](#types--interfaces)
+  - [`Palette`](#palette)
+  - [`PaletteSource`](#palettesource)
+  - [`ReadRecorder`](#readrecorder)
+  - [`Drawing`](#drawing)
+  - [`Contour`](#contour)
+  - [`ContourPoint`](#contourpoint)
+  - [`FillRule`](#fillrule)
+  - [`OutlineRule`](#outlinerule)
+  - [`Direction8`](#direction8)
+  - [`LightSource`](#lightsource)
+  - [`Normal`](#normal)
+  - [`NormalAt`](#normalat)
+  - [`ShadeRegion`](#shaderegion)
+  - [`PixelAsset`](#pixelasset)
+  - [`PixelAssetInput`](#pixelassetinput)
+  - [`PixelContext`](#pixelcontext)
+  - [`PixelStyle`](#pixelstyle)
+  - [`StyleSource`](#stylesource)
+  - [`TokenName`](#tokenname)
+
+---
+
+## Classes & Constructors
+
+### `IndexedBuffer`
+
+A width by height grid of palette indices; index 0 is transparent.
+
+**Constructor:**
+```ts
+new IndexedBuffer(width: number, height: number): IndexedBuffer
+```
+
+**Properties:**
+
+- `width: number`
+- `height: number`
+- `data: Uint8Array<ArrayBufferLike>` — The indices, row after row: `data[y * width + x]`.
+
+**Instance Methods:**
+
+- `.contains(x: number, y: number): boolean`
+  Whether the pixel is inside the buffer.
+- `.get(x: number, y: number): number`
+  The index at a pixel; 0 (transparent) outside the buffer.
+- `.set(x: number, y: number, index: number): void`
+  Sets a pixel to an index from 0 to 255; a pixel outside the buffer is clipped (left out), as drawing past an edge is.
+
+---
+
+## Functions & Operations
+
+### `MAX_BUFFER_SIDE`
+
+The largest width or height of a buffer, in pixels: a pixel sheet is small, and a typo should not ask for gigabytes.
+
+```ts
+const MAX_BUFFER_SIDE: 8192
+```
+
+---
+
+### `MAX_PALETTE_COLORS`
+
+The most colors a pixel palette holds: index 0 is transparent and indices are one byte.
+
+```ts
+const MAX_PALETTE_COLORS: 255
+```
+
+---
+
+### `WHOLE_PALETTE`
+
+The read-set path of the whole palette: every token, in the order the lock declares them.
+
+```ts
+const WHOLE_PALETTE: "palette.tokens"
+```
+
+---
+
+### `paletteOf`
+
+The palette of a style lock. Throws when the lock has no token, more than 255, or a value that is not `#rrggbb`: the lock
+schema refuses the first two before any drawing (`direction: pixel`), and this repeats it for a lock that skipped the schema.
+
+```ts
+function paletteOf(lock: PaletteSource, record?: ReadRecorder | undefined): Palette
+```
+
+---
+
+### `snapToPalette`
+
+The index of the token nearest to a color (the distance is OKLab's, `oklabDistance` of `@diorama/core/color`), or 0 for a
+color that is mostly transparent (alpha below 128). A color exactly halfway between two tokens, or one that two tokens share,
+goes to the token the lock declares first, so the answer never depends on a sort that is not stable.
+
+```ts
+function snapToPalette(palette: Palette, r: number, g: number, b: number, a?: number): number
+```
+
+---
+
+### `tokenPath`
+
+The read-set path of one token.
+
+```ts
+function tokenPath(token: string): string
+```
+
+---
+
+### `MAX_COORDINATE`
+
+Coordinates and sizes beyond this are refused: they are a typo, and a line that long would not end.
+
+```ts
+const MAX_COORDINATE: number
+```
+
+---
+
+### `createDrawing`
+
+The drawing calls of a buffer, painting with the tokens of a palette.
+
+```ts
+function createDrawing<T extends string = string>(buffer: IndexedBuffer, palette: Palette): Drawing<T>
+```
+
+---
+
+### `fillContours`
+
+Fills the inside of the contours with a palette index. A contour with fewer than 3 points draws nothing; a point that is not a
+finite number is an Error that says which. Spans are clipped to the buffer, so the work is bounded by its rows times the crossings.
+Where two calls draw the same pixel, the later one wins, as with every drawing call.
+
+```ts
+function fillContours(buffer: IndexedBuffer, contours: readonly Contour[], rule: FillRule, index: number): void
+```
+
+---
+
+### `MAX_CONTOUR_POINTS`
+
+The most points all contours of one call may hold: more is a loop that names points without end.
+
+```ts
+const MAX_CONTOUR_POINTS: 100000
+```
+
+---
+
+### `CORNER_ARM`
+
+How many pixels each arm of an elbow runs straight before it is a real corner and not a double. The corner of a rectangle drawn by
+hand has long arms and is kept; the one-step bends of a staircase have arms of one pixel. 2 is an assumption, calibrated on the fixtures.
+
+```ts
+const CORNER_ARM: 2
+```
+
+---
+
+### `isDoublePixel`
+
+Whether the pixel at `(x, y)` is a double (PX-06): an L-shaped elbow of a one pixel line. `isLine` says which palette indices belong to
+the line, for example `(index) => index === outlineIndex`. A pixel outside the buffer, or one that is not the line, is not a double.
+A corner whose arms both run straight for `CORNER_ARM` pixels is a real corner, not a double.
+
+```ts
+function isDoublePixel(buffer: IndexedBuffer, x: number, y: number, isLine: (index: number) => boolean): boolean
+```
+
+---
+
+### `outline`
+
+Draws the lock's outline around the silhouette of `buffer`, in place, and returns the buffer. The silhouette is every pixel that is
+not clear; the line goes on the clear pixels beside it. `none` changes nothing. `selective` needs the light.
+
+Selective colors each line pixel from the fill it touches: the fill's step in its ramp, one step lighter where the line faces the
+light, one step darker where it faces across or away from it. Where that would be the fill's own color (the fill is at the end of
+its ramp) or the fill is in no ramp, the line takes the `color` of the rule, so it never vanishes into the fill; a fill in no ramp
+with no `color` is an Error. Mirror a finished cell and run the pass again with the mirrored light, never
+mirror the line: the lit side would land on the wrong edge.
+
+```ts
+function outline(buffer: IndexedBuffer, rule: OutlineRule, light?: LightSource | undefined): IndexedBuffer
+```
+
+---
+
+### `DIRECTIONS_8`
+
+The direction names, clockwise from north.
+
+```ts
+const DIRECTIONS_8: readonly Direction8[]
+```
+
+---
+
+### `lightStep`
+
+The step `[dx, dy]` toward the light, each -1, 0 or 1. A vector is reduced to the nearest of the eight by integer comparison of its
+x and y: a component under two fifths of the other (about 22 degrees) counts as zero, and a tie goes to the axis. A vector with no
+x and no y points straight at the viewer and has no side, so it is an Error that asks for a direction.
+
+```ts
+function lightStep(light: LightSource | undefined): readonly [number, number]
+```
+
+---
+
+### `shadeByNormal`
+
+Repaints the pixels of `region` that are not clear with a step of `ramp` (palette indices, dark to light): the more a pixel's
+normal faces the light, the lighter its step, and one that faces across or away from it takes the darkest. The light is one of
+eight directions, a vector reduced to the nearest. The clear pixels are left as they are, so draw the shape first and shade it.
+
+```ts
+function shadeByNormal(buffer: IndexedBuffer, region: ShadeRegion, normal: NormalAt, ramp: readonly number[], light: LightSource | undefined): void
+```
+
+---
+
+### `crop`
+
+The part of the picture in the box `[x, x + w)` by `[y, y + h)`, which must lie inside it; the indices are kept.
+
+```ts
+function crop(source: IndexedBuffer, x: number, y: number, w: number, h: number): IndexedBuffer
+```
+
+---
+
+### `flipH`
+
+The picture flipped left to right.
+
+```ts
+function flipH(source: IndexedBuffer): IndexedBuffer
+```
+
+---
+
+### `flipV`
+
+The picture flipped top to bottom.
+
+```ts
+function flipV(source: IndexedBuffer): IndexedBuffer
+```
+
+---
+
+### `pad`
+
+The picture with clear margins of `left`, `top`, `right` and `bottom` pixels (0 or more); `top` follows `left`, `right` follows `left` and `bottom` follows `top` when left out.
+
+```ts
+function pad(source: IndexedBuffer, left: number, top?: number, right?: number, bottom?: number): IndexedBuffer
+```
+
+---
+
+### `rotate90`
+
+The picture turned a quarter turn clockwise: a buffer of `width` by `height` becomes one of `height` by `width`.
+
+```ts
+function rotate90(source: IndexedBuffer): IndexedBuffer
+```
+
+---
+
+### `scaleInt`
+
+Every pixel repeated `factor` times across and down, a whole number from 1: a 2x2 picture at 3 is 6x6 with each pixel a 3x3 block.
+
+```ts
+function scaleInt(source: IndexedBuffer, factor: number): IndexedBuffer
+```
+
+---
+
+### `translate`
+
+Moves the picture by `(dx, dy)` whole pixels, same size: what leaves the buffer is cut off and what enters is clear.
+
+```ts
+function translate(source: IndexedBuffer, dx: number, dy: number): IndexedBuffer
+```
+
+---
+
+### `definePixelAsset`
+
+Declares a pixel asset: its cell, frames, directions, pivot and the `render` that draws a cell from the lock's tokens.
+
+```ts
+function definePixelAsset<const L extends StyleSource>(input: PixelAssetInput<L>): PixelAsset
+```
+
+---
+
+### `isPixelAsset`
+
+Whether a value is a pixel asset (what a sheet's default export has to be for the pixel backend).
+
+```ts
+function isPixelAsset(value: unknown): value is PixelAsset
+```
+
+---
+
+### `pixelDirection`
+
+The pixel art direction.
+
+```ts
+const pixelDirection: ArtDirection
+```
+
+---
+
+## Types & Interfaces
+
+### `Palette`
+
+A project's palette: its token names in lock order, and each token's color. Asking for a token (`index`) records that token as
+read; asking for the lists (`names`, `rgb`, `size`) records the whole palette, because what they hold depends on every token.
+
+```ts
+interface Palette {
+  /** The token names in the order the lock declares them: index `i + 1` is `names[i]`. Reading it reads the whole palette. */
+  names: readonly string[];
+  /** The red, green and blue bytes of each token, in the same order. Reading it reads the whole palette. */
+  rgb: readonly (readonly [number, number, number])[];
+  /** How many tokens there are. Reading it reads the whole palette. */
+  size: number;
+  /** Whether the lock has a token of this name. */
+  has(token: string): boolean;
+  /** The index (1 for the first token) of a token; throws `style lock: no token "<name>"` with the closest names when there is none. */
+  index(token: string): number;
+  /** The name of the token at an index from 1 to `size`. */
+  nameOf(index: number): string;
+}
+```
+
+### `PaletteSource`
+
+What a palette needs of a style lock: a JSON import of `style.lock.json` fits it, and keeps its token names for the types.
+
+```ts
+interface PaletteSource {
+  palette: { tokens: Record<string, string>; };
+}
+```
+
+### `ReadRecorder`
+
+Where a render writes down what it reads of the style lock (LOCK-03, D-38): called with a dotted path such as `palette.tokens.skin.2`
+(the token `skin.2`, whose name has a dot of its own) or `palette.tokens` (the whole palette, in lock order).
+
+```ts
+type ReadRecorder = (path: string) => void
+```
+
+### `Drawing`
+
+The drawing calls bound to one buffer and its palette. `T` is the union of token names a lock has (a string when it is not known).
+
+```ts
+interface Drawing<T extends string = string> {
+  /** Sets one pixel to a token's color. */
+  set(x: number, y: number, token: T): void;
+  /** A horizontal run of `length` pixels from `(x, y)` to the right. */
+  hLine(x: number, y: number, length: number, token: T): void;
+  /** A vertical run of `length` pixels from `(x, y)` downward. */
+  vLine(x: number, y: number, length: number, token: T): void;
+  /** A filled rectangle of `w` by `h` pixels with its top left corner at `(x, y)`. */
+  rect(x: number, y: number, w: number, h: number, token: T): void;
+  /** The one-pixel outline of a rectangle of `w` by `h` pixels, inside the same box `rect` fills. */
+  rectOutline(x: number, y: number, w: number, h: number, token: T): void;
+  /** A straight line from `(x0, y0)` to `(x1, y1)`, both ends included (Bresenham). */
+  line(x0: number, y0: number, x1: number, y1: number, token: T): void;
+  /** The ellipse inscribed in the box `[x, x + w)` by `[y, y + h)`, by the integer midpoint method: its outline, or all of it when `fill` is true. A side of 1 is a line, 1 by 1 is one pixel. `w` and `h` are at most 8192. */
+  ellipse(x: number, y: number, w: number, h: number, token: T, fill?: boolean | undefined): void;
+  /** Recolors the region of pixels around `(x, y)` that share its index, 4-connected (up, down, left, right, never diagonal). It uses an explicit stack, so a large region cannot overflow the call stack, and gives the same result on every run. A seed outside the buffer, or one that already has the token's color, changes nothing. */
+  floodFill(x: number, y: number, token: T): void;
+  /** Flips the box `[x, x + w)` by `[y, y + h)` left to right; with no box, the whole buffer. The box must lie inside the buffer. */
+  mirrorH(x?: number | undefined, y?: number | undefined, w?: number | undefined, h?: number | undefined): void;
+  /** Flips the box `[x, x + w)` by `[y, y + h)` top to bottom; with no box, the whole buffer. The box must lie inside the buffer. */
+  mirrorV(x?: number | undefined, y?: number | undefined, w?: number | undefined, h?: number | undefined): void;
+  /** Copies `source` onto the buffer with its top left corner at `(x, y)`: index 0 (clear) is skipped, so what is under it stays; clipped at the edges. */
+  stamp(source: IndexedBuffer, x: number, y: number): void;
+  /** Fills closed outlines by scanline (D-09 path 3, packages/pixel/src/raster.ts): a pixel is filled if its centre is inside under `rule`, with no antialiasing, so a silhouette from a shape's points becomes clean pixels. `contours` are lists of `{ x, y }` points in buffer pixels, for example `shape.regions.map((region) => region.outer)`; with `nonzero` a hole is a contour of opposite winding. */
+  fillContours(contours: readonly Contour[], rule: FillRule, token: T): void;
+  /** Draws an ASCII matrix: one string per row, each character a pixel, `legend` mapping a character to a token. `.` is clear unless the legend gives it a token. Rows of different lengths, or a character the legend lacks, are an Error that names the row and the character; an empty matrix draws nothing. The top left of the matrix is at `(ox, oy)`, default `(0, 0)`. */
+  drawMatrix(rows: readonly string[], legend: Readonly<Record<string, T>>, ox?: number | undefined, oy?: number | undefined): void;
+}
+```
+
+### `Contour`
+
+A closed outline: the last point joins the first. Fewer than 3 points enclose nothing and are skipped.
+
+```ts
+type Contour = readonly ContourPoint[]
+```
+
+### `ContourPoint`
+
+A point of a contour, in pixels: the top left of the buffer is (0, 0), a pixel's centre is at `+ 0.5`.
+
+```ts
+interface ContourPoint {
+  x: number;
+  y: number;
+}
+```
+
+### `FillRule`
+
+How a point is told inside from outside: `nonzero` counts windings (a ring needs a hole of opposite winding), `evenodd` counts crossings.
+
+```ts
+type FillRule = "nonzero" | "evenodd"
+```
+
+### `OutlineRule`
+
+An outline rule in palette indices: what `outline.mode` and `outline.token` of the lock come to once the tokens are looked up.
+
+```ts
+interface OutlineRule {
+  /** `none` draws nothing, `single` colors the line with `color`, `selective` colors it by the side of the light. */
+  mode: "none" | "single" | "selective";
+  /** The palette index of the line: the one color of `single`, and what `selective` uses for a fill that is in no ramp. */
+  color?: number;
+  /** The lock's ramps as palette indices, each from dark to light: what `selective` steps along. */
+  ramps?: readonly (readonly number[])[];
+}
+```
+
+### `Direction8`
+
+The eight directions a light can come from.
+
+```ts
+type Direction8 = "n" | "ne" | "e" | "se" | "s" | "sw" | "w" | "nw"
+```
+
+### `LightSource`
+
+What the lock's `light` holds: `direction` (one of eight) or `vector` (x to the right, y down the screen, z up, pointing toward
+the light). A JSON import of `style.lock.json` fits it.
+
+```ts
+interface LightSource {
+  direction?: string;
+  vector?: readonly number[];
+}
+```
+
+### `Normal`
+
+The way a surface faces: x to the right, y down the screen, z toward the viewer. Only its direction counts, not its length.
+
+```ts
+interface Normal {
+  x: number;
+  y: number;
+  z: number;
+}
+```
+
+### `NormalAt`
+
+What gives the normal of the pixel at `(x, y)` in buffer coordinates, for example the normal of a sphere or of a flat top face.
+
+```ts
+type NormalAt = (x: number, y: number) => Normal
+```
+
+### `ShadeRegion`
+
+A box of the buffer: `[x, x + w)` by `[y, y + h)`. The part outside the buffer is left out.
+
+```ts
+interface ShadeRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+```
+
+### `PixelAsset`
+
+A pixel asset as `definePixelAsset` returns it and the pixel backend reads it.
+
+```ts
+interface PixelAsset {
+  /** Tells a pixel asset from the asset of another backend. */
+  kind: "pixel";
+  id?: string;
+  name?: string;
+  width: number;
+  height: number;
+  frames: number;
+  fps?: number;
+  animations?: Record<string, number[]>;
+  directions: number;
+  pivot: { x: number; y: number; };
+  data?: Record<string, unknown>;
+  /** Whether the asset declared `outline: false`: the backend then needs an override of the lock for it (D-06, D-10). */
+  outlineOff: boolean;
+  /** The palette of the lock the asset was defined with. Reading its lists reads the whole palette. */
+  palette: Palette;
+  /** The paths of the style lock that every cell drawn so far read (LOCK-03), sorted: `palette.tokens.<name>`, `pixel.size`, `outline`, `light`, `facings`, or `palette.tokens` for the whole palette. */
+  reads(): string[];
+  /** Draws one frame of one direction into a new buffer of the cell's size. */
+  renderCell(frame: number, direction: number): IndexedBuffer;
+}
+```
+
+### `PixelAssetInput`
+
+What `definePixelAsset` takes.
+
+```ts
+interface PixelAssetInput<L extends StyleSource> {
+  /** The project's style lock: the JSON imported from `style.lock.json`. */
+  lock: L;
+  /** The asset's identifier; defaults to the sheet's name. */
+  id?: string;
+  /** A name for the exported sheet; defaults to the file name. */
+  name?: string;
+  /** The width of one cell in pixels, a whole number from 1. */
+  width: number;
+  /** The height of one cell in pixels, a whole number from 1. */
+  height: number;
+  /** How many frames across, a whole number from 1; default 1. */
+  frames?: number;
+  /** The playback speed recommended in frames per second; default 5. */
+  fps?: number;
+  /** Named animations over the frames, written to the atlas as `meta.animations`. */
+  animations?: Record<string, number[]>;
+  /** How many facings go down the sheet as rows (1, 4 or 8 have named directions); default 1. */
+  directions?: number;
+  /** `false` switches the outline pass off for this asset, which then draws its outline by hand (D-10). The lock allows it only through an override recorded in `style.lock.json` with a reason (D-06): `{ "target": "<asset id>", "field": "outline", "value": false, "reason": "..." }`. Without one the export of the sheet fails. */
+  outline?: false;
+  /** The anchor of every cell in whole pixels from its top left corner, usually where the object meets the ground. */
+  pivot: { x: number; y: number; };
+  /** Extra data for the game, written to the atlas as `meta.data`. */
+  data?: Record<string, unknown>;
+  /** Draws one cell. */
+  render(context: PixelContext<Extract<keyof L["palette"]["tokens"], string>>): void;
+}
+```
+
+### `PixelContext`
+
+What `render` is given for one cell: the drawing calls, the buffer and palette they paint into, and where the cell is in the sheet.
+
+```ts
+interface PixelContext<T extends string = string> {
+  /** The cell's buffer, `width` by `height`: index 0 is transparent. */
+  buffer: IndexedBuffer;
+  palette: Palette;
+  /** The style lock's fields a drawing may read besides its tokens (`size`, `outline`, `light`, `facings`). */
+  style: PixelStyle;
+  width: number;
+  height: number;
+  /** The frame being drawn, from 0 to `frameCount - 1` (0 for a single image). */
+  frame: number;
+  frameCount: number;
+  /** The frame as a fraction of the strip, `frame / frameCount`, from 0 up to but not including 1. */
+  t: number;
+  /** The direction (row) being drawn, from 0 to `directionCount - 1`: row 0 faces the camera and each next row turns clockwise on screen. */
+  direction: number;
+  directionCount: number;
+  /** The name of the direction: `S` for one, `S W N E` for four, `S SW W NW N NE E SE` for eight, `D<index>` otherwise. */
+  directionName: string;
+  /** Runs the lock's outline pass on the cell (D-10, PX-06): the finishing pass, called last, once the parts are drawn. It reads `outline`, and for a selective outline the light and the ramps, so the sheet's read-set lists them. It draws nothing for `none`, and it is an Error for an asset that declared `outline: false`. */
+  outline(): void;
+  /** The tokens of a ramp of the lock, dark to light; an Error with the ramp names when there is none. Reads every ramp. */
+  ramp(name: string): readonly T[];
+  /** Shades the pixels of `region` that are not clear from their normal against the lock's light (D-11), with the steps of `ramp` (token names, dark to light, for example `ctx.ramp('amber')`). `light` defaults to the lock's. See `shadeByNormal`. */
+  shade(region: ShadeRegion, normal: NormalAt, ramp: readonly T[], light?: LightSource | undefined): void;
+  /** The facing in radians, as `Frame3.facing` takes it: row 0 is π/2. */
+  facing: number;
+  /** A seeded random generator: the same seed gives the same numbers, so the same source draws the same pixels. */
+  rng(seed: string | number): Rng;
+  /** Sets one pixel to a token's color. */
+  set(x: number, y: number, token: T): void;
+  /** A horizontal run of `length` pixels from `(x, y)` to the right. */
+  hLine(x: number, y: number, length: number, token: T): void;
+  /** A vertical run of `length` pixels from `(x, y)` downward. */
+  vLine(x: number, y: number, length: number, token: T): void;
+  /** A filled rectangle of `w` by `h` pixels with its top left corner at `(x, y)`. */
+  rect(x: number, y: number, w: number, h: number, token: T): void;
+  /** The one-pixel outline of a rectangle of `w` by `h` pixels, inside the same box `rect` fills. */
+  rectOutline(x: number, y: number, w: number, h: number, token: T): void;
+  /** A straight line from `(x0, y0)` to `(x1, y1)`, both ends included (Bresenham). */
+  line(x0: number, y0: number, x1: number, y1: number, token: T): void;
+  /** The ellipse inscribed in the box `[x, x + w)` by `[y, y + h)`, by the integer midpoint method: its outline, or all of it when `fill` is true. A side of 1 is a line, 1 by 1 is one pixel. `w` and `h` are at most 8192. */
+  ellipse(x: number, y: number, w: number, h: number, token: T, fill?: boolean | undefined): void;
+  /** Recolors the region of pixels around `(x, y)` that share its index, 4-connected (up, down, left, right, never diagonal). It uses an explicit stack, so a large region cannot overflow the call stack, and gives the same result on every run. A seed outside the buffer, or one that already has the token's color, changes nothing. */
+  floodFill(x: number, y: number, token: T): void;
+  /** Flips the box `[x, x + w)` by `[y, y + h)` left to right; with no box, the whole buffer. The box must lie inside the buffer. */
+  mirrorH(x?: number | undefined, y?: number | undefined, w?: number | undefined, h?: number | undefined): void;
+  /** Flips the box `[x, x + w)` by `[y, y + h)` top to bottom; with no box, the whole buffer. The box must lie inside the buffer. */
+  mirrorV(x?: number | undefined, y?: number | undefined, w?: number | undefined, h?: number | undefined): void;
+  /** Copies `source` onto the buffer with its top left corner at `(x, y)`: index 0 (clear) is skipped, so what is under it stays; clipped at the edges. */
+  stamp(source: IndexedBuffer, x: number, y: number): void;
+  /** Fills closed outlines by scanline (D-09 path 3, packages/pixel/src/raster.ts): a pixel is filled if its centre is inside under `rule`, with no antialiasing, so a silhouette from a shape's points becomes clean pixels. `contours` are lists of `{ x, y }` points in buffer pixels, for example `shape.regions.map((region) => region.outer)`; with `nonzero` a hole is a contour of opposite winding. */
+  fillContours(contours: readonly Contour[], rule: FillRule, token: T): void;
+  /** Draws an ASCII matrix: one string per row, each character a pixel, `legend` mapping a character to a token. `.` is clear unless the legend gives it a token. Rows of different lengths, or a character the legend lacks, are an Error that names the row and the character; an empty matrix draws nothing. The top left of the matrix is at `(ox, oy)`, default `(0, 0)`. */
+  drawMatrix(rows: readonly string[], legend: Readonly<Record<string, T>>, ox?: number | undefined, oy?: number | undefined): void;
+}
+```
+
+### `PixelStyle`
+
+The lock fields a drawing may read (D-38). Each is read through a getter that writes the field into the sheet's read-set, so
+editing a field the sheet never read leaves its cache entry, its atlas and its manifest entry as they were.
+
+```ts
+interface PixelStyle {
+  /** `pixel.size` of the lock: the character height preset, 16, 32 or 48. */
+  size: number | undefined;
+  /** `outline` of the lock: the mode and, for `single`, the token that colors it. */
+  outline: { mode?: string | undefined; token?: string | undefined; } | undefined;
+  /** `light` of the lock: a direction or a vector. */
+  light: LightSource | undefined;
+  /** `palette.ramps` of the lock: token names from dark to light, by ramp name. Reading it reads every ramp. */
+  ramps: Record<string, readonly string[]>;
+  /** `facings` of the lock: 4 or 8, undefined when the lock leaves it to the default. */
+  facings: number | undefined;
+}
+```
+
+### `StyleSource`
+
+What a pixel asset may read of a style lock besides its tokens: the lock is the JSON itself, so every field here is optional.
+
+```ts
+interface StyleSource {
+  palette: { tokens: Record<string, string>; } & { ramps?: Record<string, readonly string[]> | undefined; };
+  pixel?: { size?: number | undefined; };
+  outline?: { mode?: string | undefined; token?: string | undefined; };
+  light?: LightSource;
+  facings?: number;
+}
+```
+
+### `TokenName`
+
+The token names a lock has, as a union of string literals when the lock is a JSON import.
+
+```ts
+type TokenName<L extends PaletteSource> = keyof L["palette"]["tokens"] extends string ? string & keyof L["palette"]["tokens"] : never
+```
+

@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts the Diorama viewer and opens it in the browser (macOS and Linux). Windows: dev.bat.
-URL="http://localhost:5173"
+URL="http://127.0.0.1:5173"
 if curl -s -o /dev/null "$URL"; then
   echo "Diorama viewer already running at $URL"
 else

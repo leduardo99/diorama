@@ -1,6 +1,6 @@
 /**
- * The producer and the consumer agree on the contract: the engine's types for what it writes into atlases (`@core/rig`'s
- * manifest, clips and cues and the item an icon describes, `@core/volume`'s navigation, the effect fields it copies from an
+ * The producer and the consumer agree on the contract: the engine's types for what it writes into atlases (`@diorama/rig`'s
+ * manifest, clips and cues and the item an icon describes, `@diorama/volume`'s navigation, the effect fields it copies from an
  * `EffectInfo` and its space profile) can be assigned to the runtime's types for what it reads; and the other way, every field
  * the runtime's types name is one the engine's types still name, for the types listed in `Checks` (top-level fields, plus the
  * manifest's camera and controls, a clip's wields and the navigation's doors and interactables), so a rename on either side
@@ -16,11 +16,14 @@ import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
-import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '../../core/rig/index.js';
-import type { Insets as ProducedInsets, UiBox as ProducedBox } from '../../core/ui.js';
-import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '../../core/volume/index.js';
-import { EDGE as PRODUCED_EDGE } from '../../core/volume/index.js';
-import { CONTRACT, EDGE, buildLibrary, manifestOf, type AtlasSockets, type CharacterManifest, type EffectCue, type EffectMeta, type Insets, type ItemMeta, type ManifestClip, type NavCell, type PieceClipData, type PieceNavData, type SceneLayoutItem, type SceneNavigation, type SpaceData, type UiBox } from '@diorama/runtime';
+import type { z } from 'zod';
+import { parseAtlas, type atlasDataSchema, type atlasSchema, type serverEventSchema } from '@diorama/schema';
+import type { ServerEvent } from '../../apps/server/src/contract.js';
+import type { CharacterManifest as ProducedManifest, EffectCue as ProducedCue, ItemIconData, ManifestClip as ProducedClip, SocketTable } from '@diorama/rig';
+import type { Insets as ProducedInsets, UiBox as ProducedBox } from '@diorama/core';
+import type { EffectInfo, PieceClip, PieceNav, SceneNavigation as ProducedNavigation, NavCell as ProducedCell, spaceData } from '@diorama/volume';
+import { EDGE as PRODUCED_EDGE } from '@diorama/volume';
+import { CONTRACT, EDGE, buildLibrary, manifestOf, readSheet, type AtlasSockets, type CharacterManifest, type EffectCue, type EffectMeta, type Insets, type Atlas, type AtlasData, type AtlasFrame, type AtlasMeta, type ItemMeta, type ManifestClip, type NavCell, type PieceClipData, type PieceNavData, type SceneLayoutItem, type SceneNavigation, type SpaceData, type UiBox } from '@diorama/runtime';
 import { fixtureSheets } from './helpers';
 
 /** Compile-time assertions: `Expect<Assignable<A, B>>` fails to compile unless a value of type A can be used as a B. */
@@ -30,7 +33,16 @@ type Assignable<A, B> = [A] extends [B] ? true : false;
  * passes when core renames or drops a field the runtime marks optional, since a missing optional field still fits.
  */
 type Named<Produced, Runtime> = [Exclude<keyof Runtime, keyof Produced>] extends [never] ? true : false;
+/** `Named` for a union: every field the runtime reads is named by some branch (a `keyof` of a union is only the keys they share). */
+type AllKeys<T> = T extends unknown ? keyof T : never;
+type NamedByAny<Produced, Runtime> = [Exclude<keyof Runtime, AllKeys<Produced>>] extends [never] ? true : false;
 type Expect<T extends true> = T;
+
+/** What `@diorama/schema` says an exported atlas is (its strict schema, by role). */
+type SchemaAtlas = z.infer<typeof atlasSchema>;
+type SchemaData = z.infer<typeof atlasDataSchema>;
+/** What the schema says a server event is, read by the viewer; `ServerEvent` is what the server sends (`apps/server/src/contract.ts`). */
+type SchemaEvent = z.infer<typeof serverEventSchema>;
 
 export type Checks = [
   Expect<Assignable<ProducedManifest, CharacterManifest>>,
@@ -40,14 +52,14 @@ export type Checks = [
   Expect<Assignable<ProducedCell, NavCell>>,
   Expect<Assignable<ProducedManifest['controls'], CharacterManifest['controls']>>,
   Expect<Assignable<ProducedManifest['effects'], NonNullable<CharacterManifest['effects']>>>,
-  // `defineEffectAsset` copies these from the effect's info into `meta.data.effect` (`core/volume/effects.ts`).
+  // `defineEffectAsset` copies these from the effect's info into `meta.data.effect` (`packages/volume/src/effects.ts`).
   Expect<Assignable<Pick<EffectInfo, 'id' | 'label' | 'kind' | 'frames' | 'size' | 'follows'>, Pick<EffectMeta, 'id' | 'label' | 'kind' | 'frames' | 'size' | 'follows'>>>,
   Expect<Assignable<NonNullable<EffectInfo['layer']>, EffectMeta['layer']>>,
   Expect<Assignable<NonNullable<EffectInfo['directions']>, EffectMeta['directions']>>,
   Expect<Assignable<NonNullable<EffectInfo['events']>, NonNullable<EffectMeta['events']>>>,
   Expect<Assignable<NonNullable<EffectInfo['travel']>, NonNullable<EffectMeta['travel']>>>,
   Expect<Assignable<ReturnType<typeof spaceData>, SpaceData>>,
-  // `defineItemIcon` writes this as `meta.data.item` (`core/rig/items.ts`).
+  // `defineItemIcon` writes this as `meta.data.item` (`packages/rig/src/items.ts`).
   Expect<Assignable<ItemIconData, ItemMeta>>,
   // The other direction: every field the runtime reads is still written under that name.
   Expect<Named<ProducedManifest, CharacterManifest>>,
@@ -61,7 +73,7 @@ export type Checks = [
   Expect<Named<ProducedNavigation['doors'][number], SceneNavigation['doors'][number]>>,
   Expect<Named<ProducedNavigation['interactables'][number], SceneNavigation['interactables'][number]>>,
   Expect<Named<ReturnType<typeof spaceData>, SpaceData>>,
-  // A clip's socket table (`meta.data.sockets`), a UI sheet's insets and boxes (`core/ui.ts`), and a scenery piece's nav and
+  // A clip's socket table (`meta.data.sockets`), a UI sheet's insets and boxes (`packages/core/src/ui.ts`), and a scenery piece's nav and
   // clips (the exporter adds each clip's `sheet`), both ways.
   Expect<Assignable<SocketTable, AtlasSockets>>,
   Expect<Named<SocketTable, AtlasSockets>>,
@@ -73,6 +85,19 @@ export type Checks = [
   Expect<Named<PieceNav, PieceNavData>>,
   Expect<Assignable<PieceClip, PieceClipData>>,
   Expect<Named<PieceClip, Omit<PieceClipData, 'sheet'>>>,
+  // The strict schema of the atlas (packages/schema/src/atlas.ts) and the runtime's types fit both ways: a field added on one side and
+  // not the other fails here. Every role's data is an `AtlasData`, and the schema names every field the runtime reads.
+  Expect<Assignable<SchemaAtlas, Atlas>>,
+  Expect<Assignable<SchemaAtlas['meta'], AtlasMeta>>,
+  Expect<Assignable<SchemaData, AtlasData>>,
+  Expect<Assignable<SchemaAtlas['frames'][string], AtlasFrame>>,
+  Expect<Named<SchemaAtlas['meta'], AtlasMeta>>,
+  Expect<Named<SchemaAtlas['frames'][string], AtlasFrame>>,
+  Expect<NamedByAny<SchemaData, AtlasData>>,
+  // The viewer's strict schema of the server's events and the server's contract type fit both ways: an event or a field added on one side
+  // and not the other fails here.
+  Expect<Assignable<SchemaEvent, ServerEvent>>,
+  Expect<Assignable<ServerEvent, SchemaEvent>>,
 ];
 
 // The check bites: a type the runtime cannot read is refused.
@@ -82,6 +107,8 @@ export type Refused = Expect<Assignable<Omit<ProducedManifest, 'clips'>, Charact
 export type RefusedItem = Expect<Assignable<ItemIconData, { gear?: { part: string } }>>;
 // @ts-expect-error a producer that drops a field the runtime reads (here the optional `pivot`) is caught, though it is still assignable
 export type RefusedRename = Expect<Named<Omit<ProducedManifest, 'pivot'>, CharacterManifest>>;
+// @ts-expect-error the same for a union: a schema that drops a field of the data the runtime reads (here `effect`) is caught
+export type RefusedData = Expect<NamedByAny<Exclude<SchemaData, { role: 'vfx' }> | Omit<Extract<SchemaData, { role: 'vfx' }>, 'effect'>, AtlasData>>;
 
 console.log('🧪 Checking that the engine\'s contract types fit the runtime\'s (manifest, clips, cues, navigation, effects, space, items, sockets, UI, scenery pieces) and the exported files read...\n');
 
@@ -93,7 +120,22 @@ assert.deepEqual(typeErrors.map((d) => ts.flattenDiagnosticMessageText(d.message
 
 // The constants agree too.
 assert.deepEqual(EDGE, PRODUCED_EDGE, 'the edge bits of `navigation.walls`');
-assert.equal(CONTRACT, 1);
+assert.equal(CONTRACT, 2);
+
+// Contract 2 adds four optional fields to `meta`, in the schema and in the runtime's reader (D-30, D-38, D-39).
+{
+  const withMeta = (extra: Record<string, unknown>) => ({ meta: { mode: 'strip', width: 16, height: 16, scale: 1, format: 'png', image: 'a.png', ...extra }, frames: {} });
+  const fields = { lockHash: 'a'.repeat(64), filter: 'nearest', displayScale: 3, padding: 1 };
+  assert.ok(parseAtlas(JSON.stringify(withMeta(fields)), 'a.json').ok, 'the schema accepts the four fields');
+  assert.ok(parseAtlas(JSON.stringify(withMeta({ filter: 'linear' })), 'a.json').ok, 'linear is a filter too');
+  assert.deepEqual(readSheet('a/b', withMeta(fields)).warnings, [], 'the runtime reads them with no warning');
+  for (const [bad, path] of [[{ filter: 'smooth' }, 'meta.filter'], [{ displayScale: 0 }, 'meta.displayScale'], [{ displayScale: 1.5 }, 'meta.displayScale'], [{ padding: -1 }, 'meta.padding'], [{ lockHash: 7 }, 'meta.lockHash']] as const) {
+    const refused = parseAtlas(JSON.stringify(withMeta(bad)), 'a.json');
+    assert.ok(!refused.ok && refused.lines.some((line) => line.includes(path)), `${JSON.stringify(bad)} is refused at ${path}`);
+  }
+  assert.throws(() => readSheet('a/b', withMeta({ displayScale: 'big' })), /meta\.displayScale: expected a number/, 'the runtime refuses a field of the wrong kind');
+  assert.throws(() => readSheet('a/b', withMeta({ filtre: 'nearest' })), /unknown key "filtre"/, 'and still refuses a key the contract does not name');
+}
 
 // What the sample's export wrote reads as the runtime's types.
 const sheets = fixtureSheets('characters', 'scenes');

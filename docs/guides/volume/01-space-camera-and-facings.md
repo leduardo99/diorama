@@ -1,4 +1,4 @@
-# Space, Camera and Facings (`@core/volume`)
+# Space, Camera and Facings (`@diorama/volume`)
 
 **Purpose.** Place 3D volumes in one shared 2.5D space and render them from several facings. Props, scenery, equipment pieces and characters of a project all go through the same camera, so they match in angle, light and scale.
 

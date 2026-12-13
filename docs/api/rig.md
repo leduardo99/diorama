@@ -1,8 +1,8 @@
-# @core/rig - Skeletons, Gaits, Clips & Character Sheets
+# @diorama/rig - Skeletons, Gaits, Clips & Character Sheets
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 
-Procedural characters and creatures for `@core/volume`: skeletons as data (humanoids, quadrupeds, invented bodies), gaits with planted feet and an exported ground speed, two-bone IK, clips built on attack beats, and `defineCharacterAsset`, which renders a project skin in every facing with the clip data in the atlas JSON.
+Procedural characters and creatures for `@diorama/volume`: skeletons as data (humanoids, quadrupeds, invented bodies), gaits with planted feet and an exported ground speed, two-bone IK, clips built on attack beats, and `defineCharacterAsset`, which renders a project skin in every facing with the clip data in the atlas JSON.
 
 ## Table of Contents
 

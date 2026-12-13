@@ -33,7 +33,7 @@
  * air), bodies (bone limbs, spine, rib cage, hands, and the flesh family).
  */
 
-import type { BaseInfo, GearCatalog, OutfitCharacterInfo, PartInfo, PartOption } from '@core/rig';
+import type { BaseInfo, GearCatalog, OutfitCharacterInfo, PartInfo, PartOption } from '@diorama/rig';
 import { VOLUMES } from '../theme';
 import { CAPTAIN_RIG } from '../characters/captain/spec';
 import { OUTFIT as CAPTAIN_OUTFIT } from '../characters/captain/outfit';

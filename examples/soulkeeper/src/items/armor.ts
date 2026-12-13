@@ -15,9 +15,9 @@
  * boss, the ridge; tertiary = rivets, buckles, seams, the dark inside of the open end.
  */
 
-import { Polygon } from '@core/draw';
-import type { ItemPiece } from '@core/rig';
-import { Blob, Decal, Round, Solid, Tube, vec3, visibleArc, type Frame3, type Placed, type StageObject, type Vec3, type VolumeStyle } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import type { ItemPiece } from '@diorama/rig';
+import { Blob, Decal, Round, Solid, Tube, vec3, visibleArc, type Frame3, type Placed, type StageObject, type Vec3, type VolumeStyle } from '@diorama/volume';
 import { axisFrame, ring, role, toned } from './util';
 
 /** A band round an axis along forward: the half the camera sees, `r` out from the axis. */

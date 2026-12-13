@@ -4,7 +4,7 @@
  * (48 px, `slotSize`); `data.content` is the margin round the well for a game that sizes its own.
  */
 
-import { defineNineSlice } from '@core';
+import { defineNineSlice } from '@diorama/core';
 import { drawSlot, slotSize, type SlotLook } from './slots';
 
 const CORNER = 9;

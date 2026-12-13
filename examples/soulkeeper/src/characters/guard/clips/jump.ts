@@ -15,7 +15,7 @@
  *   angle on the first and last frames. Channels: `extra.weaponYaw` / `weaponPitch`.
  */
 
-import { EVENTS, bump, defineClip, jump, smooth, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { EVENTS, bump, defineClip, jump, smooth, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 import { swordMix } from '../../shared/sword-angle';
 
 /** Where the engine's jump puts takeoff and land on its own timeline (see `jump` in presets.ts). */

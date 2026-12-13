@@ -1,4 +1,4 @@
-# Living scenery (`@core/volume`)
+# Living scenery (`@diorama/volume`)
 
 **Purpose.** Make a scenery kit something characters live in, not a backdrop:
 - pieces with **states and animations**: a door that opens, a chest, a lever, an urn that breaks, flames that flicker;

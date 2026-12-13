@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { SPACE_PRESETS } from '@core/volume';
-import { GENRES, genreSizes } from '../../viewer/src/lib/genres';
-import { createTranslator } from '../../viewer/src/i18n/core';
+import { SPACE_PRESETS } from '@diorama/volume';
+import { GENRES, genreSizes } from '../../apps/viewer/src/lib/genres';
+import { createTranslator } from '../../apps/viewer/src/i18n/core';
 
 console.log('🧪 Checking the kinds of game the New dialog offers...\n');
 

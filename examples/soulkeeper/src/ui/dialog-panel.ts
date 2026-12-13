@@ -3,7 +3,7 @@
  * parchment field (nine-slice, 14 px corners). Dialog boxes, menus and windows.
  */
 
-import { defineNineSlice } from '@core';
+import { defineNineSlice } from '@diorama/core';
 import { UI_RAMPS } from '../theme';
 import { drawFrame, wardPlate, PANEL_CHAMFER } from './frames';
 

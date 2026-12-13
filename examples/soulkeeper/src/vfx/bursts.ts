@@ -10,8 +10,8 @@
  *   over the floor under them. The last frame is empty.
  */
 
-import { alpha, lerpColor } from '@core/draw';
-import { effectRng, vec3, type EffectContext } from '@core/volume';
+import { alpha, lerpColor } from '@diorama/draw';
+import { effectRng, vec3, type EffectContext } from '@diorama/volume';
 import { paintEmber, paintFlame } from '../gear/fire';
 import { TAU, clamp01, cloud, easeOut, floorSquash, keys, puffLobes, ramp, softDisc, softPool } from './fx';
 

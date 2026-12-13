@@ -8,7 +8,7 @@
  */
 
 import assert from 'node:assert/strict';
-import { Camera } from '../../core/volume/index.js';
+import { Camera } from '@diorama/volume';
 import {
   defineCharacter,
   humanoid,
@@ -19,7 +19,7 @@ import {
   type CharacterClip,
   type ClipKey,
   type OutfitCharacterInfo,
-} from '../../core/rig/index.js';
+} from '@diorama/rig';
 
 /** Compile-time assertions: `Expect<Equal<A, B>>` fails to compile unless A and B are the same type. */
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2 ? true : false;

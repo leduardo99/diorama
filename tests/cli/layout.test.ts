@@ -1,5 +1,5 @@
 /**
- * Rule 8 of docs/ARCHITECTURE.md as tools/layout.ts checks it, in this process (`checkLayout`, what `npm run layout` and
+ * Rule 8 of docs/ARCHITECTURE.md as apps/cli/layout.ts checks it, in this process (`checkLayout`, what `npm run layout` and
  * `npm run check` print): in a project's game/, every module specifier and URL of its code, CSS and pages is one of the
  * packages a game uses or a relative path that stays inside game/, and a dynamic import or a glob is a static string that
  * starts with ./ or ../; src/ and sheets/ never import a game, however the specifier reaches it (resolved as TypeScript
@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
-import { checkLayout, GAME_PACKAGES } from '../../tools/layout.js';
+import { checkLayout, GAME_PACKAGES } from '../../apps/cli/layout.js';
 
 console.log('🧪 Checking rule 8 (a game imports only its own files and the packages; src/ never imports a game)...\n');
 
@@ -92,7 +92,7 @@ try {
   breaks('game/deep.ts', "import Scene from 'phaser/src/scene/Scene';\nexport const s = Scene;\n", ['imports "phaser/src/scene/Scene", which is not a package a game uses', 'Import the package by its name'], 'a deep import into a package');
   breaks('game/other-package.ts', "import { z } from 'zod';\nexport const schema = z;\n", ['imports "zod", which is not a package a game uses', 'a game uses no other package'], 'another package');
   breaks('game/node.ts', "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n", ['imports "node:fs", which is not a package a game uses', 'a game runs in the browser'], 'a node: module');
-  breaks('game/engine-sub.ts', "import { Polygon } from '@core/draw';\nexport const p = Polygon;\n", ['game/engine-sub.ts imports "@core/draw": a game never imports the engine (rule 8)'], 'the engine by a subpath');
+  breaks('game/engine-sub.ts', "import { Polygon } from '@diorama/draw';\nexport const p = Polygon;\n", ['game/engine-sub.ts imports "@diorama/draw": a game never imports the engine (rule 8)'], 'the engine by a subpath');
   breaks('game/required.js', "const theme = require('../src/theme');\nmodule.exports = theme;\n", ['imports "../src/theme" with require() (src/theme): game/ imports only its own files and packages (rule 8)'], 'require() of src/');
   breaks('game/typed.ts', "export type Ink = typeof import('../src/theme').INK;\n", ['imports "../src/theme" with a type\'s import() (src/theme)'], 'a type\'s import() of src/');
   breaks('game/referenced.ts', '/// <reference path="../src/theme.ts" />\nexport {};\n', ['loads "../src/theme.ts" with /// <reference path> (src/theme.ts): game/ loads only its own files (rule 8)'], 'a triple-slash reference to src/');
@@ -128,14 +128,40 @@ try {
   breaks('src/around.ts', `import { LEVEL } from '../../${name}/game/level';\nexport const l = LEVEL;\n`, [`src/around.ts imports "../../${name}/game/level" from game/ (rule 8: src/ never imports the game)`], 'src/ importing the game by a path that leaves the project and comes back in');
   breaks('src/base-url.ts', `import { LEVEL } from 'projects/${name}/game/level';\nexport const l = LEVEL;\n`, [`imports "projects/${name}/game/level" from game/ (rule 8: src/ never imports the game)`], 'src/ importing the game through baseUrl');
   breaks('src/root.ts', `import { LEVEL } from '/projects/${name}/game/level';\nexport const l = LEVEL;\n`, [`imports "/projects/${name}/game/level" from game/`], 'src/ importing the game by a root-absolute path');
-  breaks('src/json.ts', "import waves from '../game/data/waves.json';\nexport const w = waves;\n", ['imports "../game/data/waves.json" from game/'], 'src/ importing the game\'s data (which TypeScript does not resolve without resolveJsonModule)');
+  breaks('src/json.ts', "import waves from '../game/data/waves.json';\nexport const w = waves;\n", ['imports "../game/data/waves.json" from game/'], 'src/ importing the game\'s data');
   breaks('src/later.ts', 'export const load = (n: string) => import(`../game/${n}`);\n', ['imports `../game/${n}` from game/'], 'src/ importing the game by a computed path');
   breaks('src/glob.ts', "export const all = import.meta.glob('../game/*.ts');\n", ['globs "../game/*.ts" from game/'], 'src/ globbing the game');
   breaks('src/other.ts', `import { LEVEL } from 'projects/${other}/game/level';\nexport const l = LEVEL;\n`, [`imports "projects/${other}/game/level" from projects/${other}/game/ (rule 8: src/ never imports a game)`], 'src/ importing another project\'s game');
   breaks('sheets/levels.ts', `export { LEVEL as default } from 'projects/${name}/game/level';\n`, [`sheets/levels.ts imports "projects/${name}/game/level" from game/ (rule 8: sheets/ never imports the game)`], 'a sheet importing the game through baseUrl');
   // The engine and the packages are not games.
-  write(dir, 'src/fine.ts', "import { createRng } from '@core';\nimport { depthKey } from '@diorama/runtime';\nexport const both = [createRng, depthKey];\n");
+  write(dir, 'src/fine.ts', "import { createRng } from '@diorama/core';\nimport { depthKey } from '@diorama/runtime';\nexport const both = [createRng, depthKey];\n");
   assert.deepEqual(errorsOf(), [], 'src/ may import the engine and the packages');
+
+  // 5b. Rule 1 and the project's local state (D-44): `.diorama/` (the render cache) is allowed at the root, whatever it holds,
+  // and the message of an unknown root entry names it among what is allowed.
+  write(dir, '.diorama/cache/index/0.json', '[]\n');
+  write(dir, '.diorama/cache/blob/1', 'bytes');
+  assert.deepEqual(errorsOf(), [], 'a .diorama/ folder at the project root, with its cache, passes');
+  write(dir, 'scratch/note.txt', 'x\n');
+  const stray = errorsOf();
+  assert.deepEqual(stray.map((e) => e.path), ['scratch/'], 'an unknown folder at the root is still refused');
+  assert.ok(stray[0].message.includes('.diorama/ (local state)'), `the rule 1 message names .diorama/: ${stray[0].message}`);
+  rmSync(resolve(dir, 'scratch'), { recursive: true, force: true });
+  rmSync(resolve(dir, '.diorama'), { recursive: true, force: true });
+
+  // 5c. Rule 1 and the style lock (D-44): `style.lock.json` is allowed at the root, and a lock that does not fit its schema is a layout
+  // error in the schema's own words, at the lock's path.
+  write(dir, 'style.lock.json', JSON.stringify({ version: 1, direction: 'volume', palette: { tokens: { ink: '#15131a' }, ramps: { ink: ['ink'] }, highlights: [] }, outline: { mode: 'none' }, light: { direction: 'nw' }, camera: { tilt: 48 }, scale: { character: 80 }, overrides: [] }));
+  assert.deepEqual(errorsOf(), [], 'a style.lock.json at the project root passes');
+  write(dir, 'style.lock.json', JSON.stringify({ version: 1, direction: 'cartoon' }));
+  const badLock = errorsOf();
+  assert.ok(badLock.length >= 1 && badLock.every((e) => e.path === 'style.lock.json'), `a lock that does not fit is reported at its own path: ${JSON.stringify(badLock)}`);
+  assert.ok(badLock.some((e) => e.message.includes('direction') && e.message.includes('[schema.invalid-value]')), `in the schema's words: ${badLock.map((e) => e.message).join(' | ')}`);
+  rmSync(resolve(dir, 'style.lock.json'), { force: true });
+  write(dir, 'colors.json', '{}\n');
+  assert.deepEqual(errorsOf().map((e) => e.path), ['colors.json'], 'another json at the root is still refused');
+  assert.ok(errorsOf()[0].message.includes('style.lock.json'), 'and the message names the style lock among what is allowed');
+  rmSync(resolve(dir, 'colors.json'), { force: true });
 
   // 6. The sample follows the rule.
   assert.deepEqual(checkLayout(resolve('examples/soulkeeper'), 'soulkeeper', ROOT).errors, [], 'examples/soulkeeper follows the layout');

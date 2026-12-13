@@ -5,7 +5,7 @@
  * enclosing rooms on cell borders.
  */
 
-import { defineSpace } from '@core/volume';
+import { defineSpace } from '@diorama/volume';
 import { CAMERA } from './theme';
 
 /** Height of a standing adult character in world units: what the project's skins are built at (the guard). */

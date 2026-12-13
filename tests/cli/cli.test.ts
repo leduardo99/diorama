@@ -6,12 +6,13 @@ import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { crc32, deflateSync, inflateSync } from 'node:zlib';
-import { restoreProject } from '../../tools/trash';
-import { decodePng } from '../../tools/png';
-import { exportTypeErrors } from '../../viewer/src/lib/export-errors';
-import { roleOf } from '../../viewer/src/lib/asset-role';
-import { cliArgs } from '../../server/src/cli-args';
-import { SPACE_PRESETS } from '../../core/volume/space';
+import { parseStyleLock } from '@diorama/schema';
+import { restoreProject } from '../../apps/cli/trash';
+import { decodePng } from '../../apps/cli/png';
+import { exportTypeErrors } from '../../apps/viewer/src/lib/export-errors';
+import { roleOf } from '../../apps/viewer/src/lib/asset-role';
+import { cliArgs } from '../../apps/server/src/cli-args';
+import { SPACE_PRESETS } from '@diorama/volume';
 
 console.log('🧪 Checking agent commands (new-project, new-asset, new-kit, check, layout, game, list, example, export incl. --changed and --jobs, inspect, contact)...\n');
 
@@ -30,9 +31,9 @@ interface Result {
   stderr: string;
 }
 
-/** Runs tools/cli.ts in `cwd` (the repository it works in), without colors. Never throws: callers check the exit code. */
+/** Runs apps/cli/cli.ts in `cwd` (the repository it works in), without colors. Never throws: callers check the exit code. */
 function cli(args: string[], cwd = resolve('.')): Result {
-  const result = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('tools', 'cli.ts'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
+  const result = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('apps', 'cli', 'cli.ts'), ...args], { cwd, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
   return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
 }
 
@@ -74,8 +75,8 @@ function transparentPng(width: number, height: number): Buffer {
   return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', header), chunk('IDAT', deflateSync(rows)), chunk('IEND', Buffer.alloc(0))]);
 }
 
-const badgeSource = `import { defineAsset } from '@core';
-import { Polygon } from '@core/draw';
+const badgeSource = `import { defineAsset } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
 
 export default defineAsset({
   width: 32,
@@ -99,7 +100,8 @@ try {
   }
   assert.deepEqual(readdirSync(resolve(projectDir, 'sheets')), [], 'sheets/ starts empty');
   assert.ok(/^review\/$/m.test(readFileSync(resolve(projectDir, '.gitignore'), 'utf8')), 'the project .gitignore ignores review/');
-  assert.deepEqual(readdirSync(projectDir).filter(n => n !== '.DS_Store').sort(), ['.gitignore', 'sheets', 'src'], 'a new project holds only src/, sheets/ and its .gitignore');
+  assert.deepEqual(readdirSync(projectDir).filter(n => n !== '.DS_Store').sort(), ['.gitignore', 'sheets', 'src', 'style.lock.json'], 'a new project holds only src/, sheets/, its style.lock.json and its .gitignore');
+  assert.ok(parseStyleLock(readFileSync(resolve(projectDir, 'style.lock.json'), 'utf8')).ok, 'the template\'s style lock fits its schema, and the new project\'s theme reads its colors from it');
   assert.ok(!existsSync(resolve(projectDir, 'STYLE.md')), 'STYLE.md is optional and must not be created by default');
   assert.ok(!existsSync(resolve(projectDir, 'src', 'space.ts')), 'space.ts is only written with --genre');
   const withOptional = run(`npm run --silent new-project -- ${project}-opt --style`);
@@ -126,7 +128,7 @@ try {
   } finally {
     rmSync(genreDir, { recursive: true, force: true });
   }
-  // The New dialog's kind of game, for every preset: the request becomes these arguments (server/src/cli-args.ts), the
+  // The New dialog's kind of game, for every preset: the request becomes these arguments (apps/server/src/cli-args.ts), the
   // project gets that preset's space.ts and checks clean.
   for (const genre of Object.keys(SPACE_PRESETS)) {
     const name = `${project}-${genre}`;
@@ -150,7 +152,7 @@ try {
   assert.equal(asset.code, 0, `new-asset failed: ${asset.stderr}`);
   const assetFile = readFileSync(resolve(projectDir, 'src', 'props', 'barrel.ts'), 'utf8');
   assert.ok(assetFile.includes('width: 96') && assetFile.includes('height: 64'), 'new-asset must honor --size');
-  assert.ok(assetFile.includes("from '@core/volume'") && assetFile.includes('pivot: { x: 48, y: 50 }'), 'without --engine the asset is a volume asset with its pivot near the bottom');
+  assert.ok(assetFile.includes("from '@diorama/volume'") && assetFile.includes('pivot: { x: 48, y: 50 }'), 'without --engine the asset is a volume asset with its pivot near the bottom');
   assert.ok(assetFile.includes('export const barrel = defineAsset({') && !assetFile.includes('export default'), 'the drawing is a named export of src/');
   assert.equal(readFileSync(resolve(projectDir, 'sheets', 'props', 'barrel.ts'), 'utf8'), "export { barrel as default } from '../../src/props/barrel';\n", 'the sheet is one re-export');
   assert.ok(asset.stdout.includes('The export is 192x128 per frame, 8 directions as rows'), `new-asset must say how big the export is: ${asset.stdout}`);
@@ -207,13 +209,13 @@ try {
   const pupBite = run(`npm run --silent new-asset -- ${project} characters/pup/bite --engine rig --clip attack`);
   assert.equal(pupBite.code, 0, pupBite.stderr);
   assert.ok(pupBite.stdout.includes("'bite': bite(skeleton)") && readFileSync(resolve(charDir('pup'), 'character.ts'), 'utf8') === pupChar, 'a second clip is added by hand to clips');
-  assert.ok(pupBite.stdout.includes("import { bite } from '@core/rig'") && !pupBite.stdout.includes('ignored'), `the line names the import as a named one, and nothing was ignored: ${pupBite.stdout}`);
+  assert.ok(pupBite.stdout.includes("import { bite } from '@diorama/rig'") && !pupBite.stdout.includes('ignored'), `the line names the import as a named one, and nothing was ignored: ${pupBite.stdout}`);
   // An option that only shapes a new character is said to be ignored when it was given, and only then.
   const pupHit = run(`npm run --silent new-asset -- ${project} characters/pup/hit --engine rig --frames 6`);
   assert.ok(pupHit.code === 0 && pupHit.stdout.includes('--frames was ignored: the character already sets it.') && !pupHit.stdout.includes('--size'), `only --frames is named: ${pupHit.stdout}`);
   rmSync(clipSheet('pup', 'hit'));
   assert.ok(readFileSync(clipSheet('pup', 'bite'), 'utf8').includes("character.sheet('bite')"), 'and gets its sheet');
-  writeFileSync(resolve(charDir('pup'), 'character.ts'), pupChar.replace(/import \{ ([^}]*) \} from '@core\/rig';/, "import { bite, $1 } from '@core/rig';").replace('  clips: {\n', '  clips: {\n    bite: bite(skeleton),\n'), 'utf8');
+  writeFileSync(resolve(charDir('pup'), 'character.ts'), pupChar.replace(/import \{ ([^}]*) \} from '@diorama\/rig';/, "import { bite, $1 } from '@diorama/rig';").replace('  clips: {\n', '  clips: {\n    bite: bite(skeleton),\n'), 'utf8');
   assert.equal(run(`npm run --silent new-asset -- ${project} characters/imp/idle --engine rig --size 80x100`).code, 0);
   const imp = readFileSync(resolve(charDir('imp'), 'character.ts'), 'utf8');
   assert.ok(imp.includes('idle: idle(skeleton)') && imp.includes('width: 80') && imp.includes('pivot: { x: 40, y: 86 }'), 'the clip preset follows the file name, and --size scales the pivot with the cell');
@@ -234,7 +236,7 @@ try {
   const bareDir = resolve('projects', bare);
   assert.equal(run(`npm run --silent new-project -- ${bare}`).code, 0);
   try {
-    writeFileSync(resolve(bareDir, 'src', 'theme.ts'), `import { Camera, type VolumeStyle } from '@core/volume';
+    writeFileSync(resolve(bareDir, 'src', 'theme.ts'), `import { Camera, type VolumeStyle } from '@diorama/volume';
 export const PALETTES = { ink: '#000000' };
 export const CAMERA = new Camera({ tilt: 48, heightBoost: 1.2, light: { azimuth: 140, elevation: 45, ambient: 0.35 } });
 export const VOLUMES: Record<string, VolumeStyle> = {};
@@ -524,7 +526,7 @@ export const VOLUMES: Record<string, VolumeStyle> = {};
   // at 2 and stretched to 3 blurs the stripes and leaves far fewer than half the pixels transparent.
   mkdirSync(resolve(projectDir, 'src', 'scale'), { recursive: true });
   mkdirSync(resolve(projectDir, 'sheets', 'scale'), { recursive: true });
-  writeFileSync(resolve(projectDir, 'src', 'scale', 'stripes.ts'), `import { defineAsset } from '@core';
+  writeFileSync(resolve(projectDir, 'src', 'scale', 'stripes.ts'), `import { defineAsset } from '@diorama/core';
 
 export const stripes = defineAsset({
   width: 8,
@@ -577,7 +579,7 @@ export const stripes = defineAsset({
   // The hint needs an atlas whose clip stands still, ends where it starts and has loop false.
   // Scratch files of the test live in review/ (the project's scratch place).
   const loopy = (data: object) => {
-    writeFileSync(resolve(projectDir, 'review', 'temp', 'loopy.json'), JSON.stringify({ frames: {}, meta: { data } }), 'utf8');
+    writeFileSync(resolve(projectDir, 'review', 'temp', 'loopy.json'), JSON.stringify({ frames: {}, meta: { mode: 'strip', width: 32, height: 32, scale: 1, format: 'png', image: 'loopy.png', data } }), 'utf8');
     return run(`npm run --silent inspect -- projects/${project}/review/temp/loopy.png`);
   };
   mkdirSync(resolve(projectDir, 'review', 'temp'), { recursive: true });
@@ -625,8 +627,8 @@ export const stripes = defineAsset({
   assert.notEqual(run(`npm run --silent contact -- ${pupPng} --frames 9`).code, 0, 'contact must reject a frame the sheet lacks');
   assert.notEqual(run(`npm run --silent contact -- ${pupPng} --frames 3-1`).code, 0, 'contact must reject a backwards frame range');
   // A sheet that would pass ~4000px at 2x drops to 1x: 30 cells of 160px.
-  writeAsset('wide', `import { defineAsset } from '@core';
-import { Polygon } from '@core/draw';
+  writeAsset('wide', `import { defineAsset } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
 
 export default defineAsset({
   width: 160,
@@ -700,12 +702,12 @@ export default defineAsset({
   assert.notEqual(run(`npm run --silent contact -- ${pupPng} --with projects/${project}/assets/none.png`).code, 0, '--with must reject a missing file');
 
   // 7. An unknown command is refused, and the CLI lists the commands it has.
-  const unknown = run(`npx tsx tools/cli.ts nope ${project}`);
+  const unknown = run(`npx tsx apps/cli/cli.ts nope ${project}`);
   assert.ok(unknown.code !== 0 && unknown.stderr.includes('unknown command "nope"') && unknown.stderr.includes('npm run new-asset'), `an unknown command must be refused with the list of commands: ${unknown.stderr}`);
 
   // 8. Named animations reach the atlas; an out-of-range index fails before any PNG is written.
-  writeAsset('strip', `import { defineAsset } from '@core';
-import { Polygon } from '@core/draw';
+  writeAsset('strip', `import { defineAsset } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
 
 export default defineAsset({
   width: 32,
@@ -725,7 +727,7 @@ export default defineAsset({
   assert.deepEqual(atlas.meta.animations, { idle: [0, 1] }, 'atlas must carry the named animations');
   assert.equal(atlas.meta.frameCount, 2);
 
-  writeAsset('badstrip', `import { defineAsset } from '@core';
+  writeAsset('badstrip', `import { defineAsset } from '@diorama/core';
 
 export default defineAsset({
   width: 32,
@@ -744,7 +746,7 @@ export default defineAsset({
   const help = run('npm run --silent new-asset -- --help');
   assert.equal(help.code, 0, '--help must exit 0');
   assert.ok(help.stdout.includes('--frames') && help.stdout.includes('volume|rig'), '--help must describe the options of the two engines');
-  const overview = run('npx tsx tools/cli.ts --help');
+  const overview = run('npx tsx apps/cli/cli.ts --help');
   assert.ok(overview.code === 0 && overview.stdout.includes('npm run scenery-items') && overview.stdout.includes('npm run export'), `--help lists the commands: ${overview.stdout}`);
 
   // 10. The layout checker (npm run layout, and npm run check): each rule fails with a message that says what to move where.
@@ -774,9 +776,13 @@ export default defineAsset({
   breaks('notes.txt', 'todo\n', ['notes.txt is not allowed at the project root', 'README.md or STYLE.md'], 'a stray file at the root');
   breaks('drafts/crate.ts', 'export {};\n', ['drafts/ is not allowed at the project root', 'src/drafts/'], 'a stray folder at the root');
   rmSync(resolve(layoutDir, 'drafts'), { recursive: true, force: true });
-  breaks('diorama.config.json', '{"scale": 2, "unknownKey": true}\n', ['diorama.config.json has unknown keys: unknownKey', 'Remove them or fix their spelling', 'allowed keys: outDir, scale, format, cols, gap'], 'an unknown key in diorama.config.json');
-  breaks('diorama.config.json', '{', ['is not valid JSON', 'allowed keys: outDir, scale, format, cols, gap'], 'invalid JSON in diorama.config.json');
-  breaks('diorama.config.json', '[]', ['must be a JSON object', 'allowed keys: outDir, scale, format, cols, gap'], 'a non-object diorama.config.json');
+  // The schema's own words (`<file>: <path>: <hint> [<code>]`, D-19), one line per problem.
+  breaks('diorama.config.json', '{"scale": 2, "unknownKey": true}\n', ['diorama.config.json: unknownKey: unknown key "unknownKey"', 'Allowed keys: outDir, scale, format, cols, gap', '[schema.unknown-key]'], 'an unknown key in diorama.config.json');
+  breaks('diorama.config.json', '{"outdir": "x"}\n', ['diorama.config.json: outdir: unknown key "outdir" (did you mean "outDir"?)', '[schema.unknown-key]'], 'a key that differs from a known one only in case');
+  breaks('diorama.config.json', '{"scale": "2"}\n', ['diorama.config.json: scale: expected a number, got a string [schema.wrong-type]'], 'a wrong type in diorama.config.json');
+  breaks('diorama.config.json', '{', ['diorama.config.json: (root): not valid JSON', '[schema.not-json]'], 'invalid JSON in diorama.config.json');
+  breaks('diorama.config.json', '[]', ['diorama.config.json: (root): expected an object, got an array [schema.wrong-type]'], 'a non-object diorama.config.json');
+  breaks('diorama.config.json', '', ['diorama.config.json: (root): the file is empty', '[schema.empty]'], 'an empty diorama.config.json');
   writeFileSync(resolve(layoutDir, 'diorama.config.json'), '{"scale": 2, "format": "png"}\n', 'utf8');
   assert.equal(layoutOf().code, 0, 'known keys in diorama.config.json are allowed');
   rmSync(resolve(layoutDir, 'diorama.config.json'));
@@ -790,7 +796,7 @@ export default defineAsset({
   assert.equal(layoutOf().code, 0, 'markdown files in src/ are allowed');
   rmSync(resolve(layoutDir, 'src', 'README.md'));
   rmSync(resolve(layoutDir, 'src', 'CHANGELOG.md'));
-  const fat = `import { defineAsset } from '@core';
+  const fat = `import { defineAsset } from '@diorama/core';
 
 export default defineAsset({
   width: 32,
@@ -801,7 +807,7 @@ export default defineAsset({
 });
 `;
   breaks('sheets/props/fat.ts', fat, ['sheets/props/fat.ts declares a function or a class', 'drawing code lives in src/', "export { fat as default } from '../../src/props/fat'"], 'a sheet with drawing code');
-  const long = `import { defineAsset } from '@core';\n\nconst SIZES = [\n${Array.from({ length: 24 }, (_, i) => `  ${i},`).join('\n')}\n];\n\nexport default defineAsset({ width: SIZES.length, height: 1 } as never);\n`;
+  const long = `import { defineAsset } from '@diorama/core';\n\nconst SIZES = [\n${Array.from({ length: 24 }, (_, i) => `  ${i},`).join('\n')}\n];\n\nexport default defineAsset({ width: SIZES.length, height: 1 } as never);\n`;
   breaks('sheets/props/long.ts', long, ['sheets/props/long.ts has 28 lines of code', 'at most 20'], 'a long sheet');
   breaks('src/uses-sheet.ts', "import crate from '../sheets/props/crate';\n\nexport const again = crate;\n", ['src/uses-sheet.ts imports "../sheets/props/crate", a sheet', 'src/ never imports sheets/'], 'src/ importing a sheet');
   breaks('sheets/props/twin.ts', "export { default } from './crate';\n", ['sheets/props/twin.ts imports "./crate", another sheet'], 'a sheet importing a sheet');
@@ -826,7 +832,7 @@ export default defineAsset({
   writeFileSync(resolve(gameDir, 'waves.json'), '{ "waves": 3 }\n', 'utf8');
   assert.equal(layoutOf().code, 0, `a game of code and data follows the layout: ${layoutOf().stdout}`);
   breaks('game/hero.png', 'x', ['game/hero.png: game/ holds code and data only (rule 8)', 'images come from assets/, through the packages'], 'an image in game/');
-  breaks('game/engine.ts', "import { createRng } from '@core';\n\nexport const rng = createRng(1);\n", ['game/engine.ts imports "@core": a game never imports the engine (rule 8)'], 'a game importing the engine');
+  breaks('game/engine.ts', "import { createRng } from '@diorama/core';\n\nexport const rng = createRng(1);\n", ['game/engine.ts imports "@diorama/core": a game never imports the engine (rule 8)'], 'a game importing the engine');
   breaks('game/drawing.ts', "export { crate } from '../src/props/crate';\n", ['game/drawing.ts imports "../src/props/crate" (src/props/crate): game/ imports only its own files and packages (rule 8)', 'src/ and sheets/ draw the assets'], 'a game importing src/');
   breaks('src/uses-game.ts', "import { LEVEL } from '../game/level';\n\nexport const levels = LEVEL;\n", ['src/uses-game.ts imports "../game/level" from game/ (rule 8: src/ never imports the game)'], 'src/ importing the game');
   // check type checks game/ (with the packages' types) and does not lint it.
@@ -872,7 +878,7 @@ export default defineAsset({
     await new Promise<void>((done) => server.listen(0, done));
     const port = (server.address() as { port: number }).port;
     try {
-      const out = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'tools/cli.ts', 'game', layoutProject, '--port', String(port)], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
+      const out = await promisify(execFile)(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'game', layoutProject, '--port', String(port)], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1' } });
       return { port, code: 0, stdout: out.stdout, stderr: out.stderr };
     } catch (err: any) {
       return { port, code: err.code ?? 1, stdout: String(err.stdout ?? ''), stderr: String(err.stderr ?? '') };
@@ -882,7 +888,7 @@ export default defineAsset({
   };
   const identity = (root: string) => (url: string) => (url.startsWith('/__api/server') ? { type: 'application/json', body: JSON.stringify({ app: 'diorama', root }) } : { type: 'text/html', body: '<!DOCTYPE html>' });
   const ours = await gameAgainst(identity(resolve('.')));
-  assert.ok(ours.code === 0 && ours.stdout.includes('already serves the game') && ours.stdout.trim().endsWith(`http://localhost:${ours.port}/projects/${layoutProject}/game/`), `game prints the page's URL when this repository's dev server serves it: ${ours.stdout}${ours.stderr}`);
+  assert.ok(ours.code === 0 && ours.stdout.includes('already serves the game') && ours.stdout.trim().endsWith(`http://127.0.0.1:${ours.port}/projects/${layoutProject}/game/`), `game prints the page's URL when this repository's dev server serves it: ${ours.stdout}${ours.stderr}`);
   const page = await gameAgainst(() => ({ type: 'text/html', body: '<!DOCTYPE html>' }));
   assert.ok(page.code !== 0 && page.stderr.includes(`port ${page.port} is taken by another program: it answers, but it is not this repository's dev server`), `a server that only answers with a page is not the dev server: ${page.stdout}${page.stderr}`);
   const elsewhere = await gameAgainst(identity('/somewhere/else/diorama'));
@@ -950,6 +956,9 @@ export default defineAsset({
   stampAll(resolve(kitsDir, 'src'), 3600);
   stampAll(resolve(kitsDir, 'sheets'), 3600);
   stampAll(resolve(kitsDir, 'assets'), 1800);
+  // The style lock is what the theme imports, so it is part of the code the images are compared with: an edit of it makes every sheet stale.
+  const lockTime = Date.now() / 1000 - 3600;
+  utimesSync(resolve(kitsDir, 'style.lock.json'), lockTime, lockTime);
   const exportChanged = (paths = '') => {
     const result = run(`npm run --silent export -- ${kitsProject} ${paths} --changed --json`);
     assert.equal(result.code, 0, `export --changed failed: ${result.stderr}`);
@@ -986,12 +995,12 @@ export default defineAsset({
   assert.deepEqual(oneLane.summary.outputs.map((o: { asset: string }) => o.asset), kitSheets);
   // The tip to combine sheets with --grid is for a person at a terminal: a program reading the output through a pipe (the
   // viewer) never gets it.
-  const piped = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('tools', 'export.ts'), kitsProject, 'icons/', 'scenery/'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
+  const piped = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('apps', 'cli', 'export.ts'), kitsProject, 'icons/', 'scenery/'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
   assert.ok(piped.status === 0 && piped.stdout.includes('Summary: 2 outputs'), `a piped export of two sheets works: ${piped.stdout} ${piped.stderr}`);
   assert.ok(!`${piped.stdout}${piped.stderr}`.includes('Tip:'), `through a pipe the export prints no tip about --grid: ${piped.stdout}`);
   // --progress: one JSON line on stderr per finished sheet, for the viewer's server; without it, no such line.
   assert.ok(!`${piped.stdout}${piped.stderr}`.includes('"diorama":"progress"'), 'without --progress the output has no progress line');
-  const tracked = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('tools', 'export.ts'), kitsProject, 'icons/', 'scenery/', '--progress'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
+  const tracked = spawnSync(process.execPath, [resolve('node_modules', 'tsx', 'dist', 'cli.mjs'), resolve('apps', 'cli', 'export.ts'), kitsProject, 'icons/', 'scenery/', '--progress'], { encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } });
   assert.equal(tracked.status, 0, `export --progress failed: ${tracked.stderr}`);
   assert.ok(!tracked.stdout.includes('"diorama":"progress"'), 'the progress lines go to stderr, never stdout');
   const progressLines = tracked.stderr.split('\n').filter(line => line.startsWith('{"diorama":"progress"')).map(line => JSON.parse(line));
@@ -1060,7 +1069,7 @@ export default defineAsset({
   assert.notEqual(refusedExport.code, 0, 'an export with a type error must fail');
   assert.ok(refusedExport.stderr.includes('1 type error(s), so nothing was exported') && refusedExport.stderr.includes(`src/scenery/props.ts(${brokenLine},14): error TS2322`) && refusedExport.stderr.includes('--force'), `it prints the errors and the way out: ${refusedExport.stderr}`);
   const readByViewer = exportTypeErrors(refusedExport.stderr)?.map((line) => line.replace(/\\/g, '/'));
-  assert.ok(readByViewer?.length === 1 && readByViewer[0].endsWith(`src/scenery/props.ts(${brokenLine},14): error TS2322: Type 'string' is not assignable to type 'number'.`), `the viewer reads this refusal (viewer/src/lib/export-errors.ts): keep the two in step: ${JSON.stringify(readByViewer)}`);
+  assert.ok(readByViewer?.length === 1 && readByViewer[0].endsWith(`src/scenery/props.ts(${brokenLine},14): error TS2322: Type 'string' is not assignable to type 'number'.`), `the viewer reads this refusal (apps/viewer/src/lib/export-errors.ts): keep the two in step: ${JSON.stringify(readByViewer)}`);
   assert.ok(!existsSync(cratePng), 'a refused export writes nothing');
   const refusedJson = JSON.parse(run(`npm run --silent export -- ${kitsProject} scenery/ --json`).stdout);
   assert.ok(refusedJson.typeCheck === 'failed' && refusedJson.typeErrors.length === 1 && refusedJson.outputs.length === 0, 'export --json carries the type errors');
@@ -1081,7 +1090,7 @@ export default defineAsset({
     'export const born = new Date();',
     "export const tint = { fill: '#ff0000', shade: `rgba(${jitter}, 2, 3, 0.5)` };",
     "export const label = 'Math.random in a string is not a call';",
-    "import { createRng } from '@core';",
+    "import { createRng } from '@diorama/core';",
     "export const rolls = [createRng(), createRng('crate'), createRng(7)];",
     '',
   ].join('\n'), 'utf8');

@@ -14,8 +14,8 @@
  * hold still across the frames; every motion is a function of `t`.
  */
 
-import { alpha, lerpColor } from '@core/draw';
-import { effectRng, vec3, type EffectContext } from '@core/volume';
+import { alpha, lerpColor } from '@diorama/draw';
+import { effectRng, vec3, type EffectContext } from '@diorama/volume';
 import { paintEmber } from '../gear/fire';
 import { PALETTES } from '../theme';
 import { TAU, clamp01, cloud, dash, easeIn, easeOut, floorSquash, glint, keys, lerp, puffLobes, ramp, rimOf, softDisc, softPool, tongue, type Tone } from './fx';

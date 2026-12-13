@@ -5,7 +5,7 @@
  * (`dim`, from the preset's `dead`).
  */
 
-import { death, defineClip, smooth, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { death, defineClip, smooth, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 
 const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 

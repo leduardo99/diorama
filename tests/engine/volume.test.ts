@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Polygon } from '../../core/draw/index.js';
+import { Polygon } from '@diorama/draw';
 import {
   Camera,
   Decal,
@@ -59,9 +59,9 @@ import {
   type Face,
   type Placed,
   type Vec3,
-} from '../../core/volume/index.js';
+} from '@diorama/volume';
 
-console.log('🧪 Starting @core/volume (2.5D) Test Suite...\n');
+console.log('🧪 Starting @diorama/volume (2.5D) Test Suite...\n');
 
 const near = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
 const centroid = (f: Face) => f.points.reduce((s, p) => vec3(s.x + p.x / f.points.length, s.y + p.y / f.points.length, s.z + p.z / f.points.length), vec3(0, 0, 0));
@@ -815,4 +815,4 @@ const centroid = (f: Face) => f.points.reduce((s, p) => vec3(s.x + p.x / f.point
   console.log('✔ Scenery: grid, masks, transitions, scenes and tile sets passed.');
 }
 
-console.log('\n✨ @core/volume tests passed.\n');
+console.log('\n✨ @diorama/volume tests passed.\n');

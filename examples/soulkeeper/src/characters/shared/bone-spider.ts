@@ -31,7 +31,7 @@ import {
   type LegSpec,
   type SkeletonSpec,
   type TrunkJoint,
-} from '@core/rig';
+} from '@diorama/rig';
 
 /** Per pair, front to back: hip position on the thorax, where the foot rests, and the knee fan (forward component). */
 const PAIRS = [

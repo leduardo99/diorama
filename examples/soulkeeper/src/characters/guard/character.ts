@@ -9,7 +9,7 @@
  * takes the held weapon's sockets (`tip`) and clip checks from it.
  */
 
-import { defineCharacter, type EffectCue } from '@core/rig';
+import { defineCharacter, type EffectCue } from '@diorama/rig';
 import { CATALOG } from '../../gear/catalog';
 import { OUTFIT } from './outfit';
 import { GUARD_RIG } from './spec';

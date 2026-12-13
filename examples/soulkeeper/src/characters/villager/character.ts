@@ -8,7 +8,7 @@
  * exports: `defineCharacter({ outfit })` draws it with `outfitFromData(OUTFIT, CATALOG)`.
  */
 
-import { defineCharacter } from '@core/rig';
+import { defineCharacter } from '@diorama/rig';
 import { CATALOG } from '../../gear/catalog';
 import { OUTFIT } from './outfit';
 import { VILLAGER_RIG } from './spec';

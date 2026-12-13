@@ -1,4 +1,4 @@
-# @core/draw - Geometry, Booleans & Placement
+# @diorama/draw - Geometry, Booleans & Placement
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 

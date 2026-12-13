@@ -2,15 +2,16 @@
  * Environment check for Diorama.
  *
  * Verifies what the export pipeline and the test suite need (Node.js, the installed dependencies,
- * headless Chromium, and the four engine modules `@core`, `@core/draw`, `@core/volume` and
- * `@core/rig`), and prints the command that fixes each failure. Exits with code 1 if any check fails.
+ * headless Chromium, and the four engine packages `@diorama/core`, `@diorama/draw`, `@diorama/volume` and
+ * `@diorama/rig`), and prints the command that fixes each failure. Exits with code 1 if any check fails.
  *
  *   npm run doctor
  */
 
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { packageEnginesSchema, parseJson } from '@diorama/schema';
 
 interface Check {
   label: string;
@@ -21,15 +22,15 @@ interface Check {
 const checks: Check[] = [];
 const add = (label: string, ok: boolean, fix?: string) => checks.push({ label, ok, fix });
 
-// 1. Node version (package.json "engines" is >=22).
+// 1. Node version (package.json "engines" is >=26).
 const [major] = process.versions.node.split('.').map(Number);
-add(`Node.js ${process.versions.node} (requires >= 22)`, major >= 22, 'Install Node.js 22 or newer from https://nodejs.org');
+add(`Node.js ${process.versions.node} (requires >= 26)`, major >= 26, 'Install Node.js 26 or newer from https://nodejs.org');
 
 // 2. Dependencies declared in package.json are installed.
-const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
-  dependencies?: Record<string, string>;
-  devDependencies?: Record<string, string>;
-};
+// package.json is npm's file, not a Diorama format: it is read loosely (packageEnginesSchema), only to know what is declared.
+const read = parseJson(readFileSync(resolve('package.json'), 'utf8'), packageEnginesSchema, 'package.json');
+if (!read.ok) add('package.json is readable', false, read.lines.join('\n'));
+const pkg = read.ok ? read.value : {};
 const declared = [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.devDependencies ?? {})];
 const missing = declared.filter(name => !existsSync(resolve('node_modules', name, 'package.json')));
 add(`Dependencies installed (${declared.length} declared)`, missing.length === 0, missing.length ? 'Run: npm install' : undefined);
@@ -47,30 +48,28 @@ add(
   'Run: npx playwright install chromium',
 );
 
-// 4. TypeScript configuration present, mapping the engine modules to their entry files.
+// 4. TypeScript configuration present.
 const tsconfigPath = resolve('tsconfig.json');
 add('tsconfig.json present', existsSync(tsconfigPath), 'The repository is incomplete: restore tsconfig.json');
 
-// 5. The engine modules: what projects import. Each must be mapped in tsconfig.json and its entry file present.
-const MODULES: Record<string, string> = {
-  '@core': 'core/index.ts',
-  '@core/draw': 'core/draw/index.ts',
-  '@core/volume': 'core/volume/index.ts',
-  '@core/rig': 'core/rig/index.ts',
-};
-let paths: Record<string, string[]> = {};
-try {
-  paths = (JSON.parse(readFileSync(tsconfigPath, 'utf8')) as { compilerOptions?: { paths?: Record<string, string[]> } }).compilerOptions?.paths ?? {};
-} catch {
-  paths = {};
-}
-for (const [spec, entry] of Object.entries(MODULES)) {
-  const mapped = paths[spec]?.includes(entry) ?? false;
+// 5. The engine packages: what projects import. Each is a workspace package (packages/<name>), linked into
+// node_modules/@diorama/<name> by npm install, with its entry file present.
+const MODULES = ['core', 'draw', 'volume', 'rig'];
+for (const name of MODULES) {
+  const spec = `@diorama/${name}`;
+  const entry = `packages/${name}/src/index.ts`;
+  const link = resolve('node_modules', '@diorama', name);
   const present = existsSync(resolve(entry));
+  let linked = false;
+  try {
+    linked = lstatSync(link).isSymbolicLink() && realpathSync(link) === realpathSync(resolve('packages', name));
+  } catch {
+    linked = false;
+  }
   add(
     `${spec} -> ${entry}`,
-    mapped && present,
-    !present ? `The repository is incomplete: restore ${entry}` : `Map it in tsconfig.json: "paths": { "${spec}": ["${entry}"] }`,
+    linked && present,
+    !present ? `The repository is incomplete: restore ${entry}` : 'Run: npm install (it links the workspace packages into node_modules/@diorama)',
   );
 }
 

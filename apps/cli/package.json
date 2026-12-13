@@ -1,0 +1,8 @@
+{
+  "name": "@diorama/cli",
+  "version": "0.2.0",
+  "description": "The commands and the exporter: npm run export, check, new-asset, the kit generators and the rest. Private to the workspace; the root package.json scripts run it.",
+  "private": true,
+  "license": "MIT",
+  "type": "module"
+}

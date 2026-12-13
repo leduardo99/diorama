@@ -36,7 +36,7 @@ A project keeps its effects in `src/vfx/` and exports `VFX: EffectCatalog` from 
 - `ctx.frame` faces the heading: build a projectile along `forward`.
 - The floor is `ctx.height` below the origin. Draw a projectile's glow pool or shadow there, so it reads as flying.
 - `ctx.seed` is the same in every frame and facing, so random details hold still while the effect plays; animate them with `t`.
-- Use `@core/volume` parts for anything solid (a metal shard) and `object.custom` drawings for light, smoke and sparks.
+- Use `@diorama/volume` parts for anything solid (a metal shard) and `object.custom` drawings for light, smoke and sparks.
 
 **What makes an effect read:**
 - a clear silhouette in the first frames (anticipation), the peak early, then a fall-off;
@@ -51,7 +51,7 @@ A project keeps its effects in `src/vfx/` and exports `VFX: EffectCatalog` from 
 A character cues effects on its clip events in `defineCharacter`:
 
 ```ts
-import type { EffectCue } from '@core/rig';
+import type { EffectCue } from '@diorama/rig';
 
 const effects: Record<string, EffectCue[]> = { cast: [{ on: 'release', effect: 'bolt', motion: 'fly' }, { on: 'start', effect: 'cast-circle', at: 'feet' }] };
 ```
@@ -93,7 +93,7 @@ The atlas says `role: 'icon'` and the item (id, label, kind, rarity with its lab
 
 ## 3. The HUD and menus
 
-Interface pieces are drawn with `@core/draw` (no camera, no volumes) in `src/ui/` and exported by one sheet each in `sheets/ui/`:
+Interface pieces are drawn with `@diorama/draw` (no camera, no volumes) in `src/ui/` and exported by one sheet each in `sheets/ui/`:
 
 | Piece | Function | What the atlas carries |
 | :--- | :--- | :--- |
@@ -105,7 +105,7 @@ Interface pieces are drawn with `@core/draw` (no camera, no volumes) in `src/ui/
 - **States:** one row each, in the order of `meta.data.states` (the frames keep the sheet's row names, so read the states from there). `contact --rows hover` finds a row by its state.
 - **Nine-slice:** a game stretches the edges and the middle to any size larger than the insets. Draw corners and edges so they can repeat or stretch; nothing may cross an inset line except along its edge.
 - **Bars:** a game draws the back, the fill clipped to the value inside `fillBox` along `grows`, the cap, then the frame. The fill clipped by the game has a plain cut: give the bar a `cap` (`cap: { width }`, a fourth frame drawn at the full end of `fillBox`), the bright edge a game moves to where the fill ends and clips to `fillBox`, so a sliver still reads.
-- **Bitmap font:** draw each glyph with `@core/draw` paths in the project's style and return its advance; a narrow `1` takes less room. A game draws each glyph's cell at the pen and moves the pen by the advance plus `spacing`; an outline that runs past the advance needs the spacing to keep neighbours apart. Numbers (scores, prices, damage) need `0123456789` and a few signs (`+-%`); dialog text is the game engine's own font.
+- **Bitmap font:** draw each glyph with `@diorama/draw` paths in the project's style and return its advance; a narrow `1` takes less room. A game draws each glyph's cell at the pen and moves the pen by the advance plus `spacing`; an outline that runs past the advance needs the spacing to keep neighbours apart. Numbers (scores, prices, damage) need `0123456789` and a few signs (`+-%`); dialog text is the game engine's own font.
 - **Style:** the same palette, line hierarchy and light as the art (light from the upper left on bevels); flat by design, so `inspect` judges interface sheets only on line weight. The accent marks what is active or important (a selected slot, a full bar).
 
 ## 4. Checklist

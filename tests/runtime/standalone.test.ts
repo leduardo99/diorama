@@ -1,8 +1,8 @@
 /**
  * The runtime compiles on its own: `packages/runtime` with its own tsconfig.json (lib ES2022, no DOM, no paths, strict), in
- * this process, as tools/typecheck.ts does for a project. A DOM global, a Node module or a package (`@core`) does not
- * compile there. A relative path out of the package does compile, so this test also refuses any program that reads a file
- * outside the package (tests/engine/boundary.test.ts refuses such an import too). The probes below check both. Its
+ * this process, as apps/cli/typecheck.ts does for a project. A DOM global or a Node module does not compile there. A relative
+ * path out of the package, or another workspace package (`@diorama/core` resolves through the link in node_modules), does
+ * compile, so this test also refuses any program that reads a file outside the package (tests/engine/boundary.test.ts refuses such an import too). The probes below check both. Its
  * package.json declares no dependencies.
  */
 
@@ -58,17 +58,19 @@ assert.ok(alone.program.getRootFileNames().some((f) => f.endsWith('src/index.ts'
 const probes: Array<[string, string, RegExp]> = [
   ['src/probe-dom.ts', 'export const title = document.title;\n', /Cannot find name 'document'/],
   ['src/probe-node.ts', "import { readFileSync } from 'node:fs';\nexport const read = readFileSync;\n", /Cannot find module 'node:fs'/],
-  ['src/probe-core.ts', "import { createRng } from '@core';\nexport const rng = createRng;\n", /Cannot find module '@core'/],
 ];
 for (const [path, source, expected] of probes) {
   const probe = compile({ [path]: source });
   const own = probe.errors.filter((d) => d.file && resolve(d.file.fileName) === resolve(PACKAGE, path));
   assert.ok(own.some((d) => expected.test(ts.flattenDiagnosticMessageText(d.messageText, ' '))), `${path} is refused: ${own.map(show).join('; ') || 'no error'}`);
 }
-// A relative path out of the package compiles in TypeScript's eyes, but the program then reads a file of core/: the check
+// A relative path out of the package compiles in TypeScript's eyes, but the program then reads a file of packages/volume: the check
 // of 1 refuses it.
-const byPath = compile({ 'src/probe-path.ts': "import { EDGE } from '../../../core/volume/grid.js';\nexport const edge = EDGE;\n" });
-assert.ok(outsideOf(byPath.program).some((f) => f.endsWith(`${sep}core${sep}volume${sep}grid.ts`)), 'a relative import out of the package is caught by what the program reads');
+// An engine package resolves through the workspace link in node_modules and compiles, so the program reads a file of packages/core: caught the same way.
+const byEngine = compile({ 'src/probe-core.ts': "import { createRng } from '@diorama/core';\nexport const rng = createRng;\n" });
+assert.ok(outsideOf(byEngine.program).some((f) => f.endsWith(`${sep}packages${sep}core${sep}src${sep}index.ts`)), 'an engine package is caught by what the program reads');
+const byPath = compile({ 'src/probe-path.ts': "import { EDGE } from '../../../packages/volume/src/grid.js';\nexport const edge = EDGE;\n" });
+assert.ok(outsideOf(byPath.program).some((f) => f.endsWith(`${sep}packages${sep}volume${sep}src${sep}grid.ts`)), 'a relative import out of the package is caught by what the program reads');
 
 // 3. The package is a package: private, ES modules, its source as the export, and no dependencies at all.
 const pkg = JSON.parse(readFileSync(resolve(PACKAGE, 'package.json'), 'utf8'));

@@ -7,7 +7,7 @@
  * hands along) and adds its own offsets.
  */
 
-import type { ArmDrive, Drive, Local } from '@core/rig';
+import type { ArmDrive, Drive, Local } from '@diorama/rig';
 
 /** Right hand on the scythe, left hand under the flame, at rest (the shoulders are about 8.7 out and 65 up). */
 export const HAND_R: Local = [5, 15.5, 47];

@@ -7,10 +7,10 @@
  * looks at world up.
  */
 
-import { createRng } from '@core';
-import { Polygon } from '@core/draw';
-import { partFrame, type Part, type PartContext } from '@core/rig';
-import { Frame3, Round, Solid, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, vec3, type Placed, type Vec3 } from '@core/volume';
+import { createRng } from '@diorama/core';
+import { Polygon } from '@diorama/draw';
+import { partFrame, type Part, type PartContext } from '@diorama/rig';
+import { Frame3, Round, Solid, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, vec3, type Placed, type Vec3 } from '@diorama/volume';
 import { legOf, plate, role, scaleOf, tornPanel } from './util';
 
 /** Options of `tunic`. */

@@ -18,7 +18,7 @@
  * Sizes come from `../space.ts`: the character is 80 tall, the full wall 100, the low wall 44 (about waist-high), the door 92.
  */
 
-import type { SceneData } from '@core/volume';
+import type { SceneData } from '@diorama/volume';
 import { readMap, sceneOf, withCells } from './map';
 
 const FLOORS = { f: 'crypt-flags', w: 'murky-water', g: 'bone-gravel' };

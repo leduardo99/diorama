@@ -23,8 +23,8 @@
  * is the centre of the footprint, the same in every clip.
  */
 
-import { alpha } from '@core/draw';
-import type { OutfitCharacterInfo } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import type { OutfitCharacterInfo } from '@diorama/rig';
 import { CAMERA, PALETTES } from '../../theme';
 import { palmPoint, scytheHeld } from '../../gear';
 import { malvekBackstep } from './clips/backstep';

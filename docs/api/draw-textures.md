@@ -1,4 +1,4 @@
-# @core/draw - Procedural Textures
+# @diorama/draw - Procedural Textures
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 

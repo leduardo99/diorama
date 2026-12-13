@@ -11,7 +11,7 @@
  *   skin lays it on the floor beside her, and the wings fade as she falls (`extra.dead`).
  */
 
-import { defineClip, smooth, track, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { defineClip, smooth, track, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 import { SPEAR_REST_PITCH, SPEAR_REST_YAW } from '../../../gear';
 import { humanoidDeath, humanoidHit } from '../../shared/humanoid-clips';
 import { clamp01, holdArms, lerp } from '../hold';

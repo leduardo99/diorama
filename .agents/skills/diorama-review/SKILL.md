@@ -83,7 +83,7 @@ Both sheets need the same cell size, or the command fails and says so. Pass `--z
 
 ## The viewer
 
-`npm run view` starts the dev server and serves the viewer at `http://localhost:5173` (it is always that port; if the user already runs it, use theirs). It lists your projects, the folders of `projects/`, with their sources and their exported `assets/`; the samples in `examples/` are not listed until `npm run example` copies one in. It never reads `review/`, where contact sheets, scenery tests and mockups are written. The interface is in English or Brazilian Portuguese (the language switch in the header), and `?` opens a window with the keys of every page. A character has one name everywhere, its `label`, with its folder as secondary text.
+`npm run view` starts the dev server and serves the viewer at `http://127.0.0.1:5173` (it is always that port; if the user already runs it, use theirs). It lists your projects, the folders of `projects/`, with their sources and their exported `assets/`; the samples in `examples/` are not listed until `npm run example` copies one in. It never reads `review/`, where contact sheets, scenery tests and mockups are written. The interface is in English or Brazilian Portuguese (the language switch in the header), and `?` opens a window with the keys of every page. A character has one name everywhere, its `label`, with its folder as secondary text.
 
 Each project page has four tabs:
 
@@ -102,7 +102,7 @@ Leave the server running while you work. Stop it with Ctrl+C when you are done, 
 
 To see the viewer, use a browser tool that your harness provides. Navigate to the URL above, take a screenshot, and judge it.
 
-Browser panes can be slow: they may advance animation at about 2 frames per second, lag in screenshots, or refuse a localhost server that the agent started. Do not judge motion from them. Use the `motion` block of `inspect`, the contact sheet of the frames (`--frames`, `--rows`), and the Playground's time scale at ⅒× or Pause. If the pane does not open the page, do not work around it: say so, and rely on steps 1 to 4 of the ladder.
+Browser panes can be slow: they may advance animation at about 2 frames per second, lag in screenshots, or refuse a local server that the agent started. Do not judge motion from them. Use the `motion` block of `inspect`, the contact sheet of the frames (`--frames`, `--rows`), and the Playground's time scale at ⅒× or Pause. If the pane does not open the page, do not work around it: say so, and rely on steps 1 to 4 of the ladder.
 
 Do not change files in `assets/` by hand: the export regenerates them, and `review/` is scratch that is safe to delete.
 

@@ -9,7 +9,7 @@
  * with `outfitFromData(OUTFIT, CATALOG)`.
  */
 
-import type { OutfitData } from '@core/rig';
+import type { OutfitData } from '@diorama/rig';
 
 export const OUTFIT: OutfitData = {
   base: 'flesh-legs',

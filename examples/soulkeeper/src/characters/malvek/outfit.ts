@@ -28,7 +28,7 @@
  * grimoire's eye and clasp, the torn hem, the lantern bars, the embers.
  */
 
-import type { OutfitData } from '@core/rig';
+import type { OutfitData } from '@diorama/rig';
 
 export const OUTFIT: OutfitData = {
   base: 'bone-legs',

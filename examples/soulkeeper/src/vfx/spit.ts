@@ -15,8 +15,8 @@
  * Colours come from the `glow` role, as every effect of the kit.
  */
 
-import { alpha } from '@core/draw';
-import { effectRng, vec3, type EffectContext } from '@core/volume';
+import { alpha } from '@diorama/draw';
+import { effectRng, vec3, type EffectContext } from '@diorama/volume';
 import { paintEmber } from '../gear/fire';
 import { PALETTES } from '../theme';
 import { TAU, clamp01, easeOut, floorSquash, glint, keys, ramp, softDisc, softPool, tongue } from './fx';

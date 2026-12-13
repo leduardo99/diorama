@@ -6,8 +6,8 @@
  * Sockets: `mouth` (the tip of the muzzle, from the skin's own head frame), plus `head` and `center`.
  */
 
-import { alpha } from '@core/draw';
-import { bite, defineCharacter, hit, idle, locomotion, quadruped, type EffectCue } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { bite, defineCharacter, hit, idle, locomotion, quadruped, type EffectCue } from '@diorama/rig';
 import { CAMERA, PALETTES } from '../../theme';
 import { ghoulWolf, wolfMouth } from '../shared/ghoul-wolf';
 import { collapse } from './clips/death';

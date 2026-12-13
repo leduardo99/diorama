@@ -7,8 +7,8 @@
  * Everything is axis-aligned, so a nine-slice cut on an inset line falls between whole pieces.
  */
 
-import { Polygon, Path, alpha, lerpColor, type Point, type Shape } from '@core/draw';
-import type { UiBox } from '@core';
+import { Polygon, Path, alpha, lerpColor, type Point, type Shape } from '@diorama/draw';
+import type { UiBox } from '@diorama/core';
 import { PALETTES, RAMPS } from '../theme';
 
 /** Three tones of a material (dark, base, lit), as in `RAMPS`. */

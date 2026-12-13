@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { buildRows, entrySubtitle, findsCharacter, listEntries, matches, pushRecent, RECENT_LIMIT, sceneToPlay, type Entry } from '../../viewer/src/lib/playground/catalog';
-import { createTranslator } from '../../viewer/src/i18n/core';
+import { buildRows, entrySubtitle, findsCharacter, listEntries, matches, pushRecent, RECENT_LIMIT, sceneToPlay, type Entry } from '../../apps/viewer/src/lib/playground/catalog';
+import { createTranslator } from '../../apps/viewer/src/i18n/core';
 import { shownFrame, type Atlas, type CharacterManifest } from '@diorama/runtime';
-import { advance, currentFrame, hudOf, isStep, newActor, reset, startClip, stepPlayer, type ClipEvent } from '../../viewer/src/lib/playground/actor';
-import { socketPoint, spawnFromEvent, stepEffects, type Effect } from '../../viewer/src/lib/playground/effects';
-import { buildLibrary } from '../../viewer/src/lib/playground/library';
-import { DEFAULT_ZOOM, fitZoom, ZOOMS } from '../../viewer/src/lib/playground/view';
-import type { AssetFileMeta } from '../../viewer/src/lib/types';
+import { advance, currentFrame, hudOf, isStep, newActor, reset, startClip, stepPlayer, type ClipEvent } from '../../apps/viewer/src/lib/playground/actor';
+import { socketPoint, spawnFromEvent, stepEffects, type Effect } from '../../apps/viewer/src/lib/playground/effects';
+import { buildLibrary } from '../../apps/viewer/src/lib/playground/library';
+import { DEFAULT_ZOOM, fitZoom, ZOOMS } from '../../apps/viewer/src/lib/playground/view';
+import type { AssetFileMeta } from '../../apps/viewer/src/lib/types';
 import { DIRS, clipSheet as sheet, type ClipSpec } from '../runtime/helpers';
 
 console.log('🧪 Checking the playground (palette search, folders, recents; the runtime\'s actors in the view: moves and root motion in actor units at each clip\'s scale, exact view points, the view\'s sides, sockets, the generic rings; the HUD\'s strides, only when asked; the zoom that fits a scene)...\n');

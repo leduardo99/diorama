@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "direction": "volume",
+  "palette": {
+    "tokens": {
+      "ink": "#15131a",
+      "white": "#f4f1ea",
+      "clothLit": "#8e9ab0",
+      "cloth": "#5a647a",
+      "clothDark": "#30364a",
+      "skinLit": "#e8c8aa",
+      "skin": "#b88d6e",
+      "skinDark": "#6d4c3d",
+      "woodLit": "#a27c5a",
+      "wood": "#6c4f38",
+      "woodDark": "#3a2a20",
+      "stoneLit": "#b8b4ac",
+      "stone": "#7e7a72",
+      "stoneDark": "#45423e",
+      "metalLit": "#d0d4dc",
+      "metal": "#868c98",
+      "metalDark": "#3f434d",
+      "accentLit": "#ffd889",
+      "accent": "#eaa13a",
+      "accentDark": "#94601c"
+    },
+    "ramps": {
+      "cloth": ["clothDark", "cloth", "clothLit"],
+      "skin": ["skinDark", "skin", "skinLit"],
+      "wood": ["woodDark", "wood", "woodLit"],
+      "stone": ["stoneDark", "stone", "stoneLit"],
+      "metal": ["metalDark", "metal", "metalLit"],
+      "accent": ["accentDark", "accent", "accentLit"]
+    },
+    "highlights": []
+  },
+  "outline": {
+    "mode": "single",
+    "token": "ink"
+  },
+  "light": {
+    "direction": "nw"
+  },
+  "camera": {
+    "tilt": 48,
+    "heightBoost": 1.2
+  },
+  "scale": {
+    "character": 80
+  },
+  "facings": 4,
+  "overrides": []
+}

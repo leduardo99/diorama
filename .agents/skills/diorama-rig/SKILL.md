@@ -1,6 +1,6 @@
 ---
 name: diorama-rig
-description: Create animated 2.5D characters and creatures with `@core/rig` in Diorama — humanoids, quadrupeds, insects, birds or invented bodies; idle, locomotion and the actions a design needs, exported in 8 facings with ground speed, events and sockets. Use when an asset has a skeleton or moves like a creature; use diorama-volume for the 2.5D rules, diorama-kits for the equipment they wear, and diorama for the general production rules.
+description: Create animated 2.5D characters and creatures with `@diorama/rig` in Diorama — humanoids, quadrupeds, insects, birds or invented bodies; idle, locomotion and the actions a design needs, exported in 8 facings with ground speed, events and sockets. Use when an asset has a skeleton or moves like a creature; use diorama-volume for the 2.5D rules, diorama-kits for the equipment they wear, and diorama for the general production rules.
 ---
 
 # Characters and creatures in Diorama

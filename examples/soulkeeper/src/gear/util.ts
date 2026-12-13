@@ -4,9 +4,9 @@
  * Nothing here knows a theme material: parts ask for a role (`role`), and the outfit decides.
  */
 
-import { alpha, Polygon } from '@core/draw';
-import type { Grip, MaterialSet, PartContext } from '@core/rig';
-import { Frame3, Round, Solid, cross3, dot3, len3, norm3, scale3, sub3, vec3, type Placed, type ShadeRamp, type Vec3, type VolumeStyle } from '@core/volume';
+import { alpha, Polygon } from '@diorama/draw';
+import type { Grip, MaterialSet, PartContext } from '@diorama/rig';
+import { Frame3, Round, Solid, cross3, dot3, len3, norm3, scale3, sub3, vec3, type Placed, type ShadeRamp, type Vec3, type VolumeStyle } from '@diorama/volume';
 
 /** A part with no options. */
 export type NoOptions = Record<string, never>;

@@ -7,8 +7,8 @@
  * soul hourglass), plus the automatic `head` and `center`.
  */
 
-import { alpha } from '@core/draw';
-import { defineCharacter, type EffectCue } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { defineCharacter, type EffectCue } from '@diorama/rig';
 import { CAMERA, PALETTES } from '../../theme';
 import { boneSpider, spiderDeath, spiderHit, spiderIdle, spiderSpit, spiderWalk } from '../shared/bone-spider';
 import { boneSpiderSkin, spiderSockets } from '../shared/bone-spider-skin';

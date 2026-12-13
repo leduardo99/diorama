@@ -12,8 +12,8 @@
  * a profile with one when it flies across, the sutures of the back of the skull when it flies away).
  */
 
-import { alpha, lerpColor } from '@core/draw';
-import { add3, dot3, norm3, scale3, vec3, type EffectContext, type Vec3 } from '@core/volume';
+import { alpha, lerpColor } from '@diorama/draw';
+import { add3, dot3, norm3, scale3, vec3, type EffectContext, type Vec3 } from '@diorama/volume';
 import { PALETTES } from '../theme';
 import { paintEmber } from '../gear/fire';
 import { TAU, clamp01, floorSquash, lerp, ramp, softDisc, softPool } from './fx';

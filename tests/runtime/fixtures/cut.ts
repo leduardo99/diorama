@@ -7,6 +7,9 @@
  * - a clip's own checks (`meta.data.motion`, and `meta.data.grips` for a character holding items) and the space profile that
  *   scenery, scenes and effects repeat (`meta.data.space`).
  *
+ * The sample exports a representative subset of its sheets, so a fixture whose sheet is no longer exported is a frozen
+ * snapshot: it is skipped with a note and its committed JSON stays as it is (and counts as matching under `--check`).
+ *
  * To add a fixture, copy the exported JSON to its path here and run this. The conformance traces may then need
  * `npx tsx tests/runtime/conformance.test.ts --update`.
  *
@@ -42,11 +45,15 @@ function cut(path: string, sheet: Sheet): string {
 const walk = (dir: string): string[] => readdirSync(dir).sort().flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : name.endsWith('.json') ? [join(dir, name)] : []));
 
 const check = process.argv.includes('--check');
+if (!statSync(EXPORT, { throwIfNoEntry: false })) throw new Error(`${relative(resolve('.'), EXPORT)} does not exist (export the sample first)`);
 const changed: string[] = [];
 for (const file of walk(FIXTURES)) {
   const path = relative(FIXTURES, file).split(sep).join('/').replace(/\.json$/, '');
   const source = join(EXPORT, `${path}.json`);
-  if (!statSync(source, { throwIfNoEntry: false })) throw new Error(`${path}: not in ${relative(resolve('.'), EXPORT)} (export the sample first)`);
+  if (!statSync(source, { throwIfNoEntry: false })) {
+    console.log(`kept frozen: ${path} (its sheet is no longer in the sample)`);
+    continue;
+  }
   const text = cut(path, JSON.parse(readFileSync(source, 'utf8')) as Sheet);
   if (text === readFileSync(file, 'utf8')) continue;
   changed.push(path);

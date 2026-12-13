@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Camera, Frame3, Stage, add3, cross3, dot3, len3, norm3, scale3, sub3, vec3, type Vec3 } from '../../core/volume/index.js';
+import { Camera, Frame3, Stage, add3, cross3, dot3, len3, norm3, scale3, sub3, vec3, type Vec3 } from '@diorama/volume';
 import {
   GRIP_SLACK,
   HAND,
@@ -33,7 +33,7 @@ import {
   type Local,
   type Part,
   type Pose,
-} from '../../core/rig/index.js';
+} from '@diorama/rig';
 
 console.log('🧪 Starting the holding-items test suite (holds, palm frame, wrist, grips, second hand)...\n');
 

@@ -5,7 +5,7 @@
  * Ids are the part's own where one part is one item.
  */
 
-import type { ItemInfo } from '@core/rig';
+import type { ItemInfo } from '@diorama/rig';
 
 export const GEAR_ITEMS: ItemInfo[] = [
   { id: 'horned-helm', label: 'Horned helm', kind: 'armor', rarity: 'uncommon', facing: 1.57, gear: { part: 'horned-helm', character: 'guard' }, description: 'Dark iron and two horns. Whoever wears it hears the ossuary breathe.' },

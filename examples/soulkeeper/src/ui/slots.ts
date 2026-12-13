@@ -4,8 +4,8 @@
  * soul ward's green (the accent marks what is active), a hovered one catches bone light.
  */
 
-import { alpha, lerpColor } from '@core/draw';
-import type { UiBox } from '@core';
+import { alpha, lerpColor } from '@diorama/draw';
+import type { UiBox } from '@diorama/core';
 import { UI_RAMPS, RAMPS, PALETTES } from '../theme';
 import { fillBox, inset, ring, slabPlate, recess, bracket, INK, type Tones } from './draw';
 

@@ -1,0 +1,18 @@
+{
+  "name": "@diorama/schema",
+  "version": "0.2.0",
+  "description": "Strict schemas for every JSON file Diorama reads: the project config, the atlas of every role, the exports manifest and more. An unknown field or a wrong type is an error with a code, a path and a fix hint. Private to the workspace.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "files": [
+    "src"
+  ],
+  "sideEffects": false,
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
-import type { SceneryCatalog, ScenePieceInfo } from '../../core/volume';
+import type { SceneryCatalog, ScenePieceInfo } from '@diorama/volume';
 import {
   anchorFor, canFlip, cellPiece, doorAt, edgeInside, edgeOf, flipDoor, isDoor, isFlipped, moveDoor, placeDoor, sameEdge, setState, clampAnchor, countCells, duplicateProp, emptyScene, fill, footprintOf, lineBetween, moveProp, paint, paintLine, pickAt, pieceOf,
   placeProp, propsAt, moveFigure, moveWall, nudgeSelected, removeFigure, removeMany, removeProp, removeSelected, resize, rolesInScene, rotateProp, setDirection, setPropOption, setSceneMaterial, setVariant, setWallHeight, setWallOption, setWallVariant, toggleFigure, validSelection, vertexPath, wallAt, wallsOnBorders, withLayers,
-} from '../../viewer/src/lib/scenery/edit';
-import { advance, advanceDoor, draggedGhost, isCarrying, resultOf, startMove, startMoveDoor, startMoveFigure, startMoveWall, startPaint, startSweep, sweepSpots } from '../../viewer/src/lib/scenery/gesture';
-import { edgeFromPoint, edgeLine, fitZoom, geometryOf, renderScale, stepZoom, vertexFromPoint, ZOOMS } from '../../viewer/src/lib/scenery/render';
+} from '../../apps/viewer/src/lib/scenery/edit';
+import { advance, advanceDoor, draggedGhost, isCarrying, resultOf, startMove, startMoveDoor, startMoveFigure, startMoveWall, startPaint, startSweep, sweepSpots } from '../../apps/viewer/src/lib/scenery/gesture';
+import { edgeFromPoint, edgeLine, fitZoom, geometryOf, renderScale, stepZoom, vertexFromPoint, ZOOMS } from '../../apps/viewer/src/lib/scenery/render';
 
 console.log('🧪 Checking the scene painter\'s edits (cells, props, footprints, resize, layers) and its zoom (Fit, steps)...\n');
 

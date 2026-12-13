@@ -11,8 +11,8 @@
  * the outfit holds. `slash` is made for a blade (`wields`).
  */
 
-import { alpha } from '@core/draw';
-import { humanoid, idle, locomotion, slash, type OutfitCharacterInfo } from '@core/rig';
+import { alpha } from '@diorama/draw';
+import { humanoid, idle, locomotion, slash, type OutfitCharacterInfo } from '@diorama/rig';
 import { CAMERA, PALETTES } from '../../theme';
 import { swordHeld } from '../../gear';
 import { humanoidDeath, humanoidHit } from '../shared/humanoid-clips';

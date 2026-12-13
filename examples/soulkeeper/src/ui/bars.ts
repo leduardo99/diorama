@@ -10,9 +10,9 @@
  * the fill's own shading and not a plain cut.
  */
 
-import { defineBar } from '@core';
-import { alpha, lerpColor } from '@core/draw';
-import type { UiBox } from '@core';
+import { defineBar } from '@diorama/core';
+import { alpha, lerpColor } from '@diorama/draw';
+import type { UiBox } from '@diorama/core';
 import { UI_RAMPS, RAMPS, PALETTES } from '../theme';
 import { fillBox, inset, slabPlate, recess, cutBox, teardrop, INK, type Tones } from './draw';
 

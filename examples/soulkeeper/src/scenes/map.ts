@@ -14,7 +14,7 @@
  * of its footprint's top-left corner).
  */
 
-import type { SceneCell, SceneData, ScenePlacement } from '@core/volume';
+import type { SceneCell, SceneData, ScenePlacement } from '@diorama/volume';
 
 /**
  * Rows of a map: one string per row, one character per cell (or per vertex, in a wall map); `legend` maps a character to a piece id

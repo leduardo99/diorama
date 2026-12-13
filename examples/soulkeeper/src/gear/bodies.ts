@@ -13,8 +13,8 @@
  * on the skull).
  */
 
-import { outfit, partFrame, type MaterialSet, type OutfitPiece, type OutfitSpec, type Part } from '@core/rig';
-import { Blob, Round, Tube, add3, dot3, lerp3, norm3, scale3, sub3, visibleArc } from '@core/volume';
+import { outfit, partFrame, type MaterialSet, type OutfitPiece, type OutfitSpec, type Part } from '@diorama/rig';
+import { Blob, Round, Tube, add3, dot3, lerp3, norm3, scale3, sub3, visibleArc } from '@diorama/volume';
 import { armOf, closedHand, knobbly, legOf, role, type NoOptions } from './util';
 
 const boneLimb = (m: MaterialSet) => role(m, 'boneLimb', 'bone');

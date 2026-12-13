@@ -18,7 +18,7 @@
  * (0..1, the eyes and the fire crown flare).
  */
 
-import { EVENTS, beat, defineClip, restFeet, track, type Beat, type Clip, type Drive, type Local, type SkeletonSpec } from '@core/rig';
+import { EVENTS, beat, defineClip, restFeet, track, type Beat, type Clip, type Drive, type Local, type SkeletonSpec } from '@diorama/rig';
 import { SCYTHE_REST_AIM, SCYTHE_REST_PITCH, SCYTHE_REST_YAW } from '../../../gear';
 import { ELBOW_L, ELBOW_R, HAND_L, HAND_R } from '../hold';
 

@@ -7,7 +7,7 @@
  * the plates fill the whole inset square, nothing crosses an inset line except along its edge.
  */
 
-import type { UiBox } from '@core';
+import type { UiBox } from '@diorama/core';
 import { RAMPS, UI_RAMPS, PALETTES } from '../theme';
 import { fillBox, inset, slabPlate, ring, recess, soulRune, stud, INK } from './draw';
 

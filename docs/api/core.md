@@ -1,4 +1,4 @@
-# @core - Shared Utilities
+# @diorama/core - Shared Utilities
 
 > Auto-generated public API reference. Do not edit directly; re-run `npm run docs:api`.
 
@@ -11,16 +11,21 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`createCanvas`](#createcanvas)
   - [`createRng`](#createrng)
   - [`createNoise2D`](#createnoise2d)
+  - [`BAYER_4X4_LEVELS`](#bayer_4x4_levels)
   - [`BAYER_4X4`](#bayer_4x4)
   - [`packGrid`](#packgrid)
   - [`packCompact`](#packcompact)
   - [`parseColor`](#parsecolor)
   - [`alpha`](#alpha)
   - [`lerpColor`](#lerpcolor)
+  - [`hexToOklab`](#hextooklab)
+  - [`oklabDistance`](#oklabdistance)
   - [`defineNineSlice`](#definenineslice)
   - [`defineBar`](#definebar)
   - [`defineBitmapFont`](#definebitmapfont)
   - [`defineUiImage`](#defineuiimage)
+  - [`tokensOf`](#tokensof)
+  - [`rampOf`](#rampof)
 - [Types & Interfaces](#types--interfaces)
   - [`AssetFormat`](#assetformat)
   - [`AssetRenderContext`](#assetrendercontext)
@@ -38,6 +43,7 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`GridPackOptions`](#gridpackoptions)
   - [`CompactPackOptions`](#compactpackoptions)
   - [`RGBA`](#rgba)
+  - [`Oklab`](#oklab)
   - [`UiBox`](#uibox)
   - [`Insets`](#insets)
   - [`NineSliceOptions`](#ninesliceoptions)
@@ -45,6 +51,8 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`BarOptions`](#baroptions)
   - [`BitmapFontOptions`](#bitmapfontoptions)
   - [`UiImageOptions`](#uiimageoptions)
+  - [`TokenSource`](#tokensource)
+  - [`RampSource`](#rampsource)
 
 ---
 
@@ -80,21 +88,37 @@ function createCanvas(root: HTMLElement, width: number, height: number, options?
 ### `createRng`
 
 Creates a deterministic PRNG using Mulberry32 algorithm.
-Accepts a number seed or string (e.g. asset name or hash).
+Accepts a number seed or string (e.g. asset name or hash). The seed is required and throws when it is missing:
+an automatic seed would draw other pixels on every export. In a scenery piece use `pieceRng(ctx)`, in an effect
+`effectRng(ctx, salt)`.
 
 ```ts
-function createRng(seed?: string | number): Rng
+function createRng(seed: string | number): Rng
 ```
 
 ---
 
 ### `createNoise2D`
 
-Creates a simplex noise function of x and y, with an optional seed.
+Creates a simplex noise function of x and y from a seed.
 Returns values roughly in range [-1, 1].
 
+The seed is required and throws when it is missing: without one simplex-noise draws from `Math.random`, and the same
+source would draw other pixels on every export.
+
 ```ts
-function createNoise2D(seed?: string | number | undefined): NoiseFunction2D
+function createNoise2D(seed: string | number): NoiseFunction2D
+```
+
+---
+
+### `BAYER_4X4_LEVELS`
+
+The 4x4 Bayer threshold matrix as integer levels 0..15, the one definition of it in the repository. The export runner
+pages import it through `BAYER_4X4`.
+
+```ts
+const BAYER_4X4_LEVELS: readonly (readonly number[])[]
 ```
 
 ---
@@ -166,6 +190,28 @@ function lerpColor(colorA: string, colorB: string, t: number): string
 
 ---
 
+### `hexToOklab`
+
+A `#rgb` or `#rrggbb` color in OKLab (the matrices published at bottosson.github.io/posts/oklab/). Palette import and
+the checks use it to order a ramp by lightness and to measure how far apart two colors look; no render decision reads it,
+so a drawing never depends on it. Throws on text that is not a hex color.
+
+```ts
+function hexToOklab(hex: string): Oklab
+```
+
+---
+
+### `oklabDistance`
+
+The straight distance between two OKLab colors: 0 for the same color, about 1 between black and white.
+
+```ts
+function oklabDistance(p: Oklab, q: Oklab): number
+```
+
+---
+
 ### `defineNineSlice`
 
 A nine-slice image (panel, button, slot): drawn once per state, with the insets a game engine
@@ -194,7 +240,7 @@ function defineBar(o: BarOptions): AssetDefinition
 
 ### `defineBitmapFont`
 
-A bitmap font: one glyph per frame, drawn by the project (with `@core/draw` paths, in its style), with each
+A bitmap font: one glyph per frame, drawn by the project (with `@diorama/draw` paths, in its style), with each
 glyph's advance, the baseline and the line height in the atlas (`font`), so a game sets text with
 it without a font file. Advances are measured while drawing, so a narrow '1' takes less room.
 Setting text: draw each glyph's cell with its left edge at the pen, then move the pen by the
@@ -213,6 +259,27 @@ A plain interface image in states (a cursor with its hotspot, a portrait frame, 
 
 ```ts
 function defineUiImage(o: UiImageOptions): AssetDefinition
+```
+
+---
+
+### `tokensOf`
+
+The tokens of a lock as a frozen object, `{ ink: '#15131a', ... }`, in the order the lock lists them. Reading a name the
+lock does not have throws `style lock: no token "<name>"`; keys, `JSON.stringify` and `in` behave as for a plain object.
+
+```ts
+function tokensOf<const L extends TokenSource>(lock: L): Readonly<L["palette"]["tokens"]>
+```
+
+---
+
+### `rampOf`
+
+The colors of a ramp, dark to light, as the lock writes it; throws for a ramp or a token the lock does not have.
+
+```ts
+function rampOf(lock: RampSource, name: string): string[]
 ```
 
 ---
@@ -347,7 +414,7 @@ interface AssetDefinitionInput {
   directions?: number;
   /** Anchor point of every cell in logical pixels, usually where the object touches the ground (between the feet, the base of a prop). Written to the atlas JSON as `meta.pivot`. */
   pivot?: { x: number; y: number; };
-  /** Extra data for the game, written to the atlas JSON as `meta.data` (JSON-serializable): for example a character clip's ground speed, duration and events. */
+  /** Extra data for the game, written to the atlas JSON as `meta.data` (JSON-serializable): for example a character clip's ground speed, duration and events. With a `role` of the engine's ('prop', 'tile', 'ui'...) the export refuses a field that role does not have (the error names it); data with no such role is the game's own and is written as it is. */
   data?: Record<string, unknown>;
   /** Output format: 'png' (default) or 'jpeg' */
   format?: AssetFormat;
@@ -403,7 +470,7 @@ interface AssetDefinition {
   directions?: number;
   /** Anchor point of every cell in logical pixels, usually where the object touches the ground (between the feet, the base of a prop). Written to the atlas JSON as `meta.pivot`. */
   pivot?: { x: number; y: number; };
-  /** Extra data for the game, written to the atlas JSON as `meta.data` (JSON-serializable): for example a character clip's ground speed, duration and events. */
+  /** Extra data for the game, written to the atlas JSON as `meta.data` (JSON-serializable): for example a character clip's ground speed, duration and events. With a `role` of the engine's ('prop', 'tile', 'ui'...) the export refuses a field that role does not have (the error names it); data with no such role is the game's own and is written as it is. */
   data?: Record<string, unknown>;
   /** Optional custom output name (defaults to file basename) */
   name?: string;
@@ -554,6 +621,18 @@ interface RGBA {
 }
 ```
 
+### `Oklab`
+
+A color in OKLab: `L` is perceived lightness from 0 (black) to 1 (white), `a` and `b` the green-red and blue-yellow axes.
+
+```ts
+interface Oklab {
+  L: number;
+  a: number;
+  b: number;
+}
+```
+
 ### `UiBox`
 
 A box in logical pixels.
@@ -673,6 +752,26 @@ interface UiImageOptions {
   draw: (c: CanvasRenderingContext2D, box: UiBox, state: string) => void;
   scale?: number;
   data?: Record<string, unknown>;
+}
+```
+
+### `TokenSource`
+
+What `tokensOf` needs of a style lock.
+
+```ts
+interface TokenSource {
+  palette: { tokens: Record<string, string>; };
+}
+```
+
+### `RampSource`
+
+What `rampOf` needs of a style lock.
+
+```ts
+interface RampSource {
+  palette: { tokens: Record<string, string>; ramps: Record<string, readonly string[]>; };
 }
 ```
 

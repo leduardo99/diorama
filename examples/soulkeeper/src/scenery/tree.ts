@@ -15,9 +15,9 @@
  * is always the same tree and the three variants are three different trees, in a scene as on the sheet.
  */
 
-import { Path, Polygon, alpha, type Point } from '@core/draw';
-import type { Rng } from '@core';
-import { Blob, Round, Tube, pieceRng, vec3, type ScenePiece, type Vec3, type VolumeStyle } from '@core/volume';
+import { Path, Polygon, alpha, type Point } from '@diorama/draw';
+import type { Rng } from '@diorama/core';
+import { Blob, Round, Tube, pieceRng, vec3, type ScenePiece, type Vec3, type VolumeStyle } from '@diorama/volume';
 import { RAMPS, STROKES } from '../theme';
 import { blob, hairline, mixTone, role, worldFrame } from './util';
 import { contactShadow, scaleTo, toned } from './prop-parts';

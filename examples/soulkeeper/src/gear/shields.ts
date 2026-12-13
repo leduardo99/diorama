@@ -2,9 +2,9 @@
  * Shields: the round shield strapped to a forearm.
  */
 
-import { Polygon } from '@core/draw';
-import { bodyFrames, palmGrip, resolveHold, type Grip, type Hold, type Part, type Pose, type SkeletonSpec } from '@core/rig';
-import { Decal, Frame3, Round, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, type Vec3 } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import { bodyFrames, palmGrip, resolveHold, type Grip, type Hold, type Part, type Pose, type SkeletonSpec } from '@diorama/rig';
+import { Decal, Frame3, Round, Tube, UP, add3, cross3, dot3, lerp3, norm3, scale3, sub3, type Vec3 } from '@diorama/volume';
 import { PALETTES } from '../theme';
 import { role, tones } from './util';
 

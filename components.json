@@ -5,7 +5,7 @@
   "tsx": true,
   "tailwind": {
     "config": "",
-    "css": "viewer/src/styles/app.css",
+    "css": "apps/viewer/src/styles/app.css",
     "baseColor": "neutral",
     "cssVariables": true,
     "prefix": ""

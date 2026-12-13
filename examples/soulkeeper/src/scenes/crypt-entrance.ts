@@ -18,7 +18,7 @@
  * on screen), the door 92 clear (28 wide between the piers' faces), the aisle 124 clear, a character is about 24 wide.
  */
 
-import type { SceneData } from '@core/volume';
+import type { SceneData } from '@diorama/volume';
 import { readMap, sceneOf, withCells } from './map';
 
 const FLOORS = { f: 'crypt-flags', m: 'moss' };

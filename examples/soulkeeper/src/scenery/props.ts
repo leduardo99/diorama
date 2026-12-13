@@ -20,9 +20,9 @@
  * what a frame cannot scale (decal shapes, tube widths, flames and glows, shadows) is multiplied by `k` by hand.
  */
 
-import { createRng } from '@core';
-import { Path, Polygon, alpha, type Point, type Shape } from '@core/draw';
-import { Decal, Frame3, Round, Solid, Tube, floorGlow, norm3, pieceRng, scale3, vec3, visibleArc, type PieceContext, type ScenePiece, type VolumeStyle } from '@core/volume';
+import { createRng } from '@diorama/core';
+import { Path, Polygon, alpha, type Point, type Shape } from '@diorama/draw';
+import { Decal, Frame3, Round, Solid, Tube, floorGlow, norm3, pieceRng, scale3, vec3, visibleArc, type PieceContext, type ScenePiece, type VolumeStyle } from '@diorama/volume';
 import { GLOWS, PALETTES, RAMPS, SHAPE_STYLES, STROKES } from '../theme';
 import { CHARACTER, bone as boneShape, candle as candleParts, contactShadow, facingWeights, floorShape, liveFlame, propHeight, ringPoints, scaleTo, skull as skullParts, soulBurst, soulMotes, toned, wisp } from './prop-parts';
 import { RAD, flutter, pitched, playhead, track, type Keys } from './motion';

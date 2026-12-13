@@ -2,11 +2,11 @@
 
 How to use each module of the engine, and when. A guide explains the choices the engine cannot make for you; the exact signatures are in the generated [API reference](../api/), and the layout of a project is in [ARCHITECTURE.md](../ARCHITECTURE.md). The skills in `.agents/skills/` read these guides for you: start from [`diorama`](../../.agents/skills/diorama/SKILL.md).
 
-## `@core/draw`: the drawing layer
+## `@diorama/draw`: the drawing layer
 
-[`core/draw/README.md`](../../core/draw/README.md) stays with its module. Geometry, paths, styles and procedural textures; volumes, effects and the HUD draw with them. Reference: [geometry](../api/draw-geometry.md), [paths](../api/draw-paths.md), [styles](../api/draw-styles.md), [textures](../api/draw-textures.md).
+[`packages/draw/README.md`](../../packages/draw/README.md) stays with its module. Geometry, paths, styles and procedural textures; volumes, effects and the HUD draw with them. Reference: [geometry](../api/draw-geometry.md), [paths](../api/draw-paths.md), [styles](../api/draw-styles.md), [textures](../api/draw-textures.md).
 
-## `@core/volume`: props, scenery, effects, items and the HUD
+## `@diorama/volume`: props, scenery, effects, items and the HUD
 
 | Guide | Read it to |
 | :--- | :--- |
@@ -19,7 +19,7 @@ How to use each module of the engine, and when. A guide explains the choices the
 
 Reference: [volume](../api/volume.md), and [core](../api/core.md) for the HUD helpers.
 
-## `@core/rig`: characters and creatures
+## `@diorama/rig`: characters and creatures
 
 | Guide | Read it to |
 | :--- | :--- |
@@ -31,6 +31,15 @@ Reference: [volume](../api/volume.md), and [core](../api/core.md) for the HUD he
 | [06 Holding items](rig/06-holding-items.md) | make hands hold what a character holds: the item in the palm, a fist that closes on it, two-handed items, the wrist's limits and the grip checks |
 
 Reference: [rig](../api/rig.md).
+
+## Pixel art: styles locked to a palette
+
+| Guide | Read it to |
+| :--- | :--- |
+| [01 Presets and palettes](pixel/01-presets-and-palettes.md) | start a pixel project from a size preset or your own palette, and read what its style lock holds |
+| [02 Drawing](pixel/02-drawing.md) | draw a pixel asset from tokens: primitives, ASCII matrices, vector silhouettes, the outline pass, shading from the light, integer transforms and a repeating tile |
+
+Reference: [core](../api/core.md) for `tokensOf` and the color helpers, [pixel](../api/pixel.md) for the drawing calls.
 
 ## `@diorama/runtime`: playing the exports
 

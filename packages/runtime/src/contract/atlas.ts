@@ -1,5 +1,5 @@
 /**
- * The atlas JSON every Diorama sheet is exported with (`tools/export.ts`): the cells of its picture (`frames`), its layout
+ * The atlas JSON every Diorama sheet is exported with (`apps/cli/export.ts`): the cells of its picture (`frames`), its layout
  * (`meta`) and, in `meta.data`, what a player needs to know about it. docs/guides/rig/04-atlas-contract.md is the contract.
  */
 
@@ -42,6 +42,8 @@ export interface AtlasFrame extends Rect {
   logical?: Rect;
   direction?: string;
   frame?: number;
+  /** Packed sheets with more than one page: the index of the page (`meta.pages`) the frame is on. */
+  page?: number;
   /** Packed sheets: the trimmed frame's offset inside its untrimmed cell, and the cell's size (exported px). */
   ox?: number;
   oy?: number;
@@ -49,7 +51,7 @@ export interface AtlasFrame extends Rect {
   cellH?: number;
 }
 
-/** What the export measured on a character clip (`@core/rig` `checkClip`), in world units. */
+/** What the export measured on a character clip (`@diorama/rig` `checkClip`), in world units. */
 export interface ClipMotion {
   boneDrift: number;
   footSlide: number | null;
@@ -59,7 +61,7 @@ export interface ClipMotion {
   warnings: string[];
 }
 
-/** One grip check's worst value over a sheet's facings and frames (`@core/rig` `GripMeasure`). */
+/** One grip check's worst value over a sheet's facings and frames (`@diorama/rig` `GripMeasure`). */
 export interface GripMeasure {
   worst: number;
   /** The frame it is in, `<DIR>_<n>` as in `sockets`. */
@@ -70,7 +72,7 @@ export interface GripMeasure {
   of: number;
 }
 
-/** What the export measured on how a character's hands hold what it holds (`@core/rig` `checkGrips`): ratios of the hand, the arm and a palm. */
+/** What the export measured on how a character's hands hold what it holds (`@diorama/rig` `checkGrips`): ratios of the hand, the arm and a palm. */
 export interface ClipGrips {
   gripGap: GripMeasure | null;
   openHandHolding: GripMeasure | null;
@@ -168,7 +170,7 @@ export interface AtlasData {
   maskBits?: Record<string, number>;
   joins?: string[];
   priority?: number;
-  /** The space profile the scenery, scene or effect was drawn in (`@core/volume` `spaceData`). */
+  /** The space profile the scenery, scene or effect was drawn in (`@diorama/volume` `spaceData`). */
   space?: SpaceData;
   /** Scenes (`role: 'scene'`): the grid, where cell (0, 0)'s centre is in the picture (logical px), the layout and the navigation. */
   cols?: number;
@@ -179,6 +181,8 @@ export interface AtlasData {
   walls?: string;
   layout?: SceneLayoutItem[];
   navigation?: SceneNavigation;
+  /** Role → material name overrides the scene was drawn with, when it had any. */
+  materials?: Record<string, string>;
 }
 
 /** The layout of a sheet: its mode, frames, facings (rows) and their yaws, pivot, fps and export scale, and `data`. */
@@ -200,6 +204,22 @@ export interface AtlasMeta {
   format?: string;
   image?: string;
   animations?: Record<string, number[]>;
+  /** Packed sheets (`--trim`): the frames are cut to their drawn pixels and packed in pages; `pages` names the image files when there is more than one. */
+  trimmed?: boolean;
+  pages?: string[];
+  /** Grid and compact sheets of a folder (`mode: 'grid' | 'compact'`): how many sheets it holds, the gap between them and its columns and rows. */
+  itemCount?: number;
+  gap?: number;
+  cols?: number;
+  rows?: number;
+  /** Contract 2: the hash of the style-lock reads the sheet was drawn from; it changes only when what the sheet read changes. Absent for a project with no lock. */
+  lockHash?: string;
+  /** Contract 2: how to sample the image when it is drawn scaled. Absent means `linear`; `nearest` is for pixel art. */
+  filter?: 'nearest' | 'linear';
+  /** Contract 2: the whole-number scale the sheet is meant to be shown at. A suggestion: scale by whole numbers only. */
+  displayScale?: number;
+  /** Contract 2: transparent pixels around each cell. */
+  padding?: number;
 }
 
 /** An exported atlas JSON. */

@@ -2,9 +2,9 @@
  * Shoulders: the lamed pauldron and the skull pauldron.
  */
 
-import { Polygon } from '@core/draw';
-import { partFrame, type Part } from '@core/rig';
-import { Decal, Round, Tube, add3, norm3, scale3, sub3, vec3, visibleArc } from '@core/volume';
+import { Polygon } from '@diorama/draw';
+import { partFrame, type Part } from '@diorama/rig';
+import { Decal, Round, Tube, add3, norm3, scale3, sub3, vec3, visibleArc } from '@diorama/volume';
 import { role, tones } from './util';
 
 /** Options of `lamedPauldron`. */

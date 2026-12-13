@@ -101,6 +101,7 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
   - [`FontMeta`](#fontmeta)
   - [`Insets`](#insets)
   - [`UiBox`](#uibox)
+  - [`ContractCode`](#contractcode)
   - [`Sheet`](#sheet)
   - [`SheetKind`](#sheetkind)
   - [`SheetPath`](#sheetpath)
@@ -132,11 +133,11 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
 
 ### `ContractError`
 
-A file that is not an atlas the runtime can read: the message names its path.
+A file that is not an atlas the runtime can read: the message names its path, `code` says what is wrong and `hint` how to fix it.
 
 **Constructor:**
 ```ts
-new ContractError(path: string, message: string): ContractError
+new ContractError(path: string, message: string, code?: ContractCode, hint?: string): ContractError
 ```
 
 ---
@@ -156,9 +157,10 @@ const EDGE: { readonly N: 1; readonly E: 2; readonly S: 4; readonly W: 8; }
 ### `CONTRACT`
 
 The version of the atlas contract this runtime reads. A sheet that says a newer one (`meta.data.contract`) is read with a warning.
+2 added `meta.lockHash`, `meta.filter`, `meta.displayScale` and `meta.padding`, all optional.
 
 ```ts
-const CONTRACT: 1
+const CONTRACT: 2
 ```
 
 ---
@@ -884,7 +886,7 @@ interface AtlasData {
   maskBits?: Record<string, number>;
   joins?: string[];
   priority?: number;
-  /** The space profile the scenery, scene or effect was drawn in (`@core/volume` `spaceData`). */
+  /** The space profile the scenery, scene or effect was drawn in (`@diorama/volume` `spaceData`). */
   space?: SpaceData;
   /** Scenes (`role: 'scene'`): the grid, where cell (0, 0)'s centre is in the picture (logical px), the layout and the navigation. */
   cols?: number;
@@ -895,6 +897,8 @@ interface AtlasData {
   walls?: string;
   layout?: SceneLayoutItem[];
   navigation?: SceneNavigation;
+  /** Role → material name overrides the scene was drawn with, when it had any. */
+  materials?: Record<string, string>;
 }
 ```
 
@@ -919,6 +923,8 @@ interface AtlasFrame {
   logical?: Rect;
   direction?: string;
   frame?: number;
+  /** Packed sheets with more than one page: the index of the page (`meta.pages`) the frame is on. */
+  page?: number;
   /** Packed sheets: the trimmed frame's offset inside its untrimmed cell, and the cell's size (exported px). */
   ox?: number;
   oy?: number;
@@ -954,6 +960,22 @@ interface AtlasMeta {
   format?: string;
   image?: string;
   animations?: Record<string, number[]>;
+  /** Packed sheets (`--trim`): the frames are cut to their drawn pixels and packed in pages; `pages` names the image files when there is more than one. */
+  trimmed?: boolean;
+  pages?: string[];
+  /** Grid and compact sheets of a folder (`mode: 'grid' | 'compact'`): how many sheets it holds, the gap between them and its columns and rows. */
+  itemCount?: number;
+  gap?: number;
+  cols?: number;
+  rows?: number;
+  /** Contract 2: the hash of the style-lock reads the sheet was drawn from; it changes only when what the sheet read changes. Absent for a project with no lock. */
+  lockHash?: string;
+  /** Contract 2: how to sample the image when it is drawn scaled. Absent means `linear`; `nearest` is for pixel art. */
+  filter?: "nearest" | "linear";
+  /** Contract 2: the whole-number scale the sheet is meant to be shown at. A suggestion: scale by whole numbers only. */
+  displayScale?: number;
+  /** Contract 2: transparent pixels around each cell. */
+  padding?: number;
 }
 ```
 
@@ -970,7 +992,7 @@ interface AtlasSockets {
 
 ### `ClipGrips`
 
-What the export measured on how a character's hands hold what it holds (`@core/rig` `checkGrips`): ratios of the hand, the arm and a palm.
+What the export measured on how a character's hands hold what it holds (`@diorama/rig` `checkGrips`): ratios of the hand, the arm and a palm.
 
 ```ts
 interface ClipGrips {
@@ -988,7 +1010,7 @@ interface ClipGrips {
 
 ### `ClipMotion`
 
-What the export measured on a character clip (`@core/rig` `checkClip`), in world units.
+What the export measured on a character clip (`@diorama/rig` `checkClip`), in world units.
 
 ```ts
 interface ClipMotion {
@@ -1003,7 +1025,7 @@ interface ClipMotion {
 
 ### `GripMeasure`
 
-One grip check's worst value over a sheet's facings and frames (`@core/rig` `GripMeasure`).
+One grip check's worst value over a sheet's facings and frames (`@diorama/rig` `GripMeasure`).
 
 ```ts
 interface GripMeasure {
@@ -1105,7 +1127,7 @@ interface ManifestClip {
   groundSpeed: number;
   events: AtlasEvent[];
   travel?: number[];
-  /** The classes of held parts, by hand, the clip is made for (`core/rig` `ClipWields`); none suits anything. */
+  /** The classes of held parts, by hand, the clip is made for (`@diorama/rig` `ClipWields`); none suits anything. */
   wields?: { main?: string[] | undefined; off?: string[] | undefined; };
   /** False when the clip is made for something the character does not hold: it is left out of `controls` and must not be played. */
   usable?: boolean;
@@ -1358,7 +1380,7 @@ interface FontMeta {
 
 ### `Insets`
 
-What interface sheets say about themselves (`role: 'ui'`, core/ui.ts): insets, fill boxes and bitmap fonts.
+What interface sheets say about themselves (`role: 'ui'`, packages/core/src/ui.ts): insets, fill boxes and bitmap fonts.
 
 ```ts
 interface Insets {
@@ -1380,6 +1402,15 @@ interface UiBox {
   w: number;
   h: number;
 }
+```
+
+### `ContractCode`
+
+What was wrong with a file the runtime cannot read, in the codes `@diorama/schema` reports (declared here, the runtime
+imports nothing): an unknown key, a value of another type, a required key left out, text that is not JSON.
+
+```ts
+type ContractCode = "schema.unknown-key" | "schema.wrong-type" | "schema.missing" | "schema.invalid-value" | "schema.not-json" | "schema.empty"
 ```
 
 ### `Sheet`

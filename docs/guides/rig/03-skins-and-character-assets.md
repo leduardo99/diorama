@@ -1,6 +1,6 @@
-# Skins and character assets (`@core/rig`)
+# Skins and character assets (`@diorama/rig`)
 
-**Purpose.** Declare a character once with `defineCharacter` (skeleton, skin, cell, sockets, clips), draw its poses with `@core/volume` parts (the skin), and export one sheet per clip in every facing. A skin is the project's art: the same skeleton can wear a farmer, a knight or a robot. What the exported files promise to players is in [guide 04](04-atlas-contract.md).
+**Purpose.** Declare a character once with `defineCharacter` (skeleton, skin, cell, sockets, clips), draw its poses with `@diorama/volume` parts (the skin), and export one sheet per clip in every facing. A skin is the project's art: the same skeleton can wear a farmer, a knight or a robot. What the exported files promise to players is in [guide 04](04-atlas-contract.md).
 
 **API reference:** [`docs/api/rig.md`](../../api/rig.md), and [`volume.md`](../../api/volume.md) for the parts.
 

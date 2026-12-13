@@ -1,4 +1,4 @@
-# Scenery kits (`@core/volume`)
+# Scenery kits (`@diorama/volume`)
 
 **Purpose.** Build a level's scenery once, as a kit of pieces on the project's grid, and lay it out like a tile map:
 - floors with transitions between them;
@@ -23,7 +23,7 @@ The engine gives the mechanics: a pixel-exact grid, connection masks, the piece 
 A project declares its game space once, in `src/space.ts`, and everything reads it:
 
 ```ts
-import { Camera, defineSpace } from '@core/volume';
+import { Camera, defineSpace } from '@diorama/volume';
 
 const CAMERA = new Camera({ tilt: 48, heightBoost: 1.2 }); // in a project: the theme's CAMERA
 export const SPACE = defineSpace({ camera: CAMERA, preset: 'tactics', character: 64 });
@@ -76,7 +76,7 @@ So a frame looks the same in its sheet, in `drawScene`, in the editor and in a g
 
 ## 3. Pieces
 
-A piece is a `ScenePiece<Options>`: `(ctx, options) => void`. It draws one frame into `ctx.object` with `@core/volume` parts, in `ctx.frame`.
+A piece is a `ScenePiece<Options>`: `(ctx, options) => void`. It draws one frame into `ctx.object` with `@diorama/volume` parts, in `ctx.frame`.
 
 | Group | Connect | Drawn where | Exported frames |
 | :--- | :--- | :--- | :--- |

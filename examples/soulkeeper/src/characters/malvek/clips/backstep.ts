@@ -10,7 +10,7 @@
  * pose (the scythe at its rest angle).
  */
 
-import { defineClip, dodge, easeOutQuad, restFeet, stepsAlong, track, type Clip, type Drive, type Local, type SkeletonSpec } from '@core/rig';
+import { defineClip, dodge, easeOutQuad, restFeet, stepsAlong, track, type Clip, type Drive, type Local, type SkeletonSpec } from '@diorama/rig';
 import { SCYTHE_REST_PITCH, SCYTHE_REST_YAW } from '../../../gear';
 import { holdArms, lerp, smoothstep } from '../hold';
 

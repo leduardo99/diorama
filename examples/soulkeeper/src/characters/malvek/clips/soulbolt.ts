@@ -17,7 +17,7 @@
  * Channels for the skin: `flare` (0..1, the palm flame), `charge` (0..1), `lanternSway`.
  */
 
-import { EVENTS, beat, defineClip, restFeet, spawnEvent, track, type Beat, type Clip, type Drive, type SkeletonSpec } from '@core/rig';
+import { EVENTS, beat, defineClip, restFeet, spawnEvent, track, type Beat, type Clip, type Drive, type SkeletonSpec } from '@diorama/rig';
 import { HAND_L, holdArms } from '../hold';
 
 export const BOLT_FRAMES = 12;

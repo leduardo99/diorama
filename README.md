@@ -28,16 +28,16 @@ Everything is deterministic: the same source exports the same pixels. Sheets are
 
 ## What is in it
 
-- **Props and scenery** (`@core/volume`). Objects built from solids, round volumes, tubes and decals, projected through one 3/4 camera and rendered in 1, 4 or 8 facings. Scenery kits on the game's own grid: floors with transitions, walls and fences that connect, props, decals, and scenes saved as data. Scenery is alive: pieces rest in states and play clips between them (doors, chests, levers, breakables, flames), and the sheets carry the navigation a game needs.
-- **Characters and gear** (`@core/rig`). Skeletons written as data (humanoid, quadruped, spider, bird, serpent, or your own), gaits with planted feet and an exported ground speed, clips with events, sockets and root motion, exported in 8 facings with a manifest. Equipment (wearables, carried and held items) is made of reusable parts that dress characters as outfits.
+- **Props and scenery** (`@diorama/volume`). Objects built from solids, round volumes, tubes and decals, projected through one 3/4 camera and rendered in 1, 4 or 8 facings. Scenery kits on the game's own grid: floors with transitions, walls and fences that connect, props, decals, and scenes saved as data. Scenery is alive: pieces rest in states and play clips between them (doors, chests, levers, breakables, flames), and the sheets carry the navigation a game needs.
+- **Characters and gear** (`@diorama/rig`). Skeletons written as data (humanoid, quadruped, spider, bird, serpent, or your own), gaits with planted feet and an exported ground speed, clips with events, sockets and root motion, exported in 8 facings with a manifest. Equipment (wearables, carried and held items) is made of reusable parts that dress characters as outfits.
 - **Effects, item icons and the HUD.** Visual effects cued on character events, items and inventory icons with rarity tiers, and interface pieces: nine-slice panels and buttons, bars, bitmap fonts and cursors.
-- **A drawing layer** (`@core/draw`). Geometry, paths, styles and procedural textures: what volumes, effects and the HUD are drawn with.
+- **A drawing layer** (`@diorama/draw`). Geometry, paths, styles and procedural textures: what volumes, effects and the HUD are drawn with.
 - **A viewer.** A local web app to browse every export, play characters and scenes, dress characters and paint scenes.
 - **Skills and guides for coding agents**, so an agent can produce assets that clear a quality floor and check its own work.
 
 ## Install
 
-Requires Node.js 22 or newer.
+Requires Node.js 26 or newer.
 
 ```bash
 npm install
@@ -46,25 +46,25 @@ npm run doctor
 npm test
 ```
 
-To open the viewer: on Windows, run `dev.bat`; on macOS and Linux, run `sh dev.sh`. Any system can run `npm run view` and then open `http://localhost:5173`. With no project yet, it says what Diorama is and offers "New project" and "Try the sample".
+To open the viewer: on Windows, run `dev.bat`; on macOS and Linux, run `sh dev.sh`. Any system can run `npm run view` and then open `http://127.0.0.1:5173`. With no project yet, it says what Diorama is and offers "New project" and "Try the sample".
 
 **The sample.** Diorama ships a sample project in `examples/`, to have something to open. `npm run example` brings it in as a project of yours: it copies it to `projects/` and exports it there. The viewer shows only your projects, those of `projects/`, so the copy is what it opens and what its editors save into, and the sample in `examples/` stays as it ships. Run `npm run example` again and it keeps your copy, exporting only the sheets whose code changed (`--changed`); `npm run example -- --force` replaces the copy with a fresh one, after moving yours to the viewer's trash (`.diorama-trash/`), and prints how to get yours back. "Try the sample" on the viewer's start page runs the same command. The sample is where Diorama's own changes are proved (`npm run export:sample`, `npm run compare-exports`, `npm run check:sample`, see [AGENTS.md](AGENTS.md)); it is not material to learn from: the skills and guides are.
 
-The characters of any project also play in Phaser on the test bench of `@diorama/phaser`, `http://localhost:5173/packages/phaser/demo/?project=<name>`. A project with a game of its own gets "Play game" in the viewer ([packages/phaser/README.md](packages/phaser/README.md)).
+The characters of any project also play in Phaser on the test bench of `@diorama/phaser`, `http://127.0.0.1:5173/packages/phaser/demo/?project=<name>`. A project with a game of its own gets "Play game" in the viewer ([packages/phaser/README.md](packages/phaser/README.md)).
 
 ## How a repository and a project are laid out
 
 Every folder has one job, written down in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and `npm run check -- <project>` enforces the project rules.
 
 ```
-core/        the engine: @core, @core/draw, @core/volume, @core/rig
-packages/    @diorama/runtime: plays the exported files in a game (and in the viewer's Playground);
+packages/    the libraries, imported by name:
+             @diorama/core, @diorama/draw, @diorama/volume, @diorama/rig: the engine;
+             @diorama/runtime: plays the exported files in a game (and in the viewer's Playground);
              @diorama/phaser: the same files in Phaser 4 (its test bench in demo/)
+apps/        the programs: cli (the command line and the exporter), server (the viewer's API), viewer (the web app)
 docs/        guides (docs/guides/), the generated API reference (docs/api/), ARCHITECTURE.md
-tools/       the command line and the exporter
 scripts/     the doctor and the API reference generator
 templates/   what new-project copies (theme.ts, STYLE.md)
-viewer/      the web app
 tests/       engine, docs, runtime, viewer, phaser and cli suites
 examples/    the sample project (versioned; npm run example copies it into projects/)
 projects/    your projects, one folder each; not versioned by Diorama
@@ -145,7 +145,7 @@ npm run view
 
 ## The viewer
 
-`npm run view` serves the viewer at `http://localhost:5173`. It lists your projects, the folders of `projects/`, with their sources and their exported assets; the samples in `examples/` are not listed until `npm run example` (or "Try the sample", when there is no project yet) copies one in. The interface is in English or Brazilian Portuguese, from the language switch in the header, and `?` opens the shortcuts window with the keys of every page. A character has one name everywhere: the `label` it declares, with its folder as secondary text. Each project has four tabs:
+`npm run view` serves the viewer at `http://127.0.0.1:5173`. It lists your projects, the folders of `projects/`, with their sources and their exported assets; the samples in `examples/` are not listed until `npm run example` (or "Try the sample", when there is no project yet) copies one in. The interface is in English or Brazilian Portuguese, from the language switch in the header, and `?` opens the shortcuts window with the keys of every page. A character has one name everywhere: the `label` it declares, with its folder as secondary text. Each project has four tabs:
 
 - **Assets.** Every exported sheet, filterable by kind (characters, gear, scenery, props, effects, icons, interface). Its Details window plays an animation (playback speed, facing, zoom, light, dark or checker background, the pivot and frame-edge guides, the events and frames, the data of the atlas) and has a body of its own for an effect, an item icon or an interface piece. The project bar counts the sheets not exported yet, and a banner says when a source is newer than its export.
 - **Playground.** Characters and props play from their exported atlases: WASD or the arrows move, Shift runs, Space and 1 to 9 trigger actions, H is a hit, K a death, R resets, E uses what is next to the character, `[` and `]` switch character and `/` searches. A toolbar shows the shadow, anchor, bounds, sockets, step events and navigation, sets the speed (down to a pause) and fits the view. Effects start at their sockets, and a chosen scene becomes the world, with walls, doors and props that react and sort against the characters.
@@ -154,7 +154,7 @@ npm run view
 
 **Export** is in the project bar and in the New dialog (its Export tab): it exports the whole project or a folder of sheets, the same export as `npm run export`, and shows the type errors that stop it. The banner exports what is stale or missing, as `--changed` does.
 
-A project with a game of its own (`game/index.html`, which plays the exports in Phaser through `@diorama/phaser`) has **Play game** in its bar and "Open game" in its ⋯ menu, which open the game in a new tab at `/projects/<project>/game/`; the Playground plays the same exports with debug tools, and says so. To see a project's characters in Phaser without a game, the package's test bench is at `http://localhost:5173/packages/phaser/demo/?project=<name>` ([packages/phaser/README.md](packages/phaser/README.md#the-test-bench)).
+A project with a game of its own (`game/index.html`, which plays the exports in Phaser through `@diorama/phaser`) has **Play game** in its bar and "Open game" in its ⋯ menu, which open the game in a new tab at `/projects/<project>/game/`; the Playground plays the same exports with debug tools, and says so. To see a project's characters in Phaser without a game, the package's test bench is at `http://127.0.0.1:5173/packages/phaser/demo/?project=<name>` ([packages/phaser/README.md](packages/phaser/README.md#the-test-bench)).
 
 ## Projects
 
@@ -175,7 +175,7 @@ The `.agents/skills/` folder holds the instructions for coding agents:
 | [`diorama-review`](.agents/skills/diorama-review/SKILL.md) | Checking an export: `inspect`, contact sheets, motion, the viewer; the quality bar, readability and motion references. |
 | [`diorama-game`](.agents/skills/diorama-game/SKILL.md) | Using the exports in a game: `game/`, `@diorama/runtime`, `@diorama/phaser`, other engines. |
 
-The guides explain when to use each module, and are indexed in [`docs/guides/`](docs/guides/README.md): [`docs/guides/volume/`](docs/guides/volume/) (space and camera, volumes and the stage, props and equipment, scenery kits, living scenery, effects, items and the HUD), [`docs/guides/rig/`](docs/guides/rig/) (skeletons, gaits and clips, skins, the atlas contract, gear and outfits, holding items) and [`core/draw/README.md`](core/draw/README.md). The API reference is generated in [`docs/api/`](docs/api/), and the folder architecture is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
+The guides explain when to use each module, and are indexed in [`docs/guides/`](docs/guides/README.md): [`docs/guides/volume/`](docs/guides/volume/) (space and camera, volumes and the stage, props and equipment, scenery kits, living scenery, effects, items and the HUD), [`docs/guides/rig/`](docs/guides/rig/) (skeletons, gaits and clips, skins, the atlas contract, gear and outfits, holding items) and [`packages/draw/README.md`](packages/draw/README.md). The API reference is generated in [`docs/api/`](docs/api/), and the folder architecture is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
 ## Contributing
 

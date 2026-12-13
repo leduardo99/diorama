@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
-import { createTranslator, stringsOf } from '../../viewer/src/i18n/core';
-import { APP_KEYS, historyCommand } from '../../viewer/src/lib/hotkeys';
-import { controlRows, placeHintVars, switchCaps } from '../../viewer/src/lib/playground/controls';
-import { actionIndexOf, inputOf, keyOf, PLAYGROUND_KEYS, SEARCH_KEYS } from '../../viewer/src/lib/playground/keys';
-import { NUDGE_KEYS, PAINTER_COMMAND_KEYS, PAINTER_KEYS, TOOL_OF_KEY } from '../../viewer/src/lib/scenery/keys';
-import { TOOLS, TOOL_KEYS } from '../../viewer/src/lib/scenery/labels';
-import { SECTION_PATHS, sectionOf } from '../../viewer/src/lib/sections';
-import { ANYWHERE, capsFor, keyLabel, SHORTCUT_TABS, SHORTCUTS, WORD_KEYS, type Shortcut, type ShortcutSection } from '../../viewer/src/lib/shortcuts';
+import { createTranslator, stringsOf } from '../../apps/viewer/src/i18n/core';
+import { APP_KEYS, historyCommand } from '../../apps/viewer/src/lib/hotkeys';
+import { controlRows, placeHintVars, switchCaps } from '../../apps/viewer/src/lib/playground/controls';
+import { actionIndexOf, inputOf, keyOf, PLAYGROUND_KEYS, SEARCH_KEYS } from '../../apps/viewer/src/lib/playground/keys';
+import { NUDGE_KEYS, PAINTER_COMMAND_KEYS, PAINTER_KEYS, TOOL_OF_KEY } from '../../apps/viewer/src/lib/scenery/keys';
+import { TOOLS, TOOL_KEYS } from '../../apps/viewer/src/lib/scenery/labels';
+import { SECTION_PATHS, sectionOf } from '../../apps/viewer/src/lib/sections';
+import { ANYWHERE, capsFor, keyLabel, SHORTCUT_TABS, SHORTCUTS, WORD_KEYS, type Shortcut, type ShortcutSection } from '../../apps/viewer/src/lib/shortcuts';
 
 console.log('🧪 Checking the shortcut lists (one tab per section, every key the handlers read is listed, both languages)...\n');
 
