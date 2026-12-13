@@ -5,7 +5,10 @@
     "pixel": {
       "platform": "any",
       "sheets": {
+        "effects/spark": {"pixels":"daf0d22ddd97fc0fc19b8e8b45a411e1d1baf3f1546dfdffd22f1d4053307f56","atlas":"fb9e8debda11c6dea855fe667e151ff7125f401e57c0c0fd470a2f9b44e971db","size":"72x18"},
+        "props/chest": {"pixels":"aaadc1ba5e7659a468ea097cf7ec67d6ad2f5015644243e326b75603c777d367","atlas":"a5abf3926f3ff489bc36b601b47aaf7e2f4c051db3ed6507f7ecb0eca8ad3266","size":"108x18"},
         "props/crate": {"pixels":"ecd76fe78ac4db39a043772599885fe8bc16c45179e40c656dc58f197f3c4a62","atlas":"e69888650536addfa1338d4a956682adaee1928217bbb6acd6a6073ccc022a48","size":"18x18"},
+        "props/torch": {"pixels":"8d097773ec67545b40a56d79b57dbc439243d09be5f4c02cdaaa1bdaf191fad9","atlas":"783e64431c0425c5a35dc9cf49dad1d5aa653cdd9a5f52ab2e2190e185a86117","size":"72x18"},
         "sprites/emblem": {"pixels":"c3dc756232bcb5b7789abc44d30aa4d80b8c5a84088d359d46ba968ec1fd4744","atlas":"5eb4b7f47a58fe8f63f4e06c7e5210e5dd68785c533c58c2d92a26aa85ed581e","size":"26x26"},
         "tiles/ground": {"pixels":"4070400db5de6dbd84e6277438966b5b6e7404fb54adb00ca497021a1c13c70b","atlas":"2877ab3e495e8b42d4cde2602bb3badd5ebf375b48e866473aa09319da4911e1","size":"18x18"},
         "tiles/path-blob": {"pixels":"5ff2d54ef6c28695bd5d97d2045f6441eac75c6e5d19ddb454ec9bfd172a6766","atlas":"c7ffab0ca2e2a1af5f3df84a7595ca04d4feb8fa3b26e91b6f2e504dea0f3491","size":"846x18"},
@@ -15,6 +18,9 @@
     "pixel-bad": {
       "platform": "any",
       "sheets": {
+        "anim/bad-transition": {"pixels":"337b892fa2ea5ac6e631fd08dc78dc4331676943d572fd5325e7ddc45333ff46","atlas":"9d83c062b9c839f5aa01fb1052e8dea1dc0ae81ea5e78ef03db694fcd130b83e","size":"90x18"},
+        "anim/jitter": {"pixels":"a442c868ef4173ac7e3a4efea249814f874efb3d9a72393dc59fc9aa4a16e108","atlas":"a6265614f41b39b516a33485378ac0345435ee936a112366962836386866e949","size":"72x18"},
+        "anim/loop-jump": {"pixels":"ae8ddf7ea180a2727f4afdce581fdc68c6bd61e538b2f632810e0772be6aed48","atlas":"031ad45a624dbd9ca8e69bdfbd9fdf5b399955a77ce9106b0a30708ad017275c","size":"72x18"},
         "props/over-budget": {"pixels":"7814da2639d68c0751369f3ff0fffd8bc45d729f212b91aa0aa589d5d279f7af","atlas":"6dfdfb358008731f899bc0ec8f3474e254665792d859c2c92f2b55b697ea4fad","size":"18x18"},
         "sprites/doubles": {"pixels":"4c3b00fb56d0cf6d8793490d3e3f4116e3b7f72ad6c46c59c4dd85473944da5e","atlas":"957a090e57c525d21adba86cea9d159227e4309829179a976e210aa266f264b7","size":"18x18"},
         "sprites/orphan": {"pixels":"e3835af0decf2de766a20952937c2a359a5433a8f9f5bceeb2a70326b076e770","atlas":"a244abaf1a394497936b23cf0314bdd3c535b7fc803b78c1f0900c7f703d1402","size":"18x18"},
