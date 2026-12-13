@@ -17,4 +17,4 @@ export { shadeByNormal, type Normal, type NormalAt, type ShadeRegion } from './s
 export { crop, flipH, flipV, pad, rotate90, scaleInt, translate } from './transform.js';
 export { definePixelAsset, isPixelAsset, type PixelAsset, type PixelAssetInput, type PixelContext, type PixelStyle, type StyleSource, type TokenName } from './asset.js';
 export { pixelDirection } from './direction.js';
-export { binaryAlpha, colorBudget, integerGrid, paletteClosure, pixelChecks } from './checks/index.js';
+export { binaryAlpha, colorBudget, doubles, integerGrid, badRampSteps, nearDuplicateFindings, nearDuplicates, nearPairs, orphans, outlineLight, outlineThickness, paletteClosure, pixelChecks, protrusions, rampOrder, rampOrderFindings, THRESHOLDS, type NearPair, type RampStep } from './checks/index.js';

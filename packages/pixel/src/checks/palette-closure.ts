@@ -90,6 +90,7 @@ export const paletteClosure: Check = {
   id: 'palette-closure',
   rules: ['PX-01'],
   tier: 'A1',
+  scope: 'sheet',
   run(input) {
     const tokens = tokensOf(input.lock);
     if (tokens === null || input.pixels.length < input.width * input.height * 4) return [];

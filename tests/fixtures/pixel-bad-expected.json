@@ -1,7 +1,22 @@
 {
   "project": "pixel-bad",
   "findings": [
-    { "rule": "PX-02", "sheet": "props/over-budget", "cell": 0 }
+    { "rule": "PX-02", "sheet": "props/over-budget", "cell": 0 },
+    { "rule": "PX-05", "sheet": "sprites/orphan", "cell": 0 },
+    { "rule": "PX-06", "sheet": "sprites/doubles", "cell": 0 },
+    { "rule": "PX-10", "sheet": "sprites/protrusion", "cell": 0 },
+    { "rule": "OL-01", "sheet": "sprites/thick-outline", "cell": 0 },
+    { "rule": "OL-02", "sheet": "sprites/wrong-light", "cell": 0 }
+  ],
+  "locks": [
+    {
+      "lock": "tests/fixtures/pixel-bad-locks/cl-02-not-monotonic.json",
+      "findings": [{ "rule": "CL-02", "sheet": "style.lock.json", "cell": 0 }]
+    },
+    {
+      "lock": "tests/fixtures/pixel-bad-locks/cl-04-near-duplicate.json",
+      "findings": [{ "rule": "CL-04", "sheet": "style.lock.json", "cell": 0 }]
+    }
   ],
   "images": [
     {

@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { ImageCheckError, judgeImageFile, readLockFile, runChecks } from '../../apps/cli/checks.js';
+import { ImageCheckError, judgeImageFile, matchOverrides, readLockFile, runChecks, runLockChecks } from '../../apps/cli/checks.js';
 import { backendFor, directionOf, directionOfLock, directions } from '../../apps/cli/directions.js';
 import { findProject } from '../../apps/cli/project.js';
 import { loadRules } from '../../apps/cli/rules.js';
@@ -66,6 +66,7 @@ console.log('🧪 Checking the art direction registry ...\n');
 /** What a `<name>-bad-expected.json` lists: the findings of the project's sheets, and of the images made outside Diorama to hold against another project's lock. */
 interface ExpectedBad {
   findings: { rule: string; sheet: string; cell: number }[];
+  locks?: { lock: string; findings: { rule: string; sheet: string; cell: number }[] }[];
   images?: { image: string; atlas?: string; against: string; findings: { rule: string; sheet: string; cell: number }[] }[];
   clean?: { image: string; atlas?: string; against: string }[];
 }
@@ -105,6 +106,16 @@ interface ExpectedBad {
       assert.deepEqual(found.findings.map(line).sort(), expected.findings.map(line).sort(), `${name} produces exactly the findings of ${name}-expected.json`);
       for (const finding of found.findings) raised.add(finding.rule);
       judged++;
+
+      // Locks that break a rule of the lock itself (CL-02, CL-04): each is judged alone, because a bad lock inside the project would add its findings to every
+      // sheet of it, and must raise exactly its findings. The lock checks run once on the lock, so the good fixtures above have none.
+      for (const entry of expected.locks ?? []) {
+        const lock: unknown = JSON.parse(readFileSync(entry.lock, 'utf8'));
+        const split = matchOverrides(runLockChecks(lock), lock);
+        assert.deepEqual(split.open.map(line).sort(), entry.findings.map(line).sort(), `${entry.lock} produces exactly the findings of ${name}-expected.json`);
+        for (const finding of split.open) raised.add(finding.rule);
+        judged++;
+      }
 
       // The controls (scripts/make-bad-images.ts): the same pictures with nothing wrong are clean, through the function and through the command, so a
       // bad image is bad for its one defect. They are the good case of every rule that only an outside image can break.

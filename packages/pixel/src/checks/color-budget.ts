@@ -54,6 +54,7 @@ export const colorBudget: Check = {
   id: 'color-budget',
   rules: ['PX-02'],
   tier: 'A1',
+  scope: 'sheet',
   run(input) {
     const budget = budgetOf(input.lock);
     if (budget === null || input.indices === null) return [];

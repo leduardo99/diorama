@@ -80,6 +80,7 @@ export const integerGrid: Check = {
   id: 'integer-grid',
   rules: ['PX-04'],
   tier: 'A1',
+  scope: 'sheet',
   run(input) {
     if (input.pixels.length < input.width * input.height * 4 || input.cells.length === 0) return [];
     const findings: Finding[] = [];

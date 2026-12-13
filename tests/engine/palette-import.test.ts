@@ -10,7 +10,8 @@ import { crc32, deflateSync } from 'node:zlib';
 import { resolve } from 'node:path';
 import { hexToOklab, oklabDistance } from '@diorama/core';
 import { paletteImportSchema, parseStyleLock } from '@diorama/schema';
-import { MAX_COLORS, NEAR_DUPLICATE, parseGplPalette, parseHexPalette, proposeRamps, swatchesFromPng } from '../../apps/cli/palette-import.js';
+import { MAX_COLORS, parseGplPalette, parseHexPalette, proposeRamps, swatchesFromPng, tokensOfProposal } from '../../apps/cli/palette-import.js';
+import { THRESHOLDS, nearDuplicateFindings, rampOrderFindings } from '@diorama/pixel';
 import { decodePng, encodePng } from '../../apps/cli/png.js';
 
 console.log('🧪 Checking palette import ...\n');
@@ -126,10 +127,23 @@ assert.ok(long.notes.some((n) => n.kind === 'ramp-length' && n.detail.includes('
 // equal lightness inside a ramp: two different colors of one hue whose OKLab lightness differs by less than 1e-6, found once by a search
 const tie = ['#a05030', '#846056'];
 const gap = Math.abs(hexToOklab(tie[0]).L - hexToOklab(tie[1]).L);
-assert.ok(gap < 1e-6 && oklabDistance(hexToOklab(tie[0]), hexToOklab(tie[1])) > NEAR_DUPLICATE, `the pair is a tie (${gap}) and not a near-duplicate`);
+assert.ok(gap < 1e-6 && oklabDistance(hexToOklab(tie[0]), hexToOklab(tie[1])) > THRESHOLDS['CL-04'], `the pair is a tie (${gap}) and not a near-duplicate`);
 const tied = proposeRamps(tie);
 assert.ok(tied.notes.some((n) => n.kind === 'equal-lightness' && n.colors.length === 2 && tie.every((c) => n.colors.includes(c))), `the tie is reported: ${JSON.stringify(tied.notes)}`);
 assert.equal(tied.ramps.length, 1, 'the two colors are one ramp');
+
+// Test 6 (02-12): the notes of the proposal are the findings of the CL-02 and CL-04 checks on the proposal read as a lock, so the rule is computed once:
+// one note for each finding, naming the same colors; the repeat of a color is the only near-duplicate note the checks do not make.
+for (const colors of [TWELVE, ['#808080', '#818181', '#202020', '#202020', '#ff8800'], tie, ['#a05030', '#846056', '#a05031']]) {
+  const result = proposeRamps(colors);
+  const lock = { palette: tokensOfProposal(result) };
+  const hexes = (note: { colors: string[] }) => [...note.colors].sort().join(' ');
+  const nearNotes = result.notes.filter((n) => n.kind === 'near-duplicate' && n.colors.length === 2).map(hexes).sort();
+  const nearFindings = nearDuplicateFindings(lock);
+  assert.equal(nearNotes.length, nearFindings.length, `one near-duplicate note for each CL-04 finding: ${JSON.stringify(result.notes)}`);
+  const lightNotes = result.notes.filter((n) => n.kind === 'equal-lightness');
+  assert.equal(lightNotes.length, rampOrderFindings(lock).length, 'one equal-lightness note for each CL-02 finding');
+}
 
 // Test 10: a public palette stored in the repository has its author's own licence, and none of NC, ND or unknown.
 const STORED = resolve('templates', 'presets', 'palettes');

@@ -1,0 +1,50 @@
+{
+  "id": "CL-04",
+  "title": "Keep no two colors too close to tell apart",
+  "statement": "No two tokens of the style lock are closer than 0.02 in OKLab, so each color of the palette has an identity of its own.",
+  "why": "Each color should do its own work: when two colors are too similar the pixels begin to blend together and get lost, and a palette slot is spent on a difference nobody can see. The cited tutorial lists too many similar colors as a common mistake, and says a blend can be wanted on purpose, for instance in a background, but then it should be intentional. The page gives no number: the distance of 0.02 in OKLab (the straight distance between two colors in that space) is Diorama's own choice, a limit under which a viewer of a small sprite could not tell two colors apart, and it is the number the palette import has used for the same warning. The check compares every pair of tokens, in the order the lock lists them, whether or not they sit beside each other in a ramp, and raises one finding for each pair under the limit; a pair at exactly the limit passes. It runs once for the whole lock, and its hint names the two tokens and the distance. Where two near colors are wanted, accept the pair with an override that says why.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "tags": [
+      "similar",
+      "duplicate",
+      "near",
+      "colors",
+      "colours",
+      "palette",
+      "distance",
+      "contrast",
+      "identity",
+      "oklab",
+      "indistinct"
+    ]
+  },
+  "check": "near-duplicates",
+  "threshold": 0.02,
+  "fix": "Drop one of the two tokens, or move one of them so that the two read as different colors.",
+  "sources": [
+    {
+      "title": "PIXEL ART: COMMON MISTAKES",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart2.html",
+      "accessed": "2026-12-13",
+      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+    },
+    {
+      "title": "A perceptual color space for image processing",
+      "author": "Bjorn Ottosson",
+      "url": "https://bottosson.github.io/posts/oklab/",
+      "accessed": "2026-12-13",
+      "sourceLicence": "The page offers its code in the public domain, or under MIT; the text of the page states no licence"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}

@@ -13,7 +13,12 @@
     "pixel-bad": {
       "platform": "any",
       "sheets": {
-        "props/over-budget": {"pixels":"7814da2639d68c0751369f3ff0fffd8bc45d729f212b91aa0aa589d5d279f7af","atlas":"6dfdfb358008731f899bc0ec8f3474e254665792d859c2c92f2b55b697ea4fad","size":"18x18"}
+        "props/over-budget": {"pixels":"7814da2639d68c0751369f3ff0fffd8bc45d729f212b91aa0aa589d5d279f7af","atlas":"6dfdfb358008731f899bc0ec8f3474e254665792d859c2c92f2b55b697ea4fad","size":"18x18"},
+        "sprites/doubles": {"pixels":"4c3b00fb56d0cf6d8793490d3e3f4116e3b7f72ad6c46c59c4dd85473944da5e","atlas":"957a090e57c525d21adba86cea9d159227e4309829179a976e210aa266f264b7","size":"18x18"},
+        "sprites/orphan": {"pixels":"e3835af0decf2de766a20952937c2a359a5433a8f9f5bceeb2a70326b076e770","atlas":"a244abaf1a394497936b23cf0314bdd3c535b7fc803b78c1f0900c7f703d1402","size":"18x18"},
+        "sprites/protrusion": {"pixels":"5b376470fffa18aaeb8a39a957e086fc0745c06dfd8cc9032f72266b77b06090","atlas":"9cf501cabb7b04fa344aa93c8037cf33b4e45b42379798521bc8f1863c256674","size":"18x18"},
+        "sprites/thick-outline": {"pixels":"88471c84aaa3d5cc0d498e0c7e8480cd65045fc05638b0d1bab3b380490bd12f","atlas":"506672d100d40c37b2a65d2ea7a4eb2fb583de7bb94b68501904a020c616132c","size":"18x18"},
+        "sprites/wrong-light": {"pixels":"7d35893ba28d3437ea16deae50315dda6d610d287b9d56ab68699af93fd75838","atlas":"d8b27c7d5ebae9eb51e3564504e30f59c7757b176c735082d2598ac517fd0b7f","size":"18x18"}
       }
     },
     "sample": {

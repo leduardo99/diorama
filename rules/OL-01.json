@@ -1,0 +1,46 @@
+{
+  "id": "OL-01",
+  "title": "Draw the outline one pixel thick",
+  "statement": "An outline is one pixel thick across its edge: no block of 2 by 2 pixels of one color sits on the edge of the picture as part of the line.",
+  "why": "The cited tutorial cleans an outline by reducing every line to a single pixel in thickness: a thicker line is heavy, flattens the form it surrounds and costs the shape the pixels it would need. The page asks for one pixel and gives no way to measure it, so how the check finds a thick line is Diorama's own choice: a block of four pixels of one color, in two rows and two columns, whose two outer pixels face open clear space (clear space that is not a one pixel gap between two parts of the picture) is a line two pixels thick or more. With a single outline only the outline token is held to this, because every pixel of the line is that color; with a selective outline, whose line takes several colors, any color is; with no outline there is nothing to measure. A hand drawn outline faces the rule too, since switching the outline pass off exempts nothing but the pass. An outline made by ctx.outline() is one pixel thick as long as the fill it surrounds is not the line's own color. The check raises one finding per cell, at the first block in reading order, and its measured value is the thickness of the stroke there, the side of the largest square of that color.",
+  "tier": "A1",
+  "direction": [
+    "pixel"
+  ],
+  "appliesTo": {
+    "outline": [
+      "single",
+      "selective"
+    ],
+    "tags": [
+      "outline",
+      "thickness",
+      "thick",
+      "line",
+      "stroke",
+      "border",
+      "width",
+      "pixel",
+      "single",
+      "heavy"
+    ]
+  },
+  "check": "outline-thickness",
+  "threshold": 1,
+  "fix": "Redraw the line one pixel thick, or let ctx.outline() draw it. If the fill is the same color as the outline, give the fill another token so the line can be seen.",
+  "sources": [
+    {
+      "title": "PIXEL ART TUTORIAL: BASICS",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart.html",
+      "accessed": "2026-12-13",
+      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}
