@@ -32,6 +32,7 @@
     "game": "tsx apps/cli/cli.ts game",
     "inspect": "tsx apps/cli/cli.ts inspect",
     "contact": "tsx apps/cli/cli.ts contact",
+    "review": "tsx apps/cli/cli.ts review",
     "new-outfit-character": "tsx apps/cli/cli.ts new-outfit-character",
     "gear-items": "tsx apps/cli/cli.ts gear-items",
     "scenery-items": "tsx apps/cli/cli.ts scenery-items",

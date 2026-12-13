@@ -201,7 +201,7 @@ const only = (problems: string[], pattern: RegExp) => problems.filter(problem =>
   assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02']), check('second', ['PX-02'])]), /does not cite/).length === 0);
   assert.ok(only(lintOf({ 'PX-02.json': good }, []), /not registered/).length > 0, 'an A1 rule whose check is not registered fails');
   assert.ok(only(lintOf({ 'PX-02.json': { ...good, check: null } }), /names no check/).length > 0, 'an A1 rule with check null fails');
-  assert.deepEqual(only(lintOf({ 'PX-02.json': { ...good, tier: 'J', check: null } }, []), /names no check/), [], 'a judgement rule needs no check');
+  assert.deepEqual(lintOf({ 'PX-02.json': { ...good, tier: 'J', check: null, review: ['gray'] } }, []), [], 'a judgement rule needs no check: it names the review image that serves it');
   assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', [])]), /cites no rule/).length > 0, 'a registered check that cites no rule fails');
   assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02', 'PX-77'])]), /PX-77/).length > 0, 'a check citing a rule that does not exist fails');
   assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02']), check('other', ['PX-88'])]), /PX-88/).length > 0, 'a second check citing nothing real fails');
@@ -212,6 +212,20 @@ const only = (problems: string[], pattern: RegExp) => problems.filter(problem =>
     'the check "other" cites PX-04, and no rules/PX-04.json exists',
     'the check "third" cites PX-09, and no rules/PX-09.json exists',
   ], 'missing pairs are listed by rule id, then check id');
+}
+
+// Test 4, D-26: a judgment rule is looked at in a review image and is never passed, failed or scored.
+{
+  const judgment = { ...good, tier: 'J', check: null, review: ['gray', 'silhouette'] };
+  assert.deepEqual(lintOf({ 'PX-02.json': judgment }, []), [], 'a judgment rule with its review images and no check lints clean');
+  const { review: _review, ...withoutReview } = judgment;
+  assert.ok(only(lintOf({ 'PX-02.json': withoutReview }, []), /review \[missing\]|review.*names the review image/).length > 0, 'a judgment rule with no review image fails');
+  assert.ok(only(lintOf({ 'PX-02.json': { ...judgment, review: [] } }, []), /review/).length > 0, 'an empty list of review images fails');
+  assert.ok(only(lintOf({ 'PX-02.json': { ...judgment, check: 'color-budget' } }, [check('color-budget', ['PX-02'])]), /has no check/).length > 0, 'a judgment rule with a check fails: it cannot pass or fail');
+  assert.ok(only(lintOf({ 'PX-02.json': { ...good, review: ['gray'] } }), /only a judgment/).length > 0, 'an exact (A1) rule with a review image only fails');
+  assert.ok(only(lintOf({ 'PX-02.json': { ...judgment, review: ['sepia'] } }, []), /review/).length > 0, 'a review image that does not exist fails');
+  assert.equal(ruleSchema.safeParse({ ...good, tier: 'A2', review: ['gray'] }).success, false, 'a measured (A2) rule has no review image either');
+  assert.equal(ruleSchema.safeParse({ ...judgment, threshold: 3 }).success, true, 'the schema does not forbid a threshold text on a judgment rule; the J rules of this repository carry none');
 }
 
 console.log('✨ rules lint passed.\n');

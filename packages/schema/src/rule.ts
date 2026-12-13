@@ -30,6 +30,15 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date written YYYY-MM-
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === text;
 }, 'a real calendar date written YYYY-MM-DD');
 
+/**
+ * The review images a judgment rule is served by (D-26): the pictures `npm run review` writes for a reviewer to look at. The pixel package lists the same
+ * names (`REVIEW_KINDS` of `@diorama/pixel`; a test holds the two lists equal), because this package imports nothing of the engine.
+ */
+export const REVIEW_KINDS = ['gray', 'silhouette', 'flipped', 'one-to-one', 'side-by-side', 'filmstrip', 'onion-skin'] as const;
+
+/** One review image. */
+export type ReviewKind = (typeof REVIEW_KINDS)[number];
+
 /** A page the rule is based on, with how it was read (D-21: a primary source actually read). */
 const source = z.strictObject({
   title: str,
@@ -65,8 +74,10 @@ export const ruleSchema = z
     tier: z.enum(['A1', 'A2', 'J']),
     direction: z.array(z.enum(['pixel', 'painted', 'volume'])).min(1),
     appliesTo,
-    /** The id of the check that enforces it; null when none does (not allowed for an A1 rule: the lint says so). */
+    /** The id of the check that enforces it; null when none does (not allowed for an A1 rule: the lint says so, and a judgment rule has none by the schema). */
     check: str.nullable(),
+    /** The review images a judgment (`J`) rule is looked at in: required for tier J and not allowed on any other tier, because only a judgment is shown instead of measured. */
+    review: z.array(z.enum(REVIEW_KINDS)).min(1).optional(),
     /** What the check holds the asset to, in words or a number. */
     threshold: z.union([z.number(), str]).optional(),
     /** What to change when the rule is broken, one sentence. */
@@ -80,6 +91,9 @@ export const ruleSchema = z
   })
   .superRefine((rule, ctx) => {
     if (rule.status === 'approved' && rule.approvedBy === undefined) ctx.addIssue({ code: 'custom', path: ['approvedBy'], message: 'an approved rule says who approved it: set approvedBy' });
+    if (rule.tier === 'J' && rule.review === undefined) ctx.addIssue({ code: 'custom', path: ['review'], message: 'a judgment (J) rule names the review image that serves it: set review, for example ["gray"]' });
+    if (rule.tier === 'J' && rule.check !== null) ctx.addIssue({ code: 'custom', path: ['check'], message: 'a judgment (J) rule has no check: it is looked at in a review image, never passed or failed. Set check to null' });
+    if (rule.tier !== 'J' && rule.review !== undefined) ctx.addIssue({ code: 'custom', path: ['review'], message: 'only a judgment (J) rule has review images: an exact rule is enforced by a check' });
     if (rule.status === 'draft' && rule.approvedBy !== undefined) ctx.addIssue({ code: 'custom', path: ['approvedBy'], message: 'a draft rule has no approvedBy: it is set when the status becomes "approved"' });
   });
 
@@ -105,6 +119,8 @@ export const rulesSearchResultSchema = z.strictObject({
         statement: str,
         tier: z.enum(['A1', 'A2', 'J']),
         check: str.nullable(),
+        /** The review images of a judgment rule; absent for the others. */
+        review: z.array(z.enum(REVIEW_KINDS)).optional(),
         citation: z.strictObject({ title: str, author: str, url: z.url(), accessed: isoDate }),
         score: z.number(),
       }),

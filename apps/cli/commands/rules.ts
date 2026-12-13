@@ -40,7 +40,7 @@ function scopeOf(name: string, root: string): RulesScope {
 /** Prints a rule in full. */
 function printRule(rule: Rule): void {
   console.log(`${pc.bold(rule.id)}  ${rule.title}`);
-  console.log(`  tier ${rule.tier}, ${rule.check ? `enforced by the check "${rule.check}"` : 'no check enforces it'}, for ${rule.direction.join(', ')}, ${rule.status}${rule.approvedBy ? ` (approved by ${rule.approvedBy})` : ''}`);
+  console.log(`  tier ${rule.tier}, ${rule.check ? `enforced by the check "${rule.check}"` : rule.review ? `looked at in the review image ${rule.review.join(', ')} (npm run review)` : 'no check enforces it'}, for ${rule.direction.join(', ')}, ${rule.status}${rule.approvedBy ? ` (approved by ${rule.approvedBy})` : ''}`);
   console.log(`\n${rule.statement}\n`);
   console.log(`Why: ${rule.why}`);
   if (rule.threshold !== undefined) console.log(`Threshold: ${rule.threshold}`);
@@ -71,7 +71,7 @@ export async function runRules(positionals: string[], flags: Record<string, stri
         return;
       }
       for (const result of found.results) {
-        console.log(`${pc.bold(result.id)}  ${result.tier}  ${result.check ? `check: ${result.check}` : 'no check'}`);
+        console.log(`${pc.bold(result.id)}  ${result.tier}  ${result.check ? `check: ${result.check}` : result.review ? `review image: ${result.review.join(', ')}` : 'no check'}`);
         console.log(`  ${result.statement}`);
         console.log(pc.gray(`  ${result.citation.title}, ${result.citation.author}. ${result.citation.url}`));
       }
