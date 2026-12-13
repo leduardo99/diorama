@@ -16,7 +16,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { parseStyleLock } from '@diorama/schema';
 import { parseColor } from '@diorama/core/color';
-import { encodePng } from '../apps/cli/png.js';
+import { encodeIndexedPng, encodePng } from '../apps/cli/png.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const OUT = join(ROOT, 'tests/fixtures/pixel-bad-images');
@@ -94,6 +94,65 @@ mkdirSync(OUT, { recursive: true });
   const { width, height, rgba } = gem(1, 0);
   put(rgba, width, 6, 2, color('neutral.0'), 128);
   writeFileSync(join(OUT, 'px-03-soft-alpha.png'), encodePng(width, height, rgba));
+}
+
+// PX-01: one body pixel is one step off a token of the palette, the kind of near miss a resize or another tool leaves. Alpha is binary.
+{
+  const { width, height, rgba } = gem(1, 0);
+  const [r, g, b] = color('red.2');
+  put(rgba, width, 7, 3, [r, g, b + 1]);
+  writeFileSync(join(OUT, 'px-01-off-palette.png'), encodePng(width, height, rgba));
+}
+
+// PX-04: a sheet written at scale 2, indexed like the exporter's, in which every art pixel is a 2x2 block but one: a single pixel of the
+// highlight is drawn at half the pixel size. Its atlas says scale 2, with the one cell on the grid (position and size multiples of 2).
+{
+  const scale = 2;
+  const padding = 1;
+  const art = GEM.length + 2 * padding;
+  const width = art * scale;
+  const order = ['neutral.0', 'red.2', 'red.1', 'red.3', 'neutral.5'];
+  const indices = new Uint8Array(width * width);
+  for (let y = 0; y < GEM.length; y++) {
+    for (let x = 0; x < GEM[y].length; x++) {
+      const token = LEGEND[GEM[y][x]];
+      if (!token) continue;
+      for (let dy = 0; dy < scale; dy++) for (let dx = 0; dx < scale; dx++) indices[((y + padding) * scale + dy) * width + (x + padding) * scale + dx] = order.indexOf(token) + 1;
+    }
+  }
+  // The highlight block of art pixel (7, 4): its top right image pixel is another color, so the block is not one pixel of the art.
+  indices[(4 + padding) * scale * width + (7 + padding) * scale + 1] = order.indexOf('neutral.5') + 1;
+  writeFileSync(join(OUT, 'px-04-mixed-scale.png'), encodeIndexedPng(width, width, indices, order.map(color)));
+  const cell = GEM.length;
+  const atlas = {
+    meta: {
+      project: 'pixel',
+      mode: 'strip',
+      frameCount: 1,
+      pivot: { x: (cell / 2) * scale, y: (cell - 1) * scale, logical: { x: cell / 2, y: cell - 1 } },
+      frameWidth: cell * scale,
+      frameHeight: cell * scale,
+      fps: 5,
+      width,
+      height: width,
+      scale,
+      format: 'png',
+      image: 'px-04-mixed-scale.png',
+      filter: 'nearest',
+      displayScale: 3,
+      padding: padding * scale,
+    },
+    frames: {
+      frame_0: {
+        x: padding * scale,
+        y: padding * scale,
+        width: cell * scale,
+        height: cell * scale,
+        logical: { x: padding, y: padding, width: cell, height: cell },
+      },
+    },
+  };
+  writeFileSync(join(OUT, 'px-04-mixed-scale.json'), `${JSON.stringify(atlas, null, 2)}\n`);
 }
 
 console.log('Wrote the bad images to tests/fixtures/pixel-bad-images.');

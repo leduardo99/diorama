@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 import type { Check, CheckCell, CheckInput, Finding } from '@diorama/core/checks';
-import { binaryAlpha, colorBudget, pixelDirection } from '@diorama/pixel';
+import { binaryAlpha, colorBudget, integerGrid, paletteClosure, pixelDirection } from '@diorama/pixel';
 import { findingsReportSchema, parseJson, findingSchema, type FindingData, validateFindingsReport } from '@diorama/schema';
 import { formatFinding, matchOverrides } from '../../apps/cli/checks.js';
 
@@ -210,11 +210,67 @@ const INK: [number, number, number, number] = [13, 15, 21, 255];
   assert.deepEqual(binaryAlpha.run({ ...image(rows), pixels: new Uint8Array(3) }), [], 'bytes that are not an RGBA image have no alpha to read');
 }
 
+/** An opaque or clear RGBA image of `rows` of token letters: `.` is clear, `a`, `b` and `c` are three palette colors, `x` is a color that is not in the palette. */
+function painted(rows: string[], options: { scale?: number; cells?: CheckCell[]; width?: number } = {}): CheckInput {
+  const colors: Record<string, number[]> = { '.': [0, 0, 0, 0], a: [13, 15, 21, 255], b: [207, 100, 70, 255], c: [230, 218, 142, 255], x: [207, 100, 71, 255] };
+  return { ...image(rows.map(row => [...row].map(letter => colors[letter])), options), lock: { palette: { tokens: { 'ink.0': '#0d0f15', 'red.2': '#cf6446', 'amber.3': '#e6da8e' } }, pixel: { colors: 32, exportScale: options.scale ?? 1 } } };
+}
+
+// Test 3a (PX-01): a color that is not exactly a token is a finding at its pixel, with the nearest token named; tokens, clear and soft pixels are not.
+{
+  const near = paletteClosure.run(painted(['.ab', 'cxa']));
+  assert.equal(near.length, 1, 'a color one step off a token is off the palette');
+  assert.deepEqual([near[0].rule, near[0].tier, near[0].x, near[0].y, near[0].measured, near[0].threshold], ['PX-01', 'A1', 1, 1, 1, 0], 'at its pixel, with how many in the cell');
+  assert.match(near[0].hint, /nearest token "red\.2" #cf6446/, 'the nearest token is named, by distance in OKLab, whatever the other tokens');
+  assert.match(near[0].hint, /#cf6447/, 'and the color found');
+  assert.equal(findingSchema.safeParse(near[0]).success, true, 'what the check returns fits the schema');
+  assert.deepEqual(paletteClosure.run(painted(['.ab', 'cab'])), [], 'only tokens and clear pixels: nothing found');
+  const unseen = painted(['..']);
+  unseen.pixels.set([1, 2, 3, 0, 9, 9, 9, 128]);
+  assert.deepEqual(paletteClosure.run(unseen), [], 'a clear pixel has no color and a soft one is PX-03\'s');
+  const several = paletteClosure.run(painted(['xxa', 'x.a']));
+  assert.deepEqual([several.length, several[0].measured, several[0].x, several[0].y], [1, 3, 0, 0], 'one finding per cell, at the first pixel, counting the cell\'s pixels');
+  assert.deepEqual(paletteClosure.run({ ...painted(['x']), lock: null }), [], 'no lock, no palette to hold a sheet to');
+  assert.deepEqual(paletteClosure.run({ ...painted(['x']), lock: { palette: { tokens: {} } } }), [], 'a lock with no token has nothing to compare with');
+  const cells: CheckCell[] = [{ index: 0, frame: 0, x: 0, y: 0, width: 2, height: 1 }, { index: 3, frame: 1, x: 2, y: 0, width: 2, height: 1 }];
+  assert.deepEqual(paletteClosure.run(painted(['abax', 'abab'], { cells })).map(found => [found.cell, found.frame, found.x, found.y]), [[3, 1, 1, 0]], 'each cell is judged alone, in its own coordinates');
+  assert.equal(paletteClosure.run(painted(['aa..', 'aaax'], { scale: 2, cells: [{ index: 0, frame: 0, x: 0, y: 0, width: 4, height: 2 }] }))[0]?.x, 1, 'a position is in art pixels at any scale');
+}
+
+// Test 3b (PX-04): a scale that is not whole, an image or a cell off the grid, and a block that is not one color are findings; a clean sheet passes at any scale.
+{
+  const block = (rows: string[], scale: number) => rows.flatMap(row => Array.from({ length: scale }, () => [...row].flatMap(letter => Array.from({ length: scale }, () => letter)).join('')));
+  const clean = block(['.ab', 'cab'], 2);
+  assert.deepEqual(integerGrid.run(painted(clean, { scale: 2 })), [], 'every art pixel one 2x2 block: nothing found');
+  assert.deepEqual(integerGrid.run(painted(['.ab', 'cab'])), [], 'at scale 1 every block is one pixel');
+  const mixed = [...clean];
+  mixed[0] = `${mixed[0].slice(0, 3)}c${mixed[0].slice(4)}`;
+  const found = integerGrid.run(painted(mixed, { scale: 2 }));
+  assert.equal(found.length, 1);
+  assert.deepEqual([found[0].rule, found[0].tier, found[0].x, found[0].y, found[0].measured, found[0].threshold], ['PX-04', 'A1', 1, 0, 1, 0], 'the first block that is not one color, in art pixels, with how many');
+  assert.equal(findingSchema.safeParse(found[0]).success, true, 'what the check returns fits the schema');
+  const fractional = integerGrid.run(painted(['abab', 'abab'], { scale: 1.5 }));
+  assert.deepEqual([fractional.length, fractional[0].measured, fractional[0].threshold], [1, 1.5, 'a whole number'], 'a fractional scale is one finding, whatever the cells');
+  assert.equal(integerGrid.run(painted(['abab', 'abab'], { scale: 0.5 })).length, 1, 'a scale under 1 is not a whole number of pixels');
+  const odd = integerGrid.run(painted(['aba', 'aba'], { scale: 2 }));
+  assert.deepEqual([odd.length, odd[0].measured, odd[0].threshold], [1, '3x2', 'multiples of 2'], 'an image that is not a multiple of its scale is one finding on its first cell');
+  const cells: CheckCell[] = [{ index: 0, frame: 0, x: 0, y: 0, width: 4, height: 2 }, { index: 1, frame: 1, x: 5, y: 0, width: 2, height: 2 }, { index: 2, frame: 2, x: 6, y: 0, width: 2, height: 3 }];
+  const offGrid = integerGrid.run(painted(block(['abab'], 2), { scale: 2, cells }));
+  assert.deepEqual(offGrid.map(found => [found.cell, found.measured, found.threshold]), [[1, 5, 'a multiple of 2'], [2, 3, 'a multiple of 2']], 'a cell whose position or size is off the grid is a finding of its own; the cell on the grid passes');
+  const clear = painted(block(['..'], 2), { scale: 2 });
+  clear.pixels[4] = 9;
+  assert.deepEqual(integerGrid.run(clear), [], 'clear pixels are one color whatever bytes they hold');
+  assert.deepEqual(integerGrid.run({ ...painted(clean, { scale: 2 }), cells: [] }), [], 'no cell, nothing to judge');
+  assert.deepEqual(integerGrid.run({ ...painted(clean, { scale: 2 }), pixels: new Uint8Array(3) }), [], 'bytes that are not an RGBA image are not read');
+  const two = integerGrid.run(painted(block(['ab'], 2), { scale: 2, cells: [{ index: 0, frame: 0, x: 0, y: 0, width: 2, height: 2 }, { index: 1, frame: 1, x: 2, y: 0, width: 2, height: 2 }] }));
+  assert.deepEqual(two, [], 'two clean cells pass');
+}
+
 // The pixel direction registers the checks it names, and each cites the rule that names it.
 {
   const checks: Check[] = pixelDirection.checks;
-  assert.deepEqual(checks.map(check => check.id), ['color-budget', 'binary-alpha']);
-  assert.deepEqual(checks.map(check => check.rules), [['PX-02'], ['PX-03']]);
+  assert.deepEqual(checks.map(check => check.id), ['palette-closure', 'color-budget', 'binary-alpha', 'integer-grid']);
+  assert.deepEqual(checks.map(check => check.rules), [['PX-01'], ['PX-02'], ['PX-03'], ['PX-04']]);
 }
 
 console.log('✨ findings tests passed.\n');

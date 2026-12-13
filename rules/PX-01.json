@@ -1,0 +1,37 @@
+{
+  "id": "PX-01",
+  "title": "Draw only with colors of the palette",
+  "statement": "Every opaque pixel of a pixel sheet is exactly one color of the project's palette; no pixel has a color the style lock does not list.",
+  "why": "Pixel art holds together because every image draws from one shared, limited palette: the same colors reappear across the set, and in palette art changing a palette color changes every pixel that uses it. A pixel whose color is not in the palette (a blend left by a smooth resize or a brush, a color picked by eye, an export from a tool that shifted a value) does not follow that change and does not match its neighbors, however close it looks. The check compares every opaque pixel (alpha 255) with the colors of the lock's palette tokens exactly, so a color one step off fails. It raises one finding per cell, at the first pixel in reading order that is off the palette; the finding's measured value is how many pixels of the cell are off, and its hint names the nearest token by distance in OKLab. Clear pixels have no color, and partly transparent pixels belong to PX-03. The sheets the exporter writes draw only from the palette, so this guards images made elsewhere and exports of an older palette.",
+  "tier": "A1",
+  "direction": ["pixel"],
+  "appliesTo": { "tags": ["palette", "color", "colors", "colour", "token", "closure", "off-palette", "tint", "blend", "swatch"] },
+  "check": "palette-closure",
+  "threshold": "0 opaque pixels whose color is not a token of the lock's palette; the comparison is exact",
+  "fix": "Redraw each listed pixel with a token of the palette, the nearest one named in the finding; if the color belongs in the project, add it as a token of the palette in style.lock.json and draw with it, rather than leaving it off the palette.",
+  "sources": [
+    {
+      "title": "Pixelblog - 1 - Color Palettes",
+      "author": "Raymond Schlitter",
+      "url": "https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Pixel Joint Forum: The Pixel Art Tutorial",
+      "author": "cure",
+      "url": "https://pixeljoint.com/forum/forum_posts.asp?TID=11299",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Aseprite Docs: Color Mode",
+      "author": "Igara Studio S.A.",
+      "url": "https://www.aseprite.org/docs/color-mode/",
+      "accessed": "2026-12-13",
+      "sourceLicence": "none-stated"
+    }
+  ],
+  "content": { "origin": "original", "licence": "MIT" },
+  "status": "draft"
+}

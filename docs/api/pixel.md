@@ -37,6 +37,8 @@ Pixel-art assets with no browser: an indexed buffer where index 0 is clear, the 
   - [`pixelDirection`](#pixeldirection)
   - [`binaryAlpha`](#binaryalpha)
   - [`colorBudget`](#colorbudget)
+  - [`integerGrid`](#integergrid)
+  - [`paletteClosure`](#paletteclosure)
   - [`pixelChecks`](#pixelchecks)
 - [Types & Interfaces](#types--interfaces)
   - [`Palette`](#palette)
@@ -386,6 +388,26 @@ PX-02: every cell of a pixel sheet stays within the lock's color budget. Image s
 
 ```ts
 const colorBudget: Check
+```
+
+---
+
+### `integerGrid`
+
+PX-04: the sheet is written at a whole-number scale and each art pixel is one uniform block of it.
+
+```ts
+const integerGrid: Check
+```
+
+---
+
+### `paletteClosure`
+
+PX-01: every opaque pixel of a pixel sheet is a color of the lock's palette.
+
+```ts
+const paletteClosure: Check
 ```
 
 ---

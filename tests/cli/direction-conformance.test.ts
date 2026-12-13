@@ -6,9 +6,10 @@
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { judgeImageFile, readLockFile, runChecks } from '../../apps/cli/checks.js';
+import { ImageCheckError, judgeImageFile, readLockFile, runChecks } from '../../apps/cli/checks.js';
 import { backendFor, directionOf, directionOfLock, directions } from '../../apps/cli/directions.js';
 import { findProject } from '../../apps/cli/project.js';
 import { loadRules } from '../../apps/cli/rules.js';
@@ -93,6 +94,18 @@ interface ExpectedBad {
       judged++;
     }
 
+    // The exported PNG of every good fixture sheet, given to `check --image` with its own atlas, is clean too: the same checks, the same answer.
+    for (const name of good) {
+      const assets = join('tests/fixtures', name, 'assets');
+      const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? walk(join(dir, entry.name)) : entry.name.endsWith('.png') ? [join(dir, entry.name)] : []));
+      const png = walk(assets);
+      assert.ok(png.length > 0, `${name} has exported sheets to hold to check --image`);
+      for (const file of png) {
+        const judgedImage = judgeImageFile(direction, file, file.replace(/\.png$/, '.json'), readLockFile(join('tests/fixtures', name)));
+        assert.deepEqual(judgedImage.findings, [], `${file} is clean through check --image`);
+      }
+    }
+
     const raised = new Set<string>();
     for (const name of bad) {
       const expected = JSON.parse(readFileSync(`tests/fixtures/${name}-expected.json`, 'utf8')) as ExpectedBad;
@@ -125,6 +138,48 @@ interface ExpectedBad {
     for (const rule of exact) assert.ok(raised.has(rule.id), `${rule.id} is an exact rule of ${direction.id} and no bad fixture raises it`);
   }
   assert.ok(judged > 0, 'at least one direction has checks, and the suite judged its fixtures');
+
+  // `check --image` refuses what it cannot judge with a message, never a stack (T-02-29): a missing file, a file that is not a PNG, a picture that
+  // declares more pixels than it may, an atlas that does not fit, an option that needs the other, and a direction with no checks to run.
+  {
+    const pixel = directions.pixel;
+    const lock = readLockFile('tests/fixtures/pixel');
+    const scratch = mkdtempSync(join(tmpdir(), 'diorama-02-11-'));
+    try {
+      const refuses = (file: string, atlas?: string) => assert.throws(() => judgeImageFile(pixel, file, atlas, lock), ImageCheckError);
+      refuses(join(scratch, 'missing.png'));
+      refuses(scratch);
+      writeFileSync(join(scratch, 'text.png'), 'not a png at all, just text that is long enough to have a header');
+      refuses(join(scratch, 'text.png'));
+      const huge = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from([0, 0, 0, 13]), Buffer.from('IHDR'), Buffer.from([0, 0, 0xff, 0xff, 0, 0, 0xff, 0xff, 8, 6, 0, 0, 0])]);
+      writeFileSync(join(scratch, 'huge.png'), huge);
+      assert.throws(() => judgeImageFile(pixel, join(scratch, 'huge.png'), undefined, lock), /not read/, 'a small file that declares a huge picture is refused before it is inflated');
+      writeFileSync(join(scratch, 'cut.png'), huge.subarray(0, 20));
+      refuses(join(scratch, 'cut.png'));
+      writeFileSync(join(scratch, 'atlas.json'), '{ "meta": 1 }');
+      refuses('tests/fixtures/pixel-bad-images/px-03-soft-alpha.png', join(scratch, 'atlas.json'));
+      refuses('tests/fixtures/pixel-bad-images/px-03-soft-alpha.png', join(scratch, 'absent.json'));
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+    const cli = (...args: string[]) => {
+      const done = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', ...args], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+      return { status: done.status, text: `${done.stdout}${done.stderr}`.replace(/\u001b\[[0-9;]*m/g, '') };
+    };
+    const noAtlas = cli('tests/fixtures/pixel', '--atlas', 'x.json');
+    assert.equal(noAtlas.status, 1);
+    assert.match(noAtlas.text, /--atlas goes with --image/, '--atlas alone says it needs --image');
+    const missing = cli('tests/fixtures/pixel', '--image', 'tests/fixtures/pixel-bad-images/nope.png');
+    assert.equal(missing.status, 1);
+    assert.match(missing.text, /no such file/, 'a missing image is an error with its name');
+    const volume = cli('tests/fixtures/primitives', '--image', 'tests/fixtures/pixel-bad-images/px-03-soft-alpha.png');
+    assert.equal(volume.status, 1);
+    assert.match(volume.text, /volume art direction, which has no checks/, 'a project whose direction has no checks says so');
+    const json = cli('tests/fixtures/pixel', '--image', 'tests/fixtures/pixel-bad-images/px-03-soft-alpha.png', '--json');
+    assert.equal(json.status, 1);
+    const report = JSON.parse(json.text) as { ok: boolean; checks: { findings: { rule: string }[] } };
+    assert.deepEqual([report.ok, report.checks.findings.map((finding) => finding.rule)], [false, ['PX-03']], '--json prints the findings as data');
+  }
   // A direction with no checks draws nothing here: `check` on it starts no renderer.
   assert.deepEqual(await runChecks(findProject('tests/fixtures/primitives', ROOT)!, ROOT), { findings: [], deviations: [], errors: [] }, 'a volume project is not judged, and so is not rendered');
 }

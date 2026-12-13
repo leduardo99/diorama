@@ -5,10 +5,25 @@
   ],
   "images": [
     {
+      "image": "tests/fixtures/pixel-bad-images/px-01-off-palette.png",
+      "against": "tests/fixtures/pixel",
+      "findings": [
+        { "rule": "PX-01", "sheet": "px-01-off-palette.png", "cell": 0 }
+      ]
+    },
+    {
       "image": "tests/fixtures/pixel-bad-images/px-03-soft-alpha.png",
       "against": "tests/fixtures/pixel",
       "findings": [
         { "rule": "PX-03", "sheet": "px-03-soft-alpha.png", "cell": 0 }
+      ]
+    },
+    {
+      "image": "tests/fixtures/pixel-bad-images/px-04-mixed-scale.png",
+      "atlas": "tests/fixtures/pixel-bad-images/px-04-mixed-scale.json",
+      "against": "tests/fixtures/pixel",
+      "findings": [
+        { "rule": "PX-04", "sheet": "px-04-mixed-scale.png", "cell": 0 }
       ]
     }
   ]
