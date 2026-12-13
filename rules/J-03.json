@@ -2,7 +2,7 @@
   "id": "J-03",
   "title": "Check the piece mirrored",
   "statement": "In the flipped image the proportions, the lean and the balance of the piece still look right; a flaw that hid in the view you drew shows when it is mirrored.",
-  "why": "Eyes get used to what they have drawn, and a mirror shows the picture as if it were new. The first source calls flipping the artwork across the width a powerful trick because it often exposes flaws in proportion and shading. The second notes that a slightly skewed three-quarter view looks odd when it is reflected, an oddness that is not a flaw of the drawing. The flipped image mirrors every frame of the sheet by itself and leaves their order alone. Look for a shoulder or a wheel that sits higher on one side than the other without a reason, a lean the piece was not meant to have, parts that should match each other and do not, and a weight that falls to one side. The light will now come from the other side, and that is the mirror, not an error; the check of the light is the gray image. When the game itself mirrors a sprite to face the other way, the flipped image is also what the player will see.",
+  "why": "Eyes get used to what they have drawn, and a mirror shows the picture as if it were new. The first source calls flipping the artwork across the width a powerful trick because it often exposes flaws in proportion and shading. The flipped image mirrors every frame of the sheet by itself and leaves their order alone. Look for a shoulder or a wheel that sits higher on one side than the other without a reason, a lean the piece was not meant to have, parts that should match each other and do not, and a weight that falls to one side. The light will now come from the other side, and that is the mirror, not an error (that note is Diorama's own, not the source's); the look at the light is the gray image. When the game itself mirrors a sprite to face the other way, the flipped image is also what the player will see.",
   "tier": "J",
   "direction": [
     "pixel"
@@ -34,13 +34,6 @@
       "url": "https://www.derekyu.com/makegames/pixelart.html",
       "accessed": "2026-12-13",
       "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
-    },
-    {
-      "title": "Pixelblog - 48 - Military Shmup",
-      "author": "Raymond Schlitter",
-      "url": "https://www.slynyrd.com/blog/2024/1/23/pixelblog-48-military-shmup",
-      "accessed": "2026-12-13",
-      "sourceLicence": "none-stated"
     }
   ],
   "content": {
