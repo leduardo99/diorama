@@ -27,6 +27,12 @@ export const PRESET_MEASURES: Record<PixelPreset, { size: number; colors: number
   'pixel-48': { size: 48, colors: 32 },
 };
 
+/**
+ * Whether the tab's choice is pixel art: the one that takes a size and a palette and no kind of game. It is the form's choice of what
+ * to start, not a test of a project's lock (which only apps/cli/directions.ts makes, `tests/cli/direction-conformance.test.ts`).
+ */
+export const isPixelChoice = (choice: Direction): boolean => choice === 'pixel';
+
 /** A new project starts as the 2.5D one it always was; pixel starts from the middle preset, like the command. */
 export const DEFAULT_DIRECTION: Direction = 'volume';
 export const DEFAULT_PIXEL_PRESET: PixelPreset = 'pixel-32';
@@ -50,7 +56,7 @@ export interface NewProjectForm {
 /** The `new-project` job for the form: only what the command reads, and nothing empty. A pixel project has no genre. */
 export function newProjectBody(form: NewProjectForm): Record<string, unknown> {
   const body: Record<string, unknown> = { command: 'new-project', name: form.name, style: form.style, direction: form.direction };
-  if (form.direction === 'pixel') {
+  if (isPixelChoice(form.direction)) {
     if (form.preset) body.preset = form.preset;
     if (form.palette) body.palette = form.palette;
   } else if (form.genre) {
@@ -65,7 +71,7 @@ export function newProjectLine(form: NewProjectForm, file: string, placeholder: 
   const parts = [`npm run new-project -- ${form.name || placeholder}`];
   if (form.style) parts.push('--style');
   parts.push(`--direction ${form.direction}`);
-  if (form.direction === 'pixel') {
+  if (isPixelChoice(form.direction)) {
     if (form.preset) parts.push(`--preset ${form.preset}`);
     if (form.palette && file) parts.push(`--palette ${file}`);
   } else if (form.genre) {

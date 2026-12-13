@@ -26,7 +26,7 @@ import { ApiError, type PaletteUpload } from '@/lib/api';
 import { useCli, usePaletteUpload } from '@/lib/mutations';
 import { useModalDialog } from '@/lib/use-modal-dialog';
 import { newRequest } from '@/lib/new-request';
-import { DEFAULT_DIRECTION, DEFAULT_PIXEL_PRESET, DIRECTIONS, PALETTE_MAX_BYTES, PIXEL_PRESETS, PRESET_MEASURES, base64Of, newProjectLine, type Direction, type PixelPreset } from '@/lib/new-project';
+import { DEFAULT_DIRECTION, DEFAULT_PIXEL_PRESET, DIRECTIONS, PALETTE_MAX_BYTES, PIXEL_PRESETS, PRESET_MEASURES, base64Of, isPixelChoice, newProjectLine, type Direction, type PixelPreset } from '@/lib/new-project';
 import type { Engine, NewTab } from '@/lib/types';
 import { DEFAULT_CHARACTER, GENRES, GENRE_LATER, genreSizes } from '@/lib/genres';
 
@@ -155,7 +155,7 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
   // palette is the pixel project's alone.
   const setDirection = (direction: Direction) => {
     setValues((v) => ({ ...v, direction }));
-    if (direction !== 'pixel') clearPalette();
+    if (!isPixelChoice(direction)) clearPalette();
     if (cli.data || cli.isError) cli.reset();
   };
   const clearPalette = () => {
@@ -295,7 +295,7 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
                   </ToggleGroup>
                   <FieldDescription>{t(`modals.new.looks.${values.direction}.description`)}</FieldDescription>
                 </Field>
-                {values.direction === 'pixel' && (
+                {isPixelChoice(values.direction) && (
                   <>
                     <Field>
                       <FieldLabel htmlFor="new-pixel-size">{t('modals.new.pixelSize')}</FieldLabel>
@@ -339,7 +339,7 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
                     </Field>
                   </>
                 )}
-                {values.direction !== 'pixel' && (
+                {!isPixelChoice(values.direction) && (
                   <>
                     <Field>
                       <FieldLabel htmlFor="new-genre">{t('modals.new.genre')}</FieldLabel>
