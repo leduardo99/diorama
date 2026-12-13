@@ -4,7 +4,7 @@
  * packages a game uses or a relative path that stays inside game/, and a dynamic import or a glob is a static string that
  * starts with ./ or ../; src/ and sheets/ never import a game, however the specifier reaches it (resolved as TypeScript
  * resolves it with the repository's tsconfig.json). Each way round the rule is written into a project, checked for its
- * message and removed; tests/cli/cli.test.ts breaks the rule through the commands themselves.
+ * message and removed; tests/cli/cli-layout.test.ts breaks the rule through the commands themselves.
  */
 
 import assert from 'node:assert/strict';
