@@ -22,9 +22,11 @@
     "projects/**/*",
     "examples/**/*",
     "tests/fixtures/**/*",
+    "tests/engine/brush-ops.test.ts",
     "tests/engine/brushes.test.ts",
     "tests/engine/clip-keys.test.ts",
     "tests/engine/findings.test.ts",
+    "tests/engine/texture-patterns.test.ts",
     "tests/runtime/contract.test.ts",
     "tests/phaser/page/**/*"
   ]
