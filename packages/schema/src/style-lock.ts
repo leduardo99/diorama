@@ -9,19 +9,23 @@
  * Strict, like every schema of this package: an unknown field is an error, and each problem is `{ code, path, hint }` with
  * the existing codes. The rules that span fields (a ramp may only name tokens that exist, a ramp never lists one token
  * twice) are checked in one pass at the end, at the path of the offending entry.
+ *
+ * Version 2 is current. Version 1 had two more palette fields that only the removed pixel direction used (`highlights` and
+ * `source`); a version 1 file still reads, validated as version 1 and converted in memory to the version 2 value, so a project
+ * that has not been migrated keeps exporting. `style-lock migrate` rewrites the file as version 2.
  */
 
 import { z } from 'zod';
 import { isRemovedDirection, removedDirectionHint } from './direction.js';
-import { validate, parseJson, type ParsedJson, type SchemaResult } from './issues.js';
+import { formatIssues, validate, parseJson, type ParsedJson, type SchemaResult } from './issues.js';
 
 const str = z.string().min(1);
 
 /** A color token's value: lowercase `#rrggbb`, so a value reads the same everywhere it is hashed or compared. */
 const color = z.string().regex(/^#[0-9a-f]{6}$/, 'a lowercase #rrggbb color such as "#b88d6e"');
 
-/** Where a public palette came from, recorded when one is used (D-35). */
-const paletteSource = z.strictObject({ name: str, author: str, url: str, licence: str, accessed: str });
+/** Where a public palette came from: a version 1 field that the version 2 lock does not have. */
+const paletteSourceV1 = z.strictObject({ name: str, author: str, url: str, licence: str, accessed: str });
 
 /**
  * The art direction of the project: Diorama makes 2.5D assets, so the one direction is `volume`. The directions it once had
@@ -35,13 +39,18 @@ const direction = z.string().superRefine((value, ctx) => {
   }
 }) as unknown as z.ZodType<'volume', string>;
 
-const palette = z.strictObject({
-  source: paletteSource.optional(),
-  /** Every color of the project by name. Two tokens may hold the same value; they stay two tokens. */
-  tokens: z.record(str, color),
-  /** Ramps by name: token names from dark to light, in the order they are written. A token may be in several ramps. */
-  ramps: z.record(str, z.array(str).min(1)),
-  /** The tokens a lone dot of a drawing may use (an eye glint, a spark, D-27). */
+/** Every color of the project by name. Two tokens may hold the same value; they stay two tokens. */
+const tokensOf = z.record(str, color);
+/** Ramps by name: token names from dark to light, in the order they are written. A token may be in several ramps. */
+const rampsOf = z.array(str).min(1);
+
+const palette = z.strictObject({ tokens: tokensOf, ramps: z.record(str, rampsOf) });
+
+/** The version 1 palette: the same, with the two fields version 2 dropped. */
+const paletteV1 = z.strictObject({
+  source: paletteSourceV1.optional(),
+  tokens: tokensOf,
+  ramps: z.record(str, rampsOf),
   highlights: z.array(str),
 });
 
@@ -68,49 +77,87 @@ const override = z.strictObject({
   reason: str,
 });
 
-/** `style.lock.json`: the direction, the palette with its ramps and highlights, the outline, the light, the camera, the character scale, the facings and the recorded overrides. */
+/** The fields version 1 and version 2 share. */
+const common = {
+  direction,
+  outline,
+  light,
+  camera,
+  scale: z.strictObject({ character: z.number().positive() }),
+  /** Facings of a character: 4 (default) or 8. */
+  facings: z.union([z.literal(4), z.literal(8)]).optional(),
+  overrides: z.array(override),
+};
+
+/** What the two versions check across fields, in one pass: a ramp and an outline only name tokens that exist, a ramp names a token once. */
+function checkTokens(
+  lock: { palette: { tokens: Record<string, string>; ramps: Record<string, string[]> }; outline: { mode: string; token?: string } },
+  ctx: z.RefinementCtx,
+): Set<string> {
+  const tokens = new Set(Object.keys(lock.palette.tokens));
+  const add = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
+  if (tokens.size === 0) add(['palette', 'tokens'], 'a palette needs at least one token: add a color under a name such as "ink"');
+  for (const [name, ramp] of Object.entries(lock.palette.ramps)) {
+    const seen = new Set<string>();
+    ramp.forEach((token, i) => {
+      if (!tokens.has(token)) add(['palette', 'ramps', name, i], `"${token}" is not a token: add it to palette.tokens or use one of its names`);
+      else if (seen.has(token)) add(['palette', 'ramps', name], `the ramp lists "${token}" twice: a ramp names each token once, dark to light`);
+      seen.add(token);
+    });
+  }
+  if (lock.outline.token !== undefined && !tokens.has(lock.outline.token)) add(['outline', 'token'], `"${lock.outline.token}" is not a token: add it to palette.tokens or use one of its names`);
+  if (lock.outline.mode === 'single' && lock.outline.token === undefined) add(['outline', 'token'], 'a single-color outline names its color: set outline.token to a token');
+  return tokens;
+}
+
+/** `style.lock.json`, version 2: the direction, the palette with its ramps, the outline, the light, the camera, the character scale, the facings and the recorded overrides. */
 export const styleLockSchema = z
   .strictObject({
     /** The lock's format version; `style-lock migrate` upgrades an older one. */
-    version: z.literal(1),
-    direction,
+    version: z.literal(2),
     palette,
-    outline,
-    light,
-    camera,
-    scale: z.strictObject({ character: z.number().positive() }),
-    /** Facings of a character: 4 (default) or 8. */
-    facings: z.union([z.literal(4), z.literal(8)]).optional(),
-    overrides: z.array(override),
+    ...common,
   })
   .superRefine((lock, ctx) => {
-    const tokens = new Set(Object.keys(lock.palette.tokens));
-    const add = (path: (string | number)[], message: string) => ctx.addIssue({ code: 'custom', path, message });
-    if (tokens.size === 0) add(['palette', 'tokens'], 'a palette needs at least one token: add a color under a name such as "ink"');
-    for (const [name, ramp] of Object.entries(lock.palette.ramps)) {
-      const seen = new Set<string>();
-      ramp.forEach((token, i) => {
-        if (!tokens.has(token)) add(['palette', 'ramps', name, i], `"${token}" is not a token: add it to palette.tokens or use one of its names`);
-        else if (seen.has(token)) add(['palette', 'ramps', name], `the ramp lists "${token}" twice: a ramp names each token once, dark to light`);
-        seen.add(token);
-      });
-    }
+    checkTokens(lock, ctx);
+  });
+
+/** A version 1 lock, which only `parseStyleLock` and `validateStyleLock` read, to convert it: its palette also had `highlights` and `source`. */
+const styleLockV1Schema = z
+  .strictObject({
+    version: z.literal(1),
+    palette: paletteV1,
+    ...common,
+  })
+  .superRefine((lock, ctx) => {
+    const tokens = checkTokens(lock, ctx);
     lock.palette.highlights.forEach((token, i) => {
-      if (!tokens.has(token)) add(['palette', 'highlights', i], `"${token}" is not a token: add it to palette.tokens or use one of its names`);
+      if (!tokens.has(token)) ctx.addIssue({ code: 'custom', path: ['palette', 'highlights', i], message: `"${token}" is not a token: add it to palette.tokens or use one of its names` });
     });
-    if (lock.outline.token !== undefined && !tokens.has(lock.outline.token)) add(['outline', 'token'], `"${lock.outline.token}" is not a token: add it to palette.tokens or use one of its names`);
-    if (lock.outline.mode === 'single' && lock.outline.token === undefined) add(['outline', 'token'], 'a single-color outline names its color: set outline.token to a token');
   });
 
 /** A style lock as it reads from the file. */
 export type StyleLock = z.infer<typeof styleLockSchema>;
 
-/** Checks a value (already parsed JSON) against the style lock schema. */
+/** The version 1 value as the version 2 lock: `palette.highlights` and `palette.source` are dropped, the rest stays as it was written. */
+function upgradeV1(value: z.infer<typeof styleLockV1Schema>): StyleLock {
+  const { highlights: _highlights, source: _source, ...palette } = value.palette;
+  return { ...value, version: 2, palette };
+}
+
+/** Checks a value (already parsed JSON): a version 1 lock against the version 1 schema, then converted; anything else against version 2. */
 export function validateStyleLock(value: unknown): SchemaResult<StyleLock> {
+  if (typeof value === 'object' && value !== null && (value as { version?: unknown }).version === 1) {
+    const result = validate(value, styleLockV1Schema);
+    return result.ok ? { ok: true, value: upgradeV1(result.value) } : result;
+  }
   return validate(value, styleLockSchema);
 }
 
-/** Reads the text of a `style.lock.json`; `source` names the file in the lines to print. Never throws. */
+/** Reads the text of a `style.lock.json` of version 2, or of version 1 converted in memory to version 2; `source` names the file in the lines to print. Never throws. */
 export function parseStyleLock(text: string, source = 'style.lock.json'): ParsedJson<StyleLock> {
-  return parseJson(text, styleLockSchema, source);
+  const json = parseJson(text, z.unknown(), source);
+  if (!json.ok) return json;
+  const result = validateStyleLock(json.value);
+  return result.ok ? result : { ok: false, issues: result.issues, lines: formatIssues(source, result.issues) };
 }

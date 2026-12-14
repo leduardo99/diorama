@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "direction": "volume",
   "palette": {
     "tokens": {
@@ -31,8 +31,7 @@
       "stone": ["stoneDark", "stone", "stoneLit"],
       "metal": ["metalDark", "metal", "metalLit"],
       "accent": ["accentDark", "accent", "accentLit"]
-    },
-    "highlights": []
+    }
   },
   "outline": {
     "mode": "single",

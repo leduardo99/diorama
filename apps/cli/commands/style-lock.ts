@@ -8,8 +8,9 @@
  *                       by its ramp and step (`furPaleLit`). Before anything is written, the lock must rebuild every value
  *                       the theme exports, string for string (LOCK-02); a color literal anywhere else in the theme, which
  *                       is neither a token nor a derivation of one, stops the command with its location.
- *   migrate             validates the lock, upgrades an older version (1 is current) and rewrites the file in its canonical
- *                       form: the order of the fields is the schema's, a ramp keeps its order.
+ *   migrate             validates the lock, upgrades an older version (2 is current; a version 1 lock reads as it is and is
+ *                       rewritten as version 2) and rewrites the file in its canonical form: the order of the fields is the
+ *                       schema's, a ramp keeps its order. On a version 2 lock in canonical form it changes nothing.
  *   show                what the lock holds, or the lock itself with `--json`.
  */
 
@@ -48,7 +49,7 @@ export function formatStyleLock(lock: StyleLock): string {
   const ordered = {
     version: lock.version,
     direction: lock.direction,
-    palette: { ...(palette.source ? { source: palette.source } : {}), tokens: palette.tokens, ramps: palette.ramps, highlights: palette.highlights },
+    palette: { tokens: palette.tokens, ramps: palette.ramps },
     outline: { mode: outline.mode, ...(outline.token !== undefined ? { token: outline.token } : {}) },
     light: lock.light,
     camera: { tilt: camera.tilt, ...(camera.heightBoost !== undefined ? { heightBoost: camera.heightBoost } : {}) },
@@ -146,9 +147,9 @@ export function lockFromTheme(snapshot: ThemeSnapshot, themeSource: string): { l
   if (stray.length > 0) refuse(`src/theme.ts has ${stray.length === 1 ? 'a color' : `${stray.length} colors`} that is not a token:\n${stray.map((line) => `  ${line}`).join('\n')}`, 'Move each into PALETTES under a name, use the name where the color was, check that nothing changed, then run this again.');
 
   const lock: StyleLock = {
-    version: 1,
+    version: 2,
     direction: 'volume',
-    palette: { tokens, ramps: lockRamps, highlights: [] },
+    palette: { tokens, ramps: lockRamps },
     outline: { mode: 'single', token: 'ink' in tokens ? 'ink' : Object.keys(tokens)[0] },
     light: { direction: 'nw' },
     camera: { tilt: snapshot.camera?.tilt ?? 48, ...(snapshot.camera?.heightBoost !== undefined ? { heightBoost: snapshot.camera.heightBoost } : {}) },
@@ -212,11 +213,15 @@ export async function runStyleLock(positionals: string[], flags: Record<string, 
   const lock = parsed.value;
 
   if (action === 'migrate') {
-    // Version 1 is current: nothing to upgrade yet, so the command validates and rewrites the canonical form.
+    // `parseStyleLock` has read any supported version as the version 2 value, so writing it is the upgrade; a version 2 file in its
+    // canonical form is written back as it is, and then nothing is touched.
+    const before = readFileSync(lockPath, 'utf8');
+    const from = (JSON.parse(before) as { version: number }).version;
     const text = formatStyleLock(lock);
-    const changed = text !== readFileSync(lockPath, 'utf8');
+    const changed = text !== before;
     if (changed) writeFileSync(lockPath, text);
-    console.log(pc.green(`${ref.rel}/${STYLE_LOCK_FILE}: version ${lock.version} (current)${changed ? ', rewritten in canonical form' : ', already in canonical form'}.`));
+    const said = from !== lock.version ? `upgraded from version ${from} to ${lock.version}` : `version ${lock.version} (current)${changed ? ', rewritten in canonical form' : ', already in canonical form'}`;
+    console.log(pc.green(`${ref.rel}/${STYLE_LOCK_FILE}: ${said}.`));
     return;
   }
 
@@ -226,6 +231,6 @@ export async function runStyleLock(positionals: string[], flags: Record<string, 
   }
   const tokenCount = Object.keys(lock.palette.tokens).length;
   console.log(`${pc.bold(`${ref.rel}/${STYLE_LOCK_FILE}`)}: version ${lock.version}, direction ${lock.direction}`);
-  console.log(`  ${tokenCount} tokens, ${Object.keys(lock.palette.ramps).length} ramps, ${lock.palette.highlights.length} highlights, ${lock.overrides.length} overrides`);
+  console.log(`  ${tokenCount} tokens, ${Object.keys(lock.palette.ramps).length} ramps, ${lock.overrides.length} overrides`);
   console.log(`  outline ${lock.outline.mode}, facings ${lock.facings ?? 4}, hash ${lockHashOf(lock).slice(0, 12)}`);
 }
