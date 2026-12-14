@@ -159,7 +159,7 @@ function readReference(given: string, root: string, projectDir: string): Picture
     inside = [realpathSync(root), realpathSync(projectDir)];
     file = realpathSync(resolve(root, given));
   } catch {
-    return refuse(`--reference: "${given}" is not a file that can be read.`);
+    return refuse(`--reference: "${given}" is not a file that can be read.`, 'A relative path is read from the repository root, for example projects/<name>/ref/x.png.');
   }
   if (!inside.some((dir) => file.startsWith(dir + sep))) refuse(`--reference: "${given}" is outside the repository and the project, and a reference is read only from inside them.`, 'Copy the PNG into the project (its review/ folder is scratch) and name that copy.');
   const info = statSync(file);
