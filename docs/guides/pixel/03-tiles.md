@@ -2,7 +2,7 @@
 
 **Purpose.** Make a set of tiles that a game places by the neighbours around each cell, and a tile that repeats: the two templates (a blob set of 47 tiles drawn as 20 quarters, a Wang set of 16 edge tiles), the table the atlas carries, the dither that gives a soft step between two shades, and the three checks that hold a set together.
 
-**Reference.** The calls are in [`docs/api/pixel.md`](../../api/pixel.md). The atlas fields are in [the atlas contract](../rig/04-atlas-contract.md#3-clip-data-metadata). The lock a set draws from is described in [01 Presets and palettes](01-presets-and-palettes.md), and the drawing calls in [02 Drawing](02-drawing.md). The code is in `packages/pixel/src/`.
+**Reference.** The calls are in [`docs/api/pixel.md`](../../api/pixel.md). The atlas fields are in [the atlas contract](../rig/04-atlas-contract.md#3-clip-data-metadata). The lock a set draws from is the strict schema in `packages/schema/src/style-lock.ts`, and the drawing calls in [02 Drawing](02-drawing.md). The code is in `packages/pixel/src/`.
 
 ---
 
