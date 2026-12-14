@@ -10,7 +10,7 @@
 
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { StrokeStyle, type Point } from '@diorama/draw';
+import { brushes, defineBrush, describeBrush, listBrushes, StrokeStyle, type BuiltinBrushName, type Point } from '@diorama/draw';
 
 console.log('🧪 Checking the brush registry ...\n');
 
@@ -100,5 +100,91 @@ for (const [name, log] of Object.entries(ribbonStrokes)) {
   assert.ok(log.length > 10, `${name}: the stroke drew something`);
   assert.equal(hash(log), BEFORE_THE_REGISTRY[name], `${name}: draws the same canvas calls as before the registry`);
 }
+
+// ---------------------------------------------------------------------------------------------
+// 2. The registry: a brush is defined once, found by name, and a stroke resolves its renderer in it.
+// ---------------------------------------------------------------------------------------------
+
+// The built-ins are the four that volume textures and the ink line use. This checks the names at compile time
+// (`tsc -p .` includes this file) and at run time (tsx does not type-check).
+const BUILTIN_NAMES = ['bristle', 'chalk', 'clean', 'ribbon'] as const satisfies readonly BuiltinBrushName[];
+const everyNameListed: [Exclude<BuiltinBrushName, (typeof BUILTIN_NAMES)[number]>] extends [never] ? true : false = true;
+assert.ok(everyNameListed, 'BuiltinBrushName lists exactly the built-in brushes');
+assert.deepEqual(listBrushes(), [...BUILTIN_NAMES], 'the registry lists exactly the built-in brushes, sorted');
+for (const name of BUILTIN_NAMES) {
+  assert.equal(describeBrush(name).builtin, true, `${name}: is marked built-in`);
+  assert.ok(describeBrush(name).doc, `${name}: is documented`);
+  assert.equal(brushes[name].brushName, name, `${name}: the factory names its brush`);
+}
+assert.deepEqual(Object.keys(brushes).sort(), [...BUILTIN_NAMES], 'the factories are the built-in brushes');
+
+let drawn = 0;
+const testBrush = defineBrush({
+  name: 'test-brush',
+  doc: 'counts its strokes',
+  params: { dots: { default: 3, doc: 'how many dots', min: 1 } },
+  draw: ({ ctx, points }, p) => {
+    drawn++;
+    ctx.fillRect(points[0].x, points[0].y, p.dots, p.dots);
+  },
+});
+assert.ok(listBrushes().includes('test-brush'), 'a defined brush is listed');
+assert.equal(describeBrush('test-brush').builtin, false, 'a project brush is not built-in');
+assert.equal(describeBrush('test-brush').params.find(param => param.name === 'dots')?.default, 3, 'a brush describes its parameters');
+
+const viaName = record(new StrokeStyle({ renderer: 'test-brush', dots: 5 } as ConstructorParameters<typeof StrokeStyle>[0]), WAVE);
+assert.deepEqual(viaName, ['fillRect([4,40,5,5])'], 'a stroke whose renderer names the brush draws with it, with its parameter');
+assert.equal(drawn, 1, 'the brush drew once');
+assert.deepEqual(record(testBrush({ width: 4 }), WAVE), ['fillRect([4,40,3,3])'], 'the factory returns a StrokeStyle of the brush with its defaults');
+
+assert.throws(
+  () => defineBrush({ name: 'test-brush', doc: 'another brush with the same name', draw: () => {} }),
+  /defineBrush\("test-brush"\): a different brush with this name is already registered/,
+  'registering a name twice with another definition throws, and names the brush',
+);
+
+// Evaluating the same definition again (a reloaded module) is harmless; replacing it on purpose needs `override`.
+const sameDraw = ({ ctx, points }: { ctx: CanvasRenderingContext2D; points: Point[] }) => ctx.fillRect(points[0].x, points[0].y, 1, 1);
+defineBrush({ name: 'test-same', draw: sameDraw });
+assert.doesNotThrow(() => defineBrush({ name: 'test-same', draw: sameDraw }), 'the same definition twice is silent');
+assert.doesNotThrow(() => defineBrush({ name: 'test-same', doc: 'replaced', draw: sameDraw, override: true }), 'override replaces on purpose');
+
+assert.throws(() => new StrokeStyle({ renderer: 'no-such-brush' }).render(recorder().ctx, WAVE), /Unknown brush "no-such-brush"\. Registered brushes: .*bristle, chalk, clean/, 'an unknown renderer throws and lists the registered brushes');
+assert.throws(() => new StrokeStyle({ renderer: 'stamp' }).render(recorder().ctx, WAVE), /Unknown brush "stamp"/, 'the stamp brush is not part of the draw package');
+assert.throws(() => defineBrush({ name: '', draw: () => {} }), /"name" is required/, 'a brush needs a name');
+assert.throws(() => defineBrush({ name: 'test-orphan', extends: 'no-such-brush' }), /parent brush "no-such-brush" is not defined/, 'a brush cannot extend one that is not defined');
+
+// A brush can extend a built-in and reshape the line before it draws: each segment goes through the parent's draw.
+const halves = defineBrush({
+  name: 'test-halves',
+  extends: 'clean',
+  path: ({ points }) => [points.slice(0, 3), points.slice(2)],
+});
+const halvesLog = record(halves({ width: 3, color: '#778899' }), WAVE);
+assert.equal(halvesLog.filter(call => call === 'stroke([])').length, 2, 'a geometry hook splits the line into two strokes of the parent brush');
+assert.ok(halvesLog.includes('lineWidth=3'), 'the parent draws with the width the child was given');
+
+// `.with` derives a style and keeps what was set.
+const derived = new StrokeStyle({ renderer: 'clean', width: 2 }).with({ width: 5 });
+assert.equal(derived.width, 5, 'with() overrides');
+assert.equal(derived.renderer, 'clean', 'with() keeps the renderer');
+
+// ---------------------------------------------------------------------------------------------
+// 3. Every built-in brush draws the same calls for the same seed, and chalk and bristle draw other calls for another.
+// ---------------------------------------------------------------------------------------------
+
+for (const name of BUILTIN_NAMES) {
+  const draw = (seed: number) => record(new StrokeStyle({ renderer: name, width: 6, color: '#334455', seed }), WAVE);
+  const first = draw(11);
+  assert.ok(first.length > 4, `${name}: draws something`);
+  assert.deepEqual(draw(11), first, `${name}: the same seed draws the same calls twice`);
+  assert.ok(record(brushes[name]({ seed: 11 }), WAVE).length > 4, `${name}: the factory draws too`);
+  if (name === 'chalk' || name === 'bristle') {
+    assert.notEqual(hash(draw(12)), hash(first), `${name}: another seed draws other marks`);
+  }
+  const closed = record(new StrokeStyle({ renderer: name, width: 4, seed: 3 }), TRIANGLE, true);
+  assert.deepEqual(record(new StrokeStyle({ renderer: name, width: 4, seed: 3 }), TRIANGLE, true), closed, `${name}: a closed loop draws the same calls twice`);
+}
+assert.deepEqual(record(new StrokeStyle({ renderer: 'chalk' }), [{ x: 1, y: 1 }]), [], 'a stroke of one point draws nothing');
 
 console.log('✨ @diorama/draw brush tests passed.\n');

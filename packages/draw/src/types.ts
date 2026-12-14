@@ -235,8 +235,11 @@ export interface WaveOptions {
 /** Options of Path.wave(from, to, cycles, amplitude, options): endpoints, cycles and amplitude are positional. */
 export type WaveShapeOptions = Partial<Omit<WaveOptions, 'from' | 'to' | 'cycles' | 'amplitude'>>;
 
-/** Stroke renderers: 'ribbon' (calligraphic, tapered end; the default) or 'clean' (uniform native stroke). */
-export type BrushName = 'ribbon' | 'clean';
+/** Brushes shipped with the engine: 'ribbon' (calligraphic, the default), 'clean' (uniform native stroke), 'chalk' and 'bristle' (dry media). */
+export type BuiltinBrushName = 'ribbon' | 'clean' | 'chalk' | 'bristle';
+
+/** Any registered brush name: built-ins (autocompleted) or names created with defineBrush. */
+export type BrushName = BuiltinBrushName | (string & {});
 
 /** End cap of an open line. */
 export type LineCap = 'butt' | 'round' | 'square';
@@ -244,7 +247,7 @@ export type LineCap = 'butt' | 'round' | 'square';
 /** How strokes join at corners: round, miter or bevel. */
 export type StrokeJoin = 'miter' | 'round' | 'bevel';
 
-/** Stroke options: width, color, renderer, join and the settings of the ribbon renderer. */
+/** Stroke options: width, color, renderer, join and the settings of each brush. */
 export interface StrokeOptions {
   /** Line width in pixels (default: 2) */
   width?: number;
@@ -275,6 +278,11 @@ export interface StrokeOptions {
 
   /** Stroke alignment relative to shape boundary */
   position?: StrokePosition;
+
+  /** Alpha grain / noise erosion factor for dry media (chalk, 0.0 to 1.0) */
+  grain?: number;
+  /** Number of individual brush bristle fibers (bristle) */
+  bristles?: number;
 }
 
 /** Where a stroke sits relative to the outline: center, inside or outside. */
@@ -430,6 +438,9 @@ export interface ShapeStyleOptions {
   /** Safe clipping callback for internal illustrations/textures */
   inside?: InsideCallback;
 }
+
+/** StrokeOptions plus custom keys consumed by project brushes (see defineBrush). */
+export type StrokeInput = StrokeOptions & { [extra: string]: unknown };
 
 /** Anything that can be positioned: Shape or Path. Used by attach and scatterAlong. */
 export interface Placeable {

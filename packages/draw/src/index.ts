@@ -5,13 +5,34 @@
  * `@diorama/volume` projects every part into these shapes; effects and the HUD draw with them directly.
  */
 
-// Side-effect registration: the boolean engine behind union/subtract/intersect.
+// Side-effect registration: the boolean engine behind union/subtract/intersect, and the built-in brushes.
 import './internal/boolean.js';
+import './brushes/builtin.js';
 
 // Geometry
 export { Shape, CompoundShape, type PolygonRegion } from './shapes/shape.js';
 export { Polygon } from './shapes/polygon.js';
 export { Path, PathBuilder } from './shapes/path.js';
+
+// Brushes: the registry a stroke resolves its `renderer` in, and the built-in brushes
+export {
+  defineBrush,
+  listBrushes,
+  describeBrush,
+  type BrushFactory,
+  type BrushDefinition,
+  type BrushDescription,
+  type BrushLine,
+  type BrushSegment,
+  type BrushParams,
+  type BrushBase,
+  type BrushDraw,
+  type BrushGeometry,
+  type ParamSpec,
+  type ParamSpecs,
+  type ParamDescription,
+} from './brushes/define.js';
+export { brushes } from './brushes/builtin.js';
 
 // Styles
 export { StrokeStyle } from './styles/stroke-style.js';
@@ -56,6 +77,7 @@ export type {
   WaveShapeOptions,
   WobbleOptions,
   StrokeOptions,
+  StrokeInput,
   ShadowOptions,
   ShapeStyleOptions,
   CelShadeOptions,
@@ -65,6 +87,7 @@ export type {
   LobesOptions,
   RibbonWidth,
   StemOptions,
+  BuiltinBrushName,
   BrushName,
   LineCap,
   WobbleStyle,
