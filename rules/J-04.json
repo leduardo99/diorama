@@ -1,11 +1,11 @@
 {
   "id": "J-04",
-  "title": "Read the piece at its own size",
-  "statement": "At its own size, one art pixel for one image pixel, the piece still reads: what it is, where its edges are and which way it faces can be told at a glance.",
-  "why": "Pixel art is drawn at one pixel to a pixel, and a game shows it at a whole-number scale of that, the display scale of the style lock, so the small size is the one that counts. The first source says the art is made at that size, one pixel unit to one pixel on screen, and usually animated at it. The second says the smaller a sprite gets, the less it looks like what it stands for and the more each pixel has to do, and that at 32 pixels color does more of the work than the outline. A zoomed picture hides this, because a detail that is one pixel wide looks like something when it is large and is lost when it is not. The one-to-one image is never enlarged, while the other review images are enlarged four times unless asked otherwise. It is smaller than the game shows the piece, so it is a stricter view: if the piece reads there, it reads at the scale of the game. Look at it for a part that vanishes, an edge that sinks into what is behind it, and details that are single pixels with no shape to join. The size at which a part stops reading is Diorama's own judgment.",
+  "title": "Read the piece at its exported size",
+  "statement": "At the size the sheet is exported, the piece still reads: what it is, where its edges are and which way it faces can be told at a glance.",
+  "why": "A piece is made close and played far, and detail that reads on a large screen can be lost at the size the game shows. Gurney's list of ways to see a work afresh includes a reducing glass, a lens that makes the whole composition fit in the palm of the hand. The Team Fortress 2 paper says players must identify one another very quickly at a variety of distances and viewpoints, that its artists keep the shape and texture of the world simple because high-frequency detail can overpower the composition, and that abstraction at a distance is an important property of an illustrative look. Vasseur of Dead Cells describes characters that are only about 50 pixels tall in the game, for which fine detail in the model is not worth its cost, and accepts a low level of detail in return for movement. The one-to-one image is the sheet at its exported pixels, never enlarged, one image pixel for one screen pixel, on the middle gray ground. The other review images are enlarged by the largest whole number from 1 to 4 that keeps the image within 4096 pixels on a side, unless --zoom asks for another. A game that draws the sheet larger or smaller than it was exported shows the piece at that size instead, so look at it at that size too. Look at the one-to-one image for a part that vanishes, an edge that sinks into what is behind it, a line thinner than the pixels it falls on, and details too small to have a shape. The size at which a part stops reading is Diorama's own judgment.",
   "tier": "J",
   "direction": [
-    "pixel"
+    "volume"
   ],
   "appliesTo": {
     "tags": [
@@ -15,39 +15,44 @@
       "readability",
       "small",
       "tiny",
-      "1x",
-      "actual",
-      "native",
-      "pixel",
+      "export",
+      "exported",
       "zoom",
-      "detail"
+      "detail",
+      "distance"
     ]
   },
   "check": null,
   "review": [
     "one-to-one"
   ],
-  "fix": "Simplify what only reads when enlarged: drop details that are single pixels without a shape, give the parts that matter more room and more contrast against what is behind them, and look at the one-to-one image again.",
+  "fix": "Simplify what only reads when enlarged: drop details too small to have a shape, give the parts that matter (the primary feature, hands, a held item) more room and more value difference against what is behind them, and look at the one-to-one image again.",
   "sources": [
     {
-      "title": "Pixelblog - 23 - Parallax Scrolling",
-      "author": "Raymond Schlitter",
-      "url": "https://www.slynyrd.com/blog/2019/11/12/pixelblog-23-parallax-scrolling",
-      "accessed": "2026-12-13",
+      "title": "Gurney Journey: Getting a Fresh Eye",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2008/08/getting-fresh-eye.html",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright James Gurney; the blog allows its text to be quoted with credit and a link on non-commercial sites"
+    },
+    {
+      "title": "Illustrative Rendering in Team Fortress 2",
+      "author": "Jason Mitchell, Moby Francke and Dhabih Eng",
+      "url": "https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
     },
     {
-      "title": "PIXEL ART TUTORIAL: BASICS",
-      "author": "Derek Yu",
-      "url": "https://www.derekyu.com/makegames/pixelart.html",
-      "accessed": "2026-12-13",
-      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+      "title": "Art Design Deep Dive: Using a 3D pipeline for 2D animation in Dead Cells",
+      "author": "Thomas Vasseur (Motion Twin), on Game Developer",
+      "url": "https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright Informa PLC (Game Developer)"
     }
   ],
   "content": {
     "origin": "original",
     "licence": "MIT"
   },
-  "status": "approved",
-  "approvedBy": "leduardo99"
+  "status": "draft"
 }

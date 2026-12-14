@@ -1,11 +1,11 @@
 {
   "id": "J-05",
   "title": "Make the piece look like its set",
-  "statement": "Beside the others of its set the piece looks drawn by the same hand: the same outline, the same number of steps, the same light and the same level of detail.",
-  "why": "A set of assets is read as one thing, and one piece that is drawn differently is read as a mistake. The first source builds a palette so that everything in the game has consistent colors. The second designs a batch of units to share a look that marks them as one group while each stays distinct in shape and color. The style lock already holds the colors the same, so what is left to look at is what a palette cannot hold: whether the outline is the same kind and the same thickness, how many steps the shading uses, how large the lit cluster is, how much detail each pixel carries and whether the sizes agree with each other, a chest that is as tall as a door being one case. The side by side image puts the first frame of the sheet next to the first frame of another sheet, by default the first other sheet of its folder, or the one named with `--with`. Whether two pieces belong together is Diorama's own judgment, not a measurement, and one pair is a small sample, so try more than one partner.",
+  "statement": "Beside the others of its set the piece looks made by the same hand: the same outline, the same light, the same steps of value and the same level of detail.",
+  "why": "A set of assets is read as one thing, and a piece made differently is read as a mistake. The Dead Cells artists hold their levels together with a pronounced graphic charter and one visual language for the gameplay pieces that come back in every level, whatever its setting: two such pieces share nearly the same structure, and the main point of interest stands out with a more pronounced shape and a higher brightness. Riot asks that an alternate look of a character stay in the theme of the look it comes from, with the same thematic shape language and design sensibilities, and holds each against the same clarity guidelines. The Team Fortress 2 paper names the properties that set the bases of the two teams apart and the ones that tie each base together: warm colors, natural materials and angular geometry on one side, cool colors, industrial materials and orthogonal forms on the other. Zee, the art director of Hades, shows an early picture of the game's color script made to catch oddities or weakness in the whole, which is a way of looking at pieces together. The side by side image puts frame 0 of the first row of the sheet next to the same cell of another sheet, by default the first other sheet of its folder, else of the project, or the one named with --with. The theme already holds the colors the same, so what is left to look at is what a palette cannot hold: whether the outline is the same kind and the same weight, which materials and strokes are used, how many steps the shading uses, where the light falls, how much detail each piece carries, and whether the sizes agree with each other, a chest as tall as a door being one case. A cutout finish adds the weight of its ink line and the flatness of its fills. Whether two pieces belong together is Diorama's own judgment and not a measurement, and one pair is a small sample, so try more than one partner.",
   "tier": "J",
   "direction": [
-    "pixel"
+    "volume"
   ],
   "appliesTo": {
     "tags": [
@@ -17,38 +17,52 @@
       "same",
       "together",
       "family",
-      "faction",
       "match",
       "outline",
+      "material",
+      "stroke",
       "detail",
-      "palette"
+      "scale"
     ]
   },
   "check": null,
   "review": [
     "side-by-side"
   ],
-  "fix": "Bring the piece to the set rather than the set to the piece: redraw it with the outline, the number of steps and the level of detail the set already uses, and change its colors only to other tokens of the same lock.",
+  "fix": "Bring the piece to the set rather than the set to the piece: use the materials, strokes, contour, light and level of detail the set already uses, and change its colors only to other tokens of the project's theme.",
   "sources": [
     {
-      "title": "Pixelblog - 1 - Color Palettes",
-      "author": "Raymond Schlitter",
-      "url": "https://www.slynyrd.com/blog/2018/1/10/pixelblog-1-color-palettes",
-      "accessed": "2026-12-13",
+      "title": "Art Design Deep Dive: Giving back colors to cryptic worlds in Dead Cells",
+      "author": "Gwenaël Massé (Motion Twin), on Game Developer",
+      "url": "https://www.gamedeveloper.com/production/art-design-deep-dive-giving-back-colors-to-cryptic-worlds-in-i-dead-cells-i-",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright Informa PLC (Game Developer)"
+    },
+    {
+      "title": "Ask Riot: Let's Talk Clarity",
+      "author": "Riot Games (Meddler, MechaHawk, OCRAM818, Bellissimoh and Zimberfly)",
+      "url": "https://www.leagueoflegends.com/en-us/news/dev/ask-riot-let-s-talk-clarity/",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
     },
     {
-      "title": "Pixelblog - 31 - Shmup Design Part 1",
-      "author": "Raymond Schlitter",
-      "url": "https://www.slynyrd.com/blog/2020/12/14/pixelblog-31-shmup-sprite-design",
-      "accessed": "2026-12-13",
+      "title": "Illustrative Rendering in Team Fortress 2",
+      "author": "Jason Mitchell, Moby Francke and Dhabih Eng",
+      "url": "https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Behind the art of Hades: We value artistic integrity and excellence in artistic craft at Supergiant, however we're first and foremost a game design-led team",
+      "author": "Jen Zee, interviewed by MCV/DEVELOP",
+      "url": "https://mcvuk.com/business-news/behind-the-art-of-hades-we-value-artistic-integrity-and-excellence-in-artistic-craft-at-supergiant-however-were-first-and-foremost-a-game-design-lead-team/",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright 2021 MCV/DEVELOP"
     }
   ],
   "content": {
     "origin": "original",
     "licence": "MIT"
   },
-  "status": "approved",
-  "approvedBy": "leduardo99"
+  "status": "draft"
 }

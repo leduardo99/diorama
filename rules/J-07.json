@@ -2,10 +2,10 @@
   "id": "J-07",
   "title": "Even out the spacing in the onion skin",
   "statement": "In the onion skin the ghosts before and after each frame show the spacing: the same step on both sides for a steady motion, a planned change for an eased one.",
-  "why": "How far a part moves from one frame to the next is the spacing of the motion, and it is what makes a motion feel steady, snappy or heavy. The first two lessons cited are about scrolling layers, and they say that for a steady movement the layer should move the same number of pixels in every frame, whatever the frame rate. The third is about melee attacks, and it shows the other half: spacing that changes on purpose. It says weight is shown by holding certain frames a little longer, that a heavy weapon is expected to have a slower anticipation and recovery, and that the smear frames between should always be few and fast; it also moves a stance by one pixel for one frame after a stop so that the stop overshoots. So a steady motion has equal steps, and an eased one is slow at its ends and quick between them, with each change planned. The onion skin draws each frame of a clip with the frame before it in the darkest color of the style lock and the frame after it in the lightest, behind it; the ends of a loop meet, so the first frame shows the last one behind it. Look for a frame whose two ghosts are at unlike distances in a motion meant to be even, a frame that hardly moves from its neighbor, and a jump that is not part of a planned ease. These sources are about scrolling layers and about melee attacks, not about the small clips of a prop or an effect, so reading them as a rule for such clips is Diorama's own judgment, and the exact check of a one-pixel shift is AN-03.",
+  "why": "How far a part moves from one frame to the next is the spacing of the motion, and it is what makes a motion feel steady, snappy or heavy. A steady motion has the same step in every frame, and an eased one is slow at its ends and quick between them, with each change planned; that way of reading spacing is Diorama's own. Pixelblog 9 shows spacing that changes on purpose: weight is shown by holding certain frames a little longer, a heavy weapon is expected to have a slower anticipation and recovery, the smear frames between should always be few and fast, and a stance nudged for one frame after a stop makes the stop overshoot. Vasseur of Dead Cells builds a clip from key frames, and when the timing is wrong he moves the key frames in the timeline and adjusts the pose to the new timing instead of drawing the motion again, which lets him change the timing of an animation dozens of times in minutes. The onion skin draws each frame of a clip with the frame before it in the darkest color of the style lock and the frame after it in the lightest, at part of their alpha, behind it. The ends of a loop meet, so the first frame shows the last one behind it, and a clip that does not loop has no frame before its first or after its last. Look for a frame whose two ghosts are at unlike distances in a motion meant to be even, a frame that hardly moves from its neighbour, and a jump that is not part of a planned ease. The Pixelblog 9 lesson is about melee attacks, so reading it for the spacing of other clips, a door, a flame or a walk, is Diorama's own judgment.",
   "tier": "J",
   "direction": [
-    "pixel"
+    "volume"
   ],
   "appliesTo": {
     "tags": [
@@ -29,34 +29,26 @@
   "review": [
     "onion-skin"
   ],
-  "fix": "Move the frame so its two neighbors sit at the distance the motion calls for, equal for a steady motion and a planned ease for an eased one, and change the clip's offsets rather than the drawing when only the position is off.",
+  "fix": "Place the key poses of the clip so that each frame's two neighbours sit at the distance the motion calls for, equal for a steady motion and a planned ease for an eased one, and change the clip's timing or easing rather than the drawing when only the position is off.",
   "sources": [
-    {
-      "title": "Pixelblog - 23 - Parallax Scrolling",
-      "author": "Raymond Schlitter",
-      "url": "https://www.slynyrd.com/blog/2019/11/12/pixelblog-23-parallax-scrolling",
-      "accessed": "2026-12-13",
-      "sourceLicence": "none-stated"
-    },
-    {
-      "title": "Pixelblog - 63 - Horizontal Shmup",
-      "author": "Raymond Schlitter",
-      "url": "https://www.slynyrd.com/blog/2026/7/26/pixelblog-63-horizontal-shmup",
-      "accessed": "2026-12-13",
-      "sourceLicence": "none-stated"
-    },
     {
       "title": "Pixelblog - 9 - Melee Attacks",
       "author": "Raymond Schlitter",
       "url": "https://www.slynyrd.com/blog/2018/9/8/pixelblog-9-melee-attacks",
-      "accessed": "2026-12-13",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Art Design Deep Dive: Using a 3D pipeline for 2D animation in Dead Cells",
+      "author": "Thomas Vasseur (Motion Twin), on Game Developer",
+      "url": "https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright Informa PLC (Game Developer)"
     }
   ],
   "content": {
     "origin": "original",
     "licence": "MIT"
   },
-  "status": "approved",
-  "approvedBy": "leduardo99"
+  "status": "draft"
 }
