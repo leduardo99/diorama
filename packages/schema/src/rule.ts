@@ -31,8 +31,8 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'a date written YYYY-MM-
 }, 'a real calendar date written YYYY-MM-DD');
 
 /**
- * The review images a judgment rule is served by (D-26): the pictures `npm run review` writes for a reviewer to look at. The pixel package lists the same
- * names (`REVIEW_KINDS` of `@diorama/pixel`; a test holds the two lists equal), because this package imports nothing of the engine.
+ * The review images a judgment rule is served by (D-26): the pictures `npm run review` writes for a reviewer to look at. This is the one list of their names;
+ * the command (`apps/cli/commands/review.ts`) and the rules read it from here.
  */
 export const REVIEW_KINDS = ['gray', 'silhouette', 'flipped', 'one-to-one', 'side-by-side', 'filmstrip', 'onion-skin'] as const;
 
