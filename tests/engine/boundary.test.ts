@@ -146,8 +146,11 @@ assert.ok(!allowed('core', 'draw'), 'core never imports draw');
 /** What `draw` may take from `@diorama/core`: the basics (random, noise, color), never the barrel, which builds assets. */
 const DRAW_MAY_USE_CORE = new Set(['@diorama/core/random', '@diorama/core/noise', '@diorama/core/color']);
 
-/** The other subpaths of `@diorama/core`: types only (the art direction and the checks), which the commands read and no engine layer needs. */
-const CORE_TYPE_ENTRIES = new Set(['@diorama/core/direction', '@diorama/core/checks']);
+/**
+ * The other subpaths of `@diorama/core`: types only (the art direction and the checks), and the measure core with the heuristic checks built on it (CHK-03),
+ * which the commands read and no engine layer needs.
+ */
+const CORE_TYPE_ENTRIES = new Set(['@diorama/core/direction', '@diorama/core/checks', '@diorama/core/measure', '@diorama/core/heuristics']);
 
 /** The layer a repository path is in, if it is in an engine package. */
 const layerOf = (path: string): Layer | undefined => LAYERS.find(layer => inside(path, `packages/${layer}`));

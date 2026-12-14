@@ -10,9 +10,11 @@
  */
 
 import type { ArtDirection, ArtDirectionId } from '@diorama/core/direction';
+import { heuristicChecks } from '@diorama/core/heuristics';
 import { isRemovedDirection, removedDirectionHint } from '@diorama/schema';
 
-const volume: ArtDirection = { id: 'volume', backend: 'chromium', checks: [], ruleTags: [] };
+/** The checks of volume sheets: the heuristic (A2) ones, which warn until a rule is promoted for the direction (D-08). */
+const volume: ArtDirection = { id: 'volume', backend: 'chromium', checks: [...heuristicChecks], ruleTags: [] };
 
 /** Every art direction, by the id a style lock names. */
 export const directions: Readonly<Record<ArtDirectionId, ArtDirection>> = { volume };

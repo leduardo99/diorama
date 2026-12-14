@@ -1,0 +1,58 @@
+{
+  "id": "LT-02",
+  "title": "Shade from the light, not from the outline",
+  "statement": "Each step of a form's ramp is chosen by how that side faces the light, never by how far a pixel is from the outline.",
+  "why": "Pillow shading is shading from the outline inward: a form that gets lighter toward its middle, in rings, whatever the light does. Derek Yu, who names the fault in his pixel art tutorial, says it almost never occurs naturally and makes an object look blurry and indistinct. The same fault shows on a volume asset when a ball, a barrel or a head is filled in rings: the piece has no lit side and no shaded side, so it ignores the light of the style lock, and a set of such pieces cannot share one scene. The Dead Cells artists export a normal map with each frame and render the volume with a basic toon shader, which is shading by the way a surface faces and not by its nearness to the edge. The check looks inside each shape of each sheet cell, leaves out the ink contour and its anti-aliasing, and asks two questions of the lightness (OKLab L): does it grow toward the middle of the shape, and does it follow the light of the lock? It flags a shape whose lightness grows toward the middle, does not follow the light, and is explained by a radial fit about its middle (at least half of it) better than by a plane, which is what a light from one side gives. Effect sheets (role vfx) and interface sheets (role ui) are left out, because a glow is lit from within and is lightest in the middle by design. The idea comes from the source; every number is Diorama's own convention, chosen here and not taken from the sources. The check is not calibrated yet, so it ships at warn: a finding is a warning that a lock override with a reason accepts, and it fails check only when the rule is promoted for the direction after its precision and recall are measured.",
+  "tier": "A2",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "pillow",
+      "shading",
+      "shade",
+      "light",
+      "lighting",
+      "outline",
+      "rings",
+      "gradient",
+      "form",
+      "volume",
+      "ramp",
+      "round",
+      "ball",
+      "sphere"
+    ]
+  },
+  "check": "pillow-shading",
+  "threshold": "lightness correlates with distance to the edge above 0.6 and with the light axis below 0.3, and a radial fit explains at least 0.5 of it, in at least 64 interior art pixels and 3 tones",
+  "fix": "Give each ramp step to the side of the form that faces the light of the lock and the shadow to the opposite side, and draw rounds through a volume (Round) instead of in rings; if rings are meant, accept the finding with a lock override and a reason.",
+  "sources": [
+    {
+      "title": "Pixel Art Tutorial: Common Mistakes",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart2.html",
+      "accessed": "2026-12-14",
+      "sourceLicence": "all-rights-reserved"
+    },
+    {
+      "title": "Art Design Deep Dive: Using a 3D pipeline for 2D animation in Dead Cells",
+      "author": "Thomas Vasseur (Motion Twin), on Game Developer",
+      "url": "https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright Informa PLC (Game Developer)"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99",
+  "promotion": {
+    "volume": {
+      "status": "warn"
+    }
+  }
+}

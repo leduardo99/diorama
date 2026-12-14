@@ -117,6 +117,14 @@ export function hexToOklab(hex: string): Oklab {
   const text = hex.trim().toLowerCase();
   if (!/^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/.test(text)) throw new Error(`color: "${hex}" is not a #rgb or #rrggbb color`);
   const { r, g, b } = parseColor(text);
+  return rgbToOklab(r, g, b);
+}
+
+/**
+ * An sRGB color given as three channels from 0 to 255, in OKLab: what `hexToOklab` computes, for code that reads pixels (the measure
+ * core) and cannot afford to build a hex string for each one.
+ */
+export function rgbToOklab(r: number, g: number, b: number): Oklab {
   const lr = linearChannel(r);
   const lg = linearChannel(g);
   const lb = linearChannel(b);

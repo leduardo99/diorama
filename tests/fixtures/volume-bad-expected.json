@@ -1,0 +1,6 @@
+{
+  "project": "volume-bad",
+  "findings": [
+    { "rule": "LT-02", "sheet": "props/pillow", "cell": 0 }
+  ]
+}

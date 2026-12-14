@@ -11,7 +11,9 @@
     "./noise": "./src/noise.ts",
     "./color": "./src/color.ts",
     "./direction": "./src/direction.ts",
-    "./checks": "./src/checks.ts"
+    "./checks": "./src/checks.ts",
+    "./measure": "./src/measure/index.ts",
+    "./heuristics": "./src/heuristics/index.ts"
   },
   "files": ["src"],
   "sideEffects": false
