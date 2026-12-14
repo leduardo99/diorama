@@ -22,6 +22,7 @@ import { parseStyleLock, type StyleLock } from '@diorama/schema';
 import { encodeIndexedPng } from '../../png.js';
 import { lockValueAt, orderPath } from '../lock-hash.js';
 import { pixelVersion } from '../versions.js';
+import { targetMatches } from '../../targets.js';
 import {
   SheetError,
   type BackendOutput, type BackendProject, type BackendSession, type RenderBackend, type RenderRequest, type SheetMeta,
@@ -118,12 +119,6 @@ function drawInWorker(input: PixelWorkerInput, timeoutMs: number): Promise<Pixel
     worker.once('error', (err: Error) => finish(() => reject(new SheetError(`${input.sheet}: ${err.message}`))));
     worker.once('exit', (code) => finish(() => reject(new SheetError(`${input.sheet}: the pixel worker stopped (exit ${code}) before it returned the sheet`))));
   });
-}
-
-/** Whether a pattern of an override's `target` names the asset: `*` is any run of characters but a slash, `**` any run at all, `?` one character. */
-export function targetMatches(pattern: string, id: string): boolean {
-  const source = pattern.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*|\*|\?/g, (wild) => (wild === '**' ? '.*' : wild === '*' ? '[^/]*' : '[^/]'));
-  return new RegExp(`^${source}$`).test(id);
 }
 
 /**

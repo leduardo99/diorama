@@ -24,7 +24,7 @@ import { listSheets, type ProjectRef } from './project.js';
 import { SheetError } from './render/backend.js';
 import { openProjectRenderer } from './render/project-sheets.js';
 import type { RenderedSheet } from './render/render-sheet.js';
-import { targetMatches } from './render/backends/pixel.js';
+import { targetMatches } from './targets.js';
 
 /** What a project's checks found. */
 export interface ProjectFindings {
