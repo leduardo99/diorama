@@ -1,5 +1,5 @@
 /**
- * `npm run review -- <project> <sheet> [--with <sheet>] [--kind <kind>] [--clip <name>] [--zoom N]`: the review images of a sheet of any project (CHK-08,
+ * `npm run review -- <project> <sheet> [--with <sheet>] [--reference <png>] [--kind <kind>] [--clip <name>] [--zoom N] [--json]`: the review images of a sheet of any project (CHK-08,
  * D-26). They are made of the SAME render export writes (the project's render cache, apps/cli/render/project-sheets.ts), so what is looked at is
  * what ships, and they are written to `<project>/review/<sheet>.<kind>.png`, never to `assets/`. The command prints where it wrote each image and
  * which judgment rule asks what to look for in it, and nothing else: a judgment is made by the eyes of the person or the agent that looks, and is
@@ -10,21 +10,27 @@
  * in a row) and onion skin (each frame of a clip with the one before and the one after behind it). Every image sits on one flat gray ground, the middle
  * of the lock's darkest and lightest colors. The one-to-one image is never enlarged; every other is enlarged by the largest whole number from 1 to 4
  * at which neither side passes 4096 px, or by `--zoom`; an image that passes 4096 px even at 1 is left out, with its size and what narrows it.
+ *
+ * `--reference <png>` (D-03) lays the first cell of the sheet beside a real image of art, brought to the cell's height by a whole number, on the same
+ * ground, into `review/<sheet>.reference.png`. The image is read only from inside the repository or the project, only as a PNG, and only up to 4096 px on a
+ * side, all checked before anything is drawn or written (T-03-52). Alone it writes that one image; with `--kind` it adds it to that kind. `--json` prints one
+ * document instead of the lines: the images, what was left out, and the two numbers SV-07 asks a reviewer to look at in each facing's silhouette (the solidity
+ * and the width profile), which are looked at and never a pass or a fail.
  */
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import pc from 'picocolors';
 import { REVIEW_KINDS, parseStyleLock, type AtlasDocument, type ReviewKind } from '@diorama/schema';
-import { encodePng } from '../png.js';
+import { declaredPngSize, encodePng } from '../png.js';
 import { findProject, listSheets, missingProject, LAYOUT } from '../project.js';
 import { openProjectRenderer } from '../render/project-sheets.js';
 import { SheetError } from '../render/backend.js';
 import { loadRules } from '../rules.js';
 import { clipsOfAtlas, type ClipView } from '../review/clips.js';
 import {
-  MAX_REVIEW_SIDE, ReviewSizeError, crop, enlarged, extremes, filmstrip, fittingZoom, flipped, gray, layColumn, layRow, middleGray, oneToOne, onBackground, onionSkin, pictureOfPng, sideBySide, silhouette,
-  type Picture, type Rgb,
+  MAX_REVIEW_SIDE, ReviewSizeError, SHAPE_CUTOFF, WIDTH_BINS, crop, enlarged, extremes, filmstrip, fittingZoom, flipped, gray, layColumn, layRow, middleGray, oneToOne, onBackground, onionSkin, pictureOfPng,
+  referenceScale, sideBySide, silhouette, solidity, widthProfile, type Picture, type Rgb,
 } from '../review/images.js';
 
 /** Throws an Error whose message is the whole report (the dispatcher prints it as `Error: ...` and exits 1). */
@@ -45,6 +51,8 @@ const SAFE_NAME = /^[A-Za-z0-9_-]+$/;
 /** What a sheet is made of, for the images: its cells by row (direction) and column (frame), the clips it declares and the atlas. */
 interface Cells {
   grid: Picture[][];
+  /** The name of each row of the grid (a facing), from the name of its first frame: `SW_0` is `SW`. */
+  facings: string[];
   clips: ClipView[];
 }
 
@@ -67,16 +75,18 @@ const frameNumberOf = (name: string, fallback: number): number => {
 function cellsOf(rendered: { pages: Uint8Array[]; atlas: AtlasDocument | null }, sheet: string): Cells {
   const whole = readPicture(rendered.pages[0], sheet);
   const atlas = rendered.atlas;
-  if (atlas === null) return { grid: [[whole]], clips: [] };
+  if (atlas === null) return { grid: [[whole]], facings: ['cell'], clips: [] };
   const entries = Object.entries(atlas.frames);
   const columns = Math.max(...entries.map(([name], i) => frameNumberOf(name, i))) + 1;
   const grid: Picture[][] = [];
+  const facings: string[] = [];
   for (const [i, [name, frame]] of entries.entries()) {
     if (![frame.x, frame.y, frame.width, frame.height].every(Number.isInteger)) refuse(`${sheet}: the frame ${name} does not sit on whole pixels.`);
     const column = frameNumberOf(name, i);
     const rowAt = Math.floor(i / columns);
     try {
       (grid[rowAt] ??= [])[column] = crop(whole, frame.x, frame.y, frame.width, frame.height);
+      if (column === 0 || facings[rowAt] === undefined) facings[rowAt] = name.replace(/[_-]?\d+$/, '') || `row ${rowAt}`;
     } catch (err) {
       refuse(`${sheet}: the frame ${name} cannot be cut from the image: ${(err as Error).message}`);
     }
@@ -84,7 +94,7 @@ function cellsOf(rendered: { pages: Uint8Array[]; atlas: AtlasDocument | null },
   for (const [r, cells] of grid.entries()) {
     for (let c = 0; c < columns; c++) if (!cells[c]) refuse(`${sheet}: the sheet has no frame at row ${r}, column ${c}, so its rows cannot be laid out.`);
   }
-  return { grid, clips: clipsOfAtlas(atlas, columns) };
+  return { grid, facings, clips: clipsOfAtlas(atlas, columns) };
 }
 
 /** The colors of the project's lock, in the order of its palette; the lock is the project's own colors, so the images use no other. */
@@ -127,11 +137,51 @@ interface Finished {
   kind: ReviewKind;
   clip: string;
   picture: Picture;
+  /** The file's name when it is not `<kind>[.<clip>]`: the reference image is `reference`, so it never overwrites the side-by-side of two sheets. */
+  stem?: string;
+  /** What was done to a reference to bring it to the cell's height, for the line that says where the image is. */
+  note?: string;
+}
+
+/** The most a reference file may weigh, in bytes: the header check bounds the picture, this bounds what is read from the disk before it. */
+const MAX_REFERENCE_BYTES = 32 * 1024 * 1024;
+
+/**
+ * The picture of the reference image the flag names (T-03-52). The file must be, after every symlink is followed, inside the repository or the project;
+ * it must be a PNG and its header must declare at most `MAX_REVIEW_SIDE` px on a side, which is read before anything is inflated. Every refusal names
+ * the flag and happens before the renderer starts, so nothing is drawn and nothing is written.
+ */
+function readReference(given: string, root: string, projectDir: string): Picture {
+  if (given === '') refuse('--reference takes the path of a PNG inside the repository or the project.', 'npm run review -- <project> <sheet> --reference <png>');
+  let file: string;
+  let inside: string[];
+  try {
+    inside = [realpathSync(root), realpathSync(projectDir)];
+    file = realpathSync(resolve(root, given));
+  } catch {
+    return refuse(`--reference: "${given}" is not a file that can be read.`);
+  }
+  if (!inside.some((dir) => file.startsWith(dir + sep))) refuse(`--reference: "${given}" is outside the repository and the project, and a reference is read only from inside them.`, 'Copy the PNG into the project (its review/ folder is scratch) and name that copy.');
+  const info = statSync(file);
+  if (!info.isFile()) refuse(`--reference: "${given}" is not a file.`);
+  if (info.size > MAX_REFERENCE_BYTES) refuse(`--reference: "${given}" is ${info.size} bytes, and a reference is at most ${MAX_REFERENCE_BYTES}.`);
+  const bytes = readFileSync(file);
+  const declared = declaredPngSize(bytes);
+  if (declared === null) refuse(`--reference: "${given}" is not a PNG: a reference is a PNG file.`);
+  if (declared.width > MAX_REVIEW_SIDE || declared.height > MAX_REVIEW_SIDE) refuse(`--reference: "${given}" is ${declared.width}x${declared.height} px, past ${MAX_REVIEW_SIDE} px on a side.`, 'Shrink the image before naming it.');
+  return readPicture(bytes, `--reference "${given}"`);
+}
+
+/** What `--json` prints for the shape of one facing (SV-07): looked at, never judged. */
+interface FacingShape {
+  facing: string;
+  solidity: number | null;
+  widthProfile: number[];
 }
 
 export async function runReview(positionals: string[], flags: Record<string, string | true>): Promise<void> {
   const [name, sheetArg] = positionals;
-  if (!name || !sheetArg) refuse('say which project and which sheet to look at.', 'npm run review -- <project> <sheet> [--with <sheet>] [--kind <kind>] [--clip <name>] [--zoom N]');
+  if (!name || !sheetArg) refuse('say which project and which sheet to look at.', 'npm run review -- <project> <sheet> [--with <sheet>] [--reference <png>] [--kind <kind>] [--clip <name>] [--zoom N] [--json]');
   const root = resolve(process.cwd());
   const ref = findProject(name, root);
   if (!ref) {
@@ -151,7 +201,10 @@ export async function runReview(positionals: string[], flags: Record<string, str
   const kindFlag = flags['kind'];
   if (kindFlag === true) refuse(`--kind takes one of ${REVIEW_KINDS.join(', ')}.`);
   if (kindFlag !== undefined && !(REVIEW_KINDS as readonly string[]).includes(kindFlag)) refuse(`"${kindFlag}" is not a review image. They are: ${REVIEW_KINDS.join(', ')}.`);
-  const kinds: readonly ReviewKind[] = kindFlag === undefined ? REVIEW_KINDS : [kindFlag as ReviewKind];
+  const referenceFlag = flags['reference'];
+  if (referenceFlag === true) refuse('--reference takes the path of a PNG inside the repository or the project.', 'npm run review -- <project> <sheet> --reference <png>');
+  // A reference is asked for alone: the seven images are what a run without it makes. With --kind it comes in addition to that kind.
+  const kinds: readonly ReviewKind[] = kindFlag !== undefined ? [kindFlag as ReviewKind] : referenceFlag !== undefined ? [] : REVIEW_KINDS;
 
   const zoomFlag = flags['zoom'];
   if (zoomFlag === true) refuse('--zoom takes a whole number from 1 to 16.');
@@ -173,6 +226,9 @@ export async function runReview(positionals: string[], flags: Record<string, str
     const others = sheets.filter((other) => other !== sheet);
     partner = others.find((other) => other.startsWith(folder) && !other.slice(folder.length).includes('/')) ?? others[0];
   }
+
+  // Refused before the renderer starts, so a bad reference costs no browser and writes nothing.
+  const reference = referenceFlag === undefined ? undefined : readReference(referenceFlag, root, ref.dir);
 
   const colors = lockColors(ref.dir, ref.rel);
   const { dark, light } = extremes(colors);
@@ -220,9 +276,9 @@ export async function runReview(positionals: string[], flags: Record<string, str
    * Puts one image on its ground and enlarges it: by `--zoom` when asked (refused, naming the size, when that passes the limit), else by the largest whole
    * number up to 4 that keeps both sides within the limit; the one-to-one image is never enlarged. An image that is too large even at 1 is left out.
    */
-  const finish = (kind: ReviewKind, picture: Picture, clip = ''): void => {
+  const finish = (kind: ReviewKind, picture: Picture, clip = '', extra: { stem?: string; note?: string } = {}): void => {
     const on = onBackground(picture, ground);
-    const label = clip === '' ? kind : `${kind} of the clip "${clip}"`;
+    const label = extra.stem === 'reference' ? 'reference' : clip === '' ? kind : `${kind} of the clip "${clip}"`;
     const factor = kind === 'one-to-one' ? 1 : asked ?? fittingZoom(on.width, on.height, DEFAULT_MAX_ZOOM);
     if (factor === 0 || on.width > MAX_REVIEW_SIDE || on.height > MAX_REVIEW_SIDE) {
       skipped.push(`${label}: the image would be ${on.width}x${on.height} px, past ${MAX_REVIEW_SIDE} px on a side even at 1; ${narrow}.`);
@@ -231,16 +287,16 @@ export async function runReview(positionals: string[], flags: Record<string, str
     if (on.width * factor > MAX_REVIEW_SIDE || on.height * factor > MAX_REVIEW_SIDE) {
       refuse(`--zoom ${factor} would make the ${label} image ${on.width * factor}x${on.height * factor} px, past ${MAX_REVIEW_SIDE} px on a side.`, `At 1 it is ${on.width}x${on.height} px: use a smaller --zoom, or ${narrow}.`);
     }
-    finished.push({ kind, clip, picture: enlarged(on, factor) });
+    finished.push({ kind, clip, picture: enlarged(on, factor), ...extra });
   };
 
   /** Makes one image; a laid-out picture past the limit is left out with its size instead of failing the others. */
-  const attempt = (kind: ReviewKind, make: () => Picture, clip = ''): void => {
+  const attempt = (kind: ReviewKind, make: () => Picture, clip = '', extra: { stem?: string; note?: string } = {}): void => {
     try {
-      finish(kind, make(), clip);
+      finish(kind, make(), clip, extra);
     } catch (err) {
       if (!(err instanceof ReviewSizeError)) throw err;
-      skipped.push(`${clip === '' ? kind : `${kind} of the clip "${clip}"`}: the image would be ${err.width}x${err.height} px, past ${MAX_REVIEW_SIDE} px on a side even at 1; ${narrow}.`);
+      skipped.push(`${extra.stem === 'reference' ? 'reference' : clip === '' ? kind : `${kind} of the clip "${clip}"`}: the image would be ${err.width}x${err.height} px, past ${MAX_REVIEW_SIDE} px on a side even at 1; ${narrow}.`);
     }
   };
 
@@ -283,21 +339,43 @@ export async function runReview(positionals: string[], flags: Record<string, str
     }
   }
 
+  if (reference) {
+    // The first cell of the sheet beside the reference at the height of that cell, bottoms on one line: the same ground, the same whole-number enlarging.
+    const first = cells.grid[0][0];
+    const scaled = referenceScale(reference, first.height);
+    const note = scaled.direction === 'as is' ? 'the reference as it is' : `the reference ${scaled.direction} ${scaled.factor} times`;
+    attempt('side-by-side', () => sideBySide(first, scaled.picture, GAP), '', { stem: 'reference', note });
+  }
+
   // Nothing is written before every image is made, so a refused --zoom leaves review/ as it was.
-  const written: { kind: ReviewKind; file: string; width: number; height: number; rules: string[] }[] = [];
+  const written: { kind: ReviewKind; file: string; width: number; height: number; rules: string[]; note?: string }[] = [];
   const rulesOf = new Map<ReviewKind, string[]>();
-  for (const { kind, clip, picture } of finished) {
-    const file = resolve(reviewDir, `${sheet}.${kind}${clip === '' ? '' : `.${clip}`}.png`);
+  for (const { kind, clip, picture, stem, note } of finished) {
+    const file = resolve(reviewDir, `${sheet}.${stem ?? `${kind}${clip === '' ? '' : `.${clip}`}`}.png`);
     if (!file.startsWith(reviewDir + sep)) refuse(`${sheet}: the image would be written outside ${ref.rel}/${LAYOUT.review}/.`);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, encodePng(picture.width, picture.height, Buffer.from(picture.data.buffer, picture.data.byteOffset, picture.data.byteLength)));
     if (!rulesOf.has(kind)) rulesOf.set(kind, rulesFor(kind, root));
-    written.push({ kind, file: relative(root, file).split(sep).join('/'), width: picture.width, height: picture.height, rules: rulesOf.get(kind) ?? [] });
+    written.push({ kind, file: relative(root, file).split(sep).join('/'), width: picture.width, height: picture.height, rules: rulesOf.get(kind) ?? [], ...(note === undefined ? {} : { note }) });
+  }
+
+  // SV-07: the two numbers of each facing's silhouette, measured on the cell as exported (its first frame), not on the enlarged image.
+  const shape: FacingShape[] = cells.grid.map((row, i) => ({ facing: cells.facings[i] ?? `row ${i}`, solidity: solidity(row[0]), widthProfile: widthProfile(row[0], WIDTH_BINS) }));
+
+  if (flags['json'] !== undefined) {
+    console.log(JSON.stringify({
+      sheet,
+      images: written,
+      leftOut: skipped,
+      shape: { cutoff: SHAPE_CUTOFF, bins: WIDTH_BINS, facings: shape },
+    }, null, 2));
+    return;
   }
 
   for (const image of written) {
     const ruleText = image.rules.length > 0 ? pc.gray(`  look at it with ${image.rules.join(', ')}`) : '';
-    console.log(`${pc.green('Wrote')} ${image.file} ${pc.gray(`(${image.width}x${image.height} px, ${image.kind})`)}${ruleText}`);
+    console.log(`${pc.green('Wrote')} ${image.file} ${pc.gray(`(${image.width}x${image.height} px, ${image.kind}${image.note === undefined ? '' : `, ${image.note}`})`)}${ruleText}`);
+    if (image.kind === 'silhouette') for (const facing of shape) console.log(pc.gray(`  ${facing.facing}: solidity ${facing.solidity === null ? '-' : facing.solidity.toFixed(3)}, width by eighths of the height ${facing.widthProfile.map((w) => w.toFixed(2)).join(' ')}`));
   }
   for (const line of skipped) console.log(pc.yellow(`Left out: ${line}`));
   if (written.some((image) => image.rules.length > 0)) console.log(pc.gray('\nnpm run rules -- show <id> says what to ask of an image. They are looked at, not measured.'));
