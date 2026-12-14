@@ -65,6 +65,16 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`floorTile`](#floortile)
   - [`floorBlob`](#floorblob)
   - [`FLOOR_EDGE`](#floor_edge)
+  - [`cellHash`](#cellhash)
+  - [`cobble`](#cobble)
+  - [`shingle`](#shingle)
+  - [`planks`](#planks)
+  - [`blocks`](#blocks)
+  - [`weave`](#weave)
+  - [`grain`](#grain)
+  - [`defineSurfacePattern`](#definesurfacepattern)
+  - [`listSurfacePatterns`](#listsurfacepatterns)
+  - [`surfacePattern`](#surfacepattern)
   - [`drawScene`](#drawscene)
   - [`layoutScene`](#layoutscene)
   - [`createSceneRenderer`](#createscenerenderer)
@@ -121,6 +131,14 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`FloorTile`](#floortile)
   - [`FloorEdge`](#flooredge)
   - [`FloorTileOptions`](#floortileoptions)
+  - [`Mark`](#mark)
+  - [`MarkShade`](#markshade)
+  - [`MarkRole`](#markrole)
+  - [`PatternRegion`](#patternregion)
+  - [`PatternOptions`](#patternoptions)
+  - [`PlanksOptions`](#planksoptions)
+  - [`GrainOptions`](#grainoptions)
+  - [`SurfacePattern`](#surfacepattern)
   - [`SceneMaterials`](#scenematerials)
   - [`Connect`](#connect)
   - [`PieceContext`](#piececontext)
@@ -1012,6 +1030,116 @@ const FLOOR_EDGE: FloorEdge
 
 ---
 
+### `cellHash`
+
+The 32-bit hash of a seed and a cell. The same three values always give the same word, and it does not depend on
+which region is being drawn, so it is what a cell seeds its random numbers with.
+
+```ts
+function cellHash(seed: string | number, i: number, j: number): number
+```
+
+---
+
+### `cobble`
+
+Cobblestones: one stone per cell, a six-sided polygon with a jittered center, corners and turn, and mortar in the gap
+around it. Stones lit on the upper left get a `bevel` line. Default cell 0.25.
+
+```ts
+function cobble(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
+```
+
+---
+
+### `shingle`
+
+Roof tiles: rows of tiles with their rows shifted by half a tile, each with a rounded lower end and a lit lower lip
+(`bevel`, one step lighter), and a joint line between neighbours. Default cell 0.3 by 0.2.
+
+```ts
+function shingle(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
+```
+
+---
+
+### `planks`
+
+Boards laid along u: one board per cell, rows shifted by their own amount so the butt joints do not line up, a seam
+line under each board, and a knot now and then. Default cell 1 by 0.25.
+
+```ts
+function planks(seed: string | number, options: PlanksOptions, region: PatternRegion): Mark[]
+```
+
+---
+
+### `blocks`
+
+Cut stone in courses: rows of blocks, each row shifted by its own amount. A block now and then is split in two. The
+upper edge of a block gets a lit `bevel`. Default cell 0.5 by 0.25.
+
+```ts
+function blocks(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
+```
+
+---
+
+### `weave`
+
+Cloth: each cell is a crossing of a thread along u and a thread along v. The crossings alternate, so each thread goes
+over one and under the next. The thread that goes under shows as a `joint` step darker, the one on top as a body.
+A tile has an even number of cells each way. Default cell 0.1.
+
+```ts
+function weave(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
+```
+
+---
+
+### `grain`
+
+Grain: short strokes along u, like the lines of wood or brushed metal. Each cell has up to `strokes` of them, mostly
+a step darker, a few lighter. Default cell 0.5 by 0.1.
+
+```ts
+function grain(seed: string | number, options: GrainOptions, region: PatternRegion): Mark[]
+```
+
+---
+
+### `defineSurfacePattern`
+
+Registers a surface pattern under a name, so a material of the lock can name it. The built-in six are registered.
+A name that is taken by another function throws; registering the same function again is silent, so a module that is
+reloaded can run its definitions twice.
+
+```ts
+function defineSurfacePattern<O extends PatternOptions>(name: string, pattern: SurfacePattern<O>): SurfacePattern<O>
+```
+
+---
+
+### `listSurfacePatterns`
+
+The names of the registered surface patterns, in the order they were defined.
+
+```ts
+function listSurfacePatterns(): string[]
+```
+
+---
+
+### `surfacePattern`
+
+The pattern registered under a name. Throws, naming the registered ones, when there is none.
+
+```ts
+function surfacePattern(name: string): SurfacePattern<PatternOptions>
+```
+
+---
+
 ### `drawScene`
 
 Draws a scene into a canvas context with the catalog's pieces, the way a game lays out the sheets
@@ -1809,6 +1937,107 @@ interface FloorTileOptions {
   /** Line used by `bevelEdge` (its color and width are replaced). Default: a clean round line. */
   line?: StrokeStyle<{}>;
 }
+```
+
+### `Mark`
+
+One drawn piece of a surface: a closed polygon (3 to 6 points) or an open line (2 to 3 points), in world units.
+
+```ts
+interface Mark {
+  shape: "poly" | "line";
+  points: [number, number][];
+  shade: MarkShade;
+  role: MarkRole;
+  /** The cell the mark belongs to. Rows that are staggered shift their cells, so a cell is not always aligned to the grid. */
+  cell: [number, number];
+}
+```
+
+### `MarkShade`
+
+How a mark sits against the face's ramp: one step darker (-1), the face's own step (0) or one step lighter (1).
+
+```ts
+type MarkShade = 0 | 1 | -1
+```
+
+### `MarkRole`
+
+What a mark is: `body` is a stone, board or thread; `joint` is a seam or a gap between bodies; `bevel` is a lit lip or edge.
+
+```ts
+type MarkRole = "body" | "joint" | "bevel"
+```
+
+### `PatternRegion`
+
+The rectangle of the face to cover, in the face's plane. A pattern returns every cell that touches it, whole.
+
+```ts
+interface PatternRegion {
+  u0: number;
+  v0: number;
+  u1: number;
+  v1: number;
+}
+```
+
+### `PatternOptions`
+
+What every pattern takes. `size` is one cell, a number for square cells or `[width, height]`.
+
+```ts
+interface PatternOptions {
+  /** The size of a cell in world units. Each pattern has its own default. */
+  size?: number | [number, number];
+  /** Repeat exactly every `[width, height]`: the cell size is adjusted so a whole number of cells fits. Omit to tile forever. */
+  tile?: [number, number];
+  /** The width of the joints between bodies, as a fraction of a cell. Default 0.12. */
+  gap?: number;
+}
+```
+
+### `PlanksOptions`
+
+Extra options of `planks`.
+
+```ts
+interface PlanksOptions {
+  /** The chance a board has a knot, 0 to 1. Default 0.25. */
+  knots?: number;
+  /** The size of a cell in world units. Each pattern has its own default. */
+  size?: number | [number, number];
+  /** Repeat exactly every `[width, height]`: the cell size is adjusted so a whole number of cells fits. Omit to tile forever. */
+  tile?: [number, number];
+  /** The width of the joints between bodies, as a fraction of a cell. Default 0.12. */
+  gap?: number;
+}
+```
+
+### `GrainOptions`
+
+Extra options of `grain`.
+
+```ts
+interface GrainOptions {
+  /** The strokes in one cell, 1 to 4. Default 2. */
+  strokes?: number;
+  /** The size of a cell in world units. Each pattern has its own default. */
+  size?: number | [number, number];
+  /** Repeat exactly every `[width, height]`: the cell size is adjusted so a whole number of cells fits. Omit to tile forever. */
+  tile?: [number, number];
+  /** The width of the joints between bodies, as a fraction of a cell. Default 0.12. */
+  gap?: number;
+}
+```
+
+### `SurfacePattern`
+
+A pattern: marks for a seed, options and region. Deterministic and addressed by cell.
+
+```ts
+type SurfacePattern<O extends PatternOptions = PatternOptions> = (seed: string | number, options: O, region: PatternRegion) => Mark[]
 ```
 
 ### `SceneMaterials`
