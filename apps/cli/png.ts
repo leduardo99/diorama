@@ -1,6 +1,5 @@
 /**
- * PNG in and out without a dependency. Out: 8-bit RGBA, which is what the export writes, and 8-bit indexed for a pixel sheet
- * (`encodeIndexedPng`). In: every common 8-bit file, so a
+ * PNG in and out without a dependency. Out: 8-bit RGBA, which is what the export writes. In: every common 8-bit file, so a
  * swatch picture or a reference image from any editor reads (color types 0, 2, 3, 4 and 6; 1, 2 and 4 bits for types 0 and 3),
  * not interlaced. `inspect` and `contact` read sheets with it, and the trimmed export (apps/cli/trim.ts) writes its pages with it.
  */
@@ -237,43 +236,5 @@ export function encodePng(width: number, height: number, rgba: Buffer, { filter 
     chunk('IHDR', ihdr),
     chunk('IDAT', deflateSync(raw, level === undefined ? {} : { level })),
     chunk('IEND', Buffer.alloc(0)),
-  ]);
-}
-
-/**
- * Encodes palette indices as an 8-bit indexed PNG (color type 3): IHDR, PLTE, tRNS, IDAT, IEND, in that order. Index 0 is clear
- * and `colors` are the opaque entries from index 1: the PLTE holds a black entry 0 and then `colors`, and a one-byte tRNS makes
- * entry 0 transparent (the entries past a tRNS are opaque), so a pixel is nothing or one color, never a blend. Rows are unfiltered and
- * deflated at level 6, so the same indices and colors always give the same bytes. `decodePng` reads the file back as RGBA.
- */
-export function encodeIndexedPng(width: number, height: number, indices: Uint8Array, colors: ReadonlyArray<readonly [number, number, number]>): Buffer {
-  if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1) throw new Error(`an indexed PNG is a whole number of pixels wide and high, got ${width}x${height}.`);
-  if (indices.length !== width * height) throw new Error(`an indexed PNG of ${width}x${height} takes ${width * height} indices, got ${indices.length}.`);
-  if (colors.length > 255) throw new Error(`an indexed PNG holds at most 255 colors besides the clear one, got ${colors.length}.`);
-  for (const [i, color] of colors.entries()) {
-    if (color.length !== 3 || color.some((v) => !Number.isInteger(v) || v < 0 || v > 255)) throw new Error(`color ${i + 1} of the palette is not a red, green and blue of whole numbers from 0 to 255.`);
-  }
-  const plte = Buffer.alloc((colors.length + 1) * 3);
-  colors.forEach((color, i) => Buffer.from(color).copy(plte, (i + 1) * 3));
-  const raw = Buffer.alloc((width + 1) * height);
-  for (let y = 0; y < height; y++) {
-    for (let x = 0; x < width; x++) {
-      const index = indices[y * width + x];
-      if (index > colors.length) throw new Error(`the pixel at (${x}, ${y}) uses palette index ${index}, past the ${colors.length} colors of its palette.`);
-      raw[y * (width + 1) + 1 + x] = index;
-    }
-  }
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(width, 0);
-  ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 3;
-  return Buffer.concat([
-    Buffer.from('89504e470d0a1a0a', 'hex'),
-    pngChunk('IHDR', ihdr),
-    pngChunk('PLTE', plte),
-    pngChunk('tRNS', Buffer.from([0])),
-    pngChunk('IDAT', deflateSync(raw, { level: 6 })),
-    pngChunk('IEND', Buffer.alloc(0)),
   ]);
 }

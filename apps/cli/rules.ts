@@ -167,7 +167,7 @@ function editDistance(a: string, b: string): number {
   return row[b.length];
 }
 
-/** One rule in full, by id (`px-02` finds `PX-02`); an unknown id is a `RulesError` that names the nearest ids and lists them all. */
+/** One rule in full, by id (`j-01` finds `J-01`); an unknown id is a `RulesError` that names the nearest ids and lists them all. */
 export function showRule(id: string, root: string): Rule {
   const rules = loadRules(root).map(loaded => loaded.rule);
   const wanted = id.toUpperCase();

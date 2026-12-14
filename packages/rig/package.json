@@ -15,7 +15,6 @@
   "dependencies": {
     "@diorama/core": "*",
     "@diorama/draw": "*",
-    "@diorama/pixel": "*",
     "@diorama/volume": "*"
   }
 }

@@ -4,6 +4,7 @@
  *   tsx scripts/manifest.ts write --set <name>=<assets dir> ... --out <file>
  *   tsx scripts/manifest.ts check --set <name>=<assets dir> ... --manifest <file> --out <file>
  *   tsx scripts/manifest.ts diff <old manifest> <new manifest> [--expect atlas-only]
+ *   tsx scripts/manifest.ts drop <set>... --manifest <file> --out <file>
  *
  * `write` hashes every sheet of each set (the decoded pixels and the normalised atlas, see apps/cli/sheet-hash.ts) and writes
  * the manifest. `check` hashes the given sets again and compares them with the committed manifest: sets it is not given
@@ -23,6 +24,11 @@
  * manifests): it lists the changed, added and removed sheets of every set, with the kind of each change, and exits 0 when the
  * manifests are the same, 1 when they differ. With `--expect atlas-only` it exits 0 only when no sheet's pixels or size changed
  * and no sheet or set was added or removed: the proof that a change touched atlases and not one image (D-30).
+ *
+ * `drop` writes the manifest without the named sets, every other byte the same (version, platform and the other sets as they were),
+ * for a change that removes an exported set on purpose. It hashes nothing, so it runs on any machine, and `diff` then proves what it
+ * did: the named sets are gone and no other sheet changed. A set the manifest does not hold, or an `--out` that is the `--manifest`
+ * file, is exit 2.
  */
 
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
@@ -122,9 +128,43 @@ function runDiff(args: string[]): never {
   process.exit(0);
 }
 
+/** `drop <set>... --manifest <file> --out <file>`: see the header. Always exits. */
+function runDrop(args: string[]): never {
+  const names: string[] = [];
+  let from: string | undefined;
+  let to: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--manifest' || args[i] === '--out') {
+      const value = args[++i];
+      if (value === undefined) fail(`${args[i - 1]} needs a value.`);
+      if (args[i - 1] === '--manifest') from = value;
+      else to = value;
+    } else if (args[i].startsWith('--')) fail(`unknown option "${args[i]}".`);
+    else names.push(args[i]);
+  }
+  if (!names.length) fail('drop takes the sets to remove: drop <set>... --manifest <file> --out <file>.');
+  if (!from) fail('--manifest <file> is required for drop.');
+  if (!to) fail('--out <file> is required.');
+  if (resolve(from) === resolve(to)) fail('--out must not be the --manifest file: drop never writes the manifest it reads.');
+  const manifest = readManifest(from);
+  const kept: ExportsManifest['sets'] = { ...manifest.sets };
+  for (const name of names) {
+    if (!Object.hasOwn(manifest.sets, name)) fail(`the manifest ${from} has no set "${name}" (it holds ${Object.keys(manifest.sets).sort(byCodeUnit).join(', ') || 'none'}).`);
+    delete kept[name];
+  }
+  writeAtomic(to, formatManifest({ ...manifest, sets: kept }));
+  for (const name of [...new Set(names)]) {
+    const count = Object.keys(manifest.sets[name].sheets).length;
+    console.log(`Dropped set "${name}" (${count} sheet${count === 1 ? '' : 's'}).`);
+  }
+  console.log(`Wrote ${Object.keys(kept).length} set(s) to ${to}.`);
+  process.exit(0);
+}
+
 const [command, ...rest] = process.argv.slice(2);
 if (command === 'diff') runDiff(rest);
-if (command !== 'write' && command !== 'check') fail(`unknown command "${command ?? ''}". Use write, check or diff.`);
+if (command === 'drop') runDrop(rest);
+if (command !== 'write' && command !== 'check') fail(`unknown command "${command ?? ''}". Use write, check, diff or drop.`);
 
 const sets: Record<string, string> = {};
 let manifestFile: string | undefined;

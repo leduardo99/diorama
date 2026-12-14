@@ -32,16 +32,6 @@ Reference: [volume](../api/volume.md), and [core](../api/core.md) for the HUD he
 
 Reference: [rig](../api/rig.md).
 
-## Pixel art: styles locked to a palette
-
-| Guide | Read it to |
-| :--- | :--- |
-| [02 Drawing](pixel/02-drawing.md) | draw a pixel asset from tokens: primitives, ASCII matrices, vector silhouettes, the outline pass, shading from the light, integer transforms and a repeating tile |
-| [03 Tiles](pixel/03-tiles.md) | make a tile set a game places by neighbours: a blob set from 20 quarters, a Wang set from edges, the table in the atlas, the dither and the checks that hold a set together |
-| [04 Animation](pixel/04-animation-and-review.md) | animate a prop or an effect frame by frame: clips with holds, offsets and events, still states and transitions, and the checks for loops, transitions and jitter |
-
-Reference: [core](../api/core.md) for `tokensOf` and the color helpers, [pixel](../api/pixel.md) for the drawing calls.
-
 ## `@diorama/runtime`: playing the exports
 
 [`packages/runtime/README.md`](../../packages/runtime/README.md) stays with its package. It reads exported sheets and plays them in a game, as rig guide 04 says: characters, the effects they cue, movement on a scene's navigation, the depth order and the geometry of interface pieces. Reference: [runtime](../api/runtime.md).

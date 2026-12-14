@@ -118,7 +118,10 @@ function lintRules(root: string, checks: readonly Check[]): string[] {
 
 const scratch = mkdtempSync(join(tmpdir(), 'diorama-02-10-lint-'));
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
-const good = parseRule(readFileSync(join(ROOT, RULES_DIR, 'PX-02.json'), 'utf8')).value as Rule;
+// The good rule is a committed judgment rule made into an exact one of a synthetic id (`PX-02`, which the schema allows): the repository holds no exact rule
+// any more, and what the lint refuses is shown on small folders, whatever rules the real folder holds.
+const { review: _review, ...judgment } = parseRule(readFileSync(join(ROOT, RULES_DIR, 'J-01.json'), 'utf8')).value as Rule;
+const good: Rule = { ...judgment, id: 'PX-02', tier: 'A1', check: 'color-budget' };
 const check = (id: string, rules: string[]): Check => ({ id, rules, tier: 'A1', run: () => [] });
 let folders = 0;
 function folderOf(files: Record<string, unknown>): string {

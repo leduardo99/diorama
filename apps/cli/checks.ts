@@ -116,7 +116,7 @@ const sheetChecksOf = (direction: ArtDirection) => direction.checks.filter(check
 
 /**
  * Runs the lock checks (`scope: 'lock'`) of the direction a lock names, once: the same direction that draws the project's sheets, read from the
- * lock's own `direction` field, so a lock alone (a file of tests/fixtures/pixel-bad-locks) is judged without a project around it. A lock that
+ * lock's own `direction` field, so a lock alone is judged without a project around it. A lock that
  * names no direction of the registry, or is not an object, has nothing to judge here (the layout rules say what is wrong with it). The
  * findings are not yet split into open ones and deviations: `matchOverrides` does that, by the sheet `style.lock.json`.
  */

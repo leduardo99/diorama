@@ -92,7 +92,7 @@ export interface BackendSession {
 }
 
 export interface RenderBackend {
-  readonly id: 'chromium' | 'pixel';
+  readonly id: 'chromium';
   /** Names the renderer and its version, for the cache key that comes with the cache. */
   version(): Promise<string>;
   /** Opens a session. A backend starts what it needs (a browser, a server) on its first `open`, never before. */

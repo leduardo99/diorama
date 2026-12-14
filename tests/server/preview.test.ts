@@ -240,6 +240,34 @@ try {
     assert.equal((await app.request(PREVIEW)).status, 200, 'while the cube, which read one token, stays current');
   }
 
+  // Test 7: a project whose lock names a removed direction is one project with an error: its sheet previews answer a schema error that names
+  // the removed direction (never a 500, never a stack), and the first project still answers.
+  {
+    const other = `${name}-removed`;
+    const otherDir = resolve(REPO, 'projects', other);
+    try {
+      cpSync(dir, otherDir, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)/.test(source) });
+      const lock = JSON.parse(readFileSync(resolve(otherDir, 'style.lock.json'), 'utf8')) as Record<string, unknown>;
+      writeFileSync(resolve(otherDir, 'style.lock.json'), JSON.stringify({ ...lock, direction: 'pixel' }));
+      const calls0 = calls.length;
+      const res = await app.request(`/__api/preview?project=${other}&sheet=${SHEET}`);
+      const text = await res.text();
+      assert.ok(res.status >= 400 && res.status < 500, `a removed direction is a client error, not ${res.status}`);
+      const body = JSON.parse(text) as { ok: boolean; code: string; hint?: string; message?: string };
+      assert.equal(body.ok, false);
+      assert.match(body.code, /^schema\./, 'a schema error');
+      assert.match(text, /removed from Diorama on 2026-12-14/, 'that names the removed direction');
+      assert.doesNotMatch(text, /at .*\.ts:\d+/, 'and carries no stack');
+      assert.equal(calls.length, calls0, 'and queues no export');
+      assert.equal((await app.request(PREVIEW)).status, 200, 'the other project still answers');
+      // The catalog does not read the lock, so the list of projects loads with both.
+      const list = await app.request('/__api/projects');
+      assert.equal(list.status, 200, 'the project list still loads');
+    } finally {
+      rmSync(otherDir, { recursive: true, force: true });
+    }
+  }
+
   console.log('✅ Preview route checks passed');
 } finally {
   rmSync(dir, { recursive: true, force: true });

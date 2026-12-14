@@ -35,7 +35,6 @@ const docFiles = [
   resolve('docs/guides/README.md'),
   ...guideDir('docs/guides/volume'),
   ...guideDir('docs/guides/rig'),
-  ...guideDir('docs/guides/pixel'),
   resolve('packages/draw/README.md'),
   resolve('packages/runtime/README.md'),
   resolve('packages/phaser/README.md'),

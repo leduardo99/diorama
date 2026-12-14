@@ -1,8 +1,8 @@
 # pixel
 
 Status: missing
-Decision: rewrite
-Reason: NoctAssetForge's `PixelCanvas` stores colour strings in a grid and needs a browser, so only its ideas were taken, rewritten as `@diorama/pixel` on typed arrays (ported by rewrite, plans 02-07 and 02-08).
+Decision: superseded
+Reason: The pixel direction was removed from Diorama on 2026-12-14 by the maintainer's decision (Diorama makes 2.5D assets only), and no pixel module remains in the repository: `@diorama/pixel`, rig's pixel characters, the pixel backend and the indexed PNG encoder are deleted. The text below is kept as history of what NoctAssetForge had and what was learned from it; it describes code that is gone.
 
 ## Evidence
 
@@ -18,11 +18,11 @@ What carries over as an idea: ordered dither over one shared matrix (`BAYER_4X4_
 
 ## The port
 
-Ported by rewrite on typed arrays (`packages/pixel/src/`), none of it copied: a pixel is an index into the style lock's palette in a `Uint8Array`, index 0 is clear, and a drawing names a token and whole numbers.
+Ported by rewrite on typed arrays (the `@diorama/pixel` package, deleted since), none of it copied: a pixel is an index into the style lock's palette in a `Uint8Array`, index 0 is clear, and a drawing names a token and whole numbers.
 
 **Taken, as ideas:**
 
-- The ASCII legend: a sprite written as rows of characters with a map from a character to a color (`PixelCanvas.drawMatrix`). It became `drawMatrix(rows, legend, ox, oy)` in `packages/pixel/src/ascii.ts`, with a legend of tokens and a strict check before anything is drawn: a ragged row or a character the legend lacks is an Error that names the row, where the original skipped what it did not know.
+- The ASCII legend: a sprite written as rows of characters with a map from a character to a color (`PixelCanvas.drawMatrix`). It became `drawMatrix(rows, legend, ox, oy)` in the `@diorama/pixel` package (deleted since), with a legend of tokens and a strict check before anything is drawn: a ragged row or a character the legend lacks is an Error that names the row, where the original skipped what it did not know.
 - The primitives a pixel artist reaches for: `set`, lines, rectangles, circles and a flood fill, as `set`, `hLine`, `vLine`, `rect`, `rectOutline`, `line`, `ellipse` and `floodFill`, plus `mirrorH`, `mirrorV` and `stamp`. All are integer only: a float is an Error that names the argument, where the original floored it.
 - The ordered dither stays in `@diorama/core` (`BAYER_4X4`), defined once; the pixel package has no dither call yet.
 

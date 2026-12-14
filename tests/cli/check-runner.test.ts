@@ -36,7 +36,7 @@ const lockCheck: Check = {
   scope: 'lock',
   run: () => [{ rule: 'ZZ-02', tier: 'A1', sheet: LOCK_SHEET, cell: 0, frame: 0, x: 0, y: 0, measured: 1, threshold: 0, hint: 'fix the lock' }],
 };
-const direction: ArtDirection = { id: 'volume', backend: 'chromium', checks: [sheetCheck, lockCheck], ruleTags: [], presets: [], trim: true };
+const direction: ArtDirection = { id: 'volume', backend: 'chromium', checks: [sheetCheck, lockCheck], ruleTags: [], trim: true };
 const bare: ArtDirection = { ...direction, checks: [] };
 
 const rendered = (overrides: Partial<RenderedSheet> = {}): RenderedSheet => ({
