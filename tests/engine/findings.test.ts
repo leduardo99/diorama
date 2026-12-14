@@ -16,7 +16,7 @@ const schemaToCore = (finding: FindingData): Finding => finding;
 void coreToSchema;
 void schemaToCore;
 
-const finding: Finding = { rule: 'PX-02', tier: 'A1', sheet: 'props/crate', cell: 0, frame: 0, x: 3, y: 4, measured: 5, threshold: 4, hint: 'redraw it with fewer tokens' };
+const finding: Finding = { rule: 'CL-02', tier: 'A1', sheet: 'props/crate', cell: 0, frame: 0, x: 3, y: 4, measured: 5, threshold: 4, hint: 'redraw it with fewer tokens' };
 
 // Test 1a: a finding with every field validates; one without `rule`, with a fractional position or with an unknown field fails at its path.
 {
@@ -62,15 +62,15 @@ const finding: Finding = { rule: 'PX-02', tier: 'A1', sheet: 'props/crate', cell
 {
   const lockWith = (...overrides: Array<Record<string, unknown>>) => ({ overrides });
   const reason = 'the crate is a hand-colored cover';
-  const accepted = matchOverrides([finding], lockWith({ target: 'props/crate', field: 'rule:PX-02', value: true, reason }));
+  const accepted = matchOverrides([finding], lockWith({ target: 'props/crate', field: 'rule:CL-02', value: true, reason }));
   assert.equal(accepted.open.length, 0, 'an override with a reason accepts the finding');
   assert.deepEqual(accepted.deviations[0].override, { reason }, 'it is listed as a deviation with the reason');
   assert.equal(finding.override, undefined, 'the finding itself is not changed');
-  assert.equal(matchOverrides([finding], lockWith({ target: 'props/*', field: 'rule:PX-02', value: true, reason })).deviations.length, 1, 'a glob names the sheet');
-  assert.equal(matchOverrides([finding], lockWith({ target: 'props/crate', field: 'rule:PX-02', value: true, reason: '   ' })).open.length, 1, 'a blank reason accepts nothing: there is no deviation without a reason');
+  assert.equal(matchOverrides([finding], lockWith({ target: 'props/*', field: 'rule:CL-02', value: true, reason })).deviations.length, 1, 'a glob names the sheet');
+  assert.equal(matchOverrides([finding], lockWith({ target: 'props/crate', field: 'rule:CL-02', value: true, reason: '   ' })).open.length, 1, 'a blank reason accepts nothing: there is no deviation without a reason');
   assert.equal(matchOverrides([finding], lockWith({ target: 'props/crate', field: 'outline', value: false, reason })).open.length, 1, 'an override of the outline changes the drawing and exempts no rule');
-  assert.equal(matchOverrides([finding], lockWith({ target: 'props/barrel', field: 'rule:PX-02', value: true, reason })).open.length, 1, 'an override for another sheet accepts nothing');
-  assert.equal(matchOverrides([finding], lockWith({ target: 'props/crate', field: 'rule:PX-03', value: true, reason })).open.length, 1, 'an override for another rule accepts nothing');
+  assert.equal(matchOverrides([finding], lockWith({ target: 'props/barrel', field: 'rule:CL-02', value: true, reason })).open.length, 1, 'an override for another sheet accepts nothing');
+  assert.equal(matchOverrides([finding], lockWith({ target: 'props/crate', field: 'rule:CL-03', value: true, reason })).open.length, 1, 'an override for another rule accepts nothing');
   assert.equal(matchOverrides([finding], null).open.length, 1, 'no lock, no override');
   assert.equal(matchOverrides([finding], { overrides: 'x' }).open.length, 1, 'a lock whose overrides are not a list is left to the schema');
 }

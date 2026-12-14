@@ -76,9 +76,13 @@ assert.equal(failed({ ...lock(), scale: { character: 0 } })[0].code, 'schema.inv
 for (const named of ['pixel', 'painted', 'cartoon']) {
   const refused = failed({ ...lock(), direction: named });
   assert.deepEqual(codes(refused), ['schema.invalid-value@direction'], `direction "${named}" is refused`);
-  assert.ok(refused[0].hint.includes('2026-12-14') && refused[0].hint.includes('"volume"'), `the hint says what to write: ${refused[0].hint}`);
+  assert.ok(refused[0].hint.includes('"volume"'), `the hint says what to write: ${refused[0].hint}`);
+  assert.equal(refused[0].hint.includes('removed from Diorama on 2026-12-14'), named !== 'cartoon', `a removed direction is told it was removed: ${refused[0].hint}`);
 }
 assert.deepEqual(codes(failed({ ...lock(), direction: 3 })), ['schema.wrong-type@direction']);
+const noDirection = lock();
+delete noDirection.direction;
+assert.deepEqual(codes(failed(noDirection)), ['schema.missing@direction']);
 const withBlock = failed({ ...lock(), pixel: { size: 32, colors: 16, exportScale: 1, displayScale: 4 } });
 assert.deepEqual(codes(withBlock), ['schema.unknown-key@pixel'], 'the pixel block is an unknown key');
 assert.ok(withBlock[0].hint.includes('Allowed keys'), withBlock[0].hint);

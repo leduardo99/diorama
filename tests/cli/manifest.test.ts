@@ -60,16 +60,6 @@ const rgbPng = (w: number, h: number, color: [number, number, number]): Buffer =
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(color, y * (1 + w * 3) + 1 + x * 3);
   return Buffer.concat([SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 };
-/** An 8-bit indexed PNG (colour type 3) of one flat colour: index 1 of a two-entry palette, index 0 clear. The manifest tells such a sheet by its colour type. */
-const indexedPng = (w: number, h: number, color: [number, number, number]): Buffer => {
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(w, 0);
-  ihdr.writeUInt32BE(h, 4);
-  ihdr.set([8, 3, 0, 0, 0], 8);
-  const raw = Buffer.alloc(h * (1 + w), 1);
-  for (let y = 0; y < h; y++) raw[y * (1 + w)] = 0;
-  return Buffer.concat([SIGNATURE, chunk('IHDR', ihdr), chunk('PLTE', Buffer.from([0, 0, 0, ...color])), chunk('tRNS', Buffer.from([0])), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
-};
 const run = (...args: string[]) => spawnSync('npx', ['tsx', 'scripts/manifest.ts', ...args], { encoding: 'utf8' });
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -83,7 +73,7 @@ try {
   assert.equal(r.status, 0, r.stdout + r.stderr);
   const written = read(manifest);
   assert.equal(written.version, 2, 'a manifest is written as version 2');
-  assert.equal(written.sets.sample.platform, undefined, 'a set of RGBA sheets records no platform of its own');
+  assert.equal(written.sets.sample.platform, undefined, 'no set records a platform of its own: every set is compared on the manifest\'s');
   assert.ok(written.sets.sample.sheets.a, 'a sheet at the top of the folder is keyed by its name');
   assert.ok(written.sets.sample.sheets['dir/b'], 'a sheet below a directory is keyed by its path with /');
   assert.match(written.sets.sample.sheets.a.pixels, /^[0-9a-f]{64}$/);
@@ -236,13 +226,13 @@ try {
   
   // A set recorded for another platform is not compared here: the differences would be the platform's, not the change's (D-42).
   const foreign = join(root, 'foreign.json');
-  writeFileSync(foreign, readFileSync(manifest, 'utf8').replace(/"platform": "(?!any)[^"]*"/, '"platform": "plan9-mips"'));
+  writeFileSync(foreign, readFileSync(manifest, 'utf8').replace(/"platform": "[^"]*"/, '"platform": "plan9-mips"'));
   r = run('check', '--set', `sample=${assets}`, '--manifest', foreign, '--out', join(root, 'foreign-fixed.json'));
   assert.equal(r.status, 2, 'a Chromium-rendered set recorded on another platform is a usage error, not a list of differences');
   assert.match(r.stderr, /^Error: set "sample" is compared on plan9-mips and this machine is /m);
   assert.equal(existsSync(join(root, 'foreign-fixed.json')), false, 'and nothing is written');
   r = run('check', '--set', `fresh=${makeAssets('fresh')}`, '--manifest', foreign, '--out', join(root, 'foreign-fresh.json'));
-  assert.equal(r.status, 2, 'a new set without a platform belongs to the manifest\'s platform too');
+  assert.equal(r.status, 2, 'a new set belongs to the manifest\'s platform too');
 
   // A long list is cut at 40 lines with a count, as compare-exports does.
   const many = join(root, 'many');
@@ -334,86 +324,76 @@ try {
     assert.match(checked14.stdout, /changed: 1\n\s+a \[atlas\]/, 'check says the kind too');
   }
 
-  // Test 15 (D-42): version 2 carries a platform for each set, and a version 1 file still reads, every hash as it was.
+  // Test 15: a version 1 file still reads, every hash as it was, and so does a version 2 file whose set records a platform (an older file).
   {
-    /** A set of 8-bit indexed PNGs, which no backend writes any more but the manifest still tells by their colour type, and an atlas. */
-    const indexed = (name: string, shade = 10): string => {
-      const dir = join(root, name);
-      put(dir, 'props/crate.png', indexedPng(4, 4, [shade, 20, 30]));
-      put(dir, 'props/crate.json', '{"frames":{"crate":{"w":4,"h":4}},"meta":{"filter":"nearest"}}');
-      return dir;
-    };
-    const pixelAssets = indexed('pixel-set');
-    const rgbaAssets = makeAssets('mixed-rgba');
+    const first = makeAssets('mixed-first');
+    const second = join(root, 'mixed-second');
+    put(second, 'props/crate.png', image(4, 4, [10, 20, 30, 255]));
+    put(second, 'props/crate.json', '{"frames":{"crate":{"w":4,"h":4}},"meta":{"filter":"nearest"}}');
     const both = join(root, 'v2.json');
-    assert.equal(run('write', '--set', `pixel=${pixelAssets}`, '--set', `chromium=${rgbaAssets}`, '--out', both).status, 0);
+    assert.equal(run('write', '--set', `first=${first}`, '--set', `second=${second}`, '--out', both).status, 0);
     const v2 = read(both);
     assert.equal(v2.version, 2);
-    assert.equal(v2.sets.pixel.platform, 'any', 'a set of indexed PNGs is recorded as platform "any"');
-    assert.equal(v2.sets.chromium.platform, undefined, 'a set of RGBA sheets records none');
-    assert.equal(v2.sets.pixel.sheets['props/crate'].size, '4x4');
+    assert.equal(v2.sets.first.platform, undefined, 'no set records a platform');
+    assert.equal(v2.sets.second.platform, undefined, 'not even one of images that no browser drew');
+    assert.equal(v2.sets.second.sheets['props/crate'].size, '4x4');
     assert.equal(readFileSync(both, 'utf8').split('\n').filter(l => l.includes('"pixels"')).length, 3, 'still one sheet per line');
     assert.equal(run('write', '--set', `mixed=${join(root, 'half')}`, '--out', join(root, 'x2.json')).status, 2, 'a missing folder is still a usage error');
-    const halfway = join(root, 'half');
-    put(halfway, 'a.png', image(2, 2, [1, 1, 1, 255]));
-    put(halfway, 'b.png', indexedPng(2, 2, [1, 1, 1]));
-    assert.equal(run('write', '--set', `half=${halfway}`, '--out', join(root, 'half.json')).status, 0);
-    assert.equal(read(join(root, 'half.json')).sets.half.platform, undefined, 'one RGBA sheet among indexed ones is not a set that is the same everywhere');
 
     // Version 1 -> 2: the same hashes, read and compared.
     const v1 = join(root, 'v1.json');
-    writeFileSync(v1, JSON.stringify({ version: 1, platform: v2.platform, sets: { pixel: v2.sets.pixel.sheets, chromium: v2.sets.chromium.sheets } }, null, 2));
+    writeFileSync(v1, JSON.stringify({ version: 1, platform: v2.platform, sets: { first: v2.sets.first.sheets, second: v2.sets.second.sheets } }, null, 2));
     let d = run('diff', v1, both);
-    assert.equal(d.status, 1, 'the format and the platform of the pixel set differ');
-    assert.match(d.stdout, /Set "pixel": platform of the manifest -> any\./);
-    assert.match(d.stdout, /0 sheets changed: 0 atlas, 0 pixels, 0 both; 0 added, 0 removed; 1 platform change\./, 'and no sheet differs');
-    let c = run('check', '--set', `chromium=${rgbaAssets}`, '--manifest', v1, '--out', join(root, 'v1-out.json'));
+    assert.equal(d.status, 0, `the same sheets in version 1 and 2 do not differ: ${d.stdout}${d.stderr}`);
+    assert.match(d.stdout, /No sheet differs\./);
+    let c = run('check', '--set', `first=${first}`, '--manifest', v1, '--out', join(root, 'v1-out.json'));
     assert.equal(c.status, 0, `a version 1 manifest checks as it did: ${c.stdout}${c.stderr}`);
     assert.match(c.stdout, /The manifest matches\./);
-    // Adding the pixel set to a version 1 manifest: the corrected file is version 2, every sheet it had unchanged, the new set "any".
+    // Adding a set to a version 1 manifest: the corrected file is version 2, every sheet it had unchanged, the new set listed as added.
     const v1Fixed = join(root, 'v1-fixed.json');
-    const v1Chromium = join(root, 'v1-chromium.json');
-    writeFileSync(v1Chromium, JSON.stringify({ version: 1, platform: v2.platform, sets: { chromium: v2.sets.chromium.sheets } }, null, 2));
-    c = run('check', '--set', `chromium=${rgbaAssets}`, '--set', `pixel=${pixelAssets}`, '--manifest', v1Chromium, '--out', v1Fixed);
+    const v1First = join(root, 'v1-first.json');
+    writeFileSync(v1First, JSON.stringify({ version: 1, platform: v2.platform, sets: { first: v2.sets.first.sheets } }, null, 2));
+    c = run('check', '--set', `first=${first}`, '--set', `second=${second}`, '--manifest', v1First, '--out', v1Fixed);
     assert.equal(c.status, 1, 'a set that is new fails the check, as any new sheet does');
-    assert.match(c.stdout, /Set "pixel" \(platform any\):\nadded: 1\n\s+props\/crate/);
+    assert.match(c.stdout, /Set "second":\nadded: 1\n\s+props\/crate/);
     const upgraded = read(v1Fixed);
     assert.equal(upgraded.version, 2);
-    assert.deepEqual(upgraded.sets.chromium.sheets, v2.sets.chromium.sheets, 'every sheet of version 1 comes through with the hashes it had');
-    assert.deepEqual(upgraded.sets.pixel, v2.sets.pixel);
-    d = run('diff', v1Chromium, v1Fixed);
-    assert.match(d.stdout, /Set "pixel" is new \(platform any\)\./);
-    assert.match(d.stdout, /0 sheets changed: .*1 added, 0 removed/, 'the diff of the upgrade adds the pixel sheets and changes none');
-    assert.equal(run('diff', v1Chromium, v1Fixed, '--expect', 'atlas-only').status, 1, 'a new set is not atlas-only');
+    assert.deepEqual(upgraded.sets.first.sheets, v2.sets.first.sheets, 'every sheet of version 1 comes through with the hashes it had');
+    assert.deepEqual(upgraded.sets.second, v2.sets.second);
+    d = run('diff', v1First, v1Fixed);
+    assert.match(d.stdout, /Set "second" is new\./);
+    assert.match(d.stdout, /0 sheets changed: .*1 added, 0 removed/, 'the diff of the upgrade adds the sheets and changes none');
+    assert.equal(run('diff', v1First, v1Fixed, '--expect', 'atlas-only').status, 1, 'a new set is not atlas-only');
     // The file is read back the same: version 2 round trips with every hash unchanged.
-    assert.equal(run('check', '--set', `chromium=${rgbaAssets}`, '--set', `pixel=${pixelAssets}`, '--manifest', v1Fixed, '--out', join(root, 'again-out.json')).status, 0);
+    assert.equal(run('check', '--set', `first=${first}`, '--set', `second=${second}`, '--manifest', v1Fixed, '--out', join(root, 'again-out.json')).status, 0);
     assert.equal(run('diff', v1Fixed, both, '--expect', 'atlas-only').status, 0, 'two writes of the same sheets are the same');
 
-    // The platform rule: a set recorded "any" is checked on any machine, one without a platform only on the manifest's.
-    const elsewhere = join(root, 'elsewhere.json');
-    writeFileSync(elsewhere, readFileSync(both, 'utf8').replace(/("version": 2,\n  "platform": )"[^"]*"/, '$1"plan9-mips"'));
-    c = run('check', '--set', `pixel=${pixelAssets}`, '--manifest', elsewhere, '--out', join(root, 'elsewhere-out.json'));
-    assert.equal(c.status, 0, `a pixel set is checked on another platform: ${c.stdout}${c.stderr}`);
+    // A version 2 file of the older kind: a set that records `platform: "any"` reads, is compared on the manifest's platform and is written back without one.
+    const older = join(root, 'older.json');
+    writeFileSync(older, readFileSync(both, 'utf8').replace('"second": {\n', '"second": {\n      "platform": "any",\n'));
+    assert.equal(read(older).sets.second.platform, 'any', 'the test file records the old platform');
+    assert.equal(run('diff', older, both).status, 0, 'the older file differs from the new one in no sheet and no platform');
+    c = run('check', '--set', `second=${second}`, '--manifest', older, '--out', join(root, 'older-out.json'));
+    assert.equal(c.status, 0, `${c.stdout}${c.stderr}`);
     assert.match(c.stdout, /The manifest matches\./);
-    c = run('check', '--set', `chromium=${rgbaAssets}`, '--manifest', elsewhere, '--out', join(root, 'elsewhere-out2.json'));
-    assert.equal(c.status, 2, 'a Chromium set is not');
-    assert.match(c.stderr, /set "chromium" is compared on plan9-mips/);
-    c = run('check', '--set', `pixel=${pixelAssets}`, '--set', `chromium=${rgbaAssets}`, '--manifest', elsewhere, '--out', join(root, 'elsewhere-out3.json'));
-    assert.equal(c.status, 2, 'asking for both fails as a whole');
-    // A change to the pixel set is found anywhere, and the corrected file keeps the manifest's platform and the other set as it was.
-    const changedPixels = indexed('pixel-changed', 99);
-    c = run('check', '--set', `pixel=${changedPixels}`, '--manifest', elsewhere, '--out', join(root, 'elsewhere-fixed.json'));
+    const elsewhere = join(root, 'elsewhere.json');
+    writeFileSync(elsewhere, readFileSync(older, 'utf8').replace(/("version": 2,\n  "platform": )"[^"]*"/, '$1"plan9-mips"'));
+    c = run('check', '--set', `second=${second}`, '--manifest', elsewhere, '--out', join(root, 'elsewhere-out.json'));
+    assert.equal(c.status, 2, 'a set once recorded "any" is no longer checked on another platform');
+    assert.match(c.stderr, /set "second" is compared on plan9-mips/);
+    c = run('check', '--set', `first=${first}`, '--manifest', elsewhere, '--out', join(root, 'elsewhere-out2.json'));
+    assert.equal(c.status, 2, 'nor is any other');
+    // A change is found on the manifest's own platform, and the corrected file keeps the platform and the sets that were not checked.
+    const changed = join(root, 'mixed-changed');
+    put(changed, 'props/crate.png', image(4, 4, [99, 20, 30, 255]));
+    put(changed, 'props/crate.json', '{"frames":{"crate":{"w":4,"h":4}},"meta":{"filter":"nearest"}}');
+    c = run('check', '--set', `second=${changed}`, '--manifest', older, '--out', join(root, 'older-fixed.json'));
     assert.equal(c.status, 1);
     assert.match(c.stdout, /changed: 1\n\s+props\/crate \[pixels\]/);
-    const fixedElsewhere = read(join(root, 'elsewhere-fixed.json'));
-    assert.equal(fixedElsewhere.platform, 'plan9-mips', 'the corrected manifest keeps the platform of the one it corrects');
-    assert.deepEqual(fixedElsewhere.sets.chromium, v2.sets.chromium, 'a set that was not checked is carried forward with its platform');
-    assert.equal(fixedElsewhere.sets.pixel.platform, 'any');
-    // A set that stops being the same everywhere is a change, told as such.
-    put(pixelAssets, 'props/extra.png', image(2, 2, [1, 1, 1, 255]));
-    c = run('check', '--set', `pixel=${pixelAssets}`, '--manifest', both, '--out', join(root, 'platform-out.json'));
-    assert.equal(c.status, 1);
-    assert.match(c.stdout, /Set "pixel": platform any -> of the manifest\./);
+    const fixed = read(join(root, 'older-fixed.json'));
+    assert.equal(fixed.platform, v2.platform, 'the corrected manifest keeps the platform of the one it corrects');
+    assert.deepEqual(fixed.sets.first, v2.sets.first, 'a set that was not checked is carried forward');
+    assert.equal(fixed.sets.second.platform, undefined, 'and no set is written with a platform');
     // A version 1 file that holds more than hashes is refused with the schema's words.
     writeFileSync(join(root, 'bad.json'), JSON.stringify({ version: 1, platform: 'x', sets: {}, bogus: 1 }));
     d = run('diff', join(root, 'bad.json'), both);

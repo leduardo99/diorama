@@ -1,5 +1,5 @@
 /**
- * Searching the rules (RULE-03, D-23): at most five rules, scoped by the project's direction, size and outline, each with its
+ * Searching the rules (RULE-03, D-23): at most five rules, scoped by the project's direction and outline, each with its
  * statement, tier, enforcing check and a citation, from the prebuilt index; `show` prints one in full and guesses an id; and the
  * index is never half written. The searches run on synthetic rules roots, and the command on the committed rules, whatever
  * their ids and directions: no exact rule is named here, so adding, restating or deleting a rule needs no change to this test.
@@ -72,13 +72,11 @@ const alone = rulesFolder('alone', [real]);
   assert.deepEqual(searchRules('zzzz-nothing', {}, alone).results, [], 'a query nothing matches finds nothing');
 }
 
-// Test 2b: the scope holds the rule out: another direction, a size or an outline mode the rule does not name.
+// Test 2b: the scope holds the rule out: an outline mode the rule does not name.
 {
-  assert.deepEqual(searchRules('colors', { direction: 'painted' }, alone).results, [], 'a project of another direction does not get the rule');
   assert.equal(searchRules('colors', { direction: 'volume' }, alone).results.length, 1, 'a project of its direction does');
-  const narrow = rulesFolder('narrow', [{ ...real, appliesTo: { ...real.appliesTo, size: [16, 16], outline: ['single'] } }]);
-  assert.equal(searchRules('colors', { direction: 'volume', size: 16, outline: 'single' }, narrow).results.length, 1, 'size and outline inside the rule hold');
-  assert.deepEqual(searchRules('colors', { direction: 'volume', size: 32 }, narrow).results, [], 'a size outside its range holds it out');
+  const narrow = rulesFolder('narrow', [{ ...real, appliesTo: { ...real.appliesTo, outline: ['single'] } }]);
+  assert.equal(searchRules('colors', { direction: 'volume', outline: 'single' }, narrow).results.length, 1, 'an outline mode inside the rule holds');
   assert.deepEqual(searchRules('colors', { direction: 'volume', outline: 'selective' }, narrow).results, [], 'an outline mode it does not name holds it out');
   assert.equal(searchRules('colors', {}, narrow).results.length, 1, 'no scope holds nothing out');
 }
@@ -138,7 +136,7 @@ const alone = rulesFolder('alone', [real]);
   const parsed = parseJson(search.stdout, rulesSearchResultSchema, 'rules search --json');
   assert.ok(parsed.ok, 'the JSON fits its schema');
   if (parsed.ok) {
-    assert.deepEqual([parsed.value.scope.direction, parsed.value.scope.size, parsed.value.scope.outline], ['volume', undefined, 'single'], 'the project sets the scope');
+    assert.deepEqual([parsed.value.scope.direction, parsed.value.scope.outline], ['volume', 'single'], 'the project sets the scope');
     for (const result of parsed.value.results) assert.ok(committed.find(rule => rule.id === result.id)?.direction.includes('volume'), `${result.id} names the volume direction`);
   }
   const text = cli('rules', 'search', judgment.id);

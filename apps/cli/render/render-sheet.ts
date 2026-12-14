@@ -147,7 +147,7 @@ export async function renderSheet(session: BackendSession, request: RenderReques
 
 /**
  * Gives a render the reads of the lock it was drawn under and stores it, unless the lock changed while it was drawn (then it is
- * stored under neither). A backend that reports its reads (a pixel sheet: the exact tokens and fields) is stored under them alone;
+ * stored under neither). A backend that reports its reads (the exact tokens and fields it read) is stored under them alone;
  * one that reports none is stored under the whole lock (`'*'`).
  */
 async function keep(caching: RenderCaching, key: string | null, lock: LockSource | undefined, stamp: LockStamp | null, drawn: RenderedSheet): Promise<RenderedSheet> {
@@ -200,8 +200,7 @@ async function drawSheet(session: BackendSession, request: RenderRequest, stamp:
   let layout: TrimmedLayout | undefined;
   const lockHash = lockHashOf(stamp, output.reads);
   const untrimmed = buildAtlas(output, request, undefined, lockHash);
-  // A pixel sheet is never trimmed (D-40): its cells stay whole, so an engine slices every sheet of a set alike.
-  if (untrimmed && options.trim && !output.pixel && ext === 'png' && !options.noJson && (frameCount > 1 || directionCount > 1)) {
+  if (untrimmed && options.trim && ext === 'png' && !options.noJson && (frameCount > 1 || directionCount > 1)) {
     const before = output.image.length;
     const cells = Object.entries(untrimmed.frames).map(([name, f]) => ({ name, x: f.x, y: f.y, width: f.width, height: f.height }));
     let trimmed: ReturnType<typeof trimSheet>;

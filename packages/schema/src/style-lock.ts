@@ -12,6 +12,7 @@
  */
 
 import { z } from 'zod';
+import { isRemovedDirection, removedDirectionHint } from './direction.js';
 import { validate, parseJson, type ParsedJson, type SchemaResult } from './issues.js';
 
 const str = z.string().min(1);
@@ -23,17 +24,16 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/, 'a lowercase #rrggbb color such
 const paletteSource = z.strictObject({ name: str, author: str, url: str, licence: str, accessed: str });
 
 /**
- * The art direction of the project: Diorama makes 2.5D assets, so the one direction is `volume`. The other directions it once had
- * were removed on 2026-12-14; a lock that still names one is told so and told what to write (the registry,
- * apps/cli/direction-registry.ts, says the same when `check` or `export` meets it first).
+ * The art direction of the project: Diorama makes 2.5D assets, so the one direction is `volume`. The directions it once had
+ * were removed on 2026-12-14; a lock that still names one is told so and told what to write, in the words the registry
+ * (apps/cli/direction-registry.ts) uses when `check` or `export` meets it first (`./direction.ts`).
  */
 const direction = z.string().superRefine((value, ctx) => {
-  if (value === 'volume') return;
-  ctx.addIssue({
-    code: 'custom',
-    message: `the direction ${JSON.stringify(value)} is not one Diorama makes: it makes 2.5D assets only (direction "volume"), and its other directions were removed on 2026-12-14. Set "direction" to "volume"`,
-  });
-});
+  if (value !== 'volume') {
+    const message = isRemovedDirection(value) ? removedDirectionHint(value) : `the direction ${JSON.stringify(value)} is not one Diorama makes: it makes 2.5D assets only. Set "direction" to "volume"`;
+    ctx.addIssue({ code: 'custom', message });
+  }
+}) as unknown as z.ZodType<'volume', string>;
 
 const palette = z.strictObject({
   source: paletteSource.optional(),

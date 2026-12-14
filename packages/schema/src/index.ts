@@ -11,6 +11,7 @@ export * from './files.js';
 export * from './viewer.js';
 export * from './server.js';
 export * from './render.js';
+export * from './direction.js';
 export * from './style-lock.js';
 export * from './rule.js';
 export * from './finding.js';

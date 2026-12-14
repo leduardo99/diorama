@@ -14,11 +14,11 @@
  *
  * Each changed sheet is told as `pixels` (its decoded image or its size changed), `atlas` (only its atlas JSON changed) or `both`.
  *
- * The manifest is version 2 (D-42): each set has its `sheets` and, optionally, a `platform`. A set whose sheets are all 8-bit
- * indexed PNGs (only the pixel backend writes those, with no browser) is recorded as `any`: its pixels and atlases are the same on
- * every machine, so it may be checked anywhere. A set without a platform is Chromium's and is comparable only on the manifest's own
- * platform: checking it on another machine exits 2 with a message instead of listing differences that are only the platform.
- * A version 1 file is still read: it converts in memory, every hash as it was, and the next `write` or corrected `--out` is version 2.
+ * The manifest is version 2: the machine's `platform` and the sets with their `sheets`. Every set is Chromium's, so every set is
+ * comparable only on the manifest's own platform: checking one on another machine exits 2 with a message instead of listing
+ * differences that are only the platform. A version 1 file is still read (it converts in memory, every hash as it was, and the next
+ * `write` or corrected `--out` is version 2), and so is a version 2 file whose set records a `platform` (an older file: it is
+ * compared on the manifest's platform and not written back).
  *
  * `diff` compares two manifest files, so it runs on any machine (a Mac cannot make the linux-x64 hashes, but it can compare two
  * manifests): it lists the changed, added and removed sheets of every set, with the kind of each change, and exits 0 when the
@@ -34,7 +34,7 @@
 import { existsSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { manifestSchema, parseJson } from '@diorama/schema';
-import { ANY_PLATFORM, type ChangeKind, type ExportsManifest, type ManifestSet, byCodeUnit, diffSets, formatManifest, hashAssets, platformOfAssets, toManifest } from '../apps/cli/sheet-hash.js';
+import { type ChangeKind, type ExportsManifest, type ManifestSet, byCodeUnit, diffSets, formatManifest, hashAssets, toManifest } from '../apps/cli/sheet-hash.js';
 
 function fail(message: string): never {
   console.error(`Error: ${message}`);
@@ -62,8 +62,8 @@ function readManifest(file: string): ExportsManifest {
 }
 
 /** Prints the changed, added and removed sheets of a set, each changed one with its kind; `cap` cuts a long list with a count. */
-function printDiff(name: string, { changed, added, removed }: ReturnType<typeof diffSets>, cap: number, platform?: string): void {
-  console.log(`Set "${name}"${platform !== undefined ? ` (platform ${platform})` : ''}:`);
+function printDiff(name: string, { changed, added, removed }: ReturnType<typeof diffSets>, cap: number): void {
+  console.log(`Set "${name}":`);
   const show = <T>(title: string, list: T[], line: (item: T) => string) => {
     if (list.length) console.log(`${title}: ${list.length}\n${list.slice(0, cap).map(item => `  ${line(item)}`).join('\n')}${list.length > cap ? `\n  … and ${list.length - cap} more` : ''}`);
   };
@@ -92,22 +92,16 @@ function runDiff(args: string[]): never {
   const counts: Record<ChangeKind, number> = { pixels: 0, atlas: 0, both: 0 };
   let added = 0;
   let removed = 0;
-  let platforms = 0;
   let differs = false;
   for (const name of [...new Set([...Object.keys(before.sets), ...Object.keys(after.sets)])].sort(byCodeUnit)) {
     const wasThere = Object.hasOwn(before.sets, name);
     const isThere = Object.hasOwn(after.sets, name);
     const diff = diffSets(before.sets[name]?.sheets ?? {}, after.sets[name]?.sheets ?? {});
-    const moved = wasThere && isThere && before.sets[name].platform !== after.sets[name].platform;
-    if (wasThere && isThere && !moved && !diff.changed.length && !diff.added.length && !diff.removed.length) continue;
+    if (wasThere && isThere && !diff.changed.length && !diff.added.length && !diff.removed.length) continue;
     differs = true;
-    if (!wasThere) console.log(`Set "${name}" is new${after.sets[name]?.platform !== undefined ? ` (platform ${after.sets[name].platform})` : ''}.`);
+    if (!wasThere) console.log(`Set "${name}" is new.`);
     if (!isThere) console.log(`Set "${name}" is gone.`);
-    if (moved) {
-      platforms++;
-      console.log(`Set "${name}": platform ${before.sets[name].platform ?? 'of the manifest'} -> ${after.sets[name].platform ?? 'of the manifest'}.`);
-    }
-    printDiff(name, diff, Infinity, wasThere && isThere ? undefined : after.sets[name]?.platform);
+    printDiff(name, diff, Infinity);
     for (const { kind } of diff.changed) counts[kind]++;
     added += diff.added.length;
     removed += diff.removed.length;
@@ -117,11 +111,11 @@ function runDiff(args: string[]): never {
     process.exit(0);
   }
   const changed = counts.pixels + counts.atlas + counts.both;
-  console.log(`${changed} sheet${changed === 1 ? '' : 's'} changed: ${counts.atlas} atlas, ${counts.pixels} pixels, ${counts.both} both; ${added} added, ${removed} removed${platforms ? `; ${platforms} platform change${platforms === 1 ? '' : 's'}` : ''}.`);
+  console.log(`${changed} sheet${changed === 1 ? '' : 's'} changed: ${counts.atlas} atlas, ${counts.pixels} pixels, ${counts.both} both; ${added} added, ${removed} removed.`);
   if (expect === undefined) process.exit(1);
   const moved = counts.pixels + counts.both;
-  if (moved || added || removed || platforms) {
-    console.log(`Not atlas-only: ${moved} changed pixels or size, ${added} added, ${removed} removed, ${platforms} platform changes.`);
+  if (moved || added || removed) {
+    console.log(`Not atlas-only: ${moved} changed pixels or size, ${added} added, ${removed} removed.`);
     process.exit(1);
   }
   console.log('Atlas-only: no pixel, size, added or removed sheet changed.');
@@ -188,8 +182,7 @@ const current: ExportsManifest['sets'] = {};
 for (const [name, dir] of Object.entries(sets)) {
   if (!existsSync(dir) || !statSync(dir).isDirectory()) fail(`${dir} is not a folder (set "${name}").`);
   try {
-    const where = platformOfAssets(dir);
-    current[name] = { ...(where !== undefined ? { platform: where } : {}), sheets: hashAssets(dir) };
+    current[name] = { sheets: hashAssets(dir) };
   } catch (error) {
     fail((error as Error).message);
   }
@@ -213,22 +206,18 @@ if (existsSync(manifestFile)) {
   missing = true;
   console.log(`No committed manifest was found at ${manifestFile}: every sheet below is new.`);
 }
-// A set that records no platform is comparable only on the manifest's own (D-42): elsewhere its differences would be the platform's.
-for (const [name, set] of Object.entries(current)) {
-  const where = committed.sets[name] ? committed.sets[name].platform ?? committed.platform : set.platform ?? committed.platform;
-  if (where !== ANY_PLATFORM && where !== platform) {
-    fail(`set "${name}" is compared on ${where} and this machine is ${platform}: a Chromium-rendered set differs between platforms, so check it where the manifest was made (CI, linux-x64). Only a set recorded with platform "${ANY_PLATFORM}" (a pixel set, drawn with no browser) is checked anywhere.`);
-  }
+// Every set is comparable only on the manifest's own platform: elsewhere its differences would be the platform's, not the change's.
+if (!missing && committed.platform !== platform) {
+  const [name] = Object.keys(current);
+  fail(`set "${name}" is compared on ${committed.platform} and this machine is ${platform}: a Chromium-rendered set differs between platforms, so check it where the manifest was made (CI, linux-x64).`);
 }
 let differs = false;
 for (const [name, set] of Object.entries(current)) {
   const recorded: ManifestSet | undefined = committed.sets[name];
   const { changed, added, removed } = diffSets(recorded?.sheets ?? {}, set.sheets);
-  const moved = recorded !== undefined && recorded.platform !== set.platform;
-  if (moved) console.log(`Set "${name}": platform ${recorded.platform ?? 'of the manifest'} -> ${set.platform ?? 'of the manifest'}.`);
-  if (!moved && !changed.length && !added.length && !removed.length) continue;
+  if (!changed.length && !added.length && !removed.length) continue;
   differs = true;
-  printDiff(name, { changed, added, removed }, 40, recorded ? undefined : set.platform);
+  printDiff(name, { changed, added, removed }, 40);
 }
 if (!differs && !missing) {
   console.log('The manifest matches.');

@@ -47,7 +47,7 @@ console.log('🧪 Checking the art direction registry ...\n');
     assert.equal(typeof backend.version, 'function');
     await backend.close();
   }
-  assert.equal(directions.volume.trim, true);
+  assert.deepEqual(Object.keys(directions.volume).sort(), ['backend', 'checks', 'id', 'ruleTags'], 'a direction is its id, its backend, its checks and its rule tags: nothing else');
 }
 
 // No code outside the registry tests a lock's direction for a removed one (the options of `new-project`, a flag of the command line, are not a lock).
