@@ -20,6 +20,5 @@ export { definePixelAsset, isPixelAsset, type PixelAsset, type PixelAssetInput, 
 export { BLOB_BITS, BLOB_MASKS, EDGE_BITS, QUADRANTS, QUADRANT_STATES, composeBlob, quadrantState, reduceBlob, wangMasks, type Quadrant, type QuadrantBuffers, type QuadrantState } from './autotile.js';
 export { definePixelTileSet, type BlobTileSetInput, type QuarterDrawings, type TileContext, type TileDrawing, type TileSetInput, type WangTileSetInput } from './tileset.js';
 export { DITHER_LEVELS, dither, type DitherRegion } from './dither.js';
-export * from './review/index.js';
 export { pixelDirection } from './direction.js';
 export { binaryAlpha, colorBudget, doubles, integerGrid, jitter, loopClosure, transitionEnds, clipsOf, stillOf, badRampSteps, nearDuplicateFindings, nearDuplicates, nearPairs, orphans, outlineLight, outlineThickness, paletteClosure, pixelChecks, protrusions, rampOrder, rampOrderFindings, THRESHOLDS, coverageOf, mismatchesOf, sameMaterial, seamsOf, CLEAR, tokensOfLock, tileCoverage, tileEdges, tileWrap, type CellGrid, type ClipView, type EdgeMismatch, type NearPair, type RampStep } from './checks/index.js';
