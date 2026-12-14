@@ -9,14 +9,15 @@
  * browser are shared by every session; each session (an export lane) keeps its own pages.
  */
 
-import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
-import { createServer, type ViteDevServer } from 'vite';
-import { readFileSync } from 'node:fs';
+import type { Browser, BrowserContext, Page } from 'playwright';
+import type { ViteDevServer } from 'vite';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pc from 'picocolors';
 import { serverOn } from '../../dev-server.js';
-import { chromiumRevisionOf, platformOf } from '../versions.js';
+import { launchBrowser } from '../browser.js';
+import { PLAYWRIGHT_MANIFEST, chromiumRevisionOf, platformOf } from '../versions.js';
 import {
   SheetError,
   type BackendOutput, type BackendProject, type BackendSession, type GroupMeta, type ImageFormat, type RenderBackend,
@@ -90,6 +91,8 @@ async function ensureServer(rootDir: string, preferredUrl?: string): Promise<{ o
     console.error(pc.dim(`  Port 5173 is ${who}: exporting with a server of its own.`));
   }
 
+  // Loaded here and not at the top of the file: a command that never renders never loads Vite (REND-07).
+  const { createServer } = await import('vite');
   const server: ViteDevServer = await createServer({
     root: rootDir,
     // The exporter's own server has no API and no token: the runner pages never call it (vite.config.ts, mode 'export').
@@ -320,10 +323,16 @@ class ChromiumSession implements BackendSession {
   }
 }
 
-/** The Chromium revision this Playwright launches, read from its manifest: no browser is started to ask. */
-function bundledChromium(): string | null {
+/**
+ * The Chromium revision this Playwright launches, read from its manifest: no browser is started to ask, and Playwright is not
+ * loaded (the file is read from the repository, where `check` and `inspect` look for it too, and only a layout that keeps it
+ * elsewhere asks Node to find the package).
+ */
+function bundledChromium(rootDir: string): string | null {
   try {
-    return chromiumRevisionOf(readFileSync(fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core'))), 'utf8'));
+    const here = resolve(rootDir, PLAYWRIGHT_MANIFEST);
+    const file = existsSync(here) ? here : fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core')));
+    return chromiumRevisionOf(readFileSync(file, 'utf8'));
   } catch {
     return null;
   }
@@ -341,10 +350,11 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
     const serverStart = Date.now();
     const browserStart = Date.now();
     const server = ensureServer(rootDir, options.serverUrl).then((s) => { timings.server = Date.now() - serverStart; return s; });
-    const browser = chromium.launch({
-      headless: true,
-      args: ['--enable-webgl', '--font-render-hinting=medium'],
-    }).then((b) => { launched = b; timings.browser = Date.now() - browserStart; return b; });
+    // Playwright is loaded here too, and the browser is fetched first when it is not installed (apps/cli/render/browser.ts).
+    const browser = import('playwright').then(({ chromium }) => launchBrowser(
+      () => chromium.launch({ headless: true, args: ['--enable-webgl', '--font-render-hinting=medium'] }),
+      () => chromium.executablePath(),
+    )).then((b) => { launched = b; timings.browser = Date.now() - browserStart; return b; });
     const [serverResult, browserResult] = await Promise.allSettled([server, browser]);
     if (serverResult.status === 'rejected' || browserResult.status === 'rejected') {
       if (browserResult.status === 'fulfilled') await browserResult.value.close().catch(() => {});
@@ -363,7 +373,7 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
     async version() {
       // Chromium draws a little differently on each platform, so the platform is part of what a cached image was drawn by.
       const platform = platformOf(process);
-      const bundled = bundledChromium();
+      const bundled = bundledChromium(rootDir);
       if (bundled) return `${bundled} on ${platform}`;
       starting ??= start();
       return `chromium ${(await starting).browser.version()} on ${platform}`;

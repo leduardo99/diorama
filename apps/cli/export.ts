@@ -54,6 +54,7 @@ import { backendFor, directionOf } from './directions.js';
 import { formatFinding, judgeSheet, matchOverrides, readLockFile } from './checks.js';
 import type { Finding } from '@diorama/core/checks';
 import { createRenderCache } from './render/cache.js';
+import { BrowserUnavailableError } from './render/browser.js';
 import { MAX_DEFAULT_JOBS, defaultJobs, poolClock, runLanes } from './render/pool.js';
 import { createKeyer } from './render/key.js';
 import { createLockStamp, type LockSource } from './render/lock-hash.js';
@@ -801,16 +802,28 @@ async function main() {
         for (const finding of result.judged?.deviations ?? []) console.log(`     ${pc.dim('↳ declared deviation:')} ${pc.dim(formatFinding(finding))}`);
       };
 
+      // No browser to draw with (REND-07): every sheet that needed one fails with the same one line, which is printed once.
+      let noBrowser: string | undefined;
+      let noBrowserPrinted = false;
       const outcomes = await runLanes(tasks, {
         size: jobs,
         open: openSession,
         run: async (lane, task) => {
-          const result = await exportSingleAsset(lane, task, assetsDir, args, caching, lock, judge);
+          let result;
+          try {
+            result = await exportSingleAsset(lane, task, assetsDir, args, caching, lock, judge);
+          } catch (err) {
+            if (err instanceof BrowserUnavailableError) noBrowser = err.message;
+            throw err;
+          }
           await printResult(result);
           return result;
         },
         onSettled: (task, _index, outcome) => {
-          if ('error' in outcome) {
+          if ('error' in outcome && outcome.error === noBrowser) {
+            if (!noBrowserPrinted) console.error(pc.red(`  ${noBrowser}`));
+            noBrowserPrinted = true;
+          } else if ('error' in outcome) {
             console.error(
               `  ${pc.red('✖')} ${pc.bold(task.outRelBase)} ` +
               pc.red(`FAILED: ${outcome.error}`)
