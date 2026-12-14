@@ -6,7 +6,7 @@
   "baseline": "docs/perf/baseline.json",
   "notes": [
     "Baseline: wall 45.4 s (typecheck 4977, server 738, browser 171, render 28871, write 8843 ms), peak RSS 1839 MB, from Bench run 48633238096.",
-    "Which scenario applies is decided by the volume re-measure (plan 03-09); the numbers can be restated there.",
+    "Which scenario applies was decided by the volume re-measure (plan 03-09, #161): the verdict is stay, so Scenario A applies and Scenario B is not pursued.",
     "Scenario A's wall time of 40 s rests on 03-10, 03-12 and 03-41, not on bounds culling: 03-04 was dropped (it changed pixels and saves only about 5% of the segments), and the type check leaving the export alone gives about 40.4 s. It is proven at the end of the phase, in 03-14.",
     "The sample is a volume project, so the napi gain measured on painted fixtures does not show on it unless the volume decision is B. There is no painted target: Diorama makes 2.5D assets only.",
     "A metric whose measuredBy is null is not measured by scripts/bench.ts yet; the plan that adds the measure fills it in."
@@ -20,7 +20,7 @@
         "warmReexportNothingChanged": { "max": 3000, "unit": "ms", "measuredBy": null },
         "warmReexportOneSheetChanged": { "max": 5000, "unit": "ms", "measuredBy": null },
         "typecheckStampHit": { "max": 300, "unit": "ms", "measuredBy": "export.default.typecheckCachedMs", "note": "Cold the type check takes 2 to 5 s." },
-        "poolStart": { "unit": "ms", "measuredBy": null, "note": "Reported as its own timing key; no bound." }
+        "poolStart": { "unit": "ms", "measuredBy": null, "note": "Printed by --timings as poolStartMs on the pool line (03-41); no bound, and scripts/bench.ts does not read it yet." }
       }
     },
     "B": {
@@ -31,7 +31,7 @@
         "warmReexportNothingChanged": { "max": 3000, "unit": "ms", "measuredBy": null },
         "warmReexportOneSheetChanged": { "max": 5000, "unit": "ms", "measuredBy": null },
         "typecheckStampHit": { "max": 300, "unit": "ms", "measuredBy": "export.default.typecheckCachedMs" },
-        "poolStart": { "unit": "ms", "measuredBy": null, "note": "Reported as its own timing key; no bound." }
+        "poolStart": { "unit": "ms", "measuredBy": null, "note": "Printed by --timings as poolStartMs on the pool line (03-41); no bound, and scripts/bench.ts does not read it yet." }
       }
     }
   }

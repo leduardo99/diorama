@@ -47,6 +47,14 @@ write is the screenshot, the atlas and the files.
 | default (1) | 4977 | 738 | 171 | 28871 | 8843 |
 | `--jobs 2` | 5003 | 748 | 170 | 50454 | 11884 |
 
+**Lane cost.** The render pool (`apps/cli/render/pool.ts`, REND-04) caps the lanes by memory at `LANE_MB.chromium` per lane, 600 MB: the
+peak RSS at 2 lanes less the peak at 1, 2438 MB less 1839 MB = 599 MB, rounded up to 50 MB. That sum counts a page shared by two
+processes twice, so it reads high and the cap errs towards fewer lanes. Other measures of the same step: the earlier bench of the
+pull request that added this baseline had 2055 MB against 1839 MB (216 MB), and the Phase 3 re-measure (plan 03-09, a different
+runner CPU) had 2126 MB against 1769 MB (357 MB); the largest is used, so a small machine is never over-committed. The memory
+budget is the container's limit or the machine's memory, less 1024 MB for the exporter, so on the pinned 12 GB container it allows
+18 lanes and the cores (1 lane on 2 cores) decide.
+
 The five kept runs of each row were within 3% of each other (default 45.1 to 45.6 s, `--jobs 2` 38.9 to 40.1 s). The
 first run of the default row was slower (48.5 s) and is dropped; the first `--jobs 2` run (39.6 s) was not.
 
@@ -108,7 +116,7 @@ against `main`, because the runner's CPU alone moves wall time by up to 33%.
 | Re-export, nothing changed | not measured | at most 3 s | at most 3 s |
 | Re-export, one sheet changed | not measured | at most 5 s | at most 5 s |
 | Type check answered from its stamp | 4977 ms cold | at most 0.3 s | at most 0.3 s |
-| Pool start | not measured | reported as its own timing | the same |
+| Pool start | not measured | `poolStartMs` on the pool line of `--timings` (03-41) | the same |
 
 **Scenario A applies.** The volume re-measure (plan 03-09, [rasterizer-decision.md](rasterizer-decision.md), 2026-12-14) found
 `@napi-rs/canvas` 0.67x as fast as warm Chromium on the whole sample where 1.0x was needed, so volume stays on Chromium and
