@@ -32,11 +32,11 @@ A sheet exported with `--trim` is packed instead of laid out in rows: each frame
 | `frames[…].page` | The page that holds a trimmed frame, as an index of `meta.pages`; absent when the sheet has one page. |
 | `meta.itemCount`, `meta.gap`, `meta.cols`, `meta.rows` | A grid or compact sheet of a folder (`--grid`, `--compact`, `meta.mode` `grid` or `compact`): how many sheets it holds, the gap between them and its columns and rows. |
 | `meta.lockHash` | Contract 2. A hash of what the sheet was drawn from in the project's style lock (`style.lock.json`): the lock's version and the part of it the sheet read. It changes only when something the sheet read changes, so two exports with the same value were drawn from the same style. Absent for a project with no lock. A player may ignore it; a tool uses it to tell which sheets a style change touched. |
-| `meta.filter` | Contract 2. How to sample the image when it is drawn scaled: `nearest` or `linear`. Absent means `linear`. Pixel art sets `nearest`: a soft edge on a pixel is a wrong edge. |
-| `meta.displayScale` | Contract 2. The whole-number scale the sheet is meant to be shown at (3 shows each exported pixel as 3 screen pixels). A suggestion, never a fraction: a player scales pixel art by whole numbers only. Absent when the sheet has no preferred scale. |
-| `meta.padding` | Contract 2. Transparent pixels around each cell in the image, so a scaled cell does not bleed into its neighbour. `frames` already point at the cells themselves, so a player needs nothing from it; absent means 0. |
+| `meta.filter` | Contract 2. How to sample the image when it is drawn scaled: `nearest` or `linear`. Absent means `linear`. A player must accept both. Diorama's exports do not write it today, so a sheet without it is linear. |
+| `meta.displayScale` | Contract 2. The whole-number scale the sheet is meant to be shown at (3 shows each exported pixel as 3 screen pixels). A suggestion, never a fraction. Absent when the sheet has no preferred scale, which is the case for every sheet Diorama exports today. |
+| `meta.padding` | Contract 2. Transparent pixels around each cell in the image, so a scaled cell does not bleed into its neighbour. `frames` already point at the cells themselves, so a player needs nothing from it; absent means 0, as in every sheet Diorama exports today. |
 
-The export writes only the fields of this contract. It checks each atlas against the strict schema of `@diorama/schema` before writing it, and refuses one with a key the contract does not name or a value of another type: the message says the field's path, what is wrong and a code (`schema.unknown-key`, `schema.wrong-type`, `schema.missing`, `schema.invalid-value`). A sheet whose `data` has no role of the engine's keeps the game's own fields in `meta.data` unchecked. The runtime refuses the same mistakes at the top level and in `meta` of an atlas of its own contract, with a `ContractError` that carries the `code` and a `hint`, and only warns on an atlas written for a newer contract.
+The export writes only the fields of this contract, and not every field of the contract is written today: `meta.filter`, `meta.displayScale` and `meta.padding` are contract 2 fields that a player accepts and an exporter may write later. It checks each atlas against the strict schema of `@diorama/schema` before writing it, and refuses one with a key the contract does not name or a value of another type: the message says the field's path, what is wrong and a code (`schema.unknown-key`, `schema.wrong-type`, `schema.missing`, `schema.invalid-value`). A sheet whose `data` has no role of the engine's keeps the game's own fields in `meta.data` unchecked. The runtime refuses the same mistakes at the top level and in `meta` of an atlas of its own contract, with a `ContractError` that carries the `code` and a `hint`, and only warns on an atlas written for a newer contract.
 
 ## 3. Clip data (`meta.data`)
 
@@ -62,7 +62,7 @@ A sheet whose `role` is `'tile'` and whose `connect` is not `'none'` is a set a 
 
 - `connect: 'edges'`: four bits, `{ N: 1, E: 2, S: 4, W: 8 }`, and `tiles` lists the 16 masks (a wall, a fence, a river made from edges).
 - `connect: 'corners'`: four corner bits, `{ NW: 1, NE: 2, SE: 4, SW: 8 }`, the dual-grid floor transitions.
-- `connect: 'blob'`: eight bits, `{ N: 1, NE: 2, E: 4, SE: 8, S: 16, SW: 32, W: 64, NW: 128 }`, clockwise from north. The set has 47 tiles, but `tiles` lists **all 256 raw masks**, each with the frame of its reduced mask (a corner bit counts only when both edge bits beside it are set), so a player builds the mask from its eight neighbours and finds the tile with `tiles.find((tile) => tile.mask === mask)`, with no reduction code. The contract did not change: these are the fields the other sets already write. `definePixelTileSet` of `@diorama/pixel` writes this table.
+
 
 ## 4. The manifest (`meta.data.character`)
 
