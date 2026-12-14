@@ -17,7 +17,7 @@ import { parseAtlas } from '@diorama/schema';
 console.log('🧪 Checking the lock hash of the atlas ...\n');
 
 const encoder = new TextEncoder();
-const lockText = (version: number, ink = '#111111') => JSON.stringify({ version, direction: 'volume', palette: { tokens: { ink }, ramps: {}, highlights: [] } });
+const lockText = (version: number, ink = '#111111') => JSON.stringify({ version, direction: 'volume', palette: { tokens: { ink }, ramps: {} } });
 /** A disk with these files; `list` names the entries of a folder like the node source reader does. */
 const disk = (files: Record<string, string>) => ({
   read: async (rel: string) => (rel in files ? encoder.encode(files[rel]) : null),

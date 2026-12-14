@@ -151,9 +151,9 @@ try {
 
   // 5c. Rule 1 and the style lock (D-44): `style.lock.json` is allowed at the root, and a lock that does not fit its schema is a layout
   // error in the schema's own words, at the lock's path.
-  write(dir, 'style.lock.json', JSON.stringify({ version: 1, direction: 'volume', palette: { tokens: { ink: '#15131a' }, ramps: { ink: ['ink'] }, highlights: [] }, outline: { mode: 'none' }, light: { direction: 'nw' }, camera: { tilt: 48 }, scale: { character: 80 }, overrides: [] }));
+  write(dir, 'style.lock.json', JSON.stringify({ version: 2, direction: 'volume', palette: { tokens: { ink: '#15131a' }, ramps: { ink: ['ink'] } }, outline: { mode: 'none' }, light: { direction: 'nw' }, camera: { tilt: 48 }, scale: { character: 80 }, overrides: [] }));
   assert.deepEqual(errorsOf(), [], 'a style.lock.json at the project root passes');
-  write(dir, 'style.lock.json', JSON.stringify({ version: 1, direction: 'cartoon' }));
+  write(dir, 'style.lock.json', JSON.stringify({ version: 2, direction: 'cartoon' }));
   const badLock = errorsOf();
   assert.ok(badLock.length >= 1 && badLock.every((e) => e.path === 'style.lock.json'), `a lock that does not fit is reported at its own path: ${JSON.stringify(badLock)}`);
   assert.ok(badLock.some((e) => e.message.includes('direction') && e.message.includes('[schema.invalid-value]')), `in the schema's words: ${badLock.map((e) => e.message).join(' | ')}`);
