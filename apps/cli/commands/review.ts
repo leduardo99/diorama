@@ -11,7 +11,7 @@
  * of the lock's darkest and lightest colors. The one-to-one image is never enlarged; every other is enlarged by the largest whole number from 1 to 4
  * at which neither side passes 4096 px, or by `--zoom`; an image that passes 4096 px even at 1 is left out, with its size and what narrows it.
  *
- * `--reference <png>` (D-03) lays the first cell of the sheet beside a real image of art, brought to the cell's height by a whole number, on the same
+ * `--reference <png>` (D-03) lays the first cell of the sheet beside a real image of art, its clear margin cut and brought to the drawn height of the cell by a whole number, on the same
  * ground, into `review/<sheet>.reference.png`. The image is read only from inside the repository or the project, only as a PNG, and only up to 4096 px on a
  * side, all checked before anything is drawn or written (T-03-52). Alone it writes that one image; with `--kind` it adds it to that kind. `--json` prints one
  * document instead of the lines: the images, what was left out, and the two numbers SV-07 asks a reviewer to look at in each facing's silhouette (the solidity
@@ -29,7 +29,7 @@ import { SheetError } from '../render/backend.js';
 import { loadRules } from '../rules.js';
 import { clipsOfAtlas, type ClipView } from '../review/clips.js';
 import {
-  MAX_REVIEW_SIDE, ReviewSizeError, SHAPE_CUTOFF, WIDTH_BINS, crop, enlarged, extremes, filmstrip, fittingZoom, flipped, gray, layColumn, layRow, middleGray, oneToOne, onBackground, onionSkin, pictureOfPng,
+  MAX_REVIEW_SIDE, ReviewSizeError, SHAPE_CUTOFF, WIDTH_BINS, crop, drawnBox, enlarged, extremes, filmstrip, fittingZoom, flipped, gray, layColumn, layRow, middleGray, oneToOne, onBackground, onionSkin, pictureOfPng,
   referenceScale, sideBySide, silhouette, solidity, widthProfile, type Picture, type Rgb,
 } from '../review/images.js';
 
@@ -341,9 +341,14 @@ export async function runReview(positionals: string[], flags: Record<string, str
 
   if (reference) {
     // The first cell of the sheet beside the reference at the height of that cell, bottoms on one line: the same ground, the same whole-number enlarging.
+    // A real image has a margin of its own (a tile or a prop on a canvas much larger than the art), so what is matched is the DRAWN height of each: the
+    // reference without its clear margin is brought to the drawn height of the cell, which the cell is shown whole, as exported.
     const first = cells.grid[0][0];
-    const scaled = referenceScale(reference, first.height);
-    const note = scaled.direction === 'as is' ? 'the reference as it is' : `the reference ${scaled.direction} ${scaled.factor} times`;
+    const box = drawnBox(reference);
+    if (box === null) refuse('--reference: the image has nothing drawn in it: every pixel is clear.');
+    const cellBox = drawnBox(first);
+    const scaled = referenceScale(crop(reference, box.x, box.y, box.width, box.height), cellBox === null ? first.height : cellBox.height);
+    const note = scaled.direction === 'as is' ? 'the reference as it is, without its clear margin' : `the reference without its clear margin, ${scaled.direction} ${scaled.factor} times`;
     attempt('side-by-side', () => sideBySide(first, scaled.picture, GAP), '', { stem: 'reference', note });
   }
 

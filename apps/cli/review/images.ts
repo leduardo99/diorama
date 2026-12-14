@@ -312,6 +312,24 @@ export function shrunk(picture: Picture, factor: number): Picture {
   return out;
 }
 
+/** The smallest box round every pixel with any alpha at all, or null when nothing is drawn: what a picture is once its clear margin is left out. */
+export function drawnBox(picture: Picture): { x: number; y: number; width: number; height: number } | null {
+  let left = picture.width;
+  let top = picture.height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < picture.height; y++) {
+    for (let x = 0; x < picture.width; x++) {
+      if (picture.data[(y * picture.width + x) * 4 + 3] === 0) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      bottom = y;
+    }
+  }
+  return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
 /** How a reference was brought to the height of a cell: by what whole number, and which way. */
 export interface ReferenceScale {
   picture: Picture;
@@ -320,8 +338,8 @@ export interface ReferenceScale {
 }
 
 /**
- * A reference image brought to the height of a cell by a whole number only (D-03): enlarged by `enlarged` (nearest neighbour) or shrunk by `shrunk` (box average),
- * whichever whole factor leaves its height nearest `cellHeight`, the smaller factor winning a tie. Never a fraction, so the pixels of the reference are not
+ * A reference image brought to a height (the drawn height of a cell) by a whole number only (D-03): enlarged by `enlarged` (nearest neighbour) or shrunk by `shrunk` (box average),
+ * whichever whole factor leaves its height nearest `cellHeight` (the height to match), the smaller factor winning a tie. Never a fraction, so the pixels of the reference are not
  * resampled into a blur. Choosing the nearest whole factor is Diorama's own: the reference may end a few pixels off the cell's height, and it is shown as it is.
  */
 export function referenceScale(reference: Picture, cellHeight: number): ReferenceScale {

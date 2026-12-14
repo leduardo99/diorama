@@ -10,7 +10,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symli
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decodePng, encodePng } from '../../apps/cli/png.js';
-import { pictureOf, referenceScale, shrunk, solidity, widthProfile, type Picture } from '../../apps/cli/review/images.js';
+import { drawnBox, pictureOf, referenceScale, shrunk, solidity, widthProfile, type Picture } from '../../apps/cli/review/images.js';
 import { run } from './helpers';
 
 console.log('🧪 Checking the review beside a reference and the SV-07 shape numbers ...\n');
@@ -52,6 +52,8 @@ assert.deepEqual([referenceScale(tall, 192).direction, referenceScale(tall, 192)
 assert.deepEqual([referenceScale(tall, 50).direction, referenceScale(tall, 50).factor, referenceScale(tall, 50).picture.height], ['shrunk', 2, 50], '100 px to a cell of 50: half');
 assert.deepEqual([referenceScale(tall, 100).direction, referenceScale(tall, 100).factor], ['as is', 1], 'the same height is left alone');
 assert.equal(referenceScale(tall, 120).factor, 1, 'a tie or a closer once keeps the smaller factor: 100 is nearer 120 than 200 is');
+assert.deepEqual(drawnBox(shape(10, 10, (x, y) => x >= 2 && x < 5 && y >= 3 && y < 9)), { x: 2, y: 3, width: 3, height: 6 }, 'the drawn box leaves out the clear margin');
+assert.equal(drawnBox(shape(4, 4, () => false)), null, 'a clear picture has none');
 const halved = shrunk(shape(4, 4, (x) => x < 2), 2);
 assert.deepEqual([...halved.data], [200, 40, 30, 255, 0, 0, 0, 0, 200, 40, 30, 255, 0, 0, 0, 0], 'a block of one color keeps it, a clear block stays clear');
 
@@ -96,13 +98,18 @@ try {
     assert.ok(result.stderr.includes('--reference') && message.test(result.stderr), `${what}: the refusal names the flag and the reason: ${result.stderr}`);
     assert.ok(!existsSync(resolve(dir, 'review')), `${what}: nothing is written`);
   }
+  writeFileSync(resolve(dir, 'ref', 'clear.png'), pngOf(shape(8, 8, () => false)));
+  const clear = review(`props/cube --reference ${rel}/ref/clear.png`);
+  assert.equal(clear.code, 1, 'an image with nothing drawn in it is refused');
+  assert.ok(/--reference: the image has nothing drawn/.test(clear.stderr) && !existsSync(resolve(dir, 'review')), clear.stderr);
   const bare = review('props/cube --reference');
   assert.equal(bare.code, 1, 'a flag with no path is refused');
   assert.ok(/--reference needs a value/.test(bare.stderr), bare.stderr);
 
-  // Test 1 (tracer): the first cell of the sheet beside a reference at its height, on the review's ground, listed in the JSON.
-  const mark = shape(48, 64, () => true);
-  writeFileSync(resolve(dir, 'ref', 'mark.png'), pngOf(mark));
+  // Test 1 (tracer): the first cell of the sheet beside a reference, on the review's ground, listed in the JSON. A real image has a clear margin round its art, so the
+  // reference's drawn box is what is brought, by a whole number, to the drawn height of the cell; the cell itself is shown whole, as exported.
+  const canvas = shape(80, 96, (x, y) => x >= 16 && x < 64 && y >= 16 && y < 80);
+  writeFileSync(resolve(dir, 'ref', 'mark.png'), pngOf(canvas));
   const made = review(`props/cube --reference ${rel}/ref/mark.png --json`);
   assert.equal(made.code, 0, made.stderr);
   const doc = JSON.parse(made.stdout);
@@ -110,12 +117,17 @@ try {
   assert.ok(doc.images[0].rules.includes('J-05') || !existsSync(resolve('rules', 'J-05.json')), 'it is looked at with the rule of the side-by-side image');
   assert.ok(existsSync(file('props/cube.reference.png')) && !existsSync(file('props/cube.side-by-side.png')), 'the reference never takes the name of the sheet beside a second sheet');
   const image = decodePng(readFileSync(file('props/cube.reference.png')));
-  // The cell is 192 px, so the 64 px reference is enlarged 3 times (144 px wide), and the whole is enlarged by 4: one gap of 2 px between them.
-  assert.deepEqual([image.width, image.height], [(192 + 2 + 144) * 4, 192 * 4]);
+  // The note says how the reference was scaled; its art is 48x64, so the picture beside the cell is that many times as wide and high.
+  const factor = Number(/(\d+) times/.exec(doc.images[0].note)?.[1]);
+  assert.ok(/enlarged/.test(doc.images[0].note) && factor >= 1, `the 64 px art is enlarged to the drawn height of a 192 px cell: ${doc.images[0].note}`);
+  const scaled = { picture: { width: 48 * factor, height: 64 * factor } };
+  assert.ok(scaled.picture.height <= 192, 'and it fits the row of the cell');
+  // The cell is 192 px wide and high; the whole is enlarged by 4, with one gap of 2 px between the cell and the reference.
+  assert.deepEqual([image.width, image.height], [(192 + 2 + scaled.picture.width) * 4, 192 * 4]);
   const at = (x: number, y: number) => [0, 1, 2, 3].map((c) => image.pixels[(y * image.width + x) * 4 + c]);
-  assert.deepEqual(at((192 + 2 + 72) * 4, 96 * 4), [200, 40, 30, 255], 'the middle of the reference is its own color, whole pixels of it');
+  assert.deepEqual(at((192 + 2 + Math.trunc(scaled.picture.width / 2)) * 4, (192 - Math.trunc(scaled.picture.height / 2)) * 4), [200, 40, 30, 255], 'the middle of the reference is its own color, whole pixels of it');
   assert.deepEqual(at(((192 + 2) * 4) - 1, 4), at(0, 0), 'between the cell and the reference is the one ground');
-  assert.ok(/enlarged 3 times/.test(doc.images[0].note), doc.images[0].note);
+  assert.equal(at((192 + 2) * 4 - 4 + 4 * scaled.picture.width + 4, 192 * 4 - 4).join(), at(0, 0).join(), 'right of the reference is the ground again');
   assert.ok(!NO_VERDICT.test(made.stdout), `the JSON carries no verdict: ${made.stdout}`);
 
   // Test 2: the same command twice writes the same bytes; so does a real CC0 image from the calibration set.
@@ -124,7 +136,7 @@ try {
   assert.ok(readFileSync(file('props/cube.reference.png')).equals(once), 'the same render and reference give the same bytes on a second run');
   const real = review('props/cube --reference tests/calibration/volume/real/kenney-isometric-miniature-dungeon-barrelsStacked-S.png');
   assert.equal(real.code, 0, real.stderr);
-  assert.ok(real.stdout.includes(`${rel}/review/props/cube.reference.png`) && /the reference (enlarged|shrunk) \d+ times|the reference as it is/.test(real.stdout), real.stdout);
+  assert.ok(real.stdout.includes(`${rel}/review/props/cube.reference.png`) && /the reference without its clear margin(, (enlarged|shrunk) \d+ times)?/.test(real.stdout), real.stdout);
   assert.ok(!NO_VERDICT.test(real.stdout), real.stdout);
   clean();
 
