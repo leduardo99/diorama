@@ -43,6 +43,26 @@ export { defineEffect, validateEffects, drawEffectFrame, effectCell, effectLayer
 export { sceneNavigation, pieceBlocks, type SceneNavigation, type NavCell } from './navigation.js';
 export { floorTile, floorBlob, FLOOR_EDGE, type FloorTile, type FloorEdge, type FloorTileOptions } from './floor-tile.js';
 export {
+  cellHash,
+  cobble,
+  shingle,
+  planks,
+  blocks,
+  weave,
+  grain,
+  defineSurfacePattern,
+  listSurfacePatterns,
+  surfacePattern,
+  type Mark,
+  type MarkShade,
+  type MarkRole,
+  type PatternRegion,
+  type PatternOptions,
+  type PlanksOptions,
+  type GrainOptions,
+  type SurfacePattern,
+} from './patterns.js';
+export {
   drawScene,
   layoutScene,
   createSceneRenderer,
