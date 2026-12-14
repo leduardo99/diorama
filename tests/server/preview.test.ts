@@ -5,7 +5,6 @@ import { createApp, type CommandResult, type CommandRunner } from '../../apps/se
 import { workspaceSourceReader, workspaceCacheStore } from '../../apps/server/src/preview';
 import { SERVER_POLICY, createWorkspace, type Workspace } from '../../apps/server/src/workspace';
 import { chromiumBackend } from '../../apps/cli/render/backends/chromium';
-import { pixelBackend } from '../../apps/cli/render/backends/pixel';
 import { createRenderCache } from '../../apps/cli/render/cache';
 import { engineHash } from '../../apps/cli/render/engine-hash';
 import { createKeyer } from '../../apps/cli/render/key';
@@ -13,16 +12,17 @@ import { createLockStamp } from '../../apps/cli/render/lock-hash';
 import { nodeCacheStore, nodeSourceReader } from '../../apps/cli/render/node-store';
 import { renderSheet } from '../../apps/cli/render/render-sheet';
 import { PLAYWRIGHT_MANIFEST, backendVersion } from '../../apps/cli/render/versions';
+import { stubSession } from '../cli/stub-session';
 
 console.log('🧪 Checking the preview route: sheet images from the render cache, through the workspace ...\n');
 
 const REPO = resolve('.');
-// The pixel crate imports `@diorama/pixel`, which only resolves under the repository: the project is a copy of the fixture in
-// `projects/` (the server shows `projects/` alone), removed when the test ends. Its exports are not versioned.
+// The project is a copy of the primitives fixture in `projects/` (the server shows `projects/` alone), removed when the test ends. Its
+// exports are not versioned.
 const name = `zz-preview-${process.pid}`;
 const rel = `projects/${name}`;
 const dir = resolve(REPO, rel);
-const SHEET = 'props/crate';
+const SHEET = 'props/cube';
 const PREVIEW = `/__api/preview?project=${name}&sheet=${SHEET}`;
 
 // What the server's workspace was asked to open, so a refused request can be shown to have read nothing.
@@ -62,22 +62,25 @@ const setToken = (token: string, from: string, to: string) => {
 
 try {
   mkdirSync(resolve(REPO, 'projects'), { recursive: true });
-  cpSync(resolve(REPO, 'tests/fixtures/pixel'), dir, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)/.test(source) });
+  cpSync(resolve(REPO, 'tests/fixtures/primitives'), dir, { recursive: true, filter: (source) => !/[\\/](assets|\.diorama)([\\/]|$)/.test(source) });
 
-  // The cache is filled the way an export fills it: renderSheet, the node store, the keyer of the exporter. No browser is needed.
+  // The cache is filled the way an export fills it: renderSheet, the node store, the keyer of the exporter, keyed as a Chromium sheet of
+  // this machine (the server keys a volume project so). A stub session draws it, so no browser starts, and says that it read one token
+  // (the exact read-set), which is what lets an edit of any other token be told apart from an edit of that one.
   const sources = nodeSourceReader(REPO);
-  const backend = pixelBackend({ rootDir: REPO });
-  const session = await backend.open({ dir: rel, name });
+  const manifest = readFileSync(resolve(REPO, PLAYWRIGHT_MANIFEST), 'utf8');
+  const version = backendVersion('chromium', { process, playwrightManifest: manifest });
+  assert.ok(version, 'Playwright\'s manifest names a Chromium');
+  const session = stubSession({ projectDir: dir, reads: { [`${SHEET}.ts`]: ['palette.tokens.wood'], 'props/whole.ts': [] } });
   const caching = {
     cache: createRenderCache(nodeCacheStore(dir)),
-    keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: rel, backend: { id: backend.id, version: await backend.version() } }),
+    keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: rel, backend: { id: 'chromium', version } }),
   };
   const request = { project: name, sheet: `${SHEET}.ts`, options: { mockup: false, trim: false, noJson: false } };
   const rendered = await renderSheet(session, request, caching, createLockStamp(sources.read, sources.list, rel));
-  await session.close();
-  await backend.close();
-  assert.equal(rendered.cached, undefined, 'the setup drew the crate');
+  assert.equal(rendered.cached, undefined, 'the setup drew the cube');
   assert.equal(rendered.pages.length, 1);
+  assert.deepEqual(Object.keys(rendered.reads), ['palette.tokens.wood'], 'and stored it under the one token it read');
 
   const app = createApp({ root: REPO, run, workspace: watched(createWorkspace(REPO, SERVER_POLICY)) });
 
@@ -102,15 +105,15 @@ try {
 
   // Test 2: an edit the sheet does not read keeps the answer; one it reads (or its code) turns it into a queued export, once.
   {
-    setToken('skin.3', '#e8cbb1', '#e8cbb2');
+    setToken('accent', '#eaa13a', '#eaa13b');
     const unread = await app.request(PREVIEW);
-    assert.equal(unread.status, 200, 'a lock token the crate does not read keeps the preview current, as it keeps the export');
+    assert.equal(unread.status, 200, 'a lock token the cube does not read keeps the preview current, as it keeps the export');
     assert.ok(Buffer.from(await unread.arrayBuffer()).equals(rendered.pages[0]));
     assert.equal(calls.length, 0);
 
-    setToken('amber.1', '#c07b08', '#c07b09');
+    setToken('wood', '#6c4f38', '#6c4f39');
     const miss = await app.request(PREVIEW);
-    assert.equal(miss.status, 202, 'a token the crate reads makes the cached image stale');
+    assert.equal(miss.status, 202, 'a token the cube reads makes the cached image stale');
     assert.equal(miss.headers.get('cache-control'), 'no-store');
     const first = ((await miss.json()) as { job: { id: string; command: string; project: string; subpaths: string[] } }).job;
     assert.deepEqual([first.command, first.project, first.subpaths], ['export', name, [SHEET]], 'the job exports that one sheet');
@@ -122,14 +125,14 @@ try {
     assert.equal(calls.length, 1, 'one export per sheet however many previews ask');
 
     // Putting the token back finds the entry again: nothing was thrown away.
-    setToken('amber.1', '#c07b09', '#c07b08');
+    setToken('wood', '#6c4f39', '#6c4f38');
     assert.equal((await app.request(PREVIEW)).status, 200);
 
     // The export ends; a later edit of the sheet's own code starts another.
     finish({ ok: true, output: 'done' });
     for (let i = 0; i < 200 && ((await (await app.request(`/__api/jobs/${first.id}`)).json()) as { state: string }).state !== 'succeeded'; i++) await new Promise((r) => setImmediate(r));
-    const crate = resolve(dir, 'src/crate.ts');
-    writeFileSync(crate, `${readFileSync(crate, 'utf8')}\n// edited\n`);
+    const shapes = resolve(dir, 'src/shapes.ts');
+    writeFileSync(shapes, `${readFileSync(shapes, 'utf8')}\n// edited\n`);
     const code = await app.request(PREVIEW);
     assert.equal(code.status, 202, 'an edit of the sheet\'s code is a miss');
     assert.notEqual(((await code.json()) as { job: { id: string } }).job.id, first.id, 'a new job, the first one is over');
@@ -144,8 +147,8 @@ try {
       [`/__api/preview?project=${name}&sheet=../../package.json`, 400, 'workspace.bad-path'],
       [`/__api/preview?project=${name}&sheet=..%2F..%2Fpackage.json`, 400, 'workspace.bad-path'],
       [`/__api/preview?project=${name}&sheet=/etc/passwd`, 400, 'workspace.bad-path'],
-      [`/__api/preview?project=${name}&sheet=..%2Fsrc%2Fcrate.ts`, 400, 'workspace.bad-path'],
-      [`/__api/preview?project=${name}&sheet=props%5Ccrate`, 400, 'workspace.bad-path'],
+      [`/__api/preview?project=${name}&sheet=..%2Fsrc%2Fshapes.ts`, 400, 'workspace.bad-path'],
+      [`/__api/preview?project=${name}&sheet=props%5Ccube`, 400, 'workspace.bad-path'],
       [`/__api/preview?project=..&sheet=${SHEET}`, 400, 'workspace.bad-id'],
       [`/__api/preview?project=${name}/..&sheet=${SHEET}`, 400, 'workspace.bad-id'],
       [`/__api/preview?project=.diorama&sheet=${SHEET}`, 400, 'workspace.bad-id'],
@@ -176,7 +179,7 @@ try {
   // together, not one process and one type check per sheet, and answers each of them with that job.
   {
     const names = ['c1', 'c2', 'c3', 'c4'];
-    for (const sheet of names) writeFileSync(resolve(dir, `sheets/props/${sheet}.ts`), "export { crate as default } from '../../src/crate';\n");
+    for (const sheet of names) writeFileSync(resolve(dir, `sheets/props/${sheet}.ts`), "export { cube as default } from '../../src/shapes';\n");
     const before = calls.length;
     const answers = await Promise.all(names.map((sheet) => app.request(`/__api/preview?project=${name}&sheet=props/${sheet}`)));
     assert.deepEqual(answers.map((res) => res.status), [202, 202, 202, 202]);
@@ -197,26 +200,44 @@ try {
     const server = workspaceSourceReader(ws);
     const node = nodeSourceReader(REPO);
     assert.equal(await engineHash(server.read, server.list), await engineHash(node.read, node.list), 'the engine hash through the workspace is the exporter\'s');
-    for (const [project, sheet] of [['tests/fixtures/primitives', 'props/crate.ts'], ['tests/fixtures/pixel', 'props/crate.ts']] as const) {
-      const backendOf = { id: 'pixel', version: 'v' };
-      const options = { read: node.read, list: node.list, projectDir: project, backend: backendOf, engine: 'e' };
+    for (const sheet of ['props/cube.ts', 'characters/figure/idle.ts']) {
+      const options = { read: node.read, list: node.list, projectDir: 'tests/fixtures/primitives', backend: { id: 'chromium', version: 'v' }, engine: 'e' };
       const request = { project: 'p', sheet, options: { mockup: false, trim: false, noJson: false } };
       assert.equal(
         await createKeyer({ ...options, read: server.read, list: server.list }).sheetKey(request),
         await createKeyer(options).sheetKey(request),
-        `${project}/${sheet}: the key from the workspace's reads is the key from the disk's`,
+        `${sheet}: the key from the workspace's reads is the key from the disk's`,
       );
     }
     // Chromium's version comes from Playwright's manifest the same way whether or not a browser could start.
     const manifest = readFileSync(resolve(REPO, PLAYWRIGHT_MANIFEST), 'utf8');
     assert.equal(await chromiumBackend({ rootDir: REPO }).version(), backendVersion('chromium', { process, playwrightManifest: manifest }), 'Chromium\'s version as the key names it');
-    assert.equal(await pixelBackend({ rootDir: REPO }).version(), backendVersion('pixel', { process, playwrightManifest: null }), 'and the pixel backend\'s');
     assert.equal(backendVersion('chromium', { process, playwrightManifest: null }), null, 'a Chromium that cannot be told is no key');
     // The cache folder written by the exporter is the one the server's store lists, in the same names and sizes.
     const fromNode = await nodeCacheStore(dir).list('blob');
     const fromServer = await workspaceCacheStore(ws, name).list('blob');
     assert.deepEqual(fromServer, fromNode, 'the same blobs with the same sizes');
     assert.ok(fromNode.length > 0);
+  }
+
+  // Test 6: an entry stored with no reads is stored under the whole lock (as every Chromium sheet is), so any edit of the lock misses it.
+  {
+    writeFileSync(resolve(dir, 'sheets/props/whole.ts'), "export { cube as default } from '../../src/shapes';\n");
+    const whole = { project: name, sheet: 'props/whole.ts', options: { mockup: false, trim: false, noJson: false } };
+    // A keyer of its own: one keyer reads each file once, and the cube's code was edited since the first one did.
+    const fresh = { cache: caching.cache, keyer: createKeyer({ read: sources.read, list: sources.list, projectDir: rel, backend: { id: 'chromium', version } }) };
+    await renderSheet(session, request, fresh, createLockStamp(sources.read, sources.list, rel));
+    const stored = await renderSheet(session, whole, fresh, createLockStamp(sources.read, sources.list, rel));
+    assert.deepEqual(Object.keys(stored.reads), ['*'], 'the setup stored the sheet under the whole lock');
+    const WHOLE = `/__api/preview?project=${name}&sheet=props/whole`;
+    assert.equal((await app.request(WHOLE)).status, 200, 'a whole-lock entry is a hit while the lock is as it was');
+    assert.equal((await app.request(PREVIEW)).status, 200, 'the cube, drawn again for its edited code, is a hit');
+    const before = calls.length;
+    setToken('accent', '#eaa13b', '#eaa13c');
+    assert.equal((await app.request(WHOLE)).status, 202, 'a token no sheet reads still misses a sheet stored under the whole lock');
+    await untilCalled(before + 1);
+    finish({ ok: true, output: 'done' });
+    assert.equal((await app.request(PREVIEW)).status, 200, 'while the cube, which read one token, stays current');
   }
 
   console.log('✅ Preview route checks passed');
