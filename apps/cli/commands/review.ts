@@ -1,40 +1,41 @@
 /**
- * `npm run review -- <project> <sheet> [--with <sheet>] [--kind <kind>] [--clip <name>] [--zoom N]`: the review images of a pixel sheet (CHK-08,
+ * `npm run review -- <project> <sheet> [--with <sheet>] [--kind <kind>] [--clip <name>] [--zoom N]`: the review images of a sheet of any project (CHK-08,
  * D-26). They are made of the SAME render export writes (the project's render cache, apps/cli/render/project-sheets.ts), so what is looked at is
  * what ships, and they are written to `<project>/review/<sheet>.<kind>.png`, never to `assets/`. The command prints where it wrote each image and
  * which judgment rule asks what to look for in it, and nothing else: a judgment is made by the eyes of the person or the agent that looks, and is
  * never passed, failed or scored.
  *
- * The seven images (packages/pixel/src/review/images.ts): gray (value), silhouette (shape), flipped (mirror), one-to-one (no enlargement), side by
- * side (the sheet beside another one of its set), filmstrip (a clip's frames in a row, its still states at both ends) and onion skin (each frame of a
- * clip with the one before and the one after behind it). Every image sits on one flat gray ground, the middle of the lock's darkest and lightest
- * colors, and is enlarged by a whole number (`--zoom`, default 4) except the one-to-one image, which never is.
+ * The seven images (apps/cli/review/images.ts, on RGBA, so a sheet with soft edges and many colors reads as it ships): gray (value), silhouette
+ * (shape), flipped (mirror), one-to-one (the pixels as exported), side by side (the sheet beside another one of its set), filmstrip (a clip's frames
+ * in a row) and onion skin (each frame of a clip with the one before and the one after behind it). Every image sits on one flat gray ground, the middle
+ * of the lock's darkest and lightest colors. The one-to-one image is never enlarged; every other is enlarged by the largest whole number from 1 to 4
+ * at which neither side passes 4096 px, or by `--zoom`; an image that passes 4096 px even at 1 is left out, with its size and what narrows it.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import pc from 'picocolors';
-import {
-  REVIEW_KINDS, clipsOf, cropPicture, enlarged, extremes, filmstrip, flipped, gray, layColumn, layRow, middleGray, oneToOne, onBackground, onionSkin, pictureOf, shrunk, sideBySide, silhouette, stillOf,
-  IndexedBuffer, type ClipView, type Picture, type ReviewKind, type Rgb,
-} from '@diorama/pixel';
-import { parseStyleLock, type AtlasDocument } from '@diorama/schema';
-import { directionOf } from '../directions.js';
-import { decodePng, encodeIndexedPng } from '../png.js';
+import { REVIEW_KINDS, parseStyleLock, type AtlasDocument, type ReviewKind } from '@diorama/schema';
+import { encodePng } from '../png.js';
 import { findProject, listSheets, missingProject, LAYOUT } from '../project.js';
 import { openProjectRenderer } from '../render/project-sheets.js';
 import { SheetError } from '../render/backend.js';
 import { loadRules } from '../rules.js';
+import { clipsOfAtlas, type ClipView } from '../review/clips.js';
+import {
+  MAX_REVIEW_SIDE, ReviewSizeError, crop, enlarged, extremes, filmstrip, fittingZoom, flipped, gray, layColumn, layRow, middleGray, oneToOne, onBackground, onionSkin, pictureOfPng, sideBySide, silhouette,
+  type Picture, type Rgb,
+} from '../review/images.js';
 
 /** Throws an Error whose message is the whole report (the dispatcher prints it as `Error: ...` and exits 1). */
 function refuse(message: string, hint?: string): never {
   throw new Error(hint ? `${message}\n${hint}` : message);
 }
 
-/** The most an image is enlarged: a larger one is a typo, and a sheet's strip would pass the size of a buffer. */
+/** The most an image is enlarged when `--zoom` asks: a larger one is a typo. */
 const MAX_ZOOM = 16;
-/** The default enlargement: a 16 px cell reads at 64 px. */
-const DEFAULT_ZOOM = 4;
+/** The most an image is enlarged when `--zoom` does not ask: a cell of 64 px reads at 256 px, and a larger one is already big. */
+const DEFAULT_MAX_ZOOM = 4;
 /** Clear pixels between the cells of a strip, and between a sheet's rows. */
 const GAP = 2;
 
@@ -45,36 +46,15 @@ const SAFE_NAME = /^[A-Za-z0-9_-]+$/;
 interface Cells {
   grid: Picture[][];
   clips: ClipView[];
-  atlas: AtlasDocument | null;
 }
 
-/** The picture of a PNG: every pixel is clear or one opaque color, at most 255 colors. A sheet that is not pixel art is refused with the way out. */
-function pictureOfPng(png: Uint8Array, what: string): Picture {
-  let decoded;
+/** The picture of a rendered PNG, whatever its color type; a file that cannot be read is refused with the sheet's name. */
+function readPicture(png: Uint8Array, what: string): Picture {
   try {
-    decoded = decodePng(Buffer.from(png));
+    return pictureOfPng(png);
   } catch (err) {
     refuse(`${what}: the image cannot be read as a PNG: ${(err as Error).message}`);
   }
-  const { width, height, channels, pixels } = decoded;
-  const buffer = new IndexedBuffer(width, height);
-  const colors: Rgb[] = [];
-  const known = new Map<number, number>();
-  for (let i = 0; i < width * height; i++) {
-    const alpha = channels === 4 ? pixels[i * 4 + 3] : 255;
-    if (alpha === 0) continue;
-    if (alpha !== 255) refuse(`${what}: the pixel at (${i % width}, ${Math.floor(i / width)}) is semi-transparent: review images are made for pixel sheets, where a pixel is clear or one color.`, 'Use npm run contact for a sheet that is not pixel art.');
-    const key = (pixels[i * channels] << 16) | (pixels[i * channels + 1] << 8) | pixels[i * channels + 2];
-    let index = known.get(key);
-    if (index === undefined) {
-      if (colors.length === 255) refuse(`${what}: the sheet has more than 255 different colors: review images are made for pixel sheets, which have at most 255.`, 'Use npm run contact for a sheet that is not pixel art.');
-      colors.push([pixels[i * channels], pixels[i * channels + 1], pixels[i * channels + 2]]);
-      index = colors.length;
-      known.set(key, index);
-    }
-    buffer.data[i] = index;
-  }
-  return pictureOf(buffer, colors);
 }
 
 /** The last whole number of a frame's name: `SW_3` and `frame_3` are frame 3. */
@@ -83,35 +63,31 @@ const frameNumberOf = (name: string, fallback: number): number => {
   return match ? Number(match[1]) : fallback;
 };
 
-/** The cells of a drawn sheet, in art pixels (an export made at a scale is shrunk back), rows being its directions and columns its frames. */
+/** The cells of a drawn sheet, cut from the image pixels as exported, rows being its directions and columns its frames. */
 function cellsOf(rendered: { pages: Uint8Array[]; atlas: AtlasDocument | null }, sheet: string): Cells {
-  const whole = pictureOfPng(rendered.pages[0], sheet);
+  const whole = readPicture(rendered.pages[0], sheet);
   const atlas = rendered.atlas;
-  if (atlas === null) return { grid: [[whole]], clips: [], atlas };
-  const scale = typeof atlas.meta.scale === 'number' && Number.isInteger(atlas.meta.scale) && atlas.meta.scale >= 1 ? atlas.meta.scale : 1;
-  let art: Picture;
-  try {
-    art = scale === 1 ? whole : shrunk(whole, scale);
-  } catch (err) {
-    refuse(`${sheet}: the image is not a whole number of ${scale}-pixel blocks, so it cannot be shown at its own size: ${(err as Error).message}`);
-  }
+  if (atlas === null) return { grid: [[whole]], clips: [] };
   const entries = Object.entries(atlas.frames);
   const columns = Math.max(...entries.map(([name], i) => frameNumberOf(name, i))) + 1;
   const grid: Picture[][] = [];
   for (const [i, [name, frame]] of entries.entries()) {
-    const [x, y, w, h] = [frame.x / scale, frame.y / scale, frame.width / scale, frame.height / scale];
-    if (![x, y, w, h].every(Number.isInteger)) refuse(`${sheet}: the frame ${name} does not sit on whole art pixels.`);
+    if (![frame.x, frame.y, frame.width, frame.height].every(Number.isInteger)) refuse(`${sheet}: the frame ${name} does not sit on whole pixels.`);
     const column = frameNumberOf(name, i);
     const rowAt = Math.floor(i / columns);
-    (grid[rowAt] ??= [])[column] = cropPicture(art, x, y, w, h);
+    try {
+      (grid[rowAt] ??= [])[column] = crop(whole, frame.x, frame.y, frame.width, frame.height);
+    } catch (err) {
+      refuse(`${sheet}: the frame ${name} cannot be cut from the image: ${(err as Error).message}`);
+    }
   }
   for (const [r, cells] of grid.entries()) {
     for (let c = 0; c < columns; c++) if (!cells[c]) refuse(`${sheet}: the sheet has no frame at row ${r}, column ${c}, so its rows cannot be laid out.`);
   }
-  return { grid, clips: clipsOf(atlas), atlas };
+  return { grid, clips: clipsOfAtlas(atlas, columns) };
 }
 
-/** The darkest and the lightest color of the project's lock, by integer luma; the lock is the project's own colors, so the images use no other. */
+/** The colors of the project's lock, in the order of its palette; the lock is the project's own colors, so the images use no other. */
 function lockColors(projectDir: string, rel: string): Rgb[] {
   const file = join(projectDir, 'style.lock.json');
   if (!existsSync(file)) refuse(`${rel} has no style.lock.json: review images use its colors.`, 'npm run style-lock -- init <project> makes one.');
@@ -124,21 +100,16 @@ function lockColors(projectDir: string, rel: string): Rgb[] {
   });
 }
 
-/** The cells of a clip in the order they are looked at: its still state before it and its still state after it when it joins two, then its own frames. */
-function sequenceOf(clip: ClipView, atlas: AtlasDocument | null): { columns: number[]; first: number } {
-  const before = clip.from !== undefined ? stillOf(atlas, clip.from) : null;
-  const after = clip.to !== undefined ? stillOf(atlas, clip.to) : null;
-  return { columns: [...(before !== null ? [before] : []), ...clip.columns, ...(after !== null ? [after] : [])], first: before !== null ? 1 : 0 };
-}
-
 /** The clips a run makes strips of: the one named, or every clip the sheet declares, or the whole row of cells as one clip that does not loop. */
-function clipsFor(cells: Cells, wanted: string | undefined): ClipView[] {
-  if (wanted !== undefined) {
-    const found = cells.clips.find((clip) => clip.name === wanted);
-    if (!found) refuse(`the sheet declares no clip "${wanted}".`, cells.clips.length > 0 ? `Its clips: ${cells.clips.map((clip) => clip.name).join(', ')}.` : 'It declares no clip: leave --clip out.');
-    return [found];
+function clipsFor(cells: Cells, wanted: string | undefined, sheet: string): ClipView[] {
+  const columns = cells.grid[0].length;
+  const clips = wanted !== undefined ? cells.clips.filter((clip) => clip.name === wanted) : cells.clips;
+  if (wanted !== undefined && clips.length === 0) refuse(`the sheet declares no clip "${wanted}".`, cells.clips.length > 0 ? `Its clips: ${cells.clips.map((clip) => clip.name).join(', ')}.` : 'It declares no clip: leave --clip out.');
+  for (const clip of clips) {
+    const past = clip.columns.find((column) => column >= columns);
+    if (past !== undefined) refuse(`${sheet}: the clip "${clip.name}" plays column ${past}, and the sheet has ${columns} column${columns === 1 ? '' : 's'}.`);
   }
-  if (cells.clips.length > 0) return cells.clips;
+  if (clips.length > 0) return clips;
   return [{ name: '', columns: cells.grid[0].map((_, column) => column), loop: false }];
 }
 
@@ -151,6 +122,13 @@ function rulesFor(kind: ReviewKind, root: string): string[] {
   }
 }
 
+/** An image ready to be written: its kind, the clip it is of ('' for none) and its pixels, on the ground and enlarged. */
+interface Finished {
+  kind: ReviewKind;
+  clip: string;
+  picture: Picture;
+}
+
 export async function runReview(positionals: string[], flags: Record<string, string | true>): Promise<void> {
   const [name, sheetArg] = positionals;
   if (!name || !sheetArg) refuse('say which project and which sheet to look at.', 'npm run review -- <project> <sheet> [--with <sheet>] [--kind <kind>] [--clip <name>] [--zoom N]');
@@ -160,7 +138,6 @@ export async function runReview(positionals: string[], flags: Record<string, str
     const { message, hint } = missingProject(name, root);
     refuse(message, hint);
   }
-  if (directionOf(ref).id !== 'pixel') refuse(`${ref.rel} is not a pixel project: review images are made for pixel sheets.`, 'Use npm run contact -- <project> <sheet> to look at a sheet of another direction.');
 
   // A sheet is one of the project's own sheets, by the id its listing gives: nothing in the name can reach outside sheets/ or review/ (T-02-38).
   const sheets = listSheets(ref.dir);
@@ -178,8 +155,8 @@ export async function runReview(positionals: string[], flags: Record<string, str
 
   const zoomFlag = flags['zoom'];
   if (zoomFlag === true) refuse('--zoom takes a whole number from 1 to 16.');
-  const zoom = zoomFlag === undefined ? DEFAULT_ZOOM : Number(zoomFlag);
-  if (!Number.isInteger(zoom) || zoom < 1 || zoom > MAX_ZOOM) refuse(`--zoom is a whole number from 1 to ${MAX_ZOOM}, got "${String(zoomFlag)}".`);
+  const asked = zoomFlag === undefined ? undefined : Number(zoomFlag);
+  if (asked !== undefined && (!Number.isInteger(asked) || asked < 1 || asked > MAX_ZOOM)) refuse(`--zoom is a whole number from 1 to ${MAX_ZOOM}, got "${String(zoomFlag)}".`);
 
   const clipFlag = flags['clip'];
   if (clipFlag === true) refuse('--clip takes the name of a clip of the sheet.');
@@ -201,6 +178,7 @@ export async function runReview(positionals: string[], flags: Record<string, str
   const { dark, light } = extremes(colors);
   const ground = middleGray(colors);
 
+  const skipped: string[] = [];
   let partnerCells: Cells | undefined;
   const renderer = await openProjectRenderer(ref, root);
   let cells: Cells;
@@ -209,8 +187,14 @@ export async function runReview(positionals: string[], flags: Record<string, str
     if (rendered.format !== 'png') refuse(`${sheet}: review images read PNG only, and ${ref.rel}/diorama.config.json exports ${rendered.format}.`);
     cells = cellsOf(rendered, sheet);
     if (partner !== undefined && kinds.includes('side-by-side')) {
-      const second = await renderer.render(`${partner}.ts`);
-      if (second.format === 'png') partnerCells = cellsOf(second, partner);
+      // A partner that cannot be drawn costs the side-by-side image only, not the others.
+      try {
+        const second = await renderer.render(`${partner}.ts`);
+        if (second.format === 'png') partnerCells = cellsOf(second, partner);
+        else skipped.push(`side-by-side: ${partner} is exported as ${second.format}, and review images read PNG only.`);
+      } catch (err) {
+        skipped.push(`side-by-side: ${partner} cannot be drawn to put it beside: ${(err as Error).message.split('\n')[0]}`);
+      }
     }
   } catch (err) {
     if (err instanceof SheetError) refuse(err.message);
@@ -219,76 +203,96 @@ export async function runReview(positionals: string[], flags: Record<string, str
     await renderer.close();
   }
 
-  const clips = clipsFor(cells, clipFlag);
+  const clips = clipsFor(cells, clipFlag, sheet);
   const named = clips.length > 1;
   for (const clip of clips) if (clip.name !== '' && !SAFE_NAME.test(clip.name)) refuse(`${sheet}: the clip "${clip.name}" has a name that cannot be part of a file name: use letters, digits, - and _.`);
 
   const reviewDir = resolve(ref.dir, LAYOUT.review);
-  const written: { kind: ReviewKind; file: string; width: number; height: number; rules: string[] }[] = [];
-  const skipped: string[] = [];
+  const finished: Finished[] = [];
 
   /** The sheet's cells as laid out in its atlas, each through `each`: one row per direction. */
   const wholeSheet = (each: (cell: Picture) => Picture): Picture => layColumn(cells.grid.map((cellsOfRow) => layRow(cellsOfRow.map(each), GAP)), GAP);
 
-  /** Writes one image on its ground, enlarged, to `review/<sheet>.<kind>[.<clip>].png`. */
-  const write = (kind: ReviewKind, picture: Picture, background: Rgb, clip = '', factor = zoom): void => {
-    let finished: Picture;
-    try {
-      finished = enlarged(onBackground(picture, background), factor);
-    } catch (err) {
-      refuse(`${sheet}: the ${kind} image cannot be made: ${(err as Error).message}`);
+  /** What narrows an image that is too large: fewer frames of a clip, or a look at part of the sheet with the contact command. */
+  const narrow = 'narrow it with --clip <name>, or look at part of the sheet with npm run contact -- <png> --rows <directions> --frames <frames>';
+
+  /**
+   * Puts one image on its ground and enlarges it: by `--zoom` when asked (refused, naming the size, when that passes the limit), else by the largest whole
+   * number up to 4 that keeps both sides within the limit; the one-to-one image is never enlarged. An image that is too large even at 1 is left out.
+   */
+  const finish = (kind: ReviewKind, picture: Picture, clip = ''): void => {
+    const on = onBackground(picture, ground);
+    const label = clip === '' ? kind : `${kind} of the clip "${clip}"`;
+    const factor = kind === 'one-to-one' ? 1 : asked ?? fittingZoom(on.width, on.height, DEFAULT_MAX_ZOOM);
+    if (factor === 0 || on.width > MAX_REVIEW_SIDE || on.height > MAX_REVIEW_SIDE) {
+      skipped.push(`${label}: the image would be ${on.width}x${on.height} px, past ${MAX_REVIEW_SIDE} px on a side even at 1; ${narrow}.`);
+      return;
     }
-    const file = resolve(reviewDir, `${sheet}.${kind}${clip === '' ? '' : `.${clip}`}.png`);
-    if (!file.startsWith(reviewDir + sep)) refuse(`${sheet}: the image would be written outside ${ref.rel}/${LAYOUT.review}/.`);
-    mkdirSync(dirname(file), { recursive: true });
-    writeFileSync(file, encodeIndexedPng(finished.buffer.width, finished.buffer.height, finished.buffer.data, finished.colors));
-    written.push({ kind, file: relative(root, file).split(sep).join('/'), width: finished.buffer.width, height: finished.buffer.height, rules: rulesFor(kind, root) });
+    if (on.width * factor > MAX_REVIEW_SIDE || on.height * factor > MAX_REVIEW_SIDE) {
+      refuse(`--zoom ${factor} would make the ${label} image ${on.width * factor}x${on.height * factor} px, past ${MAX_REVIEW_SIDE} px on a side.`, `At 1 it is ${on.width}x${on.height} px: use a smaller --zoom, or ${narrow}.`);
+    }
+    finished.push({ kind, clip, picture: enlarged(on, factor) });
+  };
+
+  /** Makes one image; a laid-out picture past the limit is left out with its size instead of failing the others. */
+  const attempt = (kind: ReviewKind, make: () => Picture, clip = ''): void => {
+    try {
+      finish(kind, make(), clip);
+    } catch (err) {
+      if (!(err instanceof ReviewSizeError)) throw err;
+      skipped.push(`${clip === '' ? kind : `${kind} of the clip "${clip}"`}: the image would be ${err.width}x${err.height} px, past ${MAX_REVIEW_SIDE} px on a side even at 1; ${narrow}.`);
+    }
   };
 
   for (const kind of kinds) {
     switch (kind) {
-      case 'gray': write(kind, wholeSheet(gray), ground); break;
-      case 'silhouette': write(kind, wholeSheet((cell) => silhouette(cell, dark)), light); break;
-      case 'flipped': write(kind, wholeSheet(flipped), ground); break;
-      case 'one-to-one': write(kind, wholeSheet(oneToOne), ground, '', 1); break;
+      case 'gray': attempt(kind, () => wholeSheet(gray)); break;
+      case 'silhouette': attempt(kind, () => wholeSheet((cell) => silhouette(cell, dark))); break;
+      case 'flipped': attempt(kind, () => wholeSheet(flipped)); break;
+      case 'one-to-one': attempt(kind, () => wholeSheet(oneToOne)); break;
       case 'side-by-side': {
-        if (!partner || !partnerCells) {
-          skipped.push('side-by-side: the project has no other sheet to put it beside; pass --with <sheet> once it has one.');
-          break;
-        }
-        write(kind, sideBySide(cells.grid[0][0], partnerCells.grid[0][0], GAP), ground);
+        if (partnerCells) {
+          const beside = partnerCells;
+          attempt(kind, () => sideBySide(cells.grid[0][0], beside.grid[0][0], GAP));
+        } else if (!partner) skipped.push('side-by-side: the project has no other sheet to put it beside; pass --with <sheet> once it has one.');
         break;
       }
       case 'filmstrip':
-        for (const clip of clips) {
-          const { columns } = sequenceOf(clip, cells.atlas);
-          write(kind, layColumn(cells.grid.map((cellsOfRow) => filmstrip(columns.map((column) => cellsOfRow[column]), GAP)), GAP), ground, named ? clip.name : '');
-        }
+        for (const clip of clips) attempt(kind, () => layColumn(cells.grid.map((cellsOfRow) => filmstrip(clip.columns.map((column) => cellsOfRow[column]), GAP)), GAP), named ? clip.name : '');
         break;
       case 'onion-skin':
         for (const clip of clips) {
-          const { columns, first } = sequenceOf(clip, cells.atlas);
           if (clip.columns.length < 2) {
             skipped.push(`onion-skin: ${clip.name === '' ? 'the sheet has' : `the clip "${clip.name}" has`} one frame, and there is no neighbour to put behind it.`);
             continue;
           }
-          const strips = cells.grid.map((cellsOfRow) =>
+          const last = clip.columns.length - 1;
+          attempt(kind, () => layColumn(cells.grid.map((cellsOfRow) =>
             filmstrip(
-              clip.columns.map((_, k) => {
-                const at = first + k;
-                const last = clip.columns.length - 1;
-                // A neighbour is the next cell of the sequence (a still state at the end of a transition included), or the other end of a loop.
-                const beforeColumn = at > 0 ? columns[at - 1] : clip.loop ? clip.columns[last] : undefined;
-                const afterColumn = at < columns.length - 1 ? columns[at + 1] : clip.loop ? clip.columns[0] : undefined;
-                return onionSkin(beforeColumn === undefined ? null : cellsOfRow[beforeColumn], cellsOfRow[columns[at]], afterColumn === undefined ? null : cellsOfRow[afterColumn], { before: dark, after: light });
+              clip.columns.map((column, k) => {
+                // A neighbour is the next cell of the clip, or the other end of a loop; a clip that does not loop has none before its first frame or after its last.
+                const before = k > 0 ? clip.columns[k - 1] : clip.loop ? clip.columns[last] : undefined;
+                const after = k < last ? clip.columns[k + 1] : clip.loop ? clip.columns[0] : undefined;
+                return onionSkin(before === undefined ? null : cellsOfRow[before], cellsOfRow[column], after === undefined ? null : cellsOfRow[after], { before: dark, after: light });
               }),
               GAP,
             ),
-          );
-          write(kind, layColumn(strips, GAP), ground, named ? clip.name : '');
+          ), GAP), named ? clip.name : '');
         }
         break;
     }
+  }
+
+  // Nothing is written before every image is made, so a refused --zoom leaves review/ as it was.
+  const written: { kind: ReviewKind; file: string; width: number; height: number; rules: string[] }[] = [];
+  const rulesOf = new Map<ReviewKind, string[]>();
+  for (const { kind, clip, picture } of finished) {
+    const file = resolve(reviewDir, `${sheet}.${kind}${clip === '' ? '' : `.${clip}`}.png`);
+    if (!file.startsWith(reviewDir + sep)) refuse(`${sheet}: the image would be written outside ${ref.rel}/${LAYOUT.review}/.`);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, encodePng(picture.width, picture.height, Buffer.from(picture.data.buffer, picture.data.byteOffset, picture.data.byteLength)));
+    if (!rulesOf.has(kind)) rulesOf.set(kind, rulesFor(kind, root));
+    written.push({ kind, file: relative(root, file).split(sep).join('/'), width: picture.width, height: picture.height, rules: rulesOf.get(kind) ?? [] });
   }
 
   for (const image of written) {
