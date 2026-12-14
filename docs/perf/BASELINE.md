@@ -94,6 +94,32 @@ No figure moved by more than 20% (the largest are the dev server start, 129 ms f
 faster, both small absolute times), so the work of Phase 1 (schemas, the API guard, the workspace sandbox, the package
 move) did not cost export or viewer performance.
 
+## Phase 3 targets
+
+The REND-05 targets of Phase 3 are in [targets.json](targets.json), approved by the maintainer on 2026-12-14 and read by
+`npx tsx scripts/bench.ts --targets docs/perf/targets.json --scenario <A|B>`, which prints each measured metric against its
+target. They are judged on the sample, cold with `--no-cache`, in the default lane of the pinned container, in a same-run A/B
+against `main`, because the runner's CPU alone moves wall time by up to 33%.
+
+| Metric | Baseline | Scenario A (volume stays on Chromium) | Scenario B (volume on napi) |
+| :--- | ---: | ---: | ---: |
+| Wall time | 45.4 s | at most 40 s | at most 32 s (stretch 26 s) |
+| Peak RSS | 1839 MB | at most 1700 MB | at most 1300 MB (stretch 1000 MB) |
+| Re-export, nothing changed | not measured | at most 3 s | at most 3 s |
+| Re-export, one sheet changed | not measured | at most 5 s | at most 5 s |
+| Type check answered from its stamp | 4977 ms cold | at most 0.3 s | at most 0.3 s |
+| Pool start | not measured | reported as its own timing | the same |
+
+The scenario is decided by the volume re-measure (plan 03-09), and the numbers can be restated there. Scenario A's 40 s rests on the
+work of the phase that follows this table (03-10, 03-12 and 03-41), not on bounds culling: 03-04 was dropped, because it changed
+pixels and saves only about 5% of the segments. Taking the type check out of the export alone gives about 40.4 s (45.4 s less
+4977 ms), so the target is proven at the end of the phase (03-14). There is no painted target: Diorama makes 2.5D assets only.
+
+Since the type check left the export (REND-03), the bench measures it as a step of its own and keeps its `typecheck` key, so the
+comparison with the baseline above still holds: `export.default.wallMs` is the export alone, and `export.default.exportWithTypecheckMs`
+is that plus the cold type check, which is what the baseline's wall time is. `export.default.typecheckCachedMs` is the type check
+answered from its stamp.
+
 ## Runner differences
 
 A hosted runner is one of several CPUs, and the CPU moves the wall time more than the 20% threshold. This baseline ran on an

@@ -3,10 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { decodePng } from '../../apps/cli/png';
-import { exportTypeErrors } from '../../apps/viewer/src/lib/export-errors';
 import { run } from './helpers';
 
-console.log('🧪 Checking new-kit and the generators, export (--changed, --jobs, --progress, --trim, the type check) and check (determinism)...\n');
+console.log('🧪 Checking new-kit and the generators, export (--changed, --jobs, --progress, --trim, no type check) and check (determinism)...\n');
 
 const kitsProject = `zz-cli-kits-${Date.now()}`;
 const kitsDir = resolve('projects', kitsProject);
@@ -57,7 +56,7 @@ try {
   const kitExport = run(`npm run --silent export -- ${kitsProject} scenery/ gear/ vfx/ icons/ scenes/ --json`);
   assert.equal(kitExport.code, 0, `the new kits must export: ${kitExport.stderr}`);
   const kitSummary = JSON.parse(kitExport.stdout);
-  assert.deepEqual([kitSummary.typeCheck, kitSummary.successCount, kitSummary.failCount], ['clean', 5, 0], 'the export type checks first, then writes every sheet');
+  assert.deepEqual([kitSummary.typeCheck, kitSummary.successCount, kitSummary.failCount], ['unchecked', 5, 0], 'the export runs no type check: nothing has checked this project yet, and it writes every sheet');
   const kitsStrict = run(`npm run --silent check -- ${kitsProject} --strict`);
   assert.equal(kitsStrict.code, 0, `a project with the four new kits passes check --strict after an export: ${kitsStrict.stdout}`);
 
@@ -84,13 +83,13 @@ try {
     return JSON.parse(result.stdout);
   };
   const nothing = exportChanged();
-  assert.deepEqual([nothing.outputs, nothing.upToDate, nothing.typeCheck], [[], 5, 'skipped'], 'with every image newer than its code --changed exports nothing, and needs no type check or browser');
+  assert.deepEqual([nothing.outputs, nothing.upToDate, nothing.typeCheck], [[], 5, 'unchecked'], 'with every image newer than its code --changed exports nothing, and needs no browser');
   const minuteAgo = Date.now() / 1000 - 60;
   utimesSync(kitFile('vfx', 'bursts.ts'), minuteAgo, minuteAgo);
   const helmPng = resolve(kitsDir, 'assets', 'gear', 'helm.png');
   const helmTime = statSync(helmPng).mtimeMs;
   const touched = exportChanged();
-  assert.deepEqual([touched.outputs.map((o: { asset: string }) => o.asset), touched.upToDate, touched.typeCheck], [['vfx/spark'], 4, 'clean'], 'a file two imports down makes its sheet out of date, and only that one; the type check runs before it is exported');
+  assert.deepEqual([touched.outputs.map((o: { asset: string }) => o.asset), touched.upToDate, touched.typeCheck], [['vfx/spark'], 4, 'clean'], 'a file two imports down makes its sheet out of date, and only that one; the stamp of the check that ran before says the types are clean (the key is the content, which a touch does not change)');
   assert.equal(statSync(helmPng).mtimeMs, helmTime, 'an up-to-date sheet is not written again');
   assert.deepEqual(exportChanged().outputs, [], 'once exported, the sheet is up to date');
   rmSync(resolve(kitsDir, 'assets', 'icons', 'gem.png'));
@@ -179,22 +178,28 @@ try {
   const bareCheck = run(`npm run --silent check -- ${bareKitsProject}`);
   assert.equal(bareCheck.code, 0, `kits without a space profile type check: ${bareCheck.stdout}`);
 
-  // 12. export refuses a project with type errors (the type check of npm run check runs first) and --force exports it anyway.
+  // 12. The export runs no type check (REND-03): a project with a type error that still runs is exported, with one line saying where the
+  // check is; `typecheck` fails on the error and the export reports what its stamp says; --force is accepted and changes nothing.
   const brokenLine = propsSource.split('\n').length;
   writeFileSync(kitFile('scenery', 'props.ts'), `${propsSource}export const broken: number = 'not a number';\n`, 'utf8');
   const cratePng = resolve(kitsDir, 'assets', 'scenery', 'crate.png');
   rmSync(cratePng);
-  const refusedExport = run(`npm run --silent export -- ${kitsProject} scenery/`);
-  assert.notEqual(refusedExport.code, 0, 'an export with a type error must fail');
-  assert.ok(refusedExport.stderr.includes('1 type error(s), so nothing was exported') && refusedExport.stderr.includes(`src/scenery/props.ts(${brokenLine},14): error TS2322`) && refusedExport.stderr.includes('--force'), `it prints the errors and the way out: ${refusedExport.stderr}`);
-  const readByViewer = exportTypeErrors(refusedExport.stderr)?.map((line) => line.replace(/\\/g, '/'));
-  assert.ok(readByViewer?.length === 1 && readByViewer[0].endsWith(`src/scenery/props.ts(${brokenLine},14): error TS2322: Type 'string' is not assignable to type 'number'.`), `the viewer reads this refusal (apps/viewer/src/lib/export-errors.ts): keep the two in step: ${JSON.stringify(readByViewer)}`);
-  assert.ok(!existsSync(cratePng), 'a refused export writes nothing');
-  const refusedJson = JSON.parse(run(`npm run --silent export -- ${kitsProject} scenery/ --json`).stdout);
-  assert.ok(refusedJson.typeCheck === 'failed' && refusedJson.typeErrors.length === 1 && refusedJson.outputs.length === 0, 'export --json carries the type errors');
-  const forced = run(`npm run --silent export -- ${kitsProject} scenery/ --force --json`);
-  assert.equal(forced.code, 0, `--force exports a project with type errors: ${forced.stderr}`);
-  assert.ok(JSON.parse(forced.stdout).typeCheck === 'skipped' && existsSync(cratePng), 'with --force the check is skipped and the sheet written');
+  const unchecked = run(`npm run --silent export -- ${kitsProject} scenery/`);
+  assert.equal(unchecked.code, 0, `an export with a type error that still runs must succeed: ${unchecked.stderr}`);
+  assert.ok(unchecked.stdout.includes(`Types not checked since the last edit: npm run typecheck -- ${kitsProject}`) && !unchecked.stdout.includes('nothing was exported'), `it says the types are unchecked, and how to check them: ${unchecked.stdout}`);
+  assert.ok(existsSync(cratePng), 'the sheet is written');
+  const typeFailed = run(`npm run --silent typecheck -- ${kitsProject}`);
+  assert.notEqual(typeFailed.code, 0, 'typecheck fails on the type error');
+  assert.ok(typeFailed.stdout.includes('1 type error(s)') && typeFailed.stdout.includes(`src/scenery/props.ts(${brokenLine},14): error TS2322`), `and prints it: ${typeFailed.stdout}`);
+  rmSync(cratePng);
+  const failedJson = run(`npm run --silent export -- ${kitsProject} scenery/ --json`);
+  assert.equal(failedJson.code, 0, 'a project the stamp says has type errors is still exported');
+  const failedReport = JSON.parse(failedJson.stdout);
+  assert.ok(failedReport.typeCheck === 'failed' && failedReport.typeErrors.length === 1 && failedReport.outputs.length === 1, 'export --json carries the type errors the stamp holds, and the output');
+  rmSync(cratePng);
+  const forced = run(`npm run --silent export -- ${kitsProject} scenery/ --force`);
+  assert.equal(forced.code, 0, `--force is accepted: ${forced.stderr}`);
+  assert.ok(forced.stdout.includes('--force is no longer needed') && existsSync(cratePng), 'and says it is no longer needed, and changes nothing');
   // scenery-test is a review render: it does not stop on the project's type errors.
   assert.equal(run(`npm run --silent scenery-test -- ${kitsProject} crate`).code, 0, 'scenery-test renders while the project has a type error');
   writeFileSync(kitFile('scenery', 'props.ts'), propsSource, 'utf8');
@@ -240,7 +245,7 @@ try {
   const sampleCheck = JSON.parse(run('npm run --silent check -- examples/soulkeeper --json').stdout);
   assert.ok(sampleCheck.lint.ok && sampleCheck.lint.issues.length === 0 && sampleCheck.projectErrors.length === 0, `examples/soulkeeper passes the type check and the determinism lint: ${JSON.stringify(sampleCheck.projectErrors.slice(0, 3))} ${JSON.stringify(sampleCheck.lint.issues.slice(0, 3))}`);
 
-  console.log('✔ new-kit, the generators, new-scene, export (--changed, --jobs, --progress, --trim, the type check and --force) and check (types and determinism) behave as documented.\n');
+  console.log('✔ new-kit, the generators, new-scene, export (--changed, --jobs, --progress, --trim, no type check, --force), typecheck and check (types and determinism) behave as documented.\n');
 } finally {
   rmSync(kitsDir, { recursive: true, force: true });
   rmSync(bareKitsDir, { recursive: true, force: true });

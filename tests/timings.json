@@ -20,6 +20,7 @@
   "tests/cli/render-sheet.test.ts": 27.9,
   "tests/cli/rules-search.test.ts": 28.2,
   "tests/cli/trim.test.ts": 0.2,
+  "tests/cli/typecheck-cache.test.ts": 18.4,
   "tests/docs/docs.test.ts": 4.4,
   "tests/docs/rules.test.ts": 0.9,
   "tests/engine/boundary.test.ts": 0.4,

@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "approved": { "by": "maintainer", "on": "2026-12-14" },
+  "project": "examples/soulkeeper",
+  "condition": "sample, cold --no-cache, default lane, pinned 2 vCPU container, judged in a same-run A/B against main (the runner's CPU alone moves wall time by up to 33%)",
+  "baseline": "docs/perf/baseline.json",
+  "notes": [
+    "Baseline: wall 45.4 s (typecheck 4977, server 738, browser 171, render 28871, write 8843 ms), peak RSS 1839 MB, from Bench run 48633238096.",
+    "Which scenario applies is decided by the volume re-measure (plan 03-09); the numbers can be restated there.",
+    "Scenario A's wall time of 40 s rests on 03-10, 03-12 and 03-41, not on bounds culling: 03-04 was dropped (it changed pixels and saves only about 5% of the segments), and the type check leaving the export alone gives about 40.4 s. It is proven at the end of the phase, in 03-14.",
+    "The sample is a volume project, so the napi gain measured on painted fixtures does not show on it unless the volume decision is B. There is no painted target: Diorama makes 2.5D assets only.",
+    "A metric whose measuredBy is null is not measured by scripts/bench.ts yet; the plan that adds the measure fills it in."
+  ],
+  "scenarios": {
+    "A": {
+      "description": "The volume direction stays on Chromium.",
+      "metrics": {
+        "wallTime": { "max": 40000, "unit": "ms", "measuredBy": "export.default.wallMs", "note": "The export alone: the type check is not in it any more." },
+        "peakRss": { "max": 1700, "unit": "MB", "measuredBy": "export.default.peakRssMb" },
+        "warmReexportNothingChanged": { "max": 3000, "unit": "ms", "measuredBy": null },
+        "warmReexportOneSheetChanged": { "max": 5000, "unit": "ms", "measuredBy": null },
+        "typecheckStampHit": { "max": 300, "unit": "ms", "measuredBy": "export.default.typecheckCachedMs", "note": "Cold the type check takes 2 to 5 s." },
+        "poolStart": { "unit": "ms", "measuredBy": null, "note": "Reported as its own timing key; no bound." }
+      }
+    },
+    "B": {
+      "description": "The volume direction moves to the napi rasterizer.",
+      "metrics": {
+        "wallTime": { "max": 32000, "unit": "ms", "measuredBy": "export.default.wallMs", "stretch": 26000, "note": "0.70x of the baseline." },
+        "peakRss": { "max": 1300, "unit": "MB", "measuredBy": "export.default.peakRssMb", "stretch": 1000 },
+        "warmReexportNothingChanged": { "max": 3000, "unit": "ms", "measuredBy": null },
+        "warmReexportOneSheetChanged": { "max": 5000, "unit": "ms", "measuredBy": null },
+        "typecheckStampHit": { "max": 300, "unit": "ms", "measuredBy": "export.default.typecheckCachedMs" },
+        "poolStart": { "unit": "ms", "measuredBy": null, "note": "Reported as its own timing key; no bound." }
+      }
+    }
+  }
+}
