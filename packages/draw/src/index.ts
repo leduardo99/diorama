@@ -13,6 +13,7 @@ import './brushes/builtin.js';
 export { Shape, CompoundShape, type PolygonRegion } from './shapes/shape.js';
 export { Polygon } from './shapes/polygon.js';
 export { Path, PathBuilder } from './shapes/path.js';
+export { Group, type GroupItem, type GroupEntry, type ItemStyle } from './shapes/group.js';
 
 // Brushes: the registry a stroke resolves its `renderer` in, and the built-in brushes
 export {
@@ -37,6 +38,9 @@ export { brushes } from './brushes/builtin.js';
 // Styles
 export { StrokeStyle } from './styles/stroke-style.js';
 export { ShapeStyle } from './styles/shape-style.js';
+
+// Symmetry
+export { mirror, revolve, type MirrorOptions, type RevolveOptions } from './ops/symmetry.js';
 
 // Placement
 export {
