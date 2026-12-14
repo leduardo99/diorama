@@ -110,7 +110,12 @@ against `main`, because the runner's CPU alone moves wall time by up to 33%.
 | Type check answered from its stamp | 4977 ms cold | at most 0.3 s | at most 0.3 s |
 | Pool start | not measured | reported as its own timing | the same |
 
-The scenario is decided by the volume re-measure (plan 03-09), and the numbers can be restated there. Scenario A's 40 s rests on the
+**Scenario A applies.** The volume re-measure (plan 03-09, [rasterizer-decision.md](rasterizer-decision.md), 2026-12-14) found
+`@napi-rs/canvas` 0.67x as fast as warm Chromium on the whole sample where 1.0x was needed, so volume stays on Chromium and
+Scenario B is not pursued. On that run (a different runner CPU from the baseline's, so indicative) Chromium's export alone took
+32.5 s at 1769 MB, and 38.0 s with the cold type check; the end-of-phase run (03-14) judges the targets.
+
+Scenario A's 40 s rests on the
 work of the phase that follows this table (03-10, 03-12 and 03-41), not on bounds culling: 03-04 was dropped, because it changed
 pixels and saves only about 5% of the segments. Taking the type check out of the export alone gives about 40.4 s (45.4 s less
 4977 ms), so the target is proven at the end of the phase (03-14). There is no painted target: Diorama makes 2.5D assets only.
