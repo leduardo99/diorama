@@ -95,6 +95,20 @@ Procedural characters and creatures for `@diorama/volume`: skeletons as data (hu
   - [`defineItemIcon`](#defineitemicon)
   - [`validateItems`](#validateitems)
   - [`itemRng`](#itemrng)
+  - [`definePixelCharacter`](#definepixelcharacter)
+  - [`angleCount`](#anglecount)
+  - [`boneAngle`](#boneangle)
+  - [`nearestAngle`](#nearestangle)
+  - [`nearestDrawn`](#nearestdrawn)
+  - [`placePart`](#placepart)
+  - [`spriteBuffer`](#spritebuffer)
+  - [`validatePart`](#validatepart)
+  - [`jointLinks`](#jointlinks)
+  - [`jointsOnScreen`](#jointsonscreen)
+  - [`placeJoints`](#placejoints)
+  - [`projectJoints`](#projectjoints)
+  - [`MANNEQUIN_32_ROLES`](#mannequin_32_roles)
+  - [`mannequin32`](#mannequin32)
 - [Types & Interfaces](#types--interfaces)
   - [`SkeletonSpec`](#skeletonspec)
   - [`TrunkJoint`](#trunkjoint)
@@ -179,6 +193,16 @@ Procedural characters and creatures for `@diorama/volume`: skeletons as data (hu
   - [`Rarity`](#rarity)
   - [`IconBox`](#iconbox)
   - [`ItemIconOptions`](#itemiconoptions)
+  - [`PixelCharacterClip`](#pixelcharacterclip)
+  - [`PixelCharacterInput`](#pixelcharacterinput)
+  - [`PixelPartUse`](#pixelpartuse)
+  - [`AngleStep`](#anglestep)
+  - [`PartBone`](#partbone)
+  - [`PartSprite`](#partsprite)
+  - [`PixelPart`](#pixelpart)
+  - [`JointLink`](#jointlink)
+  - [`PixelPoint`](#pixelpoint)
+  - [`MannequinRoles`](#mannequinroles)
 
 ---
 
@@ -1248,6 +1272,159 @@ A seeded generator for an item piece.
 
 ```ts
 function itemRng(ctx: Pick<ItemContext, "seed">, salt?: number): Rng
+```
+
+---
+
+### `definePixelCharacter`
+
+Declares a pixel character: the skeleton, the parts on its bones, and the clips, drawn per cell with no browser (D-15).
+
+```ts
+function definePixelCharacter<const L extends StyleSource>(input: PixelCharacterInput<L>): PixelAsset
+```
+
+---
+
+### `angleCount`
+
+How many angles a step makes around the circle.
+
+```ts
+function angleCount(step: AngleStep): number
+```
+
+---
+
+### `boneAngle`
+
+The screen angle of a bone in degrees, from 0 up to but not including 360; a bone that projects to one point has no direction and gives 0.
+
+```ts
+function boneAngle(from: PixelPoint, to: PixelPoint): number
+```
+
+---
+
+### `nearestAngle`
+
+The step index nearest to a screen angle in degrees, a whole number from 0 up to the angle count (D-16): 22.4 and 22.6 with step
+45 give 0 and 1. The angle is `atan2(dy, dx)` on the screen, so y grows downward and 90 points down. Exactly halfway rounds up.
+
+```ts
+function nearestAngle(angle: number, step: AngleStep): number
+```
+
+---
+
+### `nearestDrawn`
+
+The drawn angle of a part nearest to a step index, going round the circle either way; two drawn angles equally near give the lower
+index. An Error names the part when it has no drawn angle (PIX-04).
+
+```ts
+function nearestDrawn(part: PixelPart, index: number, name?: string): number
+```
+
+---
+
+### `placePart`
+
+Puts the sprite of a drawn angle on the cell, its anchor on the joint (D-15): the sprite is only translated, never turned or
+resampled, and what falls outside the cell is clipped. `index` must be an angle the part draws.
+
+```ts
+function placePart(cell: IndexedBuffer, palette: Palette, part: PixelPart, index: number, joint: PixelPoint, name?: string): void
+```
+
+---
+
+### `spriteBuffer`
+
+The pixels of a sprite against a palette, made once for each palette: a buffer the size of its matrix.
+
+```ts
+function spriteBuffer(sprite: PartSprite, palette: Palette): IndexedBuffer
+```
+
+---
+
+### `validatePart`
+
+Checks a part when it is defined (PIX-04 encoding edge): the step is 45 or 22.5, every sprite is keyed by a whole index inside the
+circle, a legend key is one printable ASCII character other than a space, the rows are a rectangle and the anchor is a whole pixel.
+An Error names the part and the angle. The tokens are looked up later, against the palette, when the sprite is drawn.
+
+```ts
+function validatePart(part: PixelPart, name?: string): void
+```
+
+---
+
+### `jointLinks`
+
+The joints of a skeleton, parents before children: the trunk from its first joint, each leg from the trunk joint it hangs from
+(`hip`, `knee`, `ankle`, `foot`), each arm (`shoulder`, `elbow`, `hand`) and each tail (`<tail>.0`, `<tail>.1`, ...). These are
+the names `solvePose` writes into `Pose.joints`.
+
+```ts
+function jointLinks(skeleton: SkeletonSpec): JointLink[]
+```
+
+---
+
+### `jointsOnScreen`
+
+The joints of a pose on whole pixels (root rounded once, every other joint relative to its parent). `camera` carries the cell's
+origin, the pixel where the character's feet meet the ground, so the result is in the cell's own coordinates.
+
+```ts
+function jointsOnScreen(pose: Pose, skeleton: SkeletonSpec, camera: Camera): Record<string, PixelPoint>
+```
+
+---
+
+### `placeJoints`
+
+Puts projected joints on whole pixels: the first link is the root and is rounded once; every other joint sits at its parent's whole
+position plus the rounded difference of the two projected points. An Error names a joint that comes before its parent (or hangs from
+a joint that is not in the list), a joint with no projected point, and a point that is not a finite number (T-02-42).
+
+```ts
+function placeJoints(points: Readonly<Record<string, PixelPoint>>, links: readonly JointLink[]): Record<string, PixelPoint>
+```
+
+---
+
+### `projectJoints`
+
+Where a pose's joints are on the screen as floats, through the project's camera.
+
+```ts
+function projectJoints(joints: Readonly<Record<string, Vec3>>, camera: Camera): Record<string, PixelPoint>
+```
+
+---
+
+### `MANNEQUIN_32_ROLES`
+
+The roles of the `pixel-32` preset: its skin ramp, its blue ramp for clothes and its neutral ramp for the trim.
+
+```ts
+const MANNEQUIN_32_ROLES: MannequinRoles
+```
+
+---
+
+### `mannequin32`
+
+The parts of the 32 px mannequin on the joints of `humanoid()`, seen from the front (facing S). The head, trunk, arms and legs are
+separate parts, so a gear piece can replace one of them; the right arm and leg are on the left of the screen. The result is the
+`parts` of `definePixelCharacter`, for a skeleton scaled so its feet are 32 px from the top of its head (`humanoid(0.47)` with a
+camera at 45 degrees).
+
+```ts
+function mannequin32(roles?: MannequinRoles): PixelPartUse[]
 ```
 
 ---
@@ -2713,6 +2890,161 @@ interface ItemIconOptions {
   /** Another rarity's frame than the item's own (to show the tiers). */
   rarity?: string;
   scale?: number;
+}
+```
+
+### `PixelCharacterClip`
+
+A clip of a pixel character: the rig's clip, sampled in whole frames.
+
+```ts
+interface PixelCharacterClip {
+  /** The rig clip that decides the pose; it is sampled at `t = frame / frames`. */
+  clip: Clip;
+  /** How many frames the clip draws, a whole number from 1: a few key poses, not one for every tick (D-19). */
+  frames: number;
+  /** How many ticks each frame stays, one whole number from 1 for each frame: the same index written again in the atlas. */
+  holds?: readonly number[];
+  /** Frames per second; defaults to the sheet's. */
+  fps?: number;
+  /** Named moments of the clip on its frames. */
+  events?: readonly PixelClipEvent[];
+}
+```
+
+### `PixelCharacterInput`
+
+What `definePixelCharacter` takes.
+
+```ts
+interface PixelCharacterInput<L extends StyleSource> {
+  /** The project's style lock: the JSON imported from `style.lock.json`. */
+  lock: L;
+  /** The sheet's identifier and name; default the sheet's file name. */
+  id?: string;
+  name?: string;
+  /** The generic rig's skeleton: the pose is solved on it, untouched. */
+  skeleton: SkeletonSpec;
+  /** The parts of the character, each on a bone. */
+  parts: readonly PixelPartUse[];
+  /** The clips of the sheet, by name: the strip is their frames in this order. */
+  clips: Readonly<Record<string, PixelCharacterClip>>;
+  /** How many facings go down the sheet as rows: 1 (S), 4 (S W N E) or 8; default 1. */
+  facings?: 1 | 4 | 8;
+  /** The width and height of one cell in pixels. */
+  width: number;
+  height: number;
+  /** The pixel where the character meets the ground: the world origin is put here. */
+  pivot: { x: number; y: number; };
+  /** The camera of the project: `tilt` defaults to 45, the angle of the pixel presets. The camera's origin and scale are set by the cell. */
+  camera?: Pick<CameraOptions, "tilt" | "heightBoost">;
+}
+```
+
+### `PixelPartUse`
+
+A part of the character on its bone, and what it is in each facing: a drawn part, or `'absent'` for a part that is hidden there.
+
+```ts
+interface PixelPartUse {
+  /** A name for the part that is unique in the character: what an error says. */
+  id: string;
+  /** The bone the part follows. */
+  bone: PartBone;
+  /** The part for each facing name (`S`, `W`, `N`, `E` for four facings). A facing the part is not seen in says `'absent'`; leaving it out is an Error. */
+  views: Readonly<Record<string, PixelPart | "absent">>;
+}
+```
+
+### `AngleStep`
+
+The angle steps a part may be drawn at: 8 or 16 angles around the circle.
+
+```ts
+type AngleStep = 45 | 22.5
+```
+
+### `PartBone`
+
+The bone a part follows and the joint it sits on, as joint names of the pose.
+
+```ts
+interface PartBone {
+  /** The joint the bone starts at. */
+  from: string;
+  /** The joint the bone ends at; the screen angle of the part is the direction from `from` to `to`. */
+  to: string;
+  /** The joint the sprite's anchor is put on: `from` (default) or `to`. */
+  at?: "from" | "to";
+}
+```
+
+### `PartSprite`
+
+One drawn angle of a part: the rows of an ASCII matrix, the token each character stands for, and the pixel of the matrix that sits on the joint.
+
+```ts
+interface PartSprite {
+  /** The rows of the matrix, all the same length. `.` is clear. */
+  rows: readonly string[];
+  /** Each legend key is one printable ASCII character other than a space; its value is a token of the style lock. */
+  legend: Readonly<Record<string, string>>;
+  /** The column and row of the matrix that is placed on the joint, in whole pixels from its top left corner. */
+  anchor: PixelPoint;
+}
+```
+
+### `PixelPart`
+
+A part of a character, drawn for the angles of its bone.
+
+```ts
+interface PixelPart {
+  /** The gear slot the part stands for (`head`, `chest`, `pelvis`, `upperArm`, `forearm`, `hand`, `thigh`, `shin`, `foot`, ...): what an outfit would replace. */
+  slot: string;
+  /** The angle between two drawn angles: 45 (8 angles) or 22.5 (16 angles). */
+  step: AngleStep;
+  /** The drawn angles, by whole step index: index 0 points right on the screen, and the indices go clockwise (2 points down for step 45). */
+  sprites: Readonly<Record<number, PartSprite>>;
+  /** Whether the part may stand in, flipped, for its mirror image in the opposite facing: false for a part that holds something in one hand. */
+  mirrorOk: boolean;
+}
+```
+
+### `JointLink`
+
+A joint and the joint it hangs from; `null` for the root.
+
+```ts
+interface JointLink {
+  name: string;
+  parent: string | null;
+}
+```
+
+### `PixelPoint`
+
+A position on the pixel grid, in whole pixels from the cell's top left corner.
+
+```ts
+interface PixelPoint {
+  x: number;
+  y: number;
+}
+```
+
+### `MannequinRoles`
+
+The ramps of the lock that stand for the three roles of the mannequin.
+
+```ts
+interface MannequinRoles {
+  /** The ramp of the skin: steps 0 to 3. */
+  skin: string;
+  /** The ramp of the clothes: steps 0 to 3. */
+  cloth: string;
+  /** The ramp of hair, belt and boots: steps 1 to 4 (step 0 is left to the outline). */
+  trim: string;
 }
 ```
 
