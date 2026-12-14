@@ -3,9 +3,10 @@
  * art direction, runs them, and sorts the findings into open ones and deviations the style lock declares.
  *
  * Which checks run is the direction's (`directions[...].checks`, apps/cli/directions.ts): this file never asks what the direction
- * is, and a direction with no checks renders nothing here, so `check` on a volume project starts no browser. Export judges each
- * sheet right after drawing it and prints the findings with exit 0; `check` renders the sheets (from the render cache when nothing
- * changed) and exits 1 on any open A1 finding.
+ * is for that, and a direction with no checks renders nothing here. Volume has the heuristic (A2) checks, so `check` on a volume
+ * project renders its sheets (from the render cache when nothing changed). Export judges each sheet right after drawing it and
+ * prints the findings with exit 0; `check` exits 1 on any open A1 finding, on an A2 finding of a rule promoted for the project's
+ * direction (D-08) and, with `--strict`, on any open A2 finding: an A2 finding is a warning until one of those.
  *
  * A deviation (D-06) is an entry of the lock's `overrides` whose `field` is `rule:<ID>`, whose `target` names the sheet (its id or
  * a glob) and whose `reason` says something. An override of any other field (`outline`) changes how a sheet is drawn and exempts no rule.
@@ -13,9 +14,9 @@
 
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type { ArtDirection } from '@diorama/core/direction';
+import type { ArtDirection, ArtDirectionId } from '@diorama/core/direction';
 import { LOCK_SHEET, type CheckCell, type CheckInput, type Finding } from '@diorama/core/checks';
-import { findingsReportSchema, jsonValueSchema, parseJson, type AtlasDocument, type FindingsReport } from '@diorama/schema';
+import { findingsReportSchema, jsonValueSchema, parseJson, type AtlasDocument, type FindingsReport, type Rule } from '@diorama/schema';
 import { readAtlasFile } from './atlas-file.js';
 import { decodePng, declaredPngSize, type Decoded } from './png.js';
 import { directionOf } from './directions.js';
@@ -107,6 +108,25 @@ export function matchOverrides(findings: readonly Finding[], lock: unknown): { o
     else open.push(finding);
   }
   return { open, deviations };
+}
+
+/**
+ * Whether a heuristic (A2) rule is promoted for a direction (D-08): its record says so, which it does only after the calibration set measured the check
+ * and the maintainer approved. A rule that is not there (a finding that cites a rule no file holds), or has no promotion, is not promoted: it warns.
+ */
+export function isPromoted(rule: Pick<Rule, 'promotion'> | undefined, direction: ArtDirectionId): boolean {
+  return rule?.promotion?.[direction]?.status === 'promoted';
+}
+
+/**
+ * What an open finding does to `check`: an exact (A1) finding fails; a heuristic (A2) finding is a warning, and fails when its rule is promoted for
+ * the project's direction or when `check` runs with `--strict` (a warning with no override, with a reason, is not accepted). Only an open finding is
+ * asked: an override has already moved the finding to the deviations.
+ */
+export function verdictOf(finding: Pick<Finding, 'tier'>, rule: Pick<Rule, 'promotion'> | undefined, direction: ArtDirectionId, strict: boolean): 'fail' | 'warn' {
+  if (finding.tier === 'A1') return 'fail';
+  if (finding.tier === 'A2') return strict || isPromoted(rule, direction) ? 'fail' : 'warn';
+  return 'warn';
 }
 
 /** The checks of a direction that judge one sheet at a time; the others (`scope: 'lock'`) judge the style lock once per project. */

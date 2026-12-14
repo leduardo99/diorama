@@ -157,12 +157,30 @@ const only = (problems: string[], pattern: RegExp) => problems.filter(problem =>
   assert.ok(only(lintOf({ 'CL-03.json': good }), /does not match the file name/).length > 0, 'an id that is not its file name fails');
   assert.ok(only(lintOf({ 'px-02.json': good }), /does not match the file name/).length > 0, 'a lowercase file name for an uppercase id fails');
   assert.equal(ruleSchema.safeParse({ ...good, id: 'px-02' }).success, false, 'a lowercase id is not an id');
-  assert.equal(ruleSchema.safeParse({ ...good, id: 'ZZ-02' }).success, false, 'the area is one of LT, TX, SV, CL, OL, TL, AN, J');
+  assert.equal(ruleSchema.safeParse({ ...good, id: 'ZZ-02' }).success, false, 'the area is one of LT, TX, SV, UI, PR, CL, OL, TL, AN, J');
+  for (const id of ['LT-01', 'TX-01', 'SV-01', 'UI-01', 'PR-01']) assert.equal(ruleSchema.safeParse({ ...good, id }).success, true, `${id} is an id of a rule area`);
+  for (const id of ['PT-01', 'PX-01']) assert.equal(ruleSchema.safeParse({ ...good, id }).success, false, `${id}: the painted and pixel areas are not rule areas`);
   assert.equal(ruleSchema.safeParse({ ...good, id: 'CL-2' }).success, false, 'two digits');
   // Ids are uppercase by the schema and equal their file name, so two ids that differ only in case cannot both exist, on any file system.
   assert.ok(only(lintOf({ 'CL-03.json': good, 'CL-02.json': good }), /CL-03\.json: the id "CL-02" does not match/).length > 0, 'two files for one id fail: the one whose name is not its id is refused');
   const sorted = ruleFiles(folderOf({ 'CL-10.json': good, 'CL-02.json': good, 'AN-01.json': good, 'index.json': '{}', 'notes.txt': 'x' }));
   assert.deepEqual(sorted, ['AN-01.json', 'CL-02.json', 'CL-10.json'], 'files are read in code-unit order, the index and other files left out');
+}
+
+// Test 3, RULE-02, D-08: a heuristic (A2) rule records its promotion per direction; promoted needs who approved it and what was measured.
+{
+  const a2 = { ...good, id: 'LT-02', tier: 'A2', check: 'pillow-shading' };
+  const promotion = (volume: unknown) => ({ ...a2, promotion: { volume } });
+  assert.equal(ruleSchema.safeParse(a2).success, true, 'an A2 rule need not carry a promotion');
+  assert.equal(ruleSchema.safeParse(promotion({ status: 'warn' })).success, true, 'warn is a promotion');
+  assert.equal(ruleSchema.safeParse(promotion({ status: 'promoted' })).success, false, 'promoted with no approvedBy is refused');
+  assert.equal(ruleSchema.safeParse(promotion({ status: 'promoted', approvedBy: 'the maintainer' })).success, false, 'promoted with no precision and recall is refused');
+  assert.equal(ruleSchema.safeParse(promotion({ status: 'promoted', approvedBy: 'the maintainer', precision: 0.92, recall: 0.85 })).success, true, 'promoted, approved and measured');
+  assert.equal(ruleSchema.safeParse(promotion({ status: 'promoted', approvedBy: 'the maintainer', precision: 1.2, recall: 0.85 })).success, false, 'a precision is between 0 and 1');
+  assert.equal(ruleSchema.safeParse(promotion({ status: 'maybe' })).success, false, 'a status is warn or promoted');
+  assert.equal(ruleSchema.safeParse({ ...a2, promotion: { pixel: { status: 'warn' } } }).success, false, 'a promotion names the volume direction, the only one');
+  assert.equal(ruleSchema.safeParse(promotion({ status: 'warn', surprise: 1 })).success, false, 'an unknown field of a promotion is refused');
+  assert.equal(ruleSchema.safeParse({ ...good, promotion: { volume: { status: 'warn' } } }).success, false, 'an exact (A1) rule has no promotion: it always fails');
 }
 
 // Test 4c, RULE-01 statement: at most 160 code points, counted as characters, not UTF-16 units.

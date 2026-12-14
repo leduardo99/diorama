@@ -16,11 +16,25 @@ import { validate, parseJson, type ParsedJson, type SchemaResult } from './issue
 
 const str = z.string().min(1);
 
-/** The areas a rule belongs to: LT light, TX texture, SV silhouette, CL color, OL outline, TL tile, AN animation, J judgement. */
-export const RULE_AREAS = ['LT', 'TX', 'SV', 'CL', 'OL', 'TL', 'AN', 'J'] as const;
+/** The areas a rule belongs to: LT light, TX texture, SV silhouette, UI interface art, PR pre-render framing, CL color, OL outline, TL tile, AN animation, J judgement. */
+export const RULE_AREAS = ['LT', 'TX', 'SV', 'UI', 'PR', 'CL', 'OL', 'TL', 'AN', 'J'] as const;
 
 /** A rule id: an uppercase area and two digits, such as `CL-02`. It equals the file's name, so two ids that differ only in case cannot both exist. */
-export const ruleIdSchema = z.string().regex(/^(LT|TX|SV|CL|OL|TL|AN|J)-\d{2}$/, 'an id such as "CL-02": LT, TX, SV, CL, OL, TL, AN or J, a dash and two digits');
+export const ruleIdSchema = z.string().regex(/^(LT|TX|SV|UI|PR|CL|OL|TL|AN|J)-\d{2}$/, 'an id such as "CL-02": LT, TX, SV, UI, PR, CL, OL, TL, AN or J, a dash and two digits');
+
+/**
+ * What a heuristic (A2) rule's promotion is, for one direction (D-08, RULE-02). A rule ships at `warn`: its findings are warnings that a lock
+ * override with a reason accepts. It is `promoted` only after the calibration set measured the check (precision and recall) and the maintainer
+ * approved it, and then a finding fails `check` for that direction like an exact (A1) one.
+ */
+const promotionOf = z.strictObject({
+  status: z.enum(['warn', 'promoted']),
+  /** What the calibration set measured, 0 to 1; recorded with the promotion, and optional while the rule is at `warn`. */
+  precision: z.number().min(0).max(1).optional(),
+  recall: z.number().min(0).max(1).optional(),
+  /** Who approved the promotion; required when `status` is `promoted`. */
+  approvedBy: str.optional(),
+});
 
 /** The longest statement, in code points (not UTF-16 units): a statement is one sentence an agent reads in a list. */
 export const MAX_STATEMENT_CODE_POINTS = 160;
@@ -85,12 +99,20 @@ export const ruleSchema = z
     /** A rule is a `draft` until the maintainer approves its text (D-21); `approvedBy` then names who. */
     status: z.enum(['draft', 'approved']),
     approvedBy: str.optional(),
+    /** The promotion of a heuristic (A2) rule, per direction (D-08): absent for the other tiers, and for an A2 rule whose check is not calibrated it says `warn`. */
+    promotion: z.strictObject({ volume: promotionOf }).optional(),
   })
   .superRefine((rule, ctx) => {
     if (rule.status === 'approved' && rule.approvedBy === undefined) ctx.addIssue({ code: 'custom', path: ['approvedBy'], message: 'an approved rule says who approved it: set approvedBy' });
     if (rule.tier === 'J' && rule.review === undefined) ctx.addIssue({ code: 'custom', path: ['review'], message: 'a judgment (J) rule names the review image that serves it: set review, for example ["gray"]' });
     if (rule.tier === 'J' && rule.check !== null) ctx.addIssue({ code: 'custom', path: ['check'], message: 'a judgment (J) rule has no check: it is looked at in a review image, never passed or failed. Set check to null' });
     if (rule.tier !== 'J' && rule.review !== undefined) ctx.addIssue({ code: 'custom', path: ['review'], message: 'only a judgment (J) rule has review images: an exact rule is enforced by a check' });
+    if (rule.promotion !== undefined && rule.tier !== 'A2') ctx.addIssue({ code: 'custom', path: ['promotion'], message: 'only a heuristic (A2) rule has a promotion: an exact (A1) rule always fails and a judgment (J) rule is never measured' });
+    if (rule.promotion?.volume.status === 'promoted') {
+      if (rule.promotion.volume.approvedBy === undefined) ctx.addIssue({ code: 'custom', path: ['promotion', 'volume', 'approvedBy'], message: 'a promoted rule says who approved the promotion: set approvedBy' });
+      if (rule.promotion.volume.precision === undefined || rule.promotion.volume.recall === undefined) ctx.addIssue({ code: 'custom', path: ['promotion', 'volume'], message: 'a promoted rule records the precision and recall the calibration set measured: set precision and recall' });
+    }
+    if (rule.promotion !== undefined && !rule.direction.includes('volume')) ctx.addIssue({ code: 'custom', path: ['promotion', 'volume'], message: 'a promotion names a direction the rule applies to: add "volume" to direction' });
     if (rule.status === 'draft' && rule.approvedBy !== undefined) ctx.addIssue({ code: 'custom', path: ['approvedBy'], message: 'a draft rule has no approvedBy: it is set when the status becomes "approved"' });
   });
 

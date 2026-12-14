@@ -56,16 +56,19 @@ import { basename, dirname, extname, join, relative, resolve, sep } from 'node:p
 import { pathToFileURL } from 'node:url';
 import { decodePng as decodePngFile, encodePng, type Decoded } from './png';
 import pc from 'picocolors';
+import type { ArtDirectionId } from '@diorama/core/direction';
 import { outfitSchema, parseJson, sceneSchema, type AtlasDocument } from '@diorama/schema';
 import { readAtlasFile, readAtlasText } from './atlas-file.js';
 import { runCache } from './commands/cache.js';
 import { runTypecheck } from './commands/typecheck.js';
 import { runRules } from './commands/rules.js';
 import { runReview } from './commands/review.js';
-import { ImageCheckError, formatFinding, judgeImageFile, readLockFile, reportOf, runChecks, type ProjectFindings } from './checks.js';
+import { ImageCheckError, formatFinding, judgeImageFile, readLockFile, reportOf, runChecks, verdictOf, type ProjectFindings } from './checks.js';
+import { loadRules } from './rules.js';
 import { runStyleLock } from './commands/style-lock.js';
 import { SheetError } from './render/backend.js';
 import { directionOf } from './directions.js';
+import { DEFAULT_DIRECTION } from './direction-registry.js';
 import { openProjectRenderer, type ProjectRenderer } from './render/project-sheets.js';
 import { IMAGE_RE } from './freshness.js';
 import { FIRST_PIECE, KIT_KINDS, kitFiles, readKitTheme, type KitKind, type KitTheme } from './kits.js';
@@ -624,13 +627,29 @@ function printLint(project: ProjectRef, issues: LintIssue[]): boolean {
   return false;
 }
 
-/** Prints what the checks of the art direction found: each open finding, each declared deviation, each sheet that could not be drawn. Returns nothing: `check` decides the exit code. */
-function printFindings(project: ProjectRef, found: ProjectFindings): void {
+/** The open findings split by what they do to `check` (apps/cli/checks.ts `verdictOf`): those that fail it and the heuristic (A2) warnings that do not. */
+function splitVerdicts(found: ProjectFindings, direction: ArtDirectionId, strict: boolean): { failing: ProjectFindings['findings']; warnings: ProjectFindings['findings'] } {
+  const rules = new Map(loadRules(ROOT).map(loaded => [loaded.rule.id, loaded.rule]));
+  const failing: ProjectFindings['findings'] = [];
+  const warnings: ProjectFindings['findings'] = [];
+  for (const finding of found.findings) (verdictOf(finding, rules.get(finding.rule), direction, strict) === 'fail' ? failing : warnings).push(finding);
+  return { failing, warnings };
+}
+
+/**
+ * Prints what the checks of the art direction found: the findings that fail the check, the heuristic (A2) warnings that do not, each declared deviation and each sheet
+ * that could not be drawn. Returns nothing: `check` decides the exit code.
+ */
+function printFindings(project: ProjectRef, found: ProjectFindings, split: { failing: ProjectFindings['findings']; warnings: ProjectFindings['findings'] }): void {
   if (found.errors.length === 0 && found.findings.length === 0 && found.deviations.length === 0) return;
   if (found.findings.length === 0 && found.errors.length === 0) console.log(pc.green(`${project.name}: no open finding from the checks.`));
-  if (found.findings.length > 0) {
-    console.log(pc.red(`${project.name}: ${found.findings.length} finding(s) from the checks (npm run rules -- show <id> says why a rule exists):`));
-    for (const finding of found.findings) console.log(`  ${formatFinding(finding)}`);
+  if (split.failing.length > 0) {
+    console.log(pc.red(`${project.name}: ${split.failing.length} finding(s) from the checks (npm run rules -- show <id> says why a rule exists):`));
+    for (const finding of split.failing) console.log(`  ${formatFinding(finding)}`);
+  }
+  if (split.warnings.length > 0) {
+    console.log(pc.yellow(`${project.name}: ${split.warnings.length} warning(s) from the heuristic checks (they do not fail check, and --strict makes them fail; accept one with an override of style.lock.json { target, field: "rule:<ID>", reason }):`));
+    for (const finding of split.warnings) console.log(`  ${formatFinding(finding)}`);
   }
   if (found.deviations.length > 0) {
     console.log(pc.yellow(`${project.name}: ${found.deviations.length} declared deviation(s), accepted by an override of style.lock.json with a reason:`));
@@ -654,7 +673,7 @@ function checkImage(project: ProjectRef, flags: Record<string, string | true>): 
   } catch (err) {
     return fail((err as Error).message);
   }
-  if (direction.checks.length === 0) fail(`${project.name} works in the ${direction.id} art direction, which has no checks that read an image.`, 'No art direction has checks that read an image yet.');
+  if (direction.checks.length === 0) fail(`${project.name} works in the ${direction.id} art direction, which has no checks that read an image.`, 'Only a direction with checks judges an image.');
   const lock = readLockFile(project.dir);
   let judged: ReturnType<typeof judgeImageFile>;
   try {
@@ -664,12 +683,13 @@ function checkImage(project: ProjectRef, flags: Record<string, string | true>): 
     throw err;
   }
   const found: ProjectFindings = { findings: judged.findings, deviations: judged.deviations, errors: [] };
-  const ok = found.findings.filter(finding => finding.tier === 'A1').length === 0;
+  const split = splitVerdicts(found, direction.id, false);
+  const ok = split.failing.length === 0;
   if (flags['json']) {
     printJson({ project: project.name, dir: project.rel, image: judged.sheet, ok, checks: { ok, ...reportOf(project.name, found), errors: [] } });
   } else {
     if (found.findings.length === 0) console.log(pc.green(`${judged.sheet}: no open finding against the style lock of ${project.name}.`));
-    printFindings(project, found);
+    printFindings(project, found, split);
   }
   process.exit(ok ? 0 : 1);
 }
@@ -693,8 +713,14 @@ async function check(positionals: string[], flags: Record<string, string | true>
     if (err instanceof Error && /art directions/.test(err.message)) return { findings: [], deviations: [], errors: [] } as ProjectFindings;
     throw err;
   });
-  const openA1 = judged.findings.filter(finding => finding.tier === 'A1');
-  const checksOk = openA1.length === 0 && judged.errors.length === 0;
+  let directionId: ArtDirectionId = DEFAULT_DIRECTION;
+  try {
+    directionId = directionOf(project).id;
+  } catch {
+    // A lock the registry cannot place has no findings above; the layout rules say what is wrong with it.
+  }
+  const verdicts = splitVerdicts(judged, directionId, strict);
+  const checksOk = verdicts.failing.length === 0 && judged.errors.length === 0;
   const ok = projectErrors.length === 0 && layoutOk && lint.length === 0 && checksOk;
 
   if (asJson) {
@@ -719,7 +745,7 @@ async function check(positionals: string[], flags: Record<string, string | true>
     }
     printLayout(project, report, strict);
     printLint(project, lint);
-    printFindings(project, judged);
+    printFindings(project, judged, verdicts);
   }
   process.exit(ok ? 0 : 1);
 }
@@ -2155,7 +2181,7 @@ const USAGE: Record<string, string> = {
   'new-asset': 'npm run new-asset -- <project> <subpath> [--engine volume|rig] [--size WxH] [--frames N] [--fps N] [--directions N] [--skeleton humanoid|quadruped] [--clip walk|run|idle|attack|hit|death]\n  <subpath>     kebab-case names joined by "/": the sheet is sheets/<subpath>.ts and the export assets/<subpath>.png. For rig it is <character-folder>/<clip>, e.g. characters/goblin/walk: the folder is the character, the file name is the clip key\n  --engine      volume (default: a prop, scenery piece or effect built from 2.5D volumes, turned to face each direction; the drawing goes in src/<subpath>.ts, exported by name, and the sheet re-exports it) or rig (an animated character clip on a @diorama/rig skeleton)\n  --size        logical size of one frame; the export is size × scale 2 (default 128x128; rig: 96x112 humanoid, 112x96 quadruped)\n  --frames      frames in an animation strip (default 1; rig 8)\n  --fps         playback speed hint (default 6; not for rig: the clip sets it)\n  --directions  facings rendered as rows (default 8: S, SW, W, NW, N, NE, E, SE; 4: S, W, N, E; 1 for a piece that never turns)\n  --skeleton    rig only: humanoid (default) or quadruped\n  --clip        rig only: walk, run, idle, attack, hit or death. Default: the file name when it is one of these, else walk\n  The first clip of a character creates src/<character-folder>/character.ts (defineCharacter, with a mannequin block-out skin to replace: diorama-rig skill). --skeleton, --size, --frames and --directions apply to that first clip only; a later clip prints the line to add to `clips` there.',
   'new-kit': 'npm run new-kit -- <project> scenery|gear|vfx|items [--force] [--json]\n  Starts a kit in src/<kit>/ (docs/ARCHITECTURE.md, Kits): catalog.ts (what editors and the generator command read), index.ts (what other code imports) and a first piece in a family file, written with the engine\'s types and the project\'s theme (CAMERA, the VOLUMES materials) and space profile (src/space.ts, when it has one):\n    scenery  src/scenery/props.ts, a crate prop (SCENERY)                then scenery-items, export scenery/, scenery-test; new-scene works on it\n    gear     src/gear/heads.ts, a helm, and bodies.ts, a mannequin body (CATALOG, and CHARACTERS with a mannequin that wears it)   then gear-items, export gear/\n    vfx      src/vfx/bursts.ts, a spark burst (VFX)                       then vfx-items, export vfx/\n    items    src/items/gems.ts, a gem with its rarity tiers (ITEMS)       then item-icons, export icons/\n  The first piece is a block-out that renders, so the kit\'s generator, the export and check --strict pass on it; make it the project\'s own. Refuses to overwrite an existing kit\'s files unless --force (the kit\'s other files stay).',
   list: 'npm run list -- [project] [--json]\n  Sheets, exported assets and review files (review/) of one project or of all of them: yours in projects/, then the samples of examples/, labelled as samples ("sample": true in --json; npm run example copies one into projects/, where the viewer shows it).',
-  check: 'npm run check -- <project> [--strict] [--json] | <project> --image <png> [--atlas <json>] [--json]\n  Type-checks the project\'s src/, sheets/ and game/ with the repository\'s tsconfig (errors in the engine and package files it imports are counted apart), then checks its layout (npm run layout) and that src/ and sheets/ are deterministic (game/ is not linted): no Math.random, no Date or performance.now, and no raw color literals (#hex, rgb(), hsl()) outside src/theme.ts, each reported with its file and line. Fails on any of them; --strict also fails on sheets not exported yet and assets without a sheet. Then the exact checks of the project\'s art direction (a direction with checks has its sheets drawn, or served from the render cache, and judged; none has any yet), each finding located by sheet, cell and pixel and citing its rule (npm run rules -- show <id>); any open A1 finding fails. A finding the style lock accepts with an override { target, field: "rule:<ID>", reason } is listed as a declared deviation and does not fail.\n  --image  check only a PNG made outside Diorama (at most 4096 x 4096 pixels and 64 MB) against the project\'s style lock: the checks of its art direction run on the image, named by its file name, and nothing else of the project is checked; exit 1 on an open finding\n  --atlas  with --image, the atlas JSON of that image (its cells and its scale); without one the image is one cell at scale 1',
+  check: 'npm run check -- <project> [--strict] [--json] | <project> --image <png> [--atlas <json>] [--json]\n  Type-checks the project\'s src/, sheets/ and game/ with the repository\'s tsconfig (errors in the engine and package files it imports are counted apart), then checks its layout (npm run layout) and that src/ and sheets/ are deterministic (game/ is not linted): no Math.random, no Date or performance.now, and no raw color literals (#hex, rgb(), hsl()) outside src/theme.ts, each reported with its file and line. Fails on any of them; --strict also fails on sheets not exported yet and assets without a sheet. Then the checks of the project\'s art direction (a direction with checks has its sheets drawn, or served from the render cache, and judged), each finding located by sheet, cell and pixel and citing its rule (npm run rules -- show <id>). An exact (A1) finding fails. A heuristic (A2) finding, which a check measures against a threshold, is a warning: it fails when its rule is ' + "promoted for the project's direction" + ' (the rule\'s own record says so, after its check was measured and approved), like an A1 finding, and --strict fails on any open one. A finding the style lock accepts with an override { target, field: "rule:<ID>", reason } is listed as a declared deviation and does not fail, A1 or A2.\n  --image  check only a PNG made outside Diorama (at most 4096 x 4096 pixels and 64 MB) against the project\'s style lock: the checks of its art direction run on the image, named by its file name, and nothing else of the project is checked; exit 1 on an open finding\n  --atlas  with --image, the atlas JSON of that image (its cells and its scale); without one the image is one cell at scale 1',
   layout: 'npm run layout -- <project> [--strict] [--json]\n  Checks the project against the rules of docs/ARCHITECTURE.md: only src/, sheets/, assets/, review/, game/, .diorama/ (local state: the render cache), STYLE.md, README.md, diorama.config.json (only outDir, scale, format, cols and gap), style.lock.json (the colors and the look; it must fit its schema) and .gitignore at its root; no underscore prefixes and kebab-case names in src/ and sheets/ (markdown notes in src/ may use capitals); sheets are thin (no function or class, at most 20 lines of code) and generated ones keep their "Generated by" line; src/ never imports sheets/ and sheets never import sheets; a kit with catalog.ts has index.ts; assets/ holds only PNG and JSON; game/ holds code and data only (no images: they come from assets/, through the packages), and every import and URL of its code, CSS and page is a relative path that stays inside game/ or one of @diorama/runtime, @diorama/phaser, @diorama/phaser/sheets and phaser (a dynamic import or a glob: a static ./ or ../ path); src/ and sheets/ never import a game, their imports resolved with the repository\'s tsconfig.json. Sheets without an export and assets without a sheet are warnings (errors with --strict).',
   game: 'npm run game -- <project> [--port N]\n  Serves the project\'s game (game/index.html, rule 8 of docs/ARCHITECTURE.md) with the viewer\'s dev server and prints its URL, http://127.0.0.1:5173/<projects|examples>/<project>/game/; the page loads the exports from the project\'s assets/. When this repository\'s dev server (npm run view) already answers on the port, it only prints the URL; another program on the port is an error. Ctrl+C stops the server it started. A project without game/index.html has no game, and the command says so; the test bench of @diorama/phaser (/packages/phaser/demo/?project=<project>) plays its characters without one.\n  --port  the port to serve on (default 5173, the viewer\'s)',
   rules: 'npm run rules -- search <words> [--project <name>] [--json] | show <id> [--json]\n  The rules knowledge base, rules/<ID>.json: what a good asset does, why, which check enforces it and where the idea comes from (each rule in Diorama\'s own words, with its source).\n  search   the rules that apply to the words, at most 5, each with its statement, tier (A1 exact, A2 measured, J a judgement), the check that enforces it and a citation; with --project only the rules of that project\'s direction, character size and outline mode\n  show     one rule in full: its why, its fix, its threshold and every source with the licence its page states\n  --json   print the result as JSON (the schema of rulesSearchResultSchema for search, the rule file for show)\n  After editing a rule file, npm run rules:index rebuilds the search index.',
