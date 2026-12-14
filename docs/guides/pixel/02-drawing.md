@@ -2,7 +2,7 @@
 
 **Purpose.** Draw a pixel asset from the project's tokens and whole numbers: the three ways to put pixels in a cell, the outline pass that finishes it, shading from the light, the integer transforms and a tile that repeats. Nothing here can make a color, a blend or a soft edge, so the asset keeps the palette of the lock.
 
-**Reference.** The calls are in [`docs/api/pixel.md`](../../api/pixel.md). The lock they read is described in [01 Presets and palettes](01-presets-and-palettes.md). The code is in `packages/pixel/src/`.
+**Reference.** The calls are in [`docs/api/pixel.md`](../../api/pixel.md). The lock they read is the strict schema in `packages/schema/src/style-lock.ts`; `npm run style-lock -- show <project>` lists what a project's lock holds. The code is in `packages/pixel/src/`.
 
 ---
 

@@ -11,11 +11,6 @@
  * Tested in tests/server/cli-args.test.ts.
  */
 
-import { NEW_PROJECT_DIRECTIONS, PALETTE_UPLOAD_NAME, PIXEL_PRESET_IDS } from '@diorama/schema';
-
-/** Where `POST /__api/palette-upload` stores an upload (apps/server/src/palette-upload.ts), under the repository the job runs in. */
-export const PALETTE_UPLOAD_DIR = '.diorama/uploads';
-
 /** What an export request exports: `subpaths` (a list) or `subpath` (one), each checked like any value. */
 function exportSubpaths(body: any): string[] {
   const list: unknown[] = Array.isArray(body.subpaths) ? body.subpaths : body.subpath !== undefined ? [body.subpath] : [];
@@ -53,23 +48,6 @@ export function cliArgs(body: any, outfitFile?: string): string[] {
     case 'new-project': {
       const args = ['apps/cli/cli.ts', 'new-project', str(body.name, 'name')];
       if (body.style) args.push('--style');
-      // The look the project starts from (D-28): a size preset is the style lock of a pixel project, and the palette is an upload
-      // by the name the upload route gave it, never a path: the script reads it from the store, so nothing a person typed is an argument.
-      const direction = optional(body.direction, 'direction');
-      if (direction) {
-        if (!(NEW_PROJECT_DIRECTIONS as readonly string[]).includes(direction)) throw new Error(`direction must be ${NEW_PROJECT_DIRECTIONS.join(', ')}.`);
-        args.push('--direction', direction);
-      }
-      const preset = optional(body.preset, 'preset');
-      if (preset) {
-        if (!(PIXEL_PRESET_IDS as readonly string[]).includes(preset)) throw new Error(`preset must be ${PIXEL_PRESET_IDS.join(', ')}.`);
-        args.push('--preset', preset);
-      }
-      const palette = optional(body.palette, 'palette');
-      if (palette) {
-        if (!PALETTE_UPLOAD_NAME.test(palette)) throw new Error('palette must be the name a palette upload answered.');
-        args.push('--palette', `${PALETTE_UPLOAD_DIR}/${palette}`);
-      }
       // The kind of game: a space preset (packages/volume/src/space.ts), which the script checks, and the character's height.
       const genre = optional(body.genre, 'genre');
       if (genre) {

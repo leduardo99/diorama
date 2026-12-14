@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import NiceModal from '@ebay/nice-modal-react';
 import { useNavigate } from '@tanstack/react-router';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -11,22 +11,18 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { PaletteProposal } from '@/components/palette-proposal';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Spinner } from '@/components/ui/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Rich, useT } from '@/i18n';
 import type { TFn } from '@/i18n';
 import { copyText } from '@/lib/clipboard';
 import { clipToAdd, exportFailureText, exportTypeErrors } from '@/lib/export-errors';
 import { projectsQuery } from '@/lib/queries';
-import { ApiError, type PaletteUpload } from '@/lib/api';
-import { useCli, usePaletteUpload } from '@/lib/mutations';
+import { useCli } from '@/lib/mutations';
 import { useModalDialog } from '@/lib/use-modal-dialog';
 import { newRequest } from '@/lib/new-request';
-import { DEFAULT_DIRECTION, DEFAULT_PIXEL_PRESET, DIRECTIONS, PALETTE_MAX_BYTES, PIXEL_PRESETS, PRESET_MEASURES, base64Of, isPixelChoice, newProjectLine, type Direction, type PixelPreset } from '@/lib/new-project';
 import type { Engine, NewTab } from '@/lib/types';
 import { DEFAULT_CHARACTER, GENRES, GENRE_LATER, genreSizes } from '@/lib/genres';
 
@@ -51,9 +47,6 @@ interface FormState {
   /** The kind of game: a space preset, or GENRE_LATER for none yet. */
   genre: string;
   character: string;
-  /** The look a new project starts from, and for pixel its size preset. */
-  direction: Direction;
-  preset: PixelPreset;
   project: string;
   subpath: string;
   engine: Engine;
@@ -71,11 +64,6 @@ interface FormState {
   mockup: boolean;
 }
 
-/** A palette file the server has read: the name it stored it under, the file's name as the person knows it, and the ramps it proposes. */
-interface PaletteChoice extends PaletteUpload {
-  file: string;
-}
-
 interface Props {
   tab?: NewTab;
   /** Project the new asset or export belongs to; defaults to the project whose page is open. */
@@ -90,11 +78,11 @@ const tabs: Array<{ id: NewTab; label: 'project' | 'asset' | 'export' }> = [
 ];
 
 /** Mirrors the npm script the request becomes, so the dialog doubles as a CLI cheat sheet. */
-function cliLine(tab: NewTab, v: FormState, palette: PaletteChoice | null, t: TFn): string {
+function cliLine(tab: NewTab, v: FormState, t: TFn): string {
   const placeholderProject = t('modals.new.cliProject');
   switch (tab) {
     case 'new-project':
-      return newProjectLine({ ...v, genre: v.genre === GENRE_LATER ? '' : v.genre, palette: palette ? palette.upload : '' }, palette?.file ?? '', placeholderProject);
+      return `npm run new-project -- ${v.name || placeholderProject}${v.style ? ' --style' : ''}${v.genre === GENRE_LATER ? '' : ` --genre ${v.genre}${v.character && v.character !== DEFAULT_CHARACTER ? ` --character ${v.character}` : ''}`}`;
     case 'new-asset': {
       const frames = Number(v.frames) > 1 ? ` --frames ${v.frames}` : '';
       const dirs = v.directions ? ` --directions ${v.directions}` : '';
@@ -120,18 +108,13 @@ function CheckField({ id, checked, onChange, children }: { id: string; checked: 
 
 export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', project: initialProject, subpath }: Props) => {
   const { modal, rootProps, contentProps } = useModalDialog();
-  const { t, number, bytes } = useT();
+  const { t, number } = useT();
   const { data: projects } = useSuspenseQuery(projectsQuery);
   const navigate = useNavigate();
   const cli = useCli();
-  const upload = usePaletteUpload();
-  const fileInput = useRef<HTMLInputElement>(null);
-  const [palette, setPalette] = useState<PaletteChoice | null>(null);
-  // Why the last file was refused (a code of the server's answer, or of the dialog's own size check), and the importer's reason.
-  const [paletteError, setPaletteError] = useState<{ code?: string; message?: string } | null>(null);
   const [tab, setTab] = useState<NewTab>(projects.length ? initialTab : 'new-project');
   const [values, setValues] = useState<FormState>({
-    name: '', style: false, genre: GENRE_LATER, character: DEFAULT_CHARACTER, direction: DEFAULT_DIRECTION, preset: DEFAULT_PIXEL_PRESET,
+    name: '', style: false, genre: GENRE_LATER, character: DEFAULT_CHARACTER,
     project: projects.find((p) => p.name === initialProject)?.name ?? projects[0]?.name ?? '',
     subpath: subpath ?? '',
     engine: 'volume', size: '128x128', frames: DEFAULT_FRAMES.volume, fps: '6', directions: '8', skeleton: 'humanoid', clip: AUTO_CLIP, exportNow: true,
@@ -152,39 +135,9 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
     onChange: (e: { target: { value: string } }) => set(key, e.target.value),
   });
 
-  // The look decides what the rest of the tab asks for: a pixel project takes a size and a palette, not a kind of game, and the
-  // palette is the pixel project's alone.
-  const setDirection = (direction: Direction) => {
-    setValues((v) => ({ ...v, direction }));
-    if (!isPixelChoice(direction)) clearPalette();
-    if (cli.data || cli.isError) cli.reset();
-  };
-  const clearPalette = () => {
-    setPalette(null);
-    setPaletteError(null);
-    upload.reset();
-  };
-  const choosePalette = async (file: File | undefined) => {
-    if (!file) return;
-    setPalette(null);
-    setPaletteError(null);
-    if (cli.data || cli.isError) cli.reset();
-    if (file.size > PALETTE_MAX_BYTES) {
-      setPaletteError({ code: 'palette.too-large' });
-      return;
-    }
-    try {
-      const sent = await upload.mutateAsync({ name: file.name, content: base64Of(new Uint8Array(await file.arrayBuffer())) });
-      setPalette({ upload: sent.upload, proposal: sent.proposal, file: file.name });
-    } catch (err) {
-      setPaletteError({ code: err instanceof ApiError ? err.code : undefined, message: err instanceof Error ? err.message : undefined });
-    }
-  };
-
   const submit = async () => {
     const payload = newRequest(tab, {
       ...values,
-      palette: palette?.upload ?? '',
       sheet: values.sheet === 'none' ? '' : values.sheet,
       clip: values.clip === AUTO_CLIP ? '' : values.clip,
       genre: values.genre === GENRE_LATER ? '' : values.genre,
@@ -227,15 +180,8 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
     </Field>
   );
 
-  const command = cliLine(tab, values, palette, t);
+  const command = cliLine(tab, values, t);
   const pending = cli.isPending;
-  const paletteErrorText = paletteError && (
-    paletteError.code === 'palette.too-large' ? t('modals.new.paletteErrors.tooLarge', { size: bytes(PALETTE_MAX_BYTES) })
-    : paletteError.code === 'palette.bad-type' ? t('modals.new.paletteErrors.badType')
-    : paletteError.code === 'palette.too-many-colors' ? t('modals.new.paletteErrors.tooManyColors')
-    : paletteError.code === 'palette.bad-content' ? t('modals.new.paletteErrors.badContent')
-    : t('modals.new.paletteErrors.failed')
-  );
   const verb = tab === 'export' ? t('common.export') : t('common.create');
   // The viewer cannot pass --force: on a type refusal, its own hint in the output is misleading.
   const typeErrors = cli.data && !cli.data.ok && tab === 'export' ? exportTypeErrors(cli.data.output) : null;
@@ -243,7 +189,7 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
 
   return (
     <Dialog {...rootProps}>
-      <DialogContent {...contentProps} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg" aria-describedby={undefined}>
+      <DialogContent {...contentProps} className="sm:max-w-lg" aria-describedby={undefined}>
         <DialogHeader>
           <DialogTitle>{tab === 'export' ? t('common.export') : t('modals.new.title')}</DialogTitle>
           {/* Only the Export tab says what it does (the project bar's Export says the same). Radix links a description
@@ -286,96 +232,32 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
                   <FieldDescription>{t('modals.new.projectNameHint', { name: values.name || t('modals.new.projectNamePlaceholder') })}</FieldDescription>
                 </Field>
                 <Field>
-                  <FieldLabel htmlFor="new-look">{t('modals.new.look')}</FieldLabel>
-                  <ToggleGroup id="new-look" type="single" variant="outline" size="sm" spacing={1} className="w-full" value={values.direction} onValueChange={(next) => next && setDirection(next as Direction)}>
-                    {DIRECTIONS.map((id) => (
-                      <ToggleGroupItem key={id} value={id} className="flex-1 data-[state=on]:border-primary data-[state=on]:bg-primary/10">
-                        {t(`modals.new.looks.${id}.label`)}
-                      </ToggleGroupItem>
-                    ))}
-                  </ToggleGroup>
-                  <FieldDescription>{t(`modals.new.looks.${values.direction}.description`)}</FieldDescription>
+                  <FieldLabel htmlFor="new-genre">{t('modals.new.genre')}</FieldLabel>
+                  <Select value={values.genre} onValueChange={(value) => set('genre', value)}>
+                    <SelectTrigger id="new-genre" className="w-full">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectGroup>
+                        {GENRES.map((genre) => <SelectItem key={genre} value={genre}>{t(`genres.${genre}.label`)}</SelectItem>)}
+                        <SelectItem value={GENRE_LATER}>{t('modals.new.genreLater')}</SelectItem>
+                      </SelectGroup>
+                    </SelectContent>
+                  </Select>
+                  {values.genre === GENRE_LATER ? (
+                    <FieldDescription>{t('modals.new.genreLaterHint')}</FieldDescription>
+                  ) : (
+                    <FieldDescription>
+                      {t(`genres.${values.genre as (typeof GENRES)[number]}.description`)} {genreSizes(values.genre as (typeof GENRES)[number], { t, number })}
+                    </FieldDescription>
+                  )}
                 </Field>
-                {isPixelChoice(values.direction) && (
-                  <>
-                    <Field>
-                      <FieldLabel htmlFor="new-pixel-size">{t('modals.new.pixelSize')}</FieldLabel>
-                      <ToggleGroup id="new-pixel-size" type="single" variant="outline" size="sm" spacing={1} className="w-full" value={values.preset} onValueChange={(next) => next && set('preset', next as PixelPreset)}>
-                        {PIXEL_PRESETS.map((id) => (
-                          <ToggleGroupItem key={id} value={id} className="flex-1 font-mono data-[state=on]:border-primary data-[state=on]:bg-primary/10">
-                            {t('modals.new.pixelSizeItem', { size: number(PRESET_MEASURES[id].size) })}
-                          </ToggleGroupItem>
-                        ))}
-                      </ToggleGroup>
-                      <FieldDescription>
-                        {t('modals.new.pixelSizeHint', { size: number(PRESET_MEASURES[values.preset].size), colors: number(PRESET_MEASURES[values.preset].colors) })}
-                      </FieldDescription>
-                    </Field>
-                    <Field>
-                      <FieldLabel htmlFor="new-palette">{t('modals.new.palette')}</FieldLabel>
-                      {palette ? (
-                        <>
-                          <PaletteProposal proposal={palette.proposal} />
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="min-w-0 truncate text-xs text-muted-foreground">{t('modals.new.paletteFile', { file: palette.file })}</span>
-                            <Button type="button" variant="outline" size="xs" onClick={clearPalette}>{t('modals.new.paletteRemove')}</Button>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          {/* The native input is kept for the picker and for assistive tech; the button and the label are the viewer's own, in its language. */}
-                          <input ref={fileInput} id="new-palette" type="file" accept=".hex,.gpl,.png" className="sr-only" tabIndex={-1} disabled={upload.isPending} onChange={(e) => { void choosePalette(e.target.files?.[0]); e.target.value = ''; }} />
-                          <Button type="button" variant="outline" disabled={upload.isPending} onClick={() => fileInput.current?.click()}>{t('modals.new.paletteChoose')}</Button>
-                          <span className="min-w-0 truncate text-sm text-muted-foreground">{t('modals.new.paletteNone')}</span>
-                        </div>
-                      )}
-                      {upload.isPending && (
-                        <FieldDescription className="flex items-center gap-2"><Spinner data-icon="inline-start" />{t('modals.new.paletteReading')}</FieldDescription>
-                      )}
-                      {paletteErrorText && (
-                        <Alert variant="destructive">
-                          {paletteError?.code && <AlertTitle>{t('modals.new.paletteErrorTitle')}</AlertTitle>}
-                          <AlertDescription>
-                            {paletteErrorText}
-                            {paletteError?.message && paletteError.code !== 'palette.bad-type' && paletteError.code !== 'palette.too-large' && <span className="mt-1 block font-mono text-xs break-words">{paletteError.message}</span>}
-                          </AlertDescription>
-                        </Alert>
-                      )}
-                      <FieldDescription>{t('modals.new.paletteHint')}</FieldDescription>
-                    </Field>
-                  </>
-                )}
-                {!isPixelChoice(values.direction) && (
-                  <>
-                    <Field>
-                      <FieldLabel htmlFor="new-genre">{t('modals.new.genre')}</FieldLabel>
-                      <Select value={values.genre} onValueChange={(value) => set('genre', value)}>
-                        <SelectTrigger id="new-genre" className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {GENRES.map((genre) => <SelectItem key={genre} value={genre}>{t(`genres.${genre}.label`)}</SelectItem>)}
-                            <SelectItem value={GENRE_LATER}>{t('modals.new.genreLater')}</SelectItem>
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      {values.genre === GENRE_LATER ? (
-                        <FieldDescription>{t('modals.new.genreLaterHint')}</FieldDescription>
-                      ) : (
-                        <FieldDescription>
-                          {t(`genres.${values.genre as (typeof GENRES)[number]}.description`)} {genreSizes(values.genre as (typeof GENRES)[number], { t, number })}
-                        </FieldDescription>
-                      )}
-                    </Field>
-                    {values.genre !== GENRE_LATER && (
-                      <Field>
-                        <FieldLabel htmlFor="new-character">{t('modals.new.character')}</FieldLabel>
-                        <Input id="new-character" type="number" min={1} step={1} {...text('character')} />
-                        <FieldDescription>{t('modals.new.characterHint')}</FieldDescription>
-                      </Field>
-                    )}
-                  </>
+                {values.genre !== GENRE_LATER && (
+                  <Field>
+                    <FieldLabel htmlFor="new-character">{t('modals.new.character')}</FieldLabel>
+                    <Input id="new-character" type="number" min={1} step={1} {...text('character')} />
+                    <FieldDescription>{t('modals.new.characterHint')}</FieldDescription>
+                  </Field>
                 )}
                 <CheckField id="new-style" checked={values.style} onChange={(v) => set('style', v)}>{t('modals.new.addStyle')}</CheckField>
               </>
@@ -542,7 +424,7 @@ export const NewModal = NiceModal.create(({ tab: initialTab = 'new-asset', proje
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => modal.hide()}>{t('common.close')}</Button>
-            <Button type="submit" disabled={pending || upload.isPending}>
+            <Button type="submit" disabled={pending}>
               {pending && <Spinner data-icon="inline-start" />}
               {pending ? (tab === 'export' ? t('modals.new.exporting') : t('modals.new.creating')) : verb}
             </Button>

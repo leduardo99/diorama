@@ -3,7 +3,6 @@
  * `jobRequestSchema` (`@diorama/schema`) refuses a field its command does not read. The dialog has already turned its
  * "none" choices into empty strings.
  */
-import { newProjectBody, type Direction } from './new-project';
 import type { NewTab } from './types';
 
 export interface NewForm {
@@ -11,9 +10,6 @@ export interface NewForm {
   style: boolean;
   genre: string;
   character: string;
-  direction: Direction;
-  preset: string;
-  palette: string;
   project: string;
   subpath: string;
   engine: 'volume' | 'rig';
@@ -33,7 +29,7 @@ export interface NewForm {
 export function newRequest(tab: NewTab, v: NewForm): Record<string, unknown> {
   switch (tab) {
     case 'new-project':
-      return newProjectBody(v);
+      return { command: tab, name: v.name, style: v.style, genre: v.genre, character: v.character };
     case 'new-asset':
       return {
         command: tab, project: v.project, subpath: v.subpath, engine: v.engine, frames: v.frames, size: v.size, fps: v.fps,

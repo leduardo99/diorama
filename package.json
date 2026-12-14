@@ -25,7 +25,6 @@
     "layout": "tsx apps/cli/cli.ts layout",
     "cache": "tsx apps/cli/cli.ts cache",
     "style-lock": "tsx apps/cli/cli.ts style-lock",
-    "palette": "tsx apps/cli/cli.ts palette",
     "rules": "tsx apps/cli/cli.ts rules",
     "rules:index": "tsx scripts/build-rules-index.ts",
     "migrate-imports": "tsx apps/cli/cli.ts migrate-imports",
