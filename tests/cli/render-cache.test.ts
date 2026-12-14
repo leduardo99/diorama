@@ -247,7 +247,7 @@ try {
     const base = await keysOf(project);
     assert.deepEqual(changedBetween(base, await keysOf(project, { engine: 'engine-2' })), [...SHEETS].sort(), 'a changed engine misses every sheet');
     assert.deepEqual(changedBetween(base, await keysOf(project, { backend: { id: 'chromium', version: 'chromium 2' } })), [...SHEETS].sort(), 'a changed backend version misses every sheet');
-    assert.deepEqual(changedBetween(base, await keysOf(project, { backend: { id: 'chromium', version: 'chromium test on another platform' } })), [...SHEETS].sort(), 'the same Chromium on another platform misses every sheet');
+    assert.deepEqual(changedBetween(base, await keysOf(project, { backend: { id: 'other', version: 'chromium test' } })), [...SHEETS].sort(), 'another backend id misses every sheet');
     assert.deepEqual(changedBetween(base, await keysOf(project, {}, { scale: 3 })), [...SHEETS].sort(), '--scale misses every sheet it applies to');
     assert.deepEqual(await keysOf(project), base, 'and the plain keys are as they were: the other option set is untouched');
     const explicit = { mockup: false, trim: false, noJson: false };
