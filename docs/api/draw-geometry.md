@@ -11,10 +11,14 @@ Polygons and compound shapes, CSG booleans, offsets and rounded corners, deforma
   - [`CompoundShape`](#compoundshape)
   - [`Polygon`](#polygon)
 - [Functions & Operations](#functions--operations)
+  - [`brushes`](#brushes)
   - [`attach`](#attach)
   - [`scatterAlong`](#scatteralong)
 - [Types & Interfaces](#types--interfaces)
   - [`PolygonRegion`](#polygonregion)
+  - [`ParamSpec`](#paramspec)
+  - [`ParamSpecs`](#paramspecs)
+  - [`ParamDescription`](#paramdescription)
   - [`AttachOptions`](#attachoptions)
   - [`Scatterable`](#scatterable)
   - [`ScatterAlongOptions`](#scatteralongoptions)
@@ -202,6 +206,16 @@ new Polygon(attrsOrPoints: Point[] | PolygonOptions): Polygon
 
 ## Functions & Operations
 
+### `brushes`
+
+The built-in brush factories: `brushes.chalk({ width: 3, color })` returns a StrokeStyle.
+
+```ts
+const brushes: { ribbon: BrushFactory<{ width: number; color: string; caliperNoise: number; taperEnd: boolean; }>; clean: BrushFactory<{ width: number; color: string; }>; chalk: BrushFactory<{ width: number; color: string; grain: number; intensity: number; }>; bristle: BrushFactory<{ width: number; color: string; bristles: number; }>; }
+```
+
+---
+
 ### `attach`
 
 Moves `subject` so its `from` anchor lands on the target's `at` anchor.
@@ -235,6 +249,52 @@ A filled region: an outer ring and its holes.
 interface PolygonRegion {
   outer: Point[];
   holes: Point[][];
+}
+```
+
+### `ParamSpec`
+
+Declaration of one parameter: its default plus optional documentation and valid range.
+
+```ts
+interface ParamSpec<T = unknown> {
+  /** Value used when the caller does not pass the parameter. */
+  default: T;
+  /** One-line explanation shown in catalogs. State units and effect, e.g. "pixels; 0 disables". */
+  doc?: string;
+  /** Lower bound, for numeric parameters. */
+  min?: number;
+  /** Upper bound, for numeric parameters. */
+  max?: number;
+  /** Allowed values, for enumerations. */
+  options?: readonly T[];
+}
+```
+
+### `ParamSpecs`
+
+One spec per key of `P`.
+
+```ts
+type ParamSpecs<P extends object> = { [K in keyof P]-?: ParamSpec<P[K]>; }
+```
+
+### `ParamDescription`
+
+Flattened description of a parameter, as returned by `describeBrush`.
+
+```ts
+interface ParamDescription {
+  name: string;
+  /** `number`, `string`, `boolean`, `function`, `object`, ... inferred from the default. */
+  type: string;
+  default: unknown;
+  doc?: string;
+  min?: number;
+  max?: number;
+  options?: readonly unknown[];
+  /** Name of the brush that declared this parameter's documentation. */
+  declaredBy: string;
 }
 ```
 

@@ -20,8 +20,8 @@ console.log('🧪 Checking that no module exists twice ...\n');
 const DIFFMAP = 'docs/diffmap';
 const STATUSES = ['same', 'diverged', 'missing'];
 const DECISIONS = ['keep Diorama', 'take Noct', 'merge', 'rewrite', 'superseded'];
-/** The modules the diff map must cover (D-34). The brush engine waits for Phase 3. */
-const MODULES = ['asset', 'random', 'color', 'noise', 'packer', 'ui', 'theme', 'pixel'];
+/** The modules the diff map must cover (D-34), and the three pages of the brush merge (PNT-01, D-42). */
+const MODULES = ['asset', 'random', 'color', 'noise', 'packer', 'ui', 'theme', 'pixel', 'brush-registry', 'brush-renderers', 'brush-core'];
 
 /** Reads the value of a labelled line (`Status: same`) from a page, or '' when the line is absent or empty. */
 function field(page: string, label: string): string {
@@ -31,13 +31,13 @@ function field(page: string, label: string): string {
 
 const index = readFileSync(join(DIFFMAP, 'README.md'), 'utf8');
 // A row of the module table: | [module](module.md) | status | decision |
-const rows = [...index.matchAll(/^\|\s*\[(\w+)\]\(([\w.-]+\.md)\)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].map(
+const rows = [...index.matchAll(/^\|\s*\[([\w-]+)\]\(([\w.-]+\.md)\)\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|\s*$/gm)].map(
   ([, module, file, status, decision]) => [module, file, status, decision] as const,
 );
 assert.deepEqual(
   rows.map(row => row[0]).sort(),
   [...MODULES].sort(),
-  'the index of the diff map lists each of the eight modules exactly once',
+  'the index of the diff map lists each of the modules and brush pages exactly once',
 );
 
 for (const [module, file, indexStatus, indexDecision] of rows) {
@@ -102,6 +102,16 @@ assert.equal(ditherCopies[0], join('packages', 'core', 'src', 'noise.ts'), 'the 
 const backends = matches(sourceFiles('packages', 'apps', 'scripts'), /\binterface RenderBackend\b/g);
 assert.equal(backends.length, 1, `exactly one interface RenderBackend exists; found:\n${backends.map(f => `  - ${f}`).join('\n')}`);
 assert.equal(backends[0], join('apps', 'cli', 'render', 'backend.ts'), 'the one RenderBackend is the render pipeline\'s');
+
+// The brush registry is the one place a stroke's renderer is resolved: the old dispatch is gone, and the renderers
+// the diff map leaves out (D-42) have not been copied over.
+const registries = matches(sourceFiles('packages', 'apps'), /\bclass BrushRegistry\b/g);
+assert.deepEqual(registries, [join('packages', 'draw', 'src', 'internal', 'brush-registry.ts')], 'exactly one brush registry exists');
+assert.ok(!existsSync(join('packages', 'draw', 'src', 'internal', 'renderers', 'index.ts')), 'the renderStroke dispatch module is deleted');
+const dispatches = matches(engineAndApps, /\brenderStroke\b/g);
+assert.equal(dispatches.length, 0, `renderStroke was superseded by the brush registry:\n${dispatches.map(f => `  - ${f}`).join('\n')}`);
+const leftOut = matches(engineAndApps, /\b(?:renderSketchStroke|renderDoubleStroke|renderStampStroke)\b/g);
+assert.equal(leftOut.length, 0, `a brush renderer that the diff map leaves out appeared:\n${leftOut.map(f => `  - ${f}`).join('\n')}`);
 
 // Symbols that exist only in NoctAssetForge have not been copied over (the diff map says what replaces them).
 const noctOnly = matches(engineAndApps, /\b(?:PixelCanvas|defineTheme)\b/g);

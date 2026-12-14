@@ -10,6 +10,7 @@ Continuous path generation, PathBuilder fluent chaining, parametric measuring, v
   - [`Path`](#path)
   - [`PathBuilder`](#pathbuilder)
 - [Types & Interfaces](#types--interfaces)
+  - [`BrushLine`](#brushline)
   - [`LineOptions`](#lineoptions)
   - [`LineShapeOptions`](#lineshapeoptions)
   - [`ArcOptions`](#arcoptions)
@@ -166,6 +167,18 @@ new PathBuilder(startPoint?: Point | undefined): PathBuilder
 ---
 
 ## Types & Interfaces
+
+### `BrushLine`
+
+Geometry handed to a brush: a polyline in canvas pixels.
+
+```ts
+interface BrushLine {
+  ctx: CanvasRenderingContext2D;
+  points: Point[];
+  closed: boolean;
+}
+```
 
 ### `LineOptions`
 
