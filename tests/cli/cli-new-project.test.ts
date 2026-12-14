@@ -26,6 +26,31 @@ try {
   assert.ok(/^review\/$/m.test(readFileSync(resolve(projectDir, '.gitignore'), 'utf8')), 'the project .gitignore ignores review/');
   assert.deepEqual(readdirSync(projectDir).filter(n => n !== '.DS_Store').sort(), ['.gitignore', 'sheets', 'src', 'style.lock.json'], 'a new project holds only src/, sheets/, its style.lock.json and its .gitignore');
   assert.ok(parseStyleLock(readFileSync(resolve(projectDir, 'style.lock.json'), 'utf8')).ok, 'the template\'s style lock fits its schema, and the new project\'s theme reads its colors from it');
+  // LOCK-01: a new project is always 2.5D, and its lock is the template's, byte for byte.
+  const lockText = readFileSync(resolve(projectDir, 'style.lock.json'), 'utf8');
+  assert.equal(lockText, readFileSync(resolve('templates', 'project', 'style.lock.json'), 'utf8'), 'style.lock.json is the template\'s lock');
+  const lock = parseStyleLock(lockText, 'style.lock.json');
+  assert.ok(lock.ok && lock.value.direction === 'volume', 'the lock reads as a 2.5D (volume) lock');
+  // --direction volume changes nothing; the removed flags are refused before anything is written, naming the flag.
+  const volumeName = `${project}-volume`;
+  const volumeDir = resolve('projects', volumeName);
+  try {
+    const volume = run(`npm run --silent new-project -- ${volumeName} --direction volume`);
+    assert.equal(volume.code, 0, `--direction volume is accepted: ${volume.stderr}`);
+    assert.equal(readFileSync(resolve(volumeDir, 'style.lock.json'), 'utf8'), lockText, '--direction volume gives the same lock');
+  } finally {
+    rmSync(volumeDir, { recursive: true, force: true });
+  }
+  const refusedName = `${project}-refused`;
+  for (const [flag, value] of [['--direction', 'pixel'], ['--direction', 'painted'], ['--preset', 'pixel-32'], ['--palette', 'colors.hex']] as const) {
+    const refused = run(`npm run --silent new-project -- ${refusedName} ${flag} ${value}`);
+    assert.notEqual(refused.code, 0, `${flag} ${value} is refused`);
+    assert.ok(refused.stderr.includes(flag) && refused.stderr.includes('2.5D'), `the message names ${flag} and says Diorama makes 2.5D assets only: ${refused.stderr}`);
+    assert.ok(!existsSync(resolve('projects', refusedName)), `${flag} ${value} creates nothing`);
+  }
+  // The palette command is gone with its script.
+  const palette = run('npm run --silent palette');
+  assert.notEqual(palette.code, 0, 'npm run palette is no longer a script');
   assert.ok(!existsSync(resolve(projectDir, 'STYLE.md')), 'STYLE.md is optional and must not be created by default');
   assert.ok(!existsSync(resolve(projectDir, 'src', 'space.ts')), 'space.ts is only written with --genre');
   const withOptional = run(`npm run --silent new-project -- ${project}-opt --style`);

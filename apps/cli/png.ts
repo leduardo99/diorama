@@ -2,8 +2,7 @@
  * PNG in and out without a dependency. Out: 8-bit RGBA, which is what the export writes, and 8-bit indexed for a pixel sheet
  * (`encodeIndexedPng`). In: every common 8-bit file, so a
  * swatch picture or a reference image from any editor reads (color types 0, 2, 3, 4 and 6; 1, 2 and 4 bits for types 0 and 3),
- * not interlaced. `inspect` and `contact` read sheets with it, the trimmed export (apps/cli/trim.ts) writes its pages with it,
- * and the palette import (apps/cli/palette-import.ts) reads swatches with it.
+ * not interlaced. `inspect` and `contact` read sheets with it, and the trimmed export (apps/cli/trim.ts) writes its pages with it.
  */
 
 import { deflateSync, inflateSync } from 'node:zlib';
