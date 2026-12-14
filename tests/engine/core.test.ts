@@ -108,7 +108,7 @@ console.log('🧪 Starting @diorama/draw & Interface Assets Test Suite...\n');
   calls.length = 0;
   new StrokeStyle({ width: 2, color: '#222222' }).render(recorder, line);
   assert.ok(calls.includes('fill') && !calls.includes('stroke'), "the default 'ribbon' renderer must fill its outline");
-  assert.throws(() => new StrokeStyle({ renderer: 'sketch' as never }).render(recorder, line), /Unknown stroke renderer "sketch"/);
+  assert.throws(() => new StrokeStyle({ renderer: 'sketch' }).render(recorder, line), /Unknown brush "sketch"/);
 
   // StrokeStyle.with keeps what it does not override.
   const stroke = new StrokeStyle({ color: '#ff0000', renderer: 'clean' });

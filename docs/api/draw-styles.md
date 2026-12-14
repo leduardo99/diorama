@@ -10,16 +10,29 @@ Fill and stroke styles, cel-shading lights, shadows, the two stroke renderers ('
   - [`StrokeStyle`](#strokestyle)
   - [`ShapeStyle`](#shapestyle)
 - [Functions & Operations](#functions--operations)
+  - [`defineBrush`](#definebrush)
+  - [`listBrushes`](#listbrushes)
+  - [`describeBrush`](#describebrush)
   - [`alpha`](#alpha)
   - [`lerpColor`](#lerpcolor)
   - [`parseColor`](#parsecolor)
 - [Types & Interfaces](#types--interfaces)
+  - [`BrushFactory`](#brushfactory)
+  - [`BrushDefinition`](#brushdefinition)
+  - [`BrushDescription`](#brushdescription)
+  - [`BrushSegment`](#brushsegment)
+  - [`BrushParams`](#brushparams)
+  - [`BrushBase`](#brushbase)
+  - [`BrushDraw`](#brushdraw)
+  - [`BrushGeometry`](#brushgeometry)
   - [`RGBA`](#rgba)
   - [`Paint`](#paint)
   - [`StrokeOptions`](#strokeoptions)
+  - [`StrokeInput`](#strokeinput)
   - [`ShadowOptions`](#shadowoptions)
   - [`ShapeStyleOptions`](#shapestyleoptions)
   - [`CelShadeOptions`](#celshadeoptions)
+  - [`BuiltinBrushName`](#builtinbrushname)
   - [`BrushName`](#brushname)
   - [`StrokeJoin`](#strokejoin)
   - [`StrokePosition`](#strokeposition)
@@ -50,7 +63,7 @@ new StrokeStyle<P extends object = {}>(attrs?: StrokeOptions & P): StrokeStyle<P
 - `.with<P2 extends object = P>(overrides: Partial<StrokeOptions & P & P2>): StrokeStyle<P & P2>`
   Derives a new StrokeStyle with specific attribute overrides. Keys that are not StrokeOptions keys are kept and merged too.
 - `.render(ctx: CanvasRenderingContext2D, points: Point[], closed?: boolean): void`
-  Renders a polyline or closed loop onto the canvas context using this style, with the renderer named in attrs.renderer ('ribbon' when unset).
+  Renders a polyline or closed loop onto the canvas context using this style, with the brush named in attrs.renderer ('ribbon' when unset), looked up in the brush registry.
 
 ---
 
@@ -82,6 +95,52 @@ new ShapeStyle(attrs?: ShapeStyleOptions): ShapeStyle
 ---
 
 ## Functions & Operations
+
+### `defineBrush`
+
+Registers a brush and returns a factory that produces StrokeStyle instances.
+
+```ts
+const inkBleed = defineBrush({
+  name: 'inkBleed',
+  extends: 'ribbon',
+  doc: 'Calligraphic stroke with edge ink bleeding marks',
+  params: {
+    bleed: { default: 0.4, doc: 'Intensity of edge bleeding (0..1)' },
+  },
+  draw({ ctx, points }, p, base) {
+    base();
+    // custom decorative marks using p.bleed
+  },
+});
+const bold = inkBleed({ width: 5, color: '#111' });
+```
+
+```ts
+function defineBrush<P extends object = {}>(def: BrushDefinition<P>): BrushFactory<P>
+```
+
+---
+
+### `listBrushes`
+
+Names of every registered brush (built-in and project-defined).
+
+```ts
+function listBrushes(): string[]
+```
+
+---
+
+### `describeBrush`
+
+Detailed description of a brush: doc, parent chain, parameter specs and defaults.
+
+```ts
+function describeBrush(name: string): BrushDescription
+```
+
+---
 
 ### `alpha`
 
@@ -116,6 +175,99 @@ function parseColor(color: string): RGBA
 
 ## Types & Interfaces
 
+### `BrushFactory`
+
+Creates a `StrokeStyle` for the brush. Overrides are StrokeOptions plus the brush's custom params.
+
+```ts
+type BrushFactory<P extends object = {}> = ((overrides?: (Partial<StrokeOptions> & Partial<P>) | undefined) => StrokeStyle<P>) & { readonly brushName: string; }
+```
+
+### `BrushDefinition`
+
+Definition of a custom brush, passed to `defineBrush`.
+
+```ts
+interface BrushDefinition<P extends object = {}> {
+  /** Unique brush name, used as `renderer: '<name>'`. */
+  name: string;
+  /** Human-readable explanation shown in `describeBrush()` and generated docs. */
+  doc?: string;
+  /** Parent brush to inherit defaults, geometry hooks, and `draw` from. */
+  extends?: string;
+  /** Custom parameters of this brush, each with its default, documentation and optional min/max. Use this for every key that is not a StrokeOptions key. */
+  params?: ParamSpecs<P>;
+  /** StrokeOptions values this brush sets on top of its parent (e.g. `{ width: 3 }`). Do not declare custom keys here: put them in `params`. */
+  defaults?: Partial<StrokeOptions>;
+  /** Optional geometry pre-processor: rewrites the polyline (dashes, zigzags, etc.) before drawing. */
+  path?: BrushGeometry<P>;
+  /** Renderer. Optional when `extends` is set (the parent's draw is inherited). */
+  draw?: BrushDraw<P>;
+  /** Allow replacing an existing brush definition with the same name deliberately. */
+  override?: boolean;
+}
+```
+
+### `BrushDescription`
+
+Introspection result of a brush, returned by `describeBrush`.
+
+```ts
+interface BrushDescription {
+  name: string;
+  doc?: string;
+  extends?: string;
+  chain: string[];
+  builtin: boolean;
+  reshapesLine: boolean;
+  params: ParamDescription[];
+}
+```
+
+### `BrushSegment`
+
+A polyline segment produced by a geometry hook (`path`).
+
+```ts
+interface BrushSegment {
+  points: Point[];
+  closed?: boolean;
+}
+```
+
+### `BrushParams`
+
+Resolved parameters seen by `draw()`: StrokeOptions + custom params, defaults already applied.
+
+```ts
+type BrushParams<P extends object = {}> = StrokeOptions & P & { readonly [extra: string]: unknown; }
+```
+
+### `BrushBase`
+
+Calls the parent brush's `draw` with the same line. Pass overrides to tweak its parameters.
+
+```ts
+type BrushBase = (overrides?: Record<string, unknown> | undefined) => void
+```
+
+### `BrushDraw`
+
+Line drawing routine. Receives the canvas context and polyline points.
+
+```ts
+type BrushDraw<P extends object = {}> = (line: BrushLine, params: BrushParams<P>, base: BrushBase) => void
+```
+
+### `BrushGeometry`
+
+Geometry rewriting hook. Receives the input polyline and returns one or more polylines
+(e.g. dashes, scallops, zigzags) which are then rendered by `draw()`.
+
+```ts
+type BrushGeometry<P extends object = {}> = (line: { points: Point[]; closed: boolean; }, params: BrushParams<P>) => (Point[] | BrushSegment)[]
+```
+
 ### `RGBA`
 
 Color Utilities for Diorama
@@ -143,7 +295,7 @@ type Paint = string | CanvasGradient | CanvasPattern
 
 ### `StrokeOptions`
 
-Stroke options: width, color, renderer, join and the settings of the ribbon renderer.
+Stroke options: width, color, renderer, join and the settings of each brush.
 
 ```ts
 interface StrokeOptions {
@@ -175,7 +327,19 @@ interface StrokeOptions {
   passes?: number;
   /** Stroke alignment relative to shape boundary */
   position?: StrokePosition;
+  /** Alpha grain / noise erosion factor for dry media (chalk, 0.0 to 1.0) */
+  grain?: number;
+  /** Number of individual brush bristle fibers (bristle) */
+  bristles?: number;
 }
+```
+
+### `StrokeInput`
+
+StrokeOptions plus custom keys consumed by project brushes (see defineBrush).
+
+```ts
+type StrokeInput = StrokeOptions & { [extra: string]: unknown; }
 ```
 
 ### `ShadowOptions`
@@ -229,12 +393,20 @@ interface CelShadeOptions {
 }
 ```
 
-### `BrushName`
+### `BuiltinBrushName`
 
-Stroke renderers: 'ribbon' (calligraphic, tapered end; the default) or 'clean' (uniform native stroke).
+Brushes shipped with the engine: 'ribbon' (calligraphic, the default), 'clean' (uniform native stroke), 'chalk' and 'bristle' (dry media).
 
 ```ts
-type BrushName = "ribbon" | "clean"
+type BuiltinBrushName = "ribbon" | "clean" | "chalk" | "bristle"
+```
+
+### `BrushName`
+
+Any registered brush name: built-ins (autocompleted) or names created with defineBrush.
+
+```ts
+type BrushName = (string & {}) | BuiltinBrushName
 ```
 
 ### `StrokeJoin`

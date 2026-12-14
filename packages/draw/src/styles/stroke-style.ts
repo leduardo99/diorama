@@ -2,11 +2,13 @@
  * @diorama/draw - StrokeStyle Class
  *
  * Encapsulates stroke visual attributes and provides immutable derivation (.with).
- * Delegates rendering to the stroke renderer named in `renderer` ('ribbon' by default, or 'clean').
+ * Delegates rendering to the brush named in `renderer` ('ribbon' by default), resolved in the brush registry.
  */
 
 import type { Point, StrokeOptions } from '../types.js';
-import { renderStroke } from '../internal/renderers/index.js';
+import { brushRegistry } from '../brushes/registry.js';
+// The built-in brushes register themselves when this module loads.
+import '../brushes/builtin.js';
 
 /** A stroke: width, color, renderer and options. Immutable; derive variants with `.with`. */
 export class StrokeStyle<P extends object = {}> {
@@ -42,11 +44,11 @@ export class StrokeStyle<P extends object = {}> {
 
   /**
    * Renders a polyline or closed loop onto the canvas context using this style,
-   * with the renderer named in attrs.renderer ('ribbon' when unset).
+   * with the brush named in attrs.renderer ('ribbon' when unset), looked up in the brush registry.
    */
   render(ctx: CanvasRenderingContext2D, points: Point[], closed = false): void {
     if (!points || points.length < 2) return;
     const isClosed = this.attrs.closed ?? closed;
-    renderStroke(this.attrs.renderer ?? 'ribbon', ctx, points, isClosed, this.attrs);
+    brushRegistry.render(this.attrs.renderer ?? 'ribbon', { ctx, points, closed: isClosed }, { ...this.attrs, closed: isClosed });
   }
 }
