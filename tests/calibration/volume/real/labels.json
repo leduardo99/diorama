@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "file": "kenney-isometric-buildings-124.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-buildings-1",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Buildings #1",
+      "use": ["calibration", "reference"]
+    }
+  ]
+}
