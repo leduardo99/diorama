@@ -19,6 +19,8 @@
  *   npm run check -- <project> [--strict] [--json]
  *     the type check of src/, sheets/ and game/ (apps/cli/typecheck.ts), the layout rules (apps/cli/layout.ts) and the
  *     determinism lint of src/ and sheets/ (apps/cli/lint.ts).
+ *   npm run typecheck -- <project> [--json]
+ *     the type check of src/, sheets/ and game/ as a cached step of its own (apps/cli/commands/typecheck.ts); the export does not type check.
  *   npm run layout -- <project> [--strict] [--json]
  *   npm run style-lock -- init <project> --from-theme | migrate <project> | show <project> [--json]
  *     the style lock of a project (style.lock.json: its palette tokens and ramps, LOCK-01): write it from the theme, rewrite it in canonical form, or look at it.
@@ -57,6 +59,7 @@ import pc from 'picocolors';
 import { outfitSchema, parseJson, sceneSchema, type AtlasDocument } from '@diorama/schema';
 import { readAtlasFile, readAtlasText } from './atlas-file.js';
 import { runCache } from './commands/cache.js';
+import { runTypecheck } from './commands/typecheck.js';
 import { runRules } from './commands/rules.js';
 import { runReview } from './commands/review.js';
 import { ImageCheckError, formatFinding, judgeImageFile, readLockFile, reportOf, runChecks, type ProjectFindings } from './checks.js';
@@ -73,7 +76,7 @@ import { lintProject, type LintIssue } from './lint.js';
 import { EXAMPLE_LOCK, takeLock } from './lock.js';
 import { GENERATED_SHEETS, LAYOUT, PROJECT_ROOTS, REVIEW, findProject, generatedHeader, listProjects, listSheets, missingProject, walkFiles, type ProjectRef } from './project.js';
 import { deleteProject, restoreProject } from './trash.js';
-import { typeCheckProject } from './typecheck.js';
+import { typeCheckCached } from './typecheck.js';
 
 const ROOT = resolve(process.cwd());
 const PROJECTS = resolve(ROOT, 'projects');
@@ -463,7 +466,7 @@ function newAsset(positionals: string[], flags: Record<string, string | true>): 
       const c = rigClipCall(rig);
       // The options that only shape a new character: say they were ignored only when some were given.
       const ignored = ['skeleton', 'size', 'frames', 'directions'].filter(flag => flags[flag] !== undefined).map(flag => `--${flag}`);
-      addToCharacter = `Add the clip to \`clips\` in ${repoPath(codeFile)}: '${key}': ${c.call}, with ${c.import} in its import from '@diorama/rig' (import { ${c.import} } from '@diorama/rig'). Until it is there, the sheet's character.sheet('${key}') is a type error: npm run check reports it and the export stops on it.${ignored.length ? ` ${ignored.join(', ')} ${ignored.length === 1 ? 'was' : 'were'} ignored: the character already sets ${ignored.length === 1 ? 'it' : 'them'}.` : ''}`;
+      addToCharacter = `Add the clip to \`clips\` in ${repoPath(codeFile)}: '${key}': ${c.call}, with ${c.import} in its import from '@diorama/rig' (import { ${c.import} } from '@diorama/rig'). Until it is there, the sheet's character.sheet('${key}') is a type error: npm run typecheck (and npm run check) reports it.${ignored.length ? ` ${ignored.join(', ')} ${ignored.length === 1 ? 'was' : 'were'} ignored: the character already sets ${ignored.length === 1 ? 'it' : 'them'}.` : ''}`;
     }
     writeFileSync(sheetFile, rigSheetSource(rig, importPath(sheetFile, codeFile), `src/${dirname(subpath)}/character.ts`), 'utf8');
   } else {
@@ -678,8 +681,8 @@ async function check(positionals: string[], flags: Record<string, string | true>
   const asJson = Boolean(flags['json']);
   const strict = Boolean(flags['strict']);
 
-  // The project's src/ and sheets/ with the repository's tsconfig (apps/cli/typecheck.ts, the check export runs too).
-  const types = typeCheckProject(project, ROOT);
+  // The project's src/ and sheets/ with the repository's tsconfig (apps/cli/typecheck.ts, the cached step `npm run typecheck` runs; the export does not type check).
+  const types = await typeCheckCached(project, ROOT);
   const { projectErrors } = types;
   const report = checkLayout(project.dir, project.name, ROOT);
   const layoutOk = (strict ? report.errors.length + report.warnings.length : report.errors.length) === 0;
@@ -1901,8 +1904,8 @@ export default defineSceneAsset({ catalog: SCENERY, scene: seamTestScene(SCENERY
   const png = resolve(project.dir, LAYOUT.review, folder, `${testName}.png`);
   rmSync(rendered, { force: true });
   try {
-    // A review render, never an asset: it skips the export's type check (--force), which the official export of the piece runs.
-    execFileSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'apps', 'cli', 'export.ts'), project.rel, `${folder}/${testName}`, '--mockup', '--force'], { cwd: ROOT, stdio: flags['json'] ? 'pipe' : ['ignore', 'ignore', 'inherit'] });
+    // A review render, never an asset.
+    execFileSync(process.execPath, [resolve(ROOT, 'node_modules', 'tsx', 'dist', 'cli.mjs'), resolve(ROOT, 'apps', 'cli', 'export.ts'), project.rel, `${folder}/${testName}`, '--mockup'], { cwd: ROOT, stdio: flags['json'] ? 'pipe' : ['ignore', 'ignore', 'inherit'] });
   } finally {
     if (!flags['keep']) {
       rmSync(file, { force: true });
@@ -2157,6 +2160,7 @@ const USAGE: Record<string, string> = {
   game: 'npm run game -- <project> [--port N]\n  Serves the project\'s game (game/index.html, rule 8 of docs/ARCHITECTURE.md) with the viewer\'s dev server and prints its URL, http://127.0.0.1:5173/<projects|examples>/<project>/game/; the page loads the exports from the project\'s assets/. When this repository\'s dev server (npm run view) already answers on the port, it only prints the URL; another program on the port is an error. Ctrl+C stops the server it started. A project without game/index.html has no game, and the command says so; the test bench of @diorama/phaser (/packages/phaser/demo/?project=<project>) plays its characters without one.\n  --port  the port to serve on (default 5173, the viewer\'s)',
   rules: 'npm run rules -- search <words> [--project <name>] [--json] | show <id> [--json]\n  The rules knowledge base, rules/<ID>.json: what a good asset does, why, which check enforces it and where the idea comes from (each rule in Diorama\'s own words, with its source).\n  search   the rules that apply to the words, at most 5, each with its statement, tier (A1 exact, A2 measured, J a judgement), the check that enforces it and a citation; with --project only the rules of that project\'s direction, character size and outline mode\n  show     one rule in full: its why, its fix, its threshold and every source with the licence its page states\n  --json   print the result as JSON (the schema of rulesSearchResultSchema for search, the rule file for show)\n  After editing a rule file, npm run rules:index rebuilds the search index.',
   review: 'npm run review -- <project> <sheet> [--with <sheet>] [--kind <kind>] [--clip <name>] [--zoom N]\n  The review images of any sheet, made from the same render export writes, written to <project>/review/<sheet>.<kind>.png and looked at, never measured. Each one serves a judgment rule (J-01 to J-07): npm run rules -- show <id> says what to ask of it.\n  gray         the value test: color taken out, so only light and dark are left\n  silhouette   every drawn pixel one color, so only the shape is left\n  flipped      each frame mirrored left to right\n  one-to-one   each frame at its own size, the pixels as exported (never enlarged)\n  side-by-side the sheet\'s first frame beside the first frame of another sheet of its set (--with names it; by default the first other sheet of its folder)\n  filmstrip    the frames of a clip in a row; with no clip, every frame of the sheet\n  onion-skin   each frame of a clip with the one before it (dark) and the one after it (light) behind it; the ends of a loop meet\n  --kind   only this image (default all seven)\n  --clip   only this clip (default every clip the sheet declares; a file name then ends in the clip\'s name when there are several)\n  --zoom   a whole number from 1 to 16, how much each pixel is enlarged (default the largest of 1 to 4 that keeps both sides within 4096 px); one-to-one is never enlarged\n  Every image sits on a flat gray, the middle of the lock\'s darkest and lightest colors.',
+  typecheck: 'npm run typecheck -- <project> [--json]\n  Type-checks the project\'s src/, sheets/ and game/ with the repository\'s tsconfig, as a step of its own: npm run export does not type check. The check is incremental, and its answer is kept in <project>/.diorama/typecheck.json under a key made from the content of the project\'s files, the engine and the lockfile: a second run with nothing edited is answered from it without starting the compiler ("cached": true). Errors in the engine and package files the project imports are counted apart. npm run check runs the same cached step. Exit 1 on a type error in the project.',
   cache: 'npm run cache -- clear|info <project> [--json]\n  The render cache of a project, <project>/.diorama/cache/: a sheet whose code, engine, options and backend are unchanged is served from it and nothing is drawn (export, inspect and contact share it; local state, never committed).\n  info     how many sheets it holds and how much of its size cap (512 MB) they take\n  clear    removes every entry; the next export draws every sheet again. Use it when an image looks wrong, then say so: a stale hit is a bug\n  --json   print the report as JSON: project, entries, bytes, capBytes',
   'style-lock': 'npm run style-lock -- init <project> --from-theme [--force] | migrate <project> | show <project> [--json]\n  The style lock of a project, <project>/style.lock.json: the one place its colors are written (palette tokens, ramps dark to light), with the direction, outline, light, camera, character scale, facings and recorded overrides. A theme builds its palette from it with tokensOf(lock) of @diorama/core; nothing else writes a color.\n  init --from-theme   writes the lock from the project\'s src/theme.ts (its real PALETTES and RAMPS, under the theme\'s own token names) after proving it rebuilds every value; a color in the theme that is not a token stops it with its line\n  migrate             validates the lock, upgrades an older version (2 is current; a version 1 lock still reads) and rewrites the file in canonical form\n  show                what the lock holds; --json prints the lock itself',
   inspect: 'npm run inspect -- <file.png> | <project> <sheet> [--json]\n  The image is a PNG file, read as it is, or a sheet of a project (`<project> <sheet>`, e.g. `critter props/crate`), which is drawn the way the export draws it, or taken from the project\'s render cache when nothing it is made of changed (`npm run cache -- info <project>`), so it is always the current code that is judged. To judge an export made with other options (--scale, --trim), give its PNG.\n  Size, content bounds, edges reached, transparency and distinct colors; with the atlas JSON next to the PNG, each cell (touching its edges, empty, pivot to content bottom, height above the pivot against the space profile); the quality numbers (value spread, tone levels, ink, accent) with warnings by role; the rig\'s motion check, the grip checks of a character holding items (gap, open hand, wrist, reach, drift, handle, each its worst value and frame) and the character manifest of a character sheet (with the cued effects looked up in assets/vfx/).',
@@ -2177,7 +2181,7 @@ function overview(): string {
   return [
     'Diorama commands (npm run <command> -- --help for the options of one):',
     ...Object.values(USAGE).map(text => `  ${text.split('\n')[0]}`),
-    '  npm run export -- <project> [subpath...] [--grid|--compact] [--mockup] [--changed] [--jobs <n>] [--force] [--json]   (type checks first; npm run export -- --help)',
+    '  npm run export -- <project> [subpath...] [--grid|--compact] [--mockup] [--changed] [--jobs <n>] [--force] [--json]   (no type check: npm run typecheck -- <project>; npm run export -- --help)',
   ].join('\n');
 }
 
@@ -2246,6 +2250,7 @@ switch (command) {
   case 'inspect': run(inspect(positionals, flags)); break;
   case 'contact': run(contact(positionals, flags)); break;
   case 'cache': run(runCache(positionals, flags)); break;
+  case 'typecheck': run(runTypecheck(positionals, flags)); break;
   case 'rules': run(runRules(positionals, flags)); break;
   case 'review': run(runReview(positionals, flags)); break;
   case 'style-lock': run(runStyleLock(positionals, flags)); break;

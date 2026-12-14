@@ -22,9 +22,9 @@
  * Review render (<project>/review/mockups/, never assets/; used by scenery-test):
  *   npm run export -- my-game props/crate --mockup
  *
- * Before rendering, the project's src/ and sheets/ are type checked (apps/cli/typecheck.ts, the check of
- * `npm run check`): with a type error nothing is exported, unless --force (for experiments).
- *   npm run export -- my-game props/crate --force
+ * The export runs no type check (REND-03): that is a step of its own, `npm run typecheck -- my-game`, which is cached and shared with
+ * `npm run check`. The export reads the answer it left (apps/cli/typecheck-stamp.ts) and prints one line when the types are unchecked
+ * or failing. A sheet that throws still fails with its own error. --force is accepted and does nothing.
  *
  * Sheets render side by side (--jobs, default defaultJobs()), each lane in pages it keeps open (RunnerLane):
  * a sheet's module is imported into a page that already has the engine loaded, instead of a page per sheet.
@@ -48,7 +48,7 @@ import {
 import { IMAGE_EXTENSIONS, isOutOfDate } from './freshness.js';
 import { LAYOUT, REVIEW, findProject, isSheetFile, missingProject, walkFiles } from './project.js';
 import { createSourceReader } from './sources.js';
-import { typeCheckProject } from './typecheck.js';
+import { typecheckStateOf } from './typecheck-stamp.js';
 import { DEFAULT_MAX_PAGE } from './trim.js';
 import { SheetError, type BackendSession } from './render/backend.js';
 import { imageExtension } from './render/atlas.js';
@@ -292,8 +292,9 @@ ${pc.bold('Group sheets:')}
   npm run export -- my-game icons/ --compact --sheet-name=icons  # Custom sheet name
 
 ${pc.bold('Type check:')}
-  The project's src/ and sheets/ are type checked first (as npm run check does, about 2 s for the sample):
-  with a type error nothing is exported and the errors are printed. --force skips the check.
+  The export runs no type check. npm run typecheck -- <project> is a step of its own (incremental, and answered from a stamp
+  when nothing was edited), and npm run check runs it too. When the types are unchecked since the last edit, or failing, the
+  export prints one line saying so; a sheet that throws at run time still fails with its own message.
 
 ${pc.bold('Speed:')}
   Sheets render side by side in pages that stay open: ${defaultJobs()} at a time here (one per performance core, less one);
@@ -323,11 +324,11 @@ ${pc.bold('Options:')}
   --server=<url>       Use this running dev server (default: this checkout's viewer on 5173 if it runs, else a server of its own)
   --mockup             Review render (context.preview = true) into <project>/review/mockups/ (never touches assets/ or outDir)
   --json               Print a JSON summary on stdout (human logs go to stderr)
-  --force              Export even when the project has type errors (skips the type check that runs first; for experiments)
+  --force              No longer needed: the export runs no type check. Accepted so scripts that pass it keep working
   --changed            Only the sheets never exported, or older than the sheet or a local file it imports
   --jobs=<n>           Sheets rendered at once (default: ${defaultJobs()} here, the performance cores less one; at most ${MAX_DEFAULT_JOBS} by default)
   --progress           Print one JSON line on stderr per finished sheet: {"diorama":"progress","done":3,"total":12,"sheet":"props/crate"}
-  --timings            Print one JSON line on stderr per phase of the run: {"timing":"render","ms":1234}, for typecheck, server,
+  --timings            Print one JSON line on stderr per phase of the run: {"timing":"render","ms":1234}, for server,
                        browser, render and write (render and write add up the sheets' times across lanes); for scripts/bench.ts
   --trim               Cut each frame of a sheet with frames or directions to its drawn pixels and pack them in pages: much
                        smaller files, the same picture (the atlas says where each frame sat in its cell; PNG only)
@@ -642,9 +643,9 @@ async function main() {
     project: string;
     mode: 'official' | 'mockup';
     outputDir: string;
-    /** The type check that runs first: `clean`, `failed` (nothing exported) or `skipped` (--force, or --changed with nothing to export). */
-    typeCheck: 'clean' | 'failed' | 'skipped';
-    /** The project's type errors, in tsc's format (the check stops the export on them, unless --force). */
+    /** What the last `npm run typecheck` said about the sources as they are now: `clean`, `failed`, or `unchecked` (no stamp, or an edit since). The export runs no type check itself. */
+    typeCheck: 'clean' | 'failed' | 'unchecked';
+    /** The project's type errors from that stamp, in tsc's format; the export does not stop on them. */
     typeErrors: string[];
     /** With --changed: the sheets left out because their image is newer than their code. */
     upToDate?: number;
@@ -657,7 +658,7 @@ async function main() {
     project: projectName,
     mode: args.mockup ? 'mockup' : 'official',
     outputDir: relative(rootDir, assetsDir).replace(/\\/g, '/'),
-    typeCheck: 'skipped',
+    typeCheck: 'unchecked',
     typeErrors: [],
     ...(changed ? { upToDate: selected.length - tasks.length } : {}),
     outputs: [],
@@ -666,34 +667,24 @@ async function main() {
     deviations: [],
   };
 
-  // Nothing to export: no type check, no browser.
+  // Nothing to export: no browser.
   if (tasks.length === 0) {
     console.log(pc.green(`  Up to date: every sheet's image is newer than its code. Nothing exported.`));
     if (args.json) process.stdout.write(JSON.stringify({ ...report, successCount: 0, failCount: 0 }, null, 2) + '\n');
     return;
   }
 
-  // --timings: the run's phases in ms. typecheck, server and browser are wall time; render and write add up the sheets' times across lanes.
-  const timings = { typecheck: 0, server: 0, browser: 0, render: 0, write: 0 };
+  // --timings: the run's phases in ms. server and browser are wall time; render and write add up the sheets' times across lanes.
+  const timings = { server: 0, browser: 0, render: 0, write: 0 };
 
-  // Broken code must not produce sheets: the project's type check (the one of `npm run check`) runs first.
-  if (args.force) {
-    console.log(pc.yellow('  Type check skipped (--force).'));
-  } else {
-    const types = typeCheckProject(ref, rootDir, { game: false });
-    report.typeErrors = types.projectErrors;
-    timings.typecheck = types.ms;
-    report.typeCheck = types.projectErrors.length ? 'failed' : 'clean';
-    if (types.projectErrors.length) {
-      console.error(pc.red(`\nError: ${projectName} has ${types.projectErrors.length} type error(s), so nothing was exported:`));
-      for (const line of types.projectErrors) console.error(`  ${line}`);
-      console.error(pc.yellow(`Fix them (npm run check -- ${projectName} lists them with the layout rules), or pass --force to export anyway.`));
-      if (args.json) process.stdout.write(JSON.stringify({ ...report, successCount: 0, failCount: 0 }, null, 2) + '\n');
-      process.exit(1);
-    }
-    const others = types.otherErrors.length ? pc.yellow(`; ${types.otherErrors.length} outside the project, in the engine files it imports`) : '';
-    console.log(pc.gray(`  Type check: clean (${(types.ms / 1000).toFixed(1)}s)`) + others);
-  }
+  // The type check is its own step (REND-03). The export reads the stamp it left and says in one line when the types are unchecked or failing.
+  const sources = nodeSourceReader(rootDir);
+  if (args.force) console.log(pc.gray('  --force is no longer needed: the export runs no type check.'));
+  const types = await typecheckStateOf(ref, sources);
+  report.typeCheck = types.state;
+  report.typeErrors = types.errors;
+  if (types.state === 'unchecked') console.log(pc.gray(`  Types not checked since the last edit: npm run typecheck -- ${projectName}`));
+  else if (types.state === 'failed') console.log(pc.yellow(`  ${types.errors.length} type error(s): npm run typecheck -- ${projectName}`));
 
   // The render request is checked before any browser starts: a flag the schema refuses is one message, nothing half-exported.
   try {
@@ -712,7 +703,6 @@ async function main() {
 
   // The render cache (REND-02): a sheet whose code, engine, backend and options are unchanged is served from
   // <project>/.diorama/cache/ and nothing is drawn. Sessions open on their first miss, so a run of hits starts no browser.
-  const sources = nodeSourceReader(rootDir);
   // What the style lock says now: the atlas of every sheet carries its hash (D-38), with the cache or without it (--no-cache), and a Chromium sheet is cached with it.
   const lock = createLockStamp(sources.read, sources.list, ref.rel);
   const caching: RenderCaching | undefined = args.noCache

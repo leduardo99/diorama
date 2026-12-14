@@ -96,6 +96,37 @@ export const cacheInfoSchema = z.strictObject({
   capBytes: z.number().int().positive(),
 });
 
+/**
+ * The stamp of a project's type check (`<project>/.diorama/typecheck.json`, apps/cli/typecheck-stamp.ts): the result of the last
+ * check and the key of the sources it was made on. A stamp whose key is not the current key says nothing, and one that does not
+ * parse is the same as none.
+ */
+export const typecheckStampSchema = z.strictObject({
+  version: z.literal(1),
+  /** The content key of the project's sources, the engine, the lockfile and the TypeScript configuration. */
+  key: z.string().regex(/^[0-9a-f]{64}$/),
+  ok: z.boolean(),
+  /** The errors in the project's own files, one line each in tsc's format. */
+  errors: z.array(z.string()),
+  /** The errors outside the project (engine and package files it imports), in the same format. */
+  otherErrors: z.array(z.string()),
+});
+
+/** What `npm run typecheck -- <project> --json` prints. */
+export const typecheckReportSchema = z.strictObject({
+  project: z.string().min(1),
+  ok: z.boolean(),
+  /** True when the answer came from the stamp and the compiler did not run. */
+  cached: z.boolean(),
+  errors: z.array(z.string()),
+  /** How many errors lie outside the project, in the engine files it imports. */
+  engineErrors: z.number().int().nonnegative(),
+  /** How long the step took, in milliseconds. */
+  ms: z.number().nonnegative(),
+});
+
+export type TypecheckStamp = z.infer<typeof typecheckStampSchema>;
+export type TypecheckReport = z.infer<typeof typecheckReportSchema>;
 export type CacheEntry = z.infer<typeof cacheEntrySchema>;
 export type CacheState = z.infer<typeof cacheStateSchema>;
 export type CacheInfo = z.infer<typeof cacheInfoSchema>;

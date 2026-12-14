@@ -24,6 +24,7 @@
     "check:sample": "tsx apps/cli/cli.ts check examples/soulkeeper --strict",
     "layout": "tsx apps/cli/cli.ts layout",
     "cache": "tsx apps/cli/cli.ts cache",
+    "typecheck": "tsx apps/cli/cli.ts typecheck",
     "style-lock": "tsx apps/cli/cli.ts style-lock",
     "rules": "tsx apps/cli/cli.ts rules",
     "rules:index": "tsx scripts/build-rules-index.ts",

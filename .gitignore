@@ -44,3 +44,6 @@ examples/zz-cli-sample-*/
 # The rasterizer spike keeps its own dependencies (scripts/spike-rasterizer/package.json) and writes its report to spike-out/
 scripts/spike-rasterizer/node_modules/
 spike-out/
+
+# Left behind when the typecheck-cache test stops half way (its throwaway project)
+examples/zz-typecheck-*/
