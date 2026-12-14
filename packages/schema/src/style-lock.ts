@@ -8,8 +8,7 @@
  *
  * Strict, like every schema of this package: an unknown field is an error, and each problem is `{ code, path, hint }` with
  * the existing codes. The rules that span fields (a ramp may only name tokens that exist, a ramp never lists one token
- * twice, a pixel lock has its `pixel` block and at most 255 colors) are checked in one pass at the end, at the path of the
- * offending entry.
+ * twice) are checked in one pass at the end, at the path of the offending entry.
  */
 
 import { z } from 'zod';
@@ -23,27 +22,27 @@ const color = z.string().regex(/^#[0-9a-f]{6}$/, 'a lowercase #rrggbb color such
 /** Where a public palette came from, recorded when one is used (D-35). */
 const paletteSource = z.strictObject({ name: str, author: str, url: str, licence: str, accessed: str });
 
+/**
+ * The art direction of the project: Diorama makes 2.5D assets, so the one direction is `volume`. The other directions it once had
+ * were removed on 2026-12-14; a lock that still names one is told so and told what to write (the registry,
+ * apps/cli/direction-registry.ts, says the same when `check` or `export` meets it first).
+ */
+const direction = z.string().superRefine((value, ctx) => {
+  if (value === 'volume') return;
+  ctx.addIssue({
+    code: 'custom',
+    message: `the direction ${JSON.stringify(value)} is not one Diorama makes: it makes 2.5D assets only (direction "volume"), and its other directions were removed on 2026-12-14. Set "direction" to "volume"`,
+  });
+});
+
 const palette = z.strictObject({
   source: paletteSource.optional(),
   /** Every color of the project by name. Two tokens may hold the same value; they stay two tokens. */
   tokens: z.record(str, color),
   /** Ramps by name: token names from dark to light, in the order they are written. A token may be in several ramps. */
   ramps: z.record(str, z.array(str).min(1)),
-  /** The tokens a single isolated pixel may use (an eye glint, a spark, D-27). */
+  /** The tokens a lone dot of a drawing may use (an eye glint, a spark, D-27). */
   highlights: z.array(str),
-});
-
-const pixel = z.strictObject({
-  /** The character's height in pixels: a size preset. */
-  size: z.union([z.literal(16), z.literal(32), z.literal(48)]),
-  /** How many colors the project's palette keeps, 2 to 255. */
-  colors: z.number().int().min(2).max(255),
-  /** The most colors one cell of a sheet may use (rule PX-02), 2 to 255. Absent: a cell may use as many as the palette keeps (`colors`). Set it lower to hold every image to a few colors out of a wider palette. */
-  cellColors: z.number().int().min(2).max(255).optional(),
-  /** The scale the export writes the sheet at, a whole number. */
-  exportScale: z.number().int().min(1),
-  /** The scale a game or the viewer shows it at, a whole number. */
-  displayScale: z.number().int().min(1),
 });
 
 const outline = z.strictObject({
@@ -69,15 +68,13 @@ const override = z.strictObject({
   reason: str,
 });
 
-/** `style.lock.json`: the direction, the palette with its ramps and highlights, the pixel block, the outline, the light, the camera, the character scale, the facings and the recorded overrides. */
+/** `style.lock.json`: the direction, the palette with its ramps and highlights, the outline, the light, the camera, the character scale, the facings and the recorded overrides. */
 export const styleLockSchema = z
   .strictObject({
     /** The lock's format version; `style-lock migrate` upgrades an older one. */
     version: z.literal(1),
-    direction: z.enum(['pixel', 'painted', 'volume']),
+    direction,
     palette,
-    /** Required when `direction` is `pixel`. */
-    pixel: pixel.optional(),
     outline,
     light,
     camera,
@@ -103,10 +100,6 @@ export const styleLockSchema = z
     });
     if (lock.outline.token !== undefined && !tokens.has(lock.outline.token)) add(['outline', 'token'], `"${lock.outline.token}" is not a token: add it to palette.tokens or use one of its names`);
     if (lock.outline.mode === 'single' && lock.outline.token === undefined) add(['outline', 'token'], 'a single-color outline names its color: set outline.token to a token');
-    if (lock.direction === 'pixel') {
-      if (lock.pixel === undefined) add(['pixel'], 'direction "pixel" needs a pixel block: size, colors, exportScale and displayScale');
-      if (tokens.size > 255) add(['palette', 'tokens'], `a pixel palette has at most 255 tokens, this one has ${tokens.size}`);
-    }
   });
 
 /** A style lock as it reads from the file. */

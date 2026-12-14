@@ -4,8 +4,11 @@
  */
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { rampOf, tokensOf } from '@diorama/core';
 import { parseStyleLock, type SchemaIssue } from '@diorama/schema';
+import { formatStyleLock } from '../../apps/cli/commands/style-lock.js';
 import { lockHashOf } from '../../apps/cli/render/lock-hash.js';
 
 console.log('🧪 Checking the style lock ...\n');
@@ -68,13 +71,17 @@ missingOutlineToken.outline.token = 'nope';
 assert.deepEqual(codes(failed(missingOutlineToken)), ['schema.invalid-value@outline.token']);
 assert.equal(failed({ ...lock(), version: 2 })[0].code, 'schema.invalid-value');
 assert.equal(failed({ ...lock(), scale: { character: 0 } })[0].code, 'schema.invalid-value');
-// A pixel lock needs its pixel block, and at most 255 colors.
-assert.deepEqual(codes(failed({ ...lock(), direction: 'pixel' })), ['schema.invalid-value@pixel']);
-const pixel = { ...lock(), direction: 'pixel', pixel: { size: 32, colors: 16, exportScale: 1, displayScale: 4 } };
-assert.equal(read(pixel).ok, true, 'a pixel lock with its block reads');
-assert.deepEqual(codes(failed({ ...pixel, pixel: { size: 20, colors: 16, exportScale: 1, displayScale: 4 } })), ['schema.invalid-value@pixel.size']);
-const wide = { ...pixel, palette: { ...lock().palette, tokens: Object.fromEntries(Array.from({ length: 256 }, (_, i) => [`t${i}`, '#000000'])), ramps: { all: ['t0'] }, highlights: [] }, outline: { mode: 'none' } };
-assert.deepEqual(codes(failed(wide)), ['schema.invalid-value@palette.tokens'], 'a pixel palette has at most 255 tokens');
+// One direction: `volume`. A lock naming a removed direction or any other value is refused with `schema.invalid-value` at `direction`,
+// and the pixel block it once had is an unknown key.
+for (const named of ['pixel', 'painted', 'cartoon']) {
+  const refused = failed({ ...lock(), direction: named });
+  assert.deepEqual(codes(refused), ['schema.invalid-value@direction'], `direction "${named}" is refused`);
+  assert.ok(refused[0].hint.includes('2026-12-14') && refused[0].hint.includes('"volume"'), `the hint says what to write: ${refused[0].hint}`);
+}
+assert.deepEqual(codes(failed({ ...lock(), direction: 3 })), ['schema.wrong-type@direction']);
+const withBlock = failed({ ...lock(), pixel: { size: 32, colors: 16, exportScale: 1, displayScale: 4 } });
+assert.deepEqual(codes(withBlock), ['schema.unknown-key@pixel'], 'the pixel block is an unknown key');
+assert.ok(withBlock[0].hint.includes('Allowed keys'), withBlock[0].hint);
 // The light is a direction of eight or a vector.
 assert.equal(read({ ...lock(), light: { vector: [-0.4, -0.6, 0.7] } }).ok, true);
 assert.equal(failed({ ...lock(), light: { direction: 'up' } })[0].code, 'schema.invalid-value');
@@ -151,5 +158,14 @@ assert.throws(() => {
 }, TypeError, 'the tokens are frozen');
 assert.deepEqual(rampOf(a as { palette: { tokens: Record<string, string>; ramps: Record<string, string[]> } }, 'skin'), ['#6d4c3d', '#b88d6e', '#e8c8aa'], 'a ramp reads dark to light');
 assert.throws(() => rampOf(a as { palette: { tokens: Record<string, string>; ramps: Record<string, string[]> } }, 'nope'), /nope/);
+
+// Test 6: every committed lock still reads, and the formatter writes its text back byte for byte (so no lock and no atlas lockHash moves).
+for (const dir of ['examples/soulkeeper', 'templates/project', 'tests/fixtures/primitives']) {
+  const file = resolve(import.meta.dirname, '../..', dir, FILE);
+  const text = readFileSync(file, 'utf8');
+  const parsed = parseJson(text);
+  assert.ok(parsed.ok, `${dir}/${FILE} must read`);
+  if (parsed.ok) assert.equal(formatStyleLock(parsed.value), text, `${dir}/${FILE} is written back as it is`);
+}
 
 console.log('✨ style lock schema checks passed.\n');
