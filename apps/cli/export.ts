@@ -26,7 +26,7 @@
  * `npm run check`. The export reads the answer it left (apps/cli/typecheck-stamp.ts) and prints one line when the types are unchecked
  * or failing. A sheet that throws still fails with its own error. --force is accepted and does nothing.
  *
- * Sheets render side by side (--jobs, default defaultJobs()), each lane in pages it keeps open (RunnerLane):
+ * Sheets render side by side in one render pool (apps/cli/render/pool.ts; --jobs, default defaultJobs(backend)), each lane in pages it keeps open (RunnerLane):
  * a sheet's module is imported into a page that already has the engine loaded, instead of a page per sheet.
  * Only what changed (missing, or older than the sheet or a local file it imports; apps/cli/freshness.ts):
  *   npm run export -- my-game --changed
@@ -38,8 +38,6 @@
 import { resolve, relative, dirname } from 'node:path';
 import { stat, mkdir, readFile, copyFile } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
-import { execFileSync } from 'node:child_process';
-import { availableParallelism } from 'node:os';
 import pc from 'picocolors';
 import {
   formatIssues, parseJson, projectConfigSchema, renderGroupRequestSchema, renderRequestSchema, validate,
@@ -56,6 +54,7 @@ import { backendFor, directionOf } from './directions.js';
 import { formatFinding, judgeSheet, matchOverrides, readLockFile } from './checks.js';
 import type { Finding } from '@diorama/core/checks';
 import { createRenderCache } from './render/cache.js';
+import { MAX_DEFAULT_JOBS, defaultJobs, poolClock, runLanes } from './render/pool.js';
 import { createKeyer } from './render/key.js';
 import { createLockStamp, type LockSource } from './render/lock-hash.js';
 import { nodeCacheStore, nodeSourceReader } from './render/node-store.js';
@@ -98,7 +97,7 @@ interface CliArgs {
   // Only the sheets whose image is missing or older than the sheet or a local file it imports (apps/cli/freshness.ts).
   changed?: boolean;
 
-  // How many sheets render at once (pages kept open side by side); default: defaultJobs().
+  // How many sheets render at once (pages kept open side by side); default: defaultJobs(direction.backend).
   jobs?: number;
 
   // One JSON line on stderr per finished sheet, for a program that shows the run's progress (the viewer's server).
@@ -120,33 +119,6 @@ const ALLOWED_FLAGS = [
   'scale', 'format', 'server', 'mockup', 'json', 'force', 'changed', 'jobs', 'progress', 'timings', 'trim', 'max-page', 'no-cache', 'help',
 ];
 const VALUE_OPTIONS = ['gap', 'cols', 'sheet-name', 'out-dir', 'scale', 'format', 'server', 'jobs', 'max-page'];
-
-/** The default --jobs never goes past this: each lane is a page, and a large sheet holds a few hundred MB while it renders. */
-const MAX_DEFAULT_JOBS = 6;
-
-/**
- * The cores that do the work: the performance cores on Apple silicon (the efficiency ones render a sheet several
- * times slower, and the last sheet to finish sets the time), the physical cores on other Macs, and the logical
- * processors elsewhere.
- */
-function performanceCores(): number {
-  if (process.platform === 'darwin') {
-    for (const key of ['hw.perflevel0.physicalcpu', 'hw.physicalcpu']) {
-      try {
-        const count = Number(execFileSync('sysctl', ['-n', key], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim());
-        if (Number.isInteger(count) && count > 0) return count;
-      } catch {
-        // not this key on this Mac
-      }
-    }
-  }
-  return availableParallelism();
-}
-
-/** Sheets rendered at once by default: one per performance core, less one for the exporter, Vite and the browser. */
-function defaultJobs(): number {
-  return Math.max(1, Math.min(MAX_DEFAULT_JOBS, performanceCores() - 1));
-}
 
 interface AssetTask {
   /** The project's name (atlas `meta.project`). */
@@ -297,9 +269,10 @@ ${pc.bold('Type check:')}
   export prints one line saying so; a sheet that throws at run time still fails with its own message.
 
 ${pc.bold('Speed:')}
-  Sheets render side by side in pages that stay open: ${defaultJobs()} at a time here (one per performance core, less one);
-  --jobs <n> sets it, and the output is the same with any number. The sample's 45 sheets took about 12 s on one
-  developer's 8-core laptop (measured there with npm run export:sample, whole process).
+  Sheets render side by side in pages that stay open: ${defaultJobs('chromium')} at a time here (the default follows the renderer, the
+  performance cores less one for Chromium, and the memory the machine or its container has); --jobs <n> sets it,
+  and the output is the same with any number. The sample's 45 sheets took about 12 s on one developer's 8-core
+  laptop (measured there with npm run export:sample, whole process).
   npm run export -- my-game --changed               # Only the sheets never exported, or older than their code
   --changed exports a sheet whose image is missing or older than the sheet or a local file it imports, however
   deep (the sheets the viewer marks as stale). The engine (packages/core, draw, volume and rig) does not count: after changing it, export all.
@@ -326,10 +299,11 @@ ${pc.bold('Options:')}
   --json               Print a JSON summary on stdout (human logs go to stderr)
   --force              No longer needed: the export runs no type check. Accepted so scripts that pass it keep working
   --changed            Only the sheets never exported, or older than the sheet or a local file it imports
-  --jobs=<n>           Sheets rendered at once (default: ${defaultJobs()} here, the performance cores less one; at most ${MAX_DEFAULT_JOBS} by default)
+  --jobs=<n>           Sheets rendered at once (default: ${defaultJobs('chromium')} here: the performance cores less one, at most ${MAX_DEFAULT_JOBS}, and what the memory holds)
   --progress           Print one JSON line on stderr per finished sheet: {"diorama":"progress","done":3,"total":12,"sheet":"props/crate"}
   --timings            Print one JSON line on stderr per phase of the run: {"timing":"render","ms":1234}, for server,
-                       browser, render and write (render and write add up the sheets' times across lanes); for scripts/bench.ts
+                       browser, render and write (render and write add up the sheets' times across lanes), then one line
+                       for the pool: {"pool":"lanes","jobs":2,"poolStartMs":850}; for scripts/bench.ts
   --trim               Cut each frame of a sheet with frames or directions to its drawn pixels and pack them in pages: much
                        smaller files, the same picture (the atlas says where each frame sat in its cell; PNG only)
   --max-page=<px>      Largest side of a trimmed page (default: ${DEFAULT_MAX_PAGE}); a sheet that does not fit gets more pages
@@ -628,7 +602,9 @@ async function main() {
 
   const isSheetExport = Boolean(args.sheet);
   const sheetMode = args.sheet === 'compact' ? 'compact' : 'grid';
-  const jobs = Math.max(1, Math.min(args.jobs ?? defaultJobs(), tasks.length));
+  // The project's art direction (its style lock's, apps/cli/directions.ts) picks the backend, and the backend sizes the render pool.
+  const direction = directionOf(ref);
+  const jobs = Math.max(1, Math.min(args.jobs ?? defaultJobs(direction.backend), tasks.length));
 
   console.log(
     `\n${pc.bold(pc.cyan('Diorama Export'))} [project: ${pc.bold(projectName)} (${ref.rel})] (${tasks.length} asset${tasks.length === 1 ? '' : 's'})` +
@@ -697,9 +673,7 @@ async function main() {
     process.exit(1);
   }
 
-  // The project's art direction (its style lock's, apps/cli/directions.ts) picks the backend. Vite and Chromium start when the first
-  // session opens, never before: a run with nothing to render does not pay for them.
-  const direction = directionOf(ref);
+  // Vite and Chromium start when the first session opens, never before: a run with nothing to render does not pay for them.
   const backend = backendFor(direction, { rootDir, serverUrl: args.serverUrl });
   const project = { dir: ref.rel, name: projectName };
 
@@ -736,10 +710,13 @@ async function main() {
 
   /** The sessions opened, closed when the run ends however it ends. */
   const sessions: BackendSession[] = [];
+  // The pool's start: from the first session's open to the first one ready (--timings); 0 when every sheet came from the cache.
+  const pool = poolClock();
+  const openSession = () => lazySession(pool.wrap(() => backend.open(project)));
   try {
     // 1. Export group sheet if requested
     if (isSheetExport) {
-      const groupSession = lazySession(() => backend.open(project));
+      const groupSession = openSession();
       sessions.push(groupSession);
       try {
         const sheetResult = await exportGroupSheet(
@@ -797,11 +774,6 @@ async function main() {
     // 2. Export individual assets (when not sheet export, or when --both flag is passed): `jobs` lanes take the next
     // sheet off one queue, each in pages it keeps open. Lines print as sheets finish; the summary keeps the sheets' order.
     if (!isSheetExport || args.both) {
-      const lanes = Array.from({ length: jobs }, () => lazySession(() => backend.open(project)));
-      sessions.push(...lanes);
-      const outcomes: Array<{ result: SingleResult } | { error: string }> = new Array(tasks.length);
-      let next = 0;
-
       const printResult = async (result: SingleResult) => {
         console.log(
           `  ${pc.green('✔')} ${pc.bold(result.outRelPath)} ` +
@@ -829,28 +801,24 @@ async function main() {
         for (const finding of result.judged?.deviations ?? []) console.log(`     ${pc.dim('↳ declared deviation:')} ${pc.dim(formatFinding(finding))}`);
       };
 
-      await Promise.all(lanes.map(async (lane) => {
-        try {
-          for (let index = next++; index < tasks.length; index = next++) {
-            const task = tasks[index];
-            try {
-              const result = await exportSingleAsset(lane, task, assetsDir, args, caching, lock, judge);
-              await printResult(result);
-              outcomes[index] = { result };
-            } catch (err: any) {
-              const message = String(err?.message || err);
-              outcomes[index] = { error: message };
-              console.error(
-                `  ${pc.red('✖')} ${pc.bold(task.outRelBase)} ` +
-                pc.red(`FAILED: ${message}`)
-              );
-            }
-            progress(task.outRelBase);
+      const outcomes = await runLanes(tasks, {
+        size: jobs,
+        open: openSession,
+        run: async (lane, task) => {
+          const result = await exportSingleAsset(lane, task, assetsDir, args, caching, lock, judge);
+          await printResult(result);
+          return result;
+        },
+        onSettled: (task, _index, outcome) => {
+          if ('error' in outcome) {
+            console.error(
+              `  ${pc.red('✖')} ${pc.bold(task.outRelBase)} ` +
+              pc.red(`FAILED: ${outcome.error}`)
+            );
           }
-        } finally {
-          await lane.close();
-        }
-      }));
+          progress(task.outRelBase);
+        },
+      });
 
       tasks.forEach((task, index) => {
         const outcome = outcomes[index];
@@ -898,6 +866,8 @@ async function main() {
 
   if (args.timings) {
     for (const [timing, ms] of Object.entries(timings)) process.stderr.write(JSON.stringify({ timing, ms: Math.round(ms) }) + '\n');
+    // Not a phase: the lanes the pool ran (a group sheet alone is one) and how long it took to get the first one ready.
+    process.stderr.write(JSON.stringify({ pool: 'lanes', jobs: isSheetExport && !args.both ? 1 : jobs, poolStartMs: Math.round(pool.ms()) }) + '\n');
   }
 
   const totalTime = ((Date.now() - startTime) / 1000).toFixed(2);
