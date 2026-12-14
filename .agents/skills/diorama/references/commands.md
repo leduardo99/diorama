@@ -15,9 +15,10 @@ Run commands from the repository root. `npm run <command> -- --help` prints the 
 
 | Task | Command |
 | :--- | :--- |
+| Type check one project | `npm run typecheck -- <project> [--json]`. The type check of `src/`, `sheets/` and `game/` on its own, incremental, with its answer kept in `<project>/.diorama/typecheck.json` under a key made from the files' content: a second run with nothing edited is answered from it (`"cached": true`). Exit 1 on a type error. The export does not type check. |
 | Check one project | `npm run check -- <project> [--strict] [--json]`. The type check (`src/`, `sheets/` and `game/`), then the layout rules, then the determinism lint. `--strict` also fails on sheets without an export and assets without a sheet: the gate after an export. |
 | Check the layout alone | `npm run layout -- <project> [--strict] [--json]` |
-| Export official assets | `npm run export -- <project> [subpath...] [options]`. A `subpath` is a sheet under `sheets/`, without `.ts`, or a folder of them (`characters/hero/`); several can be given. The project's type check runs first and a type error stops the export; `--force` skips it for experiments. |
+| Export official assets | `npm run export -- <project> [subpath...] [options]`. A `subpath` is a sheet under `sheets/`, without `.ts`, or a folder of them (`characters/hero/`); several can be given. The export runs no type check: it prints one line when the types are unchecked since the last edit or failing, and a sheet that throws still fails with its own error. `--force` is accepted and does nothing. |
 | Export only what changed | `npm run export -- <project> [subpath] --changed`. The sheets whose image is missing or older than the sheet or a local file it imports, however deep: the ones the viewer marks as stale. The engine packages (`packages/core`, `draw`, `volume` and `rig`) do not count: after changing them, export everything. A theme edit makes every sheet stale. |
 | Export with a JSON summary | `npm run --silent export -- <project> [subpath] [options] --json` |
 | Export a mockup (never overwrites official files) | `npm run export -- <project> <subpath> --mockup` |

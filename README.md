@@ -122,7 +122,8 @@ npm run view
 | Start a kit: catalog, index and a first piece | `npm run new-kit -- <project> scenery\|gear\|vfx\|items [--force]` |
 | Check types, layout and determinism | `npm run check -- <project> [--strict] [--json]` |
 | Check the layout alone | `npm run layout -- <project> [--strict] [--json]` |
-| Export (type checks first; `--force` exports anyway) | `npm run export -- <project> [subpath] [options] [--force]` |
+| Type check one project (cached; the export runs none) | `npm run typecheck -- <project> [--json]` |
+| Export | `npm run export -- <project> [subpath] [options]` |
 | Export only what changed since the last export | `npm run export -- <project> --changed` |
 | Bring the sample in as a project and export it | `npm run example [-- --force]` |
 | List your projects and the samples | `npm run list -- [project] [--json]` |

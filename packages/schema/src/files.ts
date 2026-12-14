@@ -95,8 +95,21 @@ export const importMapSchema = z.strictObject({
 /** What `scripts/trim-proof.ts` saves before a trim: every sheet's hashes, and the coverage classes the sheets fill. */
 export const trimProofSchema = z.strictObject({ sheets: z.record(str, sheetHash), classes: z.array(str) });
 
+const perfTarget = z.strictObject({
+  max: num.optional(),
+  minSpeedup: num.optional(),
+  unit: str,
+  measuredBy: str.nullable(),
+  /** The stretch goal, when there is one; it is reported, not enforced. */
+  stretch: num.optional(),
+  note: str.optional(),
+});
 const benchPhases = z.strictObject({ typecheck: num, server: num, browser: num, render: num, write: num });
-const benchRun = z.strictObject({ wallMs: num, phases: benchPhases, peakRssMb: num, cgroupPeakMb: num.nullable(), lanes: num.nullable() });
+/**
+ * `typecheckCachedMs` is the type check answered from its stamp, `exportWithTypecheckMs` the export plus the cold type check (what the export
+ * cost when it type checked first); both are from the run that split the type check out of the export, so an older report has neither.
+ */
+const benchRun = z.strictObject({ wallMs: num, phases: benchPhases, peakRssMb: num, cgroupPeakMb: num.nullable(), lanes: num.nullable(), typecheckCachedMs: num.optional(), exportWithTypecheckMs: num.optional() });
 const benchSeries = z.strictObject({
   lanes: num.nullable(),
   runs: num,
@@ -105,6 +118,8 @@ const benchSeries = z.strictObject({
   phases: benchPhases,
   peakRssMb: num,
   cgroupPeakMb: num.nullable(),
+  typecheckCachedMs: num.optional(),
+  exportWithTypecheckMs: num.optional(),
   runValues: z.array(benchRun),
 });
 const benchViewerEntry = z.strictObject({ project: str, assets: num, heapMb: num, rssMb: num });
@@ -116,8 +131,32 @@ const benchList = z.strictObject({ project: str, command: str, assets: num });
  */
 export const jsonValueSchema = z.json();
 
-/** One line `apps/cli/export.ts --timings` prints on stderr: the phase and how long it took. */
-export const benchTimingSchema = z.strictObject({ timing: z.enum(['typecheck', 'server', 'browser', 'render', 'write']), ms: num });
+/** One line `apps/cli/export.ts --timings` prints on stderr: the phase and how long it took. The export runs no type check, so it times none. */
+export const benchTimingSchema = z.strictObject({ timing: z.enum(['server', 'browser', 'render', 'write']), ms: num });
+
+/**
+ * The approved targets of Phase 3 (`docs/perf/targets.json`, REND-05): per scenario, each metric with the bound it must meet, in which unit, and
+ * where `scripts/bench.ts` reads it from (`measuredBy`, a path into its report; null when the bench does not measure it yet). `max` is an upper
+ * bound; `minSpeedup` a lower bound on a ratio.
+ */
+export const perfTargetsSchema = z.strictObject({
+  schema: z.literal(1),
+  /** Who approved the numbers, and when. */
+  approved: z.strictObject({ by: str, on: str }),
+  /** The project, and the conditions every figure is judged under. */
+  project: str,
+  condition: str,
+  /** The baseline file the numbers come from. */
+  baseline: str,
+  /** Free text: what each scenario means and how the targets are used. */
+  notes: z.array(str),
+  scenarios: z.strictObject({
+    A: z.strictObject({ description: str, metrics: z.record(str, perfTarget) }),
+    B: z.strictObject({ description: str, metrics: z.record(str, perfTarget) }),
+  }),
+});
+
+export type PerfTargets = z.infer<typeof perfTargetsSchema>;
 
 /** A report of `scripts/bench.ts` (`docs/perf/baseline.json` is one): where it ran, the export series and, with `--viewer`, the viewer's memory. */
 export const benchReportSchema = z.strictObject({

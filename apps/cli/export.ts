@@ -92,7 +92,7 @@ interface CliArgs {
   // Machine-readable summary on stdout; human logs go to stderr.
   json?: boolean;
 
-  // Export even when the project has type errors: skips the type check that runs first.
+  // Accepted and ignored: the export runs no type check any more.
   force?: boolean;
 
   // Only the sheets whose image is missing or older than the sheet or a local file it imports (apps/cli/freshness.ts).

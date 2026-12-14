@@ -4,7 +4,8 @@
  * CI inside the pinned container (docs/perf/ci-environment.md); later phases measure against that file.
  *
  *   tsx scripts/bench.ts [--project <path>] [--runs <n>] [--drop <n>] [--jobs <n>] [--jobs-matrix] [--viewer]
- *                        [--baseline <file>] [--out <file>] [--pinning <text>] [--runner <text>] [--dry]
+ *                        [--baseline <file>] [--targets <file> --scenario <A|B>] [--out <file>] [--pinning <text>]
+ *                        [--runner <text>] [--dry] [--help]
  *
  *   --project <path>   The project to export (default examples/soulkeeper, the trimmed sample).
  *   --runs <n>         Exports to run (default 6). The first --drop of them are warm-up and left out of every median.
@@ -16,10 +17,18 @@
  *   --baseline <file>  Compare export.default.wallMs and export.default.peakRssMb with that report; more than 20% worse
  *                      prints a GitHub `::warning` annotation. It never fails the run (D-05). A baseline measured on another
  *                      platform, architecture or core count is not comparable: the comparison is skipped with a notice.
+ *   --targets <file>   Print one line per metric of that file (docs/perf/targets.json, the approved REND-05 targets) with the measured
+ *                      value, the target and `ok` or `over`; it never fails the run. Needs --scenario.
+ *   --scenario <A|B>   The scenario of the targets file to judge against: A (volume stays on Chromium) or B (volume on napi).
  *   --out <file>       Write the report as JSON there.
  *   --pinning <text>   How the machine was pinned (written into the report's environment), e.g. "container node:26-bookworm@sha256:...".
  *   --runner <text>    The runner's name and image (written into the report's environment).
  *   --dry              One run of tests/fixtures/primitives with no memory cap needed: a check that the harness works, on any machine.
+ *
+ * The type check is a step of its own (REND-03), so every run measures it apart: it removes the stamp and the incremental state of the project and
+ * runs `typecheck` cold, which is the `typecheck` phase of the report (the key the baseline has), then runs `typecheck` again to time the answer from
+ * the stamp (`typecheckCachedMs`), then exports. `exportWithTypecheckMs` is the export's wall time plus the cold type check: what an export cost
+ * when it type checked first, the figure the baseline's wall time is comparable with.
  *
  * Every run removes the project's assets/, runs `node --import tsx apps/cli/export.ts <project> --timings --no-cache` (it measures drawing, never the render cache), measures the wall
  * time and samples the resident memory (RSS) of the whole process tree every 100 ms, keeping the maximum. RSS counts a page
@@ -39,11 +48,14 @@ import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { readRunToken } from '../apps/cli/api-token.js';
-import { benchReportSchema, benchTimingSchema, packageEnginesSchema, parseJson } from '@diorama/schema';
+import { benchReportSchema, benchTimingSchema, packageEnginesSchema, parseJson, perfTargetsSchema, type PerfTargets } from '@diorama/schema';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const PHASES = ['typecheck', 'server', 'browser', 'render', 'write'] as const;
+/** The phases the export times itself; the type check is not one of them, the bench measures it apart. */
+const PHASES = ['server', 'browser', 'render', 'write'] as const;
 type Phase = (typeof PHASES)[number];
+/** The phases of a run as the report keeps them: the export's, and the type check the bench ran before it. */
+type RunPhases = Record<Phase, number> & { typecheck: number };
 const SAMPLE_PROJECT = 'examples/soulkeeper';
 const FIXTURE_PROJECT = 'tests/fixtures/primitives';
 const WARN_RATIO = 1.2;
@@ -207,11 +219,16 @@ const medianOrNull = (values: Array<number | null>): number | null => {
 // --- one export ------------------------------------------------------------------------------------------------------
 
 interface RunResult {
+  /** The export alone: the type check is not in it. */
   wallMs: number;
-  phases: Record<Phase, number>;
+  phases: RunPhases;
   peakRssMb: number;
   cgroupPeakMb: number | null;
   lanes: number | null;
+  /** The type check answered from its stamp. */
+  typecheckCachedMs: number;
+  /** The export plus the cold type check. */
+  exportWithTypecheckMs: number;
 }
 
 interface Series {
@@ -220,9 +237,11 @@ interface Series {
   dropped: number;
   /** Medians of the runs that were kept. */
   wallMs: number;
-  phases: Record<Phase, number>;
+  phases: RunPhases;
   peakRssMb: number;
   cgroupPeakMb: number | null;
+  typecheckCachedMs: number;
+  exportWithTypecheckMs: number;
   /** Every run, the dropped ones first. */
   runValues: RunResult[];
 }
@@ -232,8 +251,22 @@ function fail(message: string): never {
   process.exit(2);
 }
 
+/** One `typecheck <project> --json` as the npm script runs it; the report's own `ms` and whether it came from the stamp. */
+function typecheckOnce(project: string): { ms: number; cached: boolean } {
+  const out = execFileSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'typecheck', project, '--json'], { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
+  const report = JSON.parse(out) as { ms: number; cached: boolean; ok: boolean };
+  if (!report.ok) throw new Error(`${project} has type errors: npm run typecheck -- ${project} lists them.`);
+  return { ms: report.ms, cached: report.cached };
+}
+
 function exportOnce(project: string, jobs: number | undefined, cgroup: ReturnType<typeof openCgroupPeak>): Promise<RunResult> {
   rmSync(resolve(ROOT, project, 'assets'), { recursive: true, force: true });
+  // The type check, cold (no stamp, no incremental state), then from its stamp: two runs of the step, neither in the export's wall time.
+  rmSync(resolve(ROOT, project, '.diorama', 'typecheck.json'), { force: true });
+  rmSync(resolve(ROOT, project, '.diorama', 'typecheck.tsbuildinfo'), { force: true });
+  const cold = typecheckOnce(project);
+  const stamped = typecheckOnce(project);
+  if (cold.cached || !stamped.cached) throw new Error(`the type check of ${project} was not cold and then cached (cold cached: ${cold.cached}, second cached: ${stamped.cached}).`);
   cgroup.reset();
   const args = ['--import', 'tsx', 'apps/cli/export.ts', project, '--timings', '--no-cache', ...(jobs ? ['--jobs', String(jobs)] : [])];
   const started = process.hrtime.bigint();
@@ -259,7 +292,15 @@ function exportOnce(project: string, jobs: number | undefined, cgroup: ReturnTyp
       const missing = PHASES.filter((phase) => phases[phase] === undefined);
       if (missing.length) return reject(new Error(`the export printed no timing for: ${missing.join(', ')}`));
       const lanes = /(\d+) at a time/.exec(out);
-      done({ wallMs: Math.round(wallMs), phases, peakRssMb: round(peakKb / 1024), cgroupPeakMb: cgroup.read(), lanes: lanes ? Number(lanes[1]) : 1 });
+      done({
+        wallMs: Math.round(wallMs),
+        phases: { typecheck: Math.round(cold.ms), ...phases },
+        peakRssMb: round(peakKb / 1024),
+        cgroupPeakMb: cgroup.read(),
+        lanes: lanes ? Number(lanes[1]) : 1,
+        typecheckCachedMs: Math.round(stamped.ms),
+        exportWithTypecheckMs: Math.round(wallMs + cold.ms),
+      });
     });
   });
 }
@@ -272,8 +313,8 @@ async function exportSeries(project: string, runs: number, drop: number, jobs: n
     console.error(`  ${label} run ${i + 1}/${runs}${i < drop ? ' (dropped)' : ''}: ${(run.wallMs / 1000).toFixed(1)} s, peak ${run.peakRssMb} MB`);
   }
   const kept = runValues.slice(drop);
-  const phases = {} as Record<Phase, number>;
-  for (const phase of PHASES) phases[phase] = Math.round(median(kept.map((r) => r.phases[phase])));
+  const phases = {} as RunPhases;
+  for (const phase of ['typecheck', ...PHASES] as const) phases[phase] = Math.round(median(kept.map((r) => r.phases[phase])));
   return {
     lanes: kept[0]?.lanes ?? null,
     runs,
@@ -282,6 +323,8 @@ async function exportSeries(project: string, runs: number, drop: number, jobs: n
     phases,
     peakRssMb: round(median(kept.map((r) => r.peakRssMb))),
     cgroupPeakMb: medianOrNull(kept.map((r) => r.cgroupPeakMb)),
+    typecheckCachedMs: Math.round(median(kept.map((r) => r.typecheckCachedMs))),
+    exportWithTypecheckMs: Math.round(median(kept.map((r) => r.exportWithTypecheckMs))),
     runValues,
   };
 }
@@ -466,12 +509,31 @@ export function compareWithBaseline(current: unknown, baseline: unknown): number
   return warnings;
 }
 
+// --- the approved targets ----------------------------------------------------------------------------------------------
+
+/** One line per metric of a scenario: what the bench measured, the approved bound, and `ok` or `over`. Informative: it never fails the run. Returns the lines. */
+export function judgeTargets(report: unknown, targets: PerfTargets, scenario: 'A' | 'B'): string[] {
+  const lines: string[] = [];
+  for (const [name, target] of Object.entries(targets.scenarios[scenario].metrics)) {
+    const bound = target.max !== undefined ? `at most ${target.max} ${target.unit}` : target.minSpeedup !== undefined ? `at least ${target.minSpeedup}x` : 'no bound';
+    const measured = target.measuredBy === null ? null : pick(report, target.measuredBy);
+    if (measured === null) {
+      lines.push(`${name}: not measured by the bench yet (target ${bound})`);
+      continue;
+    }
+    const meets = target.max !== undefined ? measured <= target.max : target.minSpeedup !== undefined ? measured >= target.minSpeedup : true;
+    const stretch = target.stretch !== undefined ? `, stretch ${target.stretch} ${target.unit}` : '';
+    lines.push(`${name}: ${measured} ${target.unit} against ${bound}${stretch}: ${meets ? 'ok' : 'over'}`);
+  }
+  return lines;
+}
+
 // --- main ------------------------------------------------------------------------------------------------------------
 
 async function main(): Promise<void> {
   const args = process.argv.slice(2);
-  const values = ['--project', '--runs', '--drop', '--jobs', '--baseline', '--out', '--pinning', '--runner'];
-  const switches = ['--jobs-matrix', '--viewer', '--dry'];
+  const values = ['--project', '--runs', '--drop', '--jobs', '--baseline', '--targets', '--scenario', '--out', '--pinning', '--runner'];
+  const switches = ['--jobs-matrix', '--viewer', '--dry', '--help'];
   const given = new Map<string, string>();
   const on = new Set<string>();
   for (let i = 0; i < args.length; i++) {
@@ -483,6 +545,14 @@ async function main(): Promise<void> {
       given.set(arg, value);
     } else fail(`unknown option "${arg}". The usage is at the top of scripts/bench.ts.`);
   }
+  if (on.has('--help')) {
+    console.log(readFileSync(resolve(ROOT, 'scripts/bench.ts'), 'utf8').split('*/')[0].replace(/^\/\*\*\n/, '').replace(/^ \* ?/gm, ''));
+    return;
+  }
+  const scenario = given.get('--scenario');
+  if (scenario !== undefined && scenario !== 'A' && scenario !== 'B') fail('--scenario is A or B.');
+  if (given.has('--targets') && scenario === undefined) fail('--targets needs --scenario <A|B>: the targets differ with where the volume renders.');
+  if (scenario !== undefined && !given.has('--targets')) fail('--scenario goes with --targets <file>.');
   const whole = (flag: string, fallback: number, min: number) => {
     const value = given.has(flag) ? Number(given.get(flag)) : fallback;
     if (!Number.isInteger(value) || value < min) fail(`${flag} must be a whole number of ${min} or more.`);
@@ -554,6 +624,16 @@ async function main(): Promise<void> {
     writeFileSync(file, text + '\n');
   }
   console.log(text);
+
+  const targetsFile = given.get('--targets');
+  if (targetsFile && scenario) {
+    const file = resolve(ROOT, targetsFile);
+    if (!existsSync(file)) fail(`no targets file at ${targetsFile}.`);
+    const targets = parseJson(readFileSync(file, 'utf8'), perfTargetsSchema, targetsFile);
+    if (!targets.ok) fail(targets.lines.join('\n'));
+    console.log(`Targets of ${targetsFile}, scenario ${scenario} (${targets.value.condition}):`);
+    for (const line of judgeTargets(report, targets.value, scenario)) console.log(`  ${line}`);
+  }
 
   const baselineFile = given.get('--baseline');
   if (baselineFile) {
