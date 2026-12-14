@@ -1,11 +1,11 @@
 {
   "id": "J-02",
   "title": "Read the shape in the silhouette",
-  "statement": "In the silhouette image each piece can be told from the others by its outline alone, and what it is and which way it points can still be read.",
-  "why": "A player has to tell pieces apart quickly, at different distances and from different sides, and the outline is what survives that. The first source designed its nine characters so that each is still recognizable when seen only as a silhouette with no inner shading, and used that as a test of the design in its concept phase. The second shows pixel jets whose silhouettes stay distinct even at half size, as flat drop shadows. The silhouette image paints every drawn pixel in the darkest color of the style lock on the lightest one, so only the outline is left. Look for a piece whose body hides the part that matters (a tool, a limb, the lid), for two pieces of one set whose outlines are the same blob, and for a shape that does not say which way it faces. Neither source is about a 16 or 32 pixel prop as such, since one is about 3D characters and the other about sprites of up to 36 pixels, so how much outline a small piece can carry is Diorama's own judgment.",
+  "statement": "In the silhouette image each piece can be told from the others by its outline alone, and what it is and which way it faces can still be read.",
+  "why": "A player has to tell pieces apart quickly, at different distances and from different sides, and the outline is what survives that. Valve designed the nine classes of Team Fortress 2 so that each is still recognizable when seen only as a silhouette with no inner shading, used that as a test of each design in its concept phase, and shaped the folds inside a figure to echo its outline. Riot calls the silhouette, basically a character's shadow, key to recognizing a character, tests a design by asking whether it is still known from its silhouette, and names a character model with no distinct silhouette, whose recognition rests on its animation, as a clarity problem it means to fix. The silhouette image paints every drawn pixel in the darkest color of the project's style lock and keeps its alpha, so the soft edge of a painted piece stays and only the outline is left, on a middle gray ground. Look for a piece whose body hides the part that matters (a tool, a limb, a lid), for two pieces of one set whose outlines are the same blob, for a shape that does not say which way it faces, and, in a sheet with several facings, for a facing that is a blob when the others are clear. For a cutout finish, flat pieces with an ink line, the outline is most of what the player reads, so this is the first image to look at. Both sources are about characters of games seen from a distance, so reading them for props, scenery and effects, and how much outline a small piece can carry, is Diorama's own judgment.",
   "tier": "J",
   "direction": [
-    "pixel"
+    "volume"
   ],
   "appliesTo": {
     "tags": [
@@ -18,6 +18,7 @@
       "recognizable",
       "character",
       "prop",
+      "facing",
       "profile"
     ]
   },
@@ -25,20 +26,20 @@
   "review": [
     "silhouette"
   ],
-  "fix": "Change the outline of the piece, not its inside: push a limb, a tool or a part of the roof out of the body, or change its proportions, until its silhouette differs from the others of its set.",
+  "fix": "Change the outline of the piece, not its inside: change its proportions or push its primary feature (a tool, a hat, a tail, a crest) out of the body until its silhouette differs from the others of its set and shows which way it faces.",
   "sources": [
     {
       "title": "Illustrative Rendering in Team Fortress 2",
       "author": "Jason Mitchell, Moby Francke and Dhabih Eng",
       "url": "https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf",
-      "accessed": "2026-12-13",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
     },
     {
-      "title": "Pixelblog - 48 - Military Shmup",
-      "author": "Raymond Schlitter",
-      "url": "https://www.slynyrd.com/blog/2024/1/23/pixelblog-48-military-shmup",
-      "accessed": "2026-12-13",
+      "title": "Ask Riot: Let's Talk Clarity",
+      "author": "Riot Games (Meddler, MechaHawk, OCRAM818, Bellissimoh and Zimberfly)",
+      "url": "https://www.leagueoflegends.com/en-us/news/dev/ask-riot-let-s-talk-clarity/",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
     }
   ],

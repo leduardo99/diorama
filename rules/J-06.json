@@ -2,10 +2,10 @@
   "id": "J-06",
   "title": "Read the motion in the filmstrip",
   "statement": "Read the filmstrip from left to right: the poses show the action beginning, happening and ending, and no frame is there only to fill the row.",
-  "why": "Animation is read as a sequence of poses before it is read as a motion. The first source says the key poses should be the most telling ones, so that the gist of the movement can be read from them alone, and that too many in-between frames make a motion sluggish instead of smoother. The second adds what a game needs: anticipation and recovery frames add realism, but too much anticipation feels like input lag and too much recovery makes the character feel stuck, because the player expects an answer at once. The filmstrip lays the frames of a clip in a row, one cell for each frame with a hold counted once, and puts the still state a transition starts from and ends on at its ends, so the opening and the ending can be read next to the motion. Look for an action you could name from the extreme poses, an opening that is readable and short, a frame that only repeats the one before it, and an ending that leads into the next state or back to the first frame. The number of frames, and how long a hold is, is the author's call and is not measured here.",
+  "why": "Animation is read as a sequence of poses before it is read as a motion. Vasseur of Dead Cells designs his animations on key frames, makes them convincing and correctly timed with the fewest frames that work, and only then adds interpolation frames, never between the key frames; effects carry the sense of movement, impact and strength. Pixelblog 8 says the key poses should be the most telling ones, so that the gist of the movement can be read from them alone, and that too many in-between frames make a motion sluggish. Pixelblog 9 adds what a game needs: anticipation and recovery frames add realism, but too much anticipation feels like input lag and too much recovery makes the character feel stuck, because the player expects an answer at once. The filmstrip lays out the frames of one clip in the order it plays them, a hold counted once, one row for each facing of the sheet, and a sheet with several clips gets one filmstrip for each. Look for an action you could name from the extreme poses, an opening that is readable and short, a frame that only repeats the one before it, and an ending that leads into the next state or back to the first frame. The number of frames, and how long a hold is, is the author's call and is not measured here. A clip made by sampling a skeleton shows in the filmstrip the frames that were sampled, so a weak pose can be a weak key pose or too few frames sampled around it.",
   "tier": "J",
   "direction": [
-    "pixel"
+    "volume"
   ],
   "appliesTo": {
     "tags": [
@@ -29,20 +29,27 @@
   "review": [
     "filmstrip"
   ],
-  "fix": "Make the key poses stronger before adding frames: exaggerate the extremes, take out or merge the in-between frames that change little, and shorten the opening and the recovery of an action the player starts.",
+  "fix": "Make the key poses of the clip stronger before adding frames: exaggerate the extremes, take out or merge the frames that change little, and shorten the opening and the recovery of an action the player starts.",
   "sources": [
+    {
+      "title": "Art Design Deep Dive: Using a 3D pipeline for 2D animation in Dead Cells",
+      "author": "Thomas Vasseur (Motion Twin), on Game Developer",
+      "url": "https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright Informa PLC (Game Developer)"
+    },
     {
       "title": "Pixelblog - 8 - Intro to Animation",
       "author": "Raymond Schlitter",
       "url": "https://www.slynyrd.com/blog/2018/8/19/pixelblog-8-intro-to-animation",
-      "accessed": "2026-12-13",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
     },
     {
       "title": "Pixelblog - 9 - Melee Attacks",
       "author": "Raymond Schlitter",
       "url": "https://www.slynyrd.com/blog/2018/9/8/pixelblog-9-melee-attacks",
-      "accessed": "2026-12-13",
+      "accessed": "2026-12-14",
       "sourceLicence": "none-stated"
     }
   ],

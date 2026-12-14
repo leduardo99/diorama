@@ -1,11 +1,11 @@
 {
   "id": "J-01",
   "title": "Read the value in the gray image",
-  "statement": "In the gray image each form shows a light, a middle and a shaded value in a few large clusters, and no ring of values follows the outline inward.",
-  "why": "A drawing can be well colored and still flat, because color can carry a form that value does not. The first lesson cited says to see a sprite as if it were clay and to squint at it: a few large clusters of light and dark should still show, and taking the color out is a way to learn whether the shading still reads. The second lesson names what flat work usually does. Pillow shading starts at the outline and moves inward, so the shading follows the outline of the shape instead of the light, and the form looks blurred and indistinct. Too many similar colors run together until no step has a job of its own. The gray image turns every color into its gray with whole-number weights and puts the result on a middle gray, so the taking out is done for you. Look at it for four things: a lit side and a shaded side that agree with the light of the style lock; steps that are plainly different grays; a few steps, not many near-equal ones, carrying each form; and clusters, not one-pixel scatter or bands along the edge. A form in one or two flat values has no volume yet, and a form in many near-equal values has no steps. Three values, a light, a middle and a shaded one, is the least that turns a form, and a larger form can carry more. The first source's worked example ends with three shades of green on one skin but gives no rule for the count, so the three, and how far apart the steps must be, are Diorama's own judgment and not a number from the sources, which is why nothing here is measured or scored.",
+  "statement": "In the gray image the lit side, the shaded side and the ground are different values, and the piece still reads as a form, whatever its colors.",
+  "why": "Color can carry a form that value does not, and value is what is left when a piece is small, far away or seen by someone who cannot tell its hues apart. The gray image turns every color into its gray with whole-number weights (299, 587 and 114 per mille), keeps the alpha, and puts the result on a middle gray, so the taking out is done for you. Three sources point at the same habit. Gurney, a painter and illustrator, says a maker grows used to the faults of a work and lists, among ways to get a fresh eye, squinting at it and looking at how it works in two values. The Team Fortress 2 paper says its shading is built to convey geometry quickly through variation in luminance as well as hue, that the illustrators it follows brought out the inner shape of a figure with patterns of value, and that its textures raise value contrast. The Dead Cells artists order a whole screen by value: the background and the solid parts contrast as much as possible, what the player can use sits between them, and threats get the most contrast and brightness. They also paint their backgrounds in gray first and map the colors on afterwards, so the value is settled before the hue. Look at the gray image for three things: the lit side and the shaded side of one form are plainly different grays and the lit one is on the side of the project's light; neighbouring parts differ in value, not only in hue; and the piece separates from the ground it stands on. How many steps a form carries is the style's choice. A shaded finish gives each round part a lit, a base and a shaded tone, and they should show as separate grays. A cutout finish, flat color with an ink line, is meant to have few flat values, and the Dead Cells characters are lit with a basic toon shader, a few hard steps, and still carry their volume; there, ask that each flat region differs from its neighbours and from the line, and do not ask a flat piece for a gradation it was never meant to have. Where the steps sit and how far apart they must be is Diorama's own judgment and not a number from the sources, which is why nothing here is measured or scored.",
   "tier": "J",
   "direction": [
-    "pixel"
+    "volume"
   ],
   "appliesTo": {
     "tags": [
@@ -13,38 +13,52 @@
       "gray",
       "grey",
       "grayscale",
-      "shading",
+      "light",
       "shade",
-      "pillow",
-      "flat",
+      "shading",
       "contrast",
       "form",
       "volume",
-      "light",
-      "cluster",
+      "flat",
       "ramp",
-      "steps"
+      "ground",
+      "readable",
+      "readability"
     ]
   },
   "check": null,
   "review": [
     "gray"
   ],
-  "fix": "Redraw the shading as a few large clusters that follow the light: take a lit step, a middle step and a shaded step from one ramp of the lock, put the shade on the side away from the light, and drop the steps that only repeat the outline.",
+  "fix": "Change the values, not the hues: widen the ramp of the material whose form looks flat, give a part that merges with its neighbour or with the ground a ramp of another value, and look at the gray image again.",
   "sources": [
     {
-      "title": "PIXEL ART TUTORIAL: BASICS",
-      "author": "Derek Yu",
-      "url": "https://www.derekyu.com/makegames/pixelart.html",
-      "accessed": "2026-12-13",
-      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+      "title": "Gurney Journey: Getting a Fresh Eye",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2008/08/getting-fresh-eye.html",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright James Gurney; the blog allows its text to be quoted with credit and a link on non-commercial sites"
     },
     {
-      "title": "PIXEL ART: COMMON MISTAKES",
-      "author": "Derek Yu",
-      "url": "https://www.derekyu.com/makegames/pixelart2.html",
-      "accessed": "2026-12-13",
-      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+      "title": "Illustrative Rendering in Team Fortress 2",
+      "author": "Jason Mitchell, Moby Francke and Dhabih Eng",
+      "url": "https://steamcdn-a.akamaihd.net/apps/valve/2007/NPAR07_IllustrativeRenderingInTeamFortress2.pdf",
+      "accessed": "2026-12-14",
+      "sourceLicence": "none-stated"
+    },
+    {
+      "title": "Art Design Deep Dive: Giving back colors to cryptic worlds in Dead Cells",
+      "author": "Gwenaël Massé (Motion Twin), on Game Developer",
+      "url": "https://www.gamedeveloper.com/production/art-design-deep-dive-giving-back-colors-to-cryptic-worlds-in-i-dead-cells-i-",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright Informa PLC (Game Developer)"
+    },
+    {
+      "title": "Art Design Deep Dive: Using a 3D pipeline for 2D animation in Dead Cells",
+      "author": "Thomas Vasseur (Motion Twin), on Game Developer",
+      "url": "https://www.gamedeveloper.com/production/art-design-deep-dive-using-a-3d-pipeline-for-2d-animation-in-i-dead-cells-i-",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright Informa PLC (Game Developer)"
     }
   ],
   "content": {

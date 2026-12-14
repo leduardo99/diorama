@@ -2,10 +2,10 @@
   "id": "J-03",
   "title": "Check the piece mirrored",
   "statement": "In the flipped image the proportions, the lean and the balance of the piece still look right; a flaw that hid in the view you drew shows when it is mirrored.",
-  "why": "Eyes get used to what they have drawn, and a mirror shows the picture as if it were new. The first source calls flipping the artwork across the width a powerful trick because it often exposes flaws in proportion and shading. The flipped image mirrors every frame of the sheet by itself and leaves their order alone. Look for a shoulder or a wheel that sits higher on one side than the other without a reason, a lean the piece was not meant to have, parts that should match each other and do not, and a weight that falls to one side. The light will now come from the other side, and that is the mirror, not an error (that note is Diorama's own, not the source's); the look at the light is the gray image. When the game itself mirrors a sprite to face the other way, the flipped image is also what the player will see.",
+  "why": "The maker grows used to a picture and to its faults, and a mirror shows it as if it were new. Gurney lists a mirror among the ways to get a fresh eye on a work in progress, and says that seeing the work smaller and reversed helps to spot problems right away. The flipped image mirrors every frame of the sheet left to right by itself and leaves the order of its rows and frames alone. Look for a shoulder, a wheel or a roof line that sits higher on one side without a reason, a lean the piece was not meant to have, parts that should match each other and do not, and a weight that falls to one side. The light will now come from the other side, and that is the mirror, not an error (that note is Diorama's own; the look at the light is the gray image). A piece with a deliberate asymmetry, a tool in one hand or a lock on one side, swaps its sides when mirrored, so when the game draws one facing by mirroring the opposite one, the flipped image is what the player will see; if that swap is wrong for the piece, the facing needs a drawing of its own.",
   "tier": "J",
   "direction": [
-    "pixel"
+    "volume"
   ],
   "appliesTo": {
     "tags": [
@@ -16,24 +16,26 @@
       "proportion",
       "proportions",
       "symmetry",
+      "asymmetry",
       "balance",
       "lean",
       "posture",
-      "pose"
+      "pose",
+      "facing"
     ]
   },
   "check": null,
   "review": [
     "flipped"
   ],
-  "fix": "Correct what the mirror shows in the original drawing, a shoulder that rides higher, a lean nobody asked for, a part that does not match its twin, and look at the flipped image again.",
+  "fix": "Correct what the mirror shows in the original drawing, a shoulder that rides higher, a lean nobody asked for, a part that does not match its twin, and look at the flipped image again; give a facing its own drawing when mirroring swaps a deliberate asymmetry the wrong way.",
   "sources": [
     {
-      "title": "PIXEL ART TUTORIAL: BASICS",
-      "author": "Derek Yu",
-      "url": "https://www.derekyu.com/makegames/pixelart.html",
-      "accessed": "2026-12-13",
-      "sourceLicence": "Copyright 2019-2021 Derek Yu. All rights reserved."
+      "title": "Gurney Journey: Getting a Fresh Eye",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2008/08/getting-fresh-eye.html",
+      "accessed": "2026-12-14",
+      "sourceLicence": "Copyright James Gurney; the blog allows its text to be quoted with credit and a link on non-commercial sites"
     }
   ],
   "content": {
