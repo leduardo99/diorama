@@ -11,15 +11,24 @@
  *                      measures the harness against itself: two separate Chromium renders must differ in 0 pixels.
  *   --also <names>     Comma-separated further backends measured on the same sets (and in `--groups`), and compared pixel for pixel
  *                      with the subject and with the reference: `comparisonAlso` in the report.
- *   --sheets <list>    Comma-separated sheets of the sample, as paths under sheets/ without the extension. Default: the six
- *                      spike sheets (ui/dialog-panel, vfx/soul-burst, props/tombstone, scenery/crypt-wall,
- *                      characters/guard/walk, characters/spider/walk): painted-style (draw only) and 2.5D (volume, rig).
+ *   --sheets <list>    Comma-separated sheets of the sample, as paths under sheets/ without the extension, or `all` for every
+ *                      sheet of the sample (the whole-project set of D-37: a volume project renders all of its sheets on the
+ *                      volume backend). Default: the six spike sheets (ui/dialog-panel, vfx/soul-burst, props/tombstone,
+ *                      scenery/crypt-wall, characters/guard/walk, characters/spider/walk).
  *   --runs <n>         Measured runs per backend (default 3), after one unmeasured warm-up run that is also checked for
  *                      determinism. Wall time and memory are medians of the measured runs.
  *   --workers <n>      Worker threads of the napi backend (default 2). Determinism is checked across all of them.
  *   --jobs-matrix      Also run the exporter with `--jobs 2`, the lanes of the pinned machine, as `chromium-jobs2`.
- *   --groups           Also measure each direction on its own (D-24: `painted` is the sheets of ui/ and vfx/, `2.5d` is the rest) and
- *                      each sheet on its own, for every backend: `measurements` in the report. Each set gets its own warm-up and runs.
+ *   --groups           Also measure `volume-rig` (every sheet but the ones of ui/ and vfx/, printed for information) and each sheet on
+ *                      its own, for every backend: `measurements` in the report, beside `all`, the whole list. Each set gets its
+ *                      own warm-up and runs.
+ *   --legacy-directions  With --groups, measure Phase 1's two directions as well (`painted` is the sheets of ui/ and vfx/,
+ *                      `2.5d` is the rest), so `decide.ts --rule d22` can still print that record. Not used for the D-37 verdict.
+ *
+ * Chromium's wall is the export alone: the exporter runs no type check since 03-02. The type check is its own step, so after the
+ * Chromium series the harness times `typecheck <project>` once per measured run, cold (the stamp and the build info removed),
+ * and every Chromium set carries `typecheckMs` and `wallMsWithTypecheck` (the export plus that step), the figure that keeps the
+ * Phase 1 meaning of "with the type check".
  *   --pinning, --runner  How the machine was pinned and the runner's name, written into the report's environment.
  *   --out <dir>        Where the report and the renders go: <dir>/report.json, <dir>/<series>/run-<n>/, <dir>/side-by-side/.
  *
@@ -27,12 +36,14 @@
  * (docs/perf/ci-environment.md). The report holds renders and numbers of the trimmed sample and nothing of a user's projects/.
  */
 
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { chromium } from 'playwright';
+import { listSheets } from '../../apps/cli/project.js';
 import { canonicalJson, hashPixels } from '../../apps/cli/sheet-hash.js';
 import { median } from '../bench.js';
-import { type SpikeBackend, type RenderResult, backendNamed } from './backends.js';
+import { type SpikeBackend, type RenderResult, SAMPLE, backendNamed } from './backends.js';
 import { compareAtlas, comparePng, sideBySide } from './compare.js';
 import { ROOT, environmentOf, openCgroupPeak, round } from './measure.js';
 
@@ -45,7 +56,7 @@ function fail(message: string): never {
 
 function parse(argv: string[]): Map<string, string> {
   const values = ['--backend', '--compare', '--also', '--sheets', '--runs', '--workers', '--pinning', '--runner', '--out'];
-  const switches = ['--jobs-matrix', '--groups'];
+  const switches = ['--jobs-matrix', '--groups', '--legacy-directions'];
   const given = new Map<string, string>();
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
@@ -114,7 +125,7 @@ const medianOrNull = (values: Array<number | null | undefined>): number | null =
   return present.length ? round(median(present)) : null;
 };
 
-function summarize(series: Series, sheets: string[]) {
+function summarize(series: Series, sheets: string[], typecheckMs: number | null = null) {
   const measured = series.records.filter((r) => !r.warmup);
   const sheetsReport: Record<string, { deterministic: boolean; pixelHash: string; renders: number; renderMs?: number; threads?: number[] }> = {};
   for (const sheet of sheets) {
@@ -137,7 +148,7 @@ function summarize(series: Series, sheets: string[]) {
     warmupRuns: 1,
     wallMs: Math.round(median(measured.map((r) => r.wallMs))),
     /** chromium: the same without the exporter's type check of the sample (about 2 s here, 8 s on a busy laptop), which no rasterizer does. */
-    ...(series.backend === 'chromium' ? { wallMsWithoutTypecheck: Math.round(median(measured.map((r) => r.wallMs - (r.result.phases?.typecheck ?? 0)))) } : {}),
+    ...(series.backend === 'chromium' ? chromiumWalls(measured, typecheckMs) : {}),
     peakRssMb: round(median(measured.map((r) => r.peakRssMb))),
     cgroupPeakMb: medianOrNull(measured.map((r) => r.cgroupPeakMb)),
     ...(series.backend === 'chromium'
@@ -151,15 +162,28 @@ function summarize(series: Series, sheets: string[]) {
   };
 }
 
-/** D-24: the painted direction is the sheets that draw with the draw API alone (the interface and the effects); the rest is 2.5D. */
+/**
+ * Chromium's two walls. `wallMsWithoutTypecheck` is the export alone (it takes off a `typecheck` phase if an older exporter printed
+ * one); `wallMsWithTypecheck` adds the separate type check step the harness timed, when it did.
+ */
+function chromiumWalls(measured: RunRecord[], typecheckMs: number | null) {
+  const without = Math.round(median(measured.map((r) => r.wallMs - (r.result.phases?.typecheck ?? 0))));
+  return {
+    wallMsWithoutTypecheck: without,
+    ...(typecheckMs !== null ? { typecheckMs, wallMsWithTypecheck: without + typecheckMs } : {}),
+  };
+}
+
+/** Phase 1's direction of a sheet (D-24), kept for `--legacy-directions`: the painted direction is the sheets that draw with the draw API alone (the interface and the effects); the rest is 2.5D. */
 const directionOf = (sheet: string): 'painted' | '2.5d' => (/^(ui|vfx)\//.test(sheet) ? 'painted' : '2.5d');
 
 /** The numbers of one measured set, small enough to sit in `measurements`. */
-function compact(series: Series, sheets: string[]) {
-  const s = summarize(series, sheets);
+function compact(series: Series, sheets: string[], typecheckMs: number | null = null) {
+  const s = summarize(series, sheets, typecheckMs);
   return {
     wallMs: s.wallMs,
     ...('wallMsWithoutTypecheck' in s ? { wallMsWithoutTypecheck: s.wallMsWithoutTypecheck } : {}),
+    ...('wallMsWithTypecheck' in s ? { typecheckMs: s.typecheckMs, wallMsWithTypecheck: s.wallMsWithTypecheck } : {}),
     peakRssMb: s.peakRssMb,
     cgroupPeakMb: s.cgroupPeakMb,
     deterministic: s.deterministic,
@@ -183,7 +207,9 @@ async function main(): Promise<void> {
   };
   const runs = whole('--runs', 3);
   const workers = whole('--workers', 2);
-  const sheets = (given.get('--sheets') ?? DEFAULT_SHEETS.join(',')).split(',').map((s) => s.trim()).filter(Boolean);
+  const requested = (given.get('--sheets') ?? DEFAULT_SHEETS.join(',')).trim();
+  // `all` is every sheet of the sample, listed the way the exporter lists them (D-37: the whole project is what a backend switch changes).
+  const sheets = requested === 'all' ? listSheets(resolve(ROOT, SAMPLE)) : requested.split(',').map((s) => s.trim()).filter(Boolean);
   if (!sheets.length) fail('--sheets names no sheet.');
 
   const subject = await backendNamed(subjectName);
@@ -212,13 +238,31 @@ async function main(): Promise<void> {
   if (given.has('--jobs-matrix') && [subject, reference].some((b) => b?.name === 'chromium')) {
     series.push(await runSeries('chromium-jobs2', (subject.name === 'chromium' ? subject : reference)!, sheets, runs, workers, 2, outDir, cgroup));
   }
+  // The type check is a step of its own since 03-02, so Chromium's "with the type check" column is built here: `typecheck <project>`
+  // timed cold (the stamp and the build info removed) once per measured run, and the median added to every Chromium set. Whatever
+  // Chromium measures, the check does not change with the sheets, so the same figure serves the groups and the sheets.
+  let typecheckMs: number | null = null;
+  if ([subject, reference, ...extras].some((b) => b?.name === 'chromium')) {
+    const times: number[] = [];
+    for (let i = 0; i < runs; i++) {
+      for (const file of ['typecheck.json', 'typecheck.tsbuildinfo']) rmSync(resolve(ROOT, SAMPLE, '.diorama', file), { force: true });
+      const started = performance.now();
+      execFileSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'typecheck', SAMPLE], { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] });
+      times.push(performance.now() - started);
+      console.error(`  typecheck (cold) ${i + 1}/${runs}: ${(times[i] / 1000).toFixed(1)} s`);
+    }
+    typecheckMs = Math.round(median(times));
+  }
+
   const measurements: Record<string, unknown> = {};
   if (given.has('--groups')) {
+    const volumeRig = sheets.filter((sheet) => !/^(ui|vfx)\//.test(sheet));
     const painted = sheets.filter((sheet) => directionOf(sheet) === 'painted');
-    const volumetric = sheets.filter((sheet) => directionOf(sheet) === '2.5d');
     const sets: Array<[string, string[]]> = [
-      ...(painted.length ? ([['painted', painted]] as Array<[string, string[]]>) : []),
-      ...(volumetric.length ? ([['2.5d', volumetric]] as Array<[string, string[]]>) : []),
+      ...(volumeRig.length && volumeRig.length < sheets.length ? ([['volume-rig', volumeRig]] as Array<[string, string[]]>) : []),
+      ...(given.has('--legacy-directions')
+        ? ([...(painted.length ? [['painted', painted]] : []), ...(volumeRig.length ? [['2.5d', volumeRig]] : [])] as Array<[string, string[]]>)
+        : []),
       ...sheets.map((sheet): [string, string[]] => [`sheet:${sheet}`, [sheet]]),
     ];
     const measured = [...new Set([subject, ...(reference ? [reference] : []), ...extras])];
@@ -226,16 +270,16 @@ async function main(): Promise<void> {
       const entry: Record<string, unknown> = { sheets: list };
       for (const backend of measured) {
         const set = await runSeries(`groups/${label.replace(/[^a-z0-9.]+/gi, '-')}/${backend.name}`, backend, list, runs, workers, undefined, outDir, cgroup, false);
-        entry[backend.name] = compact(set, list);
+        entry[backend.name] = compact(set, list, backend.name === 'chromium' ? typecheckMs : null);
       }
       measurements[label] = entry;
     }
   }
   cgroup.close();
 
-  const backends = Object.fromEntries(series.map((s) => [s.id, summarize(s, sheets)]));
+  const backends = Object.fromEntries(series.map((s) => [s.id, summarize(s, sheets, s.backend === 'chromium' ? typecheckMs : null)]));
   // The whole list first, so `measurements` reads the same with or without --groups: every set, then each backend's numbers.
-  const everything = { sheets, ...Object.fromEntries(series.map((s) => [s.id, compact(s, sheets)])) };
+  const everything = { sheets, ...Object.fromEntries(series.map((s) => [s.id, compact(s, sheets, s.backend === 'chromium' ? typecheckMs : null)])) };
 
   // The comparison uses the last measured run of each side: every run of a deterministic backend holds the same pixels.
   const comparison: Record<string, unknown> = {};

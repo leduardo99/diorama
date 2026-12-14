@@ -1,0 +1,3484 @@
+{
+  "schema": 1,
+  "createdAt": "2026-12-14T18:04:01.083Z",
+  "sheets": [
+    "characters/guard/idle",
+    "characters/guard/slash",
+    "characters/guard/walk",
+    "characters/spider/idle",
+    "characters/spider/spit",
+    "characters/spider/walk",
+    "characters/wolf/bite",
+    "characters/wolf/idle",
+    "characters/wolf/walk",
+    "gear/bone-skull",
+    "gear/helm-crest",
+    "icons/round-shield",
+    "props/reliquary",
+    "props/tombstone",
+    "scenery/bone-pile",
+    "scenery/candle-cluster--flicker",
+    "scenery/crypt-door",
+    "scenery/crypt-wall",
+    "scenery/dead-tree",
+    "scenery/grave-dirt",
+    "scenery/iron-fence",
+    "scenery/lantern-post",
+    "scenery/lever--pull",
+    "scenery/reliquary--open",
+    "scenery/ruined-wall",
+    "scenery/soul-brazier--burn",
+    "scenery/soul-puddle--shimmer",
+    "scenery/soul-puddle",
+    "scenery/urn",
+    "scenery/wood-fence",
+    "scenes/crypt-entrance",
+    "ui/ability-slot",
+    "ui/button",
+    "ui/cursor",
+    "ui/damage-font",
+    "ui/dialog-panel",
+    "ui/health-bar",
+    "ui/inventory-slot",
+    "ui/portrait-frame",
+    "ui/tooltip",
+    "vfx/cast-circle",
+    "vfx/dust-puff",
+    "vfx/soul-bolt",
+    "vfx/soul-burst",
+    "vfx/soul-shockwave"
+  ],
+  "runs": 3,
+  "subject": "napi",
+  "reference": "chromium",
+  "environment": {
+    "platform": "linux",
+    "arch": "x64",
+    "cpuModel": "Intel(R) Xeon(R) 6973P-C",
+    "availableParallelism": 2,
+    "node": "v26.15.0",
+    "chromium": "153.0.8010.12",
+    "playwright": "1.63.0",
+    "napiCanvas": "1.2.1",
+    "piscina": "5.4.0",
+    "gitSha": "4c5467eb6e3e7301206599feca697c0cf40a45bb",
+    "pinning": "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255",
+    "runner": "ubuntu-latest (ubuntu26 20261129.15.1)",
+    "cpusetEffective": "0-1",
+    "memoryMax": "12884901888"
+  },
+  "backends": {
+    "napi": {
+      "backend": "napi",
+      "workers": 2,
+      "measuredRuns": 3,
+      "warmupRuns": 1,
+      "wallMs": 48375,
+      "peakRssMb": 1670.7,
+      "cgroupPeakMb": null,
+      "startupMs": 92,
+      "deterministic": true,
+      "renders": 4,
+      "sheets": {
+        "characters/guard/idle": {
+          "deterministic": true,
+          "pixelHash": "6e85259255593aa1e32fae89d3632a29fc0b60b4f5ae804bfe8018790c2e2e36",
+          "renders": 4,
+          "renderMs": 13759,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "characters/guard/slash": {
+          "deterministic": true,
+          "pixelHash": "0070088dd6c945bd29361886bedb067bf3ee7dfe1df38dd4410af188c3df7d43",
+          "renders": 4,
+          "renderMs": 9409,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "characters/guard/walk": {
+          "deterministic": true,
+          "pixelHash": "ffb5bda3c97f7d0270ea460cab0584438b25f93b3d66cbf68f06df340d1a9b80",
+          "renders": 4,
+          "renderMs": 8511,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "characters/spider/idle": {
+          "deterministic": true,
+          "pixelHash": "9b4105b52784265996b6341d2047a042ac650d26ca059b9e832132a61869201f",
+          "renders": 4,
+          "renderMs": 5625,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "characters/spider/spit": {
+          "deterministic": true,
+          "pixelHash": "46e32330ba30e3c26293a4bfc6e5a04fd2266866c01b6627770ed806b6522e02",
+          "renders": 4,
+          "renderMs": 7228,
+          "threads": [
+            2,
+            3
+          ]
+        },
+        "characters/spider/walk": {
+          "deterministic": true,
+          "pixelHash": "233a84ba7cb0b224a71c79b83548aed6740f45c8bf2f61df9a8dcb210a597dae",
+          "renders": 4,
+          "renderMs": 10625,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "characters/wolf/bite": {
+          "deterministic": true,
+          "pixelHash": "c4d89420265e2baa55e3efe92ef7af6106ff33ca68c01b4758beb86434bcb5bc",
+          "renders": 4,
+          "renderMs": 3845,
+          "threads": [
+            2
+          ]
+        },
+        "characters/wolf/idle": {
+          "deterministic": true,
+          "pixelHash": "35123ce1846deee6946704874702e027c3217e440ee074dac4092307a773dc89",
+          "renders": 4,
+          "renderMs": 7271,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "characters/wolf/walk": {
+          "deterministic": true,
+          "pixelHash": "4ec4a6af1e661120f38f25927707ba35dbcdb3248391c31ff53c460df1ac8cf9",
+          "renders": 4,
+          "renderMs": 5318,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "gear/bone-skull": {
+          "deterministic": true,
+          "pixelHash": "702382335017174ccb28d63b19fffd52834c1c1f575f98f08cb3fa652b8820cf",
+          "renders": 4,
+          "renderMs": 76,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "gear/helm-crest": {
+          "deterministic": true,
+          "pixelHash": "db55623915d5c9a25850d90766c02aef5b57c9a07c8ba8ff60f215909b029895",
+          "renders": 4,
+          "renderMs": 249,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "icons/round-shield": {
+          "deterministic": true,
+          "pixelHash": "65dbeab92964a6feb29d754dcf13cdeb754ab8ab9a0719c5738111157f775f7f",
+          "renders": 4,
+          "renderMs": 70,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "props/reliquary": {
+          "deterministic": true,
+          "pixelHash": "4643ab6ffd2957f8746a1b16a78bcc5c14396cad0608aa94606e4ca508657a72",
+          "renders": 4,
+          "renderMs": 315,
+          "threads": [
+            2,
+            3
+          ]
+        },
+        "props/tombstone": {
+          "deterministic": true,
+          "pixelHash": "d7e4c2b4846f55d9f84a5670781949a6a54a7e53d996a7f6e18acf5567a5c9a3",
+          "renders": 4,
+          "renderMs": 303,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/bone-pile": {
+          "deterministic": true,
+          "pixelHash": "89cfdbdf32b3761e7769fbf00f6311a5d33651c6b81448aae6f499af6f040d1a",
+          "renders": 4,
+          "renderMs": 933,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "scenery/candle-cluster--flicker": {
+          "deterministic": true,
+          "pixelHash": "aaea9ec2349536a90b66760e59fbfac306a2d803a291644b35c2171d03e411b6",
+          "renders": 4,
+          "renderMs": 434,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/crypt-door": {
+          "deterministic": true,
+          "pixelHash": "6fa53e878879c35d2ab70aa378dcf05f98d9c1f5e0e9bae1766dc4a2d9d5d4f5",
+          "renders": 4,
+          "renderMs": 137,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "scenery/crypt-wall": {
+          "deterministic": true,
+          "pixelHash": "f896ccb3f77df56e2728b58ac63e2c295787179cefbc56ebbcc6bb5e79cfdb90",
+          "renders": 4,
+          "renderMs": 2858,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/dead-tree": {
+          "deterministic": true,
+          "pixelHash": "13383dc5979db3d2dd83e7af238ee1ba11748ee49c95d4116297c34697a4c241",
+          "renders": 4,
+          "renderMs": 247,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "scenery/grave-dirt": {
+          "deterministic": true,
+          "pixelHash": "37c55f963d723b994aebd6b6b325667caf0f9f19f112a551609b4841176713e0",
+          "renders": 4,
+          "renderMs": 2147,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/iron-fence": {
+          "deterministic": true,
+          "pixelHash": "b17af2109cbddac6fcca5fdb9951851eaa8fe424a29292488639ab56bf1bf5b1",
+          "renders": 4,
+          "renderMs": 2768,
+          "threads": [
+            2,
+            3
+          ]
+        },
+        "scenery/lantern-post": {
+          "deterministic": true,
+          "pixelHash": "5c5a1a8038544f34af6513fa7226029f127f2d070478f49b197d98511162e890",
+          "renders": 4,
+          "renderMs": 163,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/lever--pull": {
+          "deterministic": true,
+          "pixelHash": "b65ad6085de84c1c0118816974d2c02a5a50ee45b4ee51c168fa67951e47399c",
+          "renders": 4,
+          "renderMs": 1229,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/reliquary--open": {
+          "deterministic": true,
+          "pixelHash": "c71891810412e957f07cf14b7dc0eeb90a1f7a0497d76de9ab9c394974697dc8",
+          "renders": 4,
+          "renderMs": 508,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "scenery/ruined-wall": {
+          "deterministic": true,
+          "pixelHash": "4062037dec8b14398e2ce11d329f874e247107ef6c71f00bcca8bcedfc3ddd79",
+          "renders": 4,
+          "renderMs": 1864,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "scenery/soul-brazier--burn": {
+          "deterministic": true,
+          "pixelHash": "0f1b57ca1e2ea9098b40e8491083a9d635dbc5ca91d58a43f87f6600ef0b0fef",
+          "renders": 4,
+          "renderMs": 875,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "scenery/soul-puddle--shimmer": {
+          "deterministic": true,
+          "pixelHash": "455f3b05994dad68f9c001bb07cc41d28207bf2653ba1b0c3727894a6bf828cb",
+          "renders": 4,
+          "renderMs": 58,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/soul-puddle": {
+          "deterministic": true,
+          "pixelHash": "df21ec20cce9c594a6b7d88da22b82ea1b53de85e35630a82db1804882630544",
+          "renders": 4,
+          "renderMs": 11,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "scenery/urn": {
+          "deterministic": true,
+          "pixelHash": "8ad6f54f56d60fa461018ea0b03334b95dca8b3c4cad02a991d368e71d7ef069",
+          "renders": 4,
+          "renderMs": 55,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenery/wood-fence": {
+          "deterministic": true,
+          "pixelHash": "c2fee903544ad92de612f89ce015a32cd6679b8fb9c7dec56ce30e4840f9b4a4",
+          "renders": 4,
+          "renderMs": 429,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "scenes/crypt-entrance": {
+          "deterministic": true,
+          "pixelHash": "0990e10fbe95886b127754fb88530b70bf3111aecba6e20f5a5d493f0e60a7da",
+          "renders": 4,
+          "renderMs": 1632,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "ui/ability-slot": {
+          "deterministic": true,
+          "pixelHash": "eedbbe43334034dc9e57983f162c14064fce054f0fd568dc4668753e2858fc26",
+          "renders": 4,
+          "renderMs": 32,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "ui/button": {
+          "deterministic": true,
+          "pixelHash": "f300d90e1d6aef6dedcdf15cb30848e9e2369b20cbe4852b48b30d03cee14ff5",
+          "renders": 4,
+          "renderMs": 6,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "ui/cursor": {
+          "deterministic": true,
+          "pixelHash": "37262ece536100142ffe2e83e43756ae942798651e7b4f6d2d6669f59c12d22d",
+          "renders": 4,
+          "renderMs": 25,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "ui/damage-font": {
+          "deterministic": true,
+          "pixelHash": "995ebbf179cd5b096793053479112c55597d155db9ccc11add3a14519a6d1bbc",
+          "renders": 4,
+          "renderMs": 303,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "ui/dialog-panel": {
+          "deterministic": true,
+          "pixelHash": "b9342984fd8141249899cf675192ca928e44ef65f66a358aee9cf732f8f8610d",
+          "renders": 4,
+          "renderMs": 89,
+          "threads": [
+            1,
+            3
+          ]
+        },
+        "ui/health-bar": {
+          "deterministic": true,
+          "pixelHash": "0bb227eb04dc5194407294a3eaeb03f538ae1700f6926d62d48f881686518881",
+          "renders": 4,
+          "renderMs": 8,
+          "threads": [
+            2,
+            3
+          ]
+        },
+        "ui/inventory-slot": {
+          "deterministic": true,
+          "pixelHash": "be050fcb1274f35e55bad82484da5841641dcbc690fb59dbedcf9eb93b78c9b9",
+          "renders": 4,
+          "renderMs": 7,
+          "threads": [
+            1,
+            2
+          ]
+        },
+        "ui/portrait-frame": {
+          "deterministic": true,
+          "pixelHash": "4ff75c2622438f66f6bbcfd4bebd5e33118540f4c0850eddd0fa9bfe797d0ab0",
+          "renders": 4,
+          "renderMs": 21,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "ui/tooltip": {
+          "deterministic": true,
+          "pixelHash": "3e8ec6415171c637e5208e90da9492f2347cadbbdf44e6cfb44e1e84612e895f",
+          "renders": 4,
+          "renderMs": 9,
+          "threads": [
+            2,
+            3
+          ]
+        },
+        "vfx/cast-circle": {
+          "deterministic": true,
+          "pixelHash": "01d85d1138559a13eb6117c18328d13513c4fa5d54e89f8687d7004827f5292a",
+          "renders": 4,
+          "renderMs": 82,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "vfx/dust-puff": {
+          "deterministic": true,
+          "pixelHash": "070c16c12fcb0465742a59b5a8c51a7dab57a25038e827557aa324bdc59a4ecb",
+          "renders": 4,
+          "renderMs": 30,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "vfx/soul-bolt": {
+          "deterministic": true,
+          "pixelHash": "1497d47e4341ce5472552fa4f1dba3ff2cd811d2a5677317a1ccb08e2d17fc7e",
+          "renders": 4,
+          "renderMs": 383,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "vfx/soul-burst": {
+          "deterministic": true,
+          "pixelHash": "aca413aedb8c7eb47ca49bf6375030089b48197e5f97bb0cee6dea023ea7ae99",
+          "renders": 4,
+          "renderMs": 38,
+          "threads": [
+            1,
+            2,
+            3
+          ]
+        },
+        "vfx/soul-shockwave": {
+          "deterministic": true,
+          "pixelHash": "c916f2e46d8db0af97b7e34ee97935eb776d7123371d6d393c637aa9a479c366",
+          "renders": 4,
+          "renderMs": 156,
+          "threads": [
+            1,
+            2
+          ]
+        }
+      },
+      "runValues": [
+        {
+          "warmup": true,
+          "wallMs": 49922,
+          "peakRssMb": 1800.6,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 47866,
+          "peakRssMb": 1685.6,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 51119,
+          "peakRssMb": 1641.6,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 48375,
+          "peakRssMb": 1670.7,
+          "cgroupPeakMb": null
+        }
+      ]
+    },
+    "chromium": {
+      "backend": "chromium",
+      "jobs": null,
+      "measuredRuns": 3,
+      "warmupRuns": 1,
+      "wallMs": 32508,
+      "wallMsWithoutTypecheck": 32508,
+      "typecheckMs": 5504,
+      "wallMsWithTypecheck": 38012,
+      "peakRssMb": 1768.5,
+      "cgroupPeakMb": null,
+      "lanes": 1,
+      "phases": {
+        "server": 616,
+        "browser": 494,
+        "render": 31136,
+        "write": 300
+      },
+      "deterministic": true,
+      "renders": 4,
+      "sheets": {
+        "characters/guard/idle": {
+          "deterministic": true,
+          "pixelHash": "6e85259255593aa1e32fae89d3632a29fc0b60b4f5ae804bfe8018790c2e2e36",
+          "renders": 4
+        },
+        "characters/guard/slash": {
+          "deterministic": true,
+          "pixelHash": "9bc9081a76b3209b204aecba0f83b3727c1dd1cb5461dcf459d0bd333a57217a",
+          "renders": 4
+        },
+        "characters/guard/walk": {
+          "deterministic": true,
+          "pixelHash": "61cd184ad4d8dfdbbb9c229818556b63d41b51029c1fdd7463721e91c640c6e6",
+          "renders": 4
+        },
+        "characters/spider/idle": {
+          "deterministic": true,
+          "pixelHash": "1c6b62aeefe7741673dd36a862331c0443e88d9cf0f8b0bab1bbf404f4e72a85",
+          "renders": 4
+        },
+        "characters/spider/spit": {
+          "deterministic": true,
+          "pixelHash": "2dd5379d8a77cea8645c7d5089271f89f4aa1f60e0022a681e706ef0796f5167",
+          "renders": 4
+        },
+        "characters/spider/walk": {
+          "deterministic": true,
+          "pixelHash": "8f7cc259893037cb3bf0191e71d95ecb50dd27dd9965c7cfb31c2f1bfff60564",
+          "renders": 4
+        },
+        "characters/wolf/bite": {
+          "deterministic": true,
+          "pixelHash": "cf6a591918f3d0795e2e6d5972547d15278a43e2a24cf5562671b4a7623e2500",
+          "renders": 4
+        },
+        "characters/wolf/idle": {
+          "deterministic": true,
+          "pixelHash": "35123ce1846deee6946704874702e027c3217e440ee074dac4092307a773dc89",
+          "renders": 4
+        },
+        "characters/wolf/walk": {
+          "deterministic": true,
+          "pixelHash": "4ec4a6af1e661120f38f25927707ba35dbcdb3248391c31ff53c460df1ac8cf9",
+          "renders": 4
+        },
+        "gear/bone-skull": {
+          "deterministic": true,
+          "pixelHash": "702382335017174ccb28d63b19fffd52834c1c1f575f98f08cb3fa652b8820cf",
+          "renders": 4
+        },
+        "gear/helm-crest": {
+          "deterministic": true,
+          "pixelHash": "db55623915d5c9a25850d90766c02aef5b57c9a07c8ba8ff60f215909b029895",
+          "renders": 4
+        },
+        "icons/round-shield": {
+          "deterministic": true,
+          "pixelHash": "65dbeab92964a6feb29d754dcf13cdeb754ab8ab9a0719c5738111157f775f7f",
+          "renders": 4
+        },
+        "props/reliquary": {
+          "deterministic": true,
+          "pixelHash": "4643ab6ffd2957f8746a1b16a78bcc5c14396cad0608aa94606e4ca508657a72",
+          "renders": 4
+        },
+        "props/tombstone": {
+          "deterministic": true,
+          "pixelHash": "d7e4c2b4846f55d9f84a5670781949a6a54a7e53d996a7f6e18acf5567a5c9a3",
+          "renders": 4
+        },
+        "scenery/bone-pile": {
+          "deterministic": true,
+          "pixelHash": "89cfdbdf32b3761e7769fbf00f6311a5d33651c6b81448aae6f499af6f040d1a",
+          "renders": 4
+        },
+        "scenery/candle-cluster--flicker": {
+          "deterministic": true,
+          "pixelHash": "aaea9ec2349536a90b66760e59fbfac306a2d803a291644b35c2171d03e411b6",
+          "renders": 4
+        },
+        "scenery/crypt-door": {
+          "deterministic": true,
+          "pixelHash": "88ca2065646b0a65e5987ac02885e7d47dcda1c5d25fb48a009b023ec10a3dcf",
+          "renders": 4
+        },
+        "scenery/crypt-wall": {
+          "deterministic": true,
+          "pixelHash": "f896ccb3f77df56e2728b58ac63e2c295787179cefbc56ebbcc6bb5e79cfdb90",
+          "renders": 4
+        },
+        "scenery/dead-tree": {
+          "deterministic": true,
+          "pixelHash": "13383dc5979db3d2dd83e7af238ee1ba11748ee49c95d4116297c34697a4c241",
+          "renders": 4
+        },
+        "scenery/grave-dirt": {
+          "deterministic": true,
+          "pixelHash": "37c55f963d723b994aebd6b6b325667caf0f9f19f112a551609b4841176713e0",
+          "renders": 4
+        },
+        "scenery/iron-fence": {
+          "deterministic": true,
+          "pixelHash": "b17af2109cbddac6fcca5fdb9951851eaa8fe424a29292488639ab56bf1bf5b1",
+          "renders": 4
+        },
+        "scenery/lantern-post": {
+          "deterministic": true,
+          "pixelHash": "5c5a1a8038544f34af6513fa7226029f127f2d070478f49b197d98511162e890",
+          "renders": 4
+        },
+        "scenery/lever--pull": {
+          "deterministic": true,
+          "pixelHash": "e84dccb9730e39ea80f3f8ab5004e054bd50f2887977c0ecadc3e72f4e0443b6",
+          "renders": 4
+        },
+        "scenery/reliquary--open": {
+          "deterministic": true,
+          "pixelHash": "e1b228f0f7f0dfa7f75f27bfb4ec3907d142de5b99e92a2e61466988c96e8438",
+          "renders": 4
+        },
+        "scenery/ruined-wall": {
+          "deterministic": true,
+          "pixelHash": "4062037dec8b14398e2ce11d329f874e247107ef6c71f00bcca8bcedfc3ddd79",
+          "renders": 4
+        },
+        "scenery/soul-brazier--burn": {
+          "deterministic": true,
+          "pixelHash": "7f479554d6d45cfa980d22fc36d8499d64e4561cd5ae82e601fa7abe43d2f661",
+          "renders": 4
+        },
+        "scenery/soul-puddle--shimmer": {
+          "deterministic": true,
+          "pixelHash": "455f3b05994dad68f9c001bb07cc41d28207bf2653ba1b0c3727894a6bf828cb",
+          "renders": 4
+        },
+        "scenery/soul-puddle": {
+          "deterministic": true,
+          "pixelHash": "df21ec20cce9c594a6b7d88da22b82ea1b53de85e35630a82db1804882630544",
+          "renders": 4
+        },
+        "scenery/urn": {
+          "deterministic": true,
+          "pixelHash": "8ad6f54f56d60fa461018ea0b03334b95dca8b3c4cad02a991d368e71d7ef069",
+          "renders": 4
+        },
+        "scenery/wood-fence": {
+          "deterministic": true,
+          "pixelHash": "c2fee903544ad92de612f89ce015a32cd6679b8fb9c7dec56ce30e4840f9b4a4",
+          "renders": 4
+        },
+        "scenes/crypt-entrance": {
+          "deterministic": true,
+          "pixelHash": "1b16f4b5b612f734f64d4378add4354506c2205855d8093cc85a3815cc50be72",
+          "renders": 4
+        },
+        "ui/ability-slot": {
+          "deterministic": true,
+          "pixelHash": "eedbbe43334034dc9e57983f162c14064fce054f0fd568dc4668753e2858fc26",
+          "renders": 4
+        },
+        "ui/button": {
+          "deterministic": true,
+          "pixelHash": "f300d90e1d6aef6dedcdf15cb30848e9e2369b20cbe4852b48b30d03cee14ff5",
+          "renders": 4
+        },
+        "ui/cursor": {
+          "deterministic": true,
+          "pixelHash": "37262ece536100142ffe2e83e43756ae942798651e7b4f6d2d6669f59c12d22d",
+          "renders": 4
+        },
+        "ui/damage-font": {
+          "deterministic": true,
+          "pixelHash": "995ebbf179cd5b096793053479112c55597d155db9ccc11add3a14519a6d1bbc",
+          "renders": 4
+        },
+        "ui/dialog-panel": {
+          "deterministic": true,
+          "pixelHash": "b9342984fd8141249899cf675192ca928e44ef65f66a358aee9cf732f8f8610d",
+          "renders": 4
+        },
+        "ui/health-bar": {
+          "deterministic": true,
+          "pixelHash": "0bb227eb04dc5194407294a3eaeb03f538ae1700f6926d62d48f881686518881",
+          "renders": 4
+        },
+        "ui/inventory-slot": {
+          "deterministic": true,
+          "pixelHash": "be050fcb1274f35e55bad82484da5841641dcbc690fb59dbedcf9eb93b78c9b9",
+          "renders": 4
+        },
+        "ui/portrait-frame": {
+          "deterministic": true,
+          "pixelHash": "4ff75c2622438f66f6bbcfd4bebd5e33118540f4c0850eddd0fa9bfe797d0ab0",
+          "renders": 4
+        },
+        "ui/tooltip": {
+          "deterministic": true,
+          "pixelHash": "3e8ec6415171c637e5208e90da9492f2347cadbbdf44e6cfb44e1e84612e895f",
+          "renders": 4
+        },
+        "vfx/cast-circle": {
+          "deterministic": true,
+          "pixelHash": "6ba2e57418a7d70b8b43933c8bb9cb7c5e1b5ca9de0922743cc3c3bf7512bb2c",
+          "renders": 4
+        },
+        "vfx/dust-puff": {
+          "deterministic": true,
+          "pixelHash": "070c16c12fcb0465742a59b5a8c51a7dab57a25038e827557aa324bdc59a4ecb",
+          "renders": 4
+        },
+        "vfx/soul-bolt": {
+          "deterministic": true,
+          "pixelHash": "56aed1fd0194912701abe55cc4db62573774b63e355208bc5e3d712940d19565",
+          "renders": 4
+        },
+        "vfx/soul-burst": {
+          "deterministic": true,
+          "pixelHash": "20b51d6badbadde8081daf5e20b66bb14428b4eda7f7d6f0ca51e9470383824e",
+          "renders": 4
+        },
+        "vfx/soul-shockwave": {
+          "deterministic": true,
+          "pixelHash": "c916f2e46d8db0af97b7e34ee97935eb776d7123371d6d393c637aa9a479c366",
+          "renders": 4
+        }
+      },
+      "runValues": [
+        {
+          "warmup": true,
+          "wallMs": 34521,
+          "peakRssMb": 2274.2,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 32508,
+          "peakRssMb": 1814.4,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 32589,
+          "peakRssMb": 1526.4,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 32059,
+          "peakRssMb": 1768.5,
+          "cgroupPeakMb": null
+        }
+      ]
+    },
+    "chromium-jobs2": {
+      "backend": "chromium",
+      "jobs": 2,
+      "measuredRuns": 3,
+      "warmupRuns": 1,
+      "wallMs": 25752,
+      "wallMsWithoutTypecheck": 25752,
+      "typecheckMs": 5504,
+      "wallMsWithTypecheck": 31256,
+      "peakRssMb": 2126.4,
+      "cgroupPeakMb": null,
+      "lanes": 2,
+      "phases": {
+        "server": 615,
+        "browser": 492,
+        "render": 48941,
+        "write": 387
+      },
+      "deterministic": true,
+      "renders": 4,
+      "sheets": {
+        "characters/guard/idle": {
+          "deterministic": true,
+          "pixelHash": "6e85259255593aa1e32fae89d3632a29fc0b60b4f5ae804bfe8018790c2e2e36",
+          "renders": 4
+        },
+        "characters/guard/slash": {
+          "deterministic": true,
+          "pixelHash": "9bc9081a76b3209b204aecba0f83b3727c1dd1cb5461dcf459d0bd333a57217a",
+          "renders": 4
+        },
+        "characters/guard/walk": {
+          "deterministic": true,
+          "pixelHash": "61cd184ad4d8dfdbbb9c229818556b63d41b51029c1fdd7463721e91c640c6e6",
+          "renders": 4
+        },
+        "characters/spider/idle": {
+          "deterministic": true,
+          "pixelHash": "1c6b62aeefe7741673dd36a862331c0443e88d9cf0f8b0bab1bbf404f4e72a85",
+          "renders": 4
+        },
+        "characters/spider/spit": {
+          "deterministic": true,
+          "pixelHash": "2dd5379d8a77cea8645c7d5089271f89f4aa1f60e0022a681e706ef0796f5167",
+          "renders": 4
+        },
+        "characters/spider/walk": {
+          "deterministic": true,
+          "pixelHash": "8f7cc259893037cb3bf0191e71d95ecb50dd27dd9965c7cfb31c2f1bfff60564",
+          "renders": 4
+        },
+        "characters/wolf/bite": {
+          "deterministic": true,
+          "pixelHash": "cf6a591918f3d0795e2e6d5972547d15278a43e2a24cf5562671b4a7623e2500",
+          "renders": 4
+        },
+        "characters/wolf/idle": {
+          "deterministic": true,
+          "pixelHash": "35123ce1846deee6946704874702e027c3217e440ee074dac4092307a773dc89",
+          "renders": 4
+        },
+        "characters/wolf/walk": {
+          "deterministic": true,
+          "pixelHash": "4ec4a6af1e661120f38f25927707ba35dbcdb3248391c31ff53c460df1ac8cf9",
+          "renders": 4
+        },
+        "gear/bone-skull": {
+          "deterministic": true,
+          "pixelHash": "702382335017174ccb28d63b19fffd52834c1c1f575f98f08cb3fa652b8820cf",
+          "renders": 4
+        },
+        "gear/helm-crest": {
+          "deterministic": true,
+          "pixelHash": "db55623915d5c9a25850d90766c02aef5b57c9a07c8ba8ff60f215909b029895",
+          "renders": 4
+        },
+        "icons/round-shield": {
+          "deterministic": true,
+          "pixelHash": "65dbeab92964a6feb29d754dcf13cdeb754ab8ab9a0719c5738111157f775f7f",
+          "renders": 4
+        },
+        "props/reliquary": {
+          "deterministic": true,
+          "pixelHash": "4643ab6ffd2957f8746a1b16a78bcc5c14396cad0608aa94606e4ca508657a72",
+          "renders": 4
+        },
+        "props/tombstone": {
+          "deterministic": true,
+          "pixelHash": "d7e4c2b4846f55d9f84a5670781949a6a54a7e53d996a7f6e18acf5567a5c9a3",
+          "renders": 4
+        },
+        "scenery/bone-pile": {
+          "deterministic": true,
+          "pixelHash": "89cfdbdf32b3761e7769fbf00f6311a5d33651c6b81448aae6f499af6f040d1a",
+          "renders": 4
+        },
+        "scenery/candle-cluster--flicker": {
+          "deterministic": true,
+          "pixelHash": "aaea9ec2349536a90b66760e59fbfac306a2d803a291644b35c2171d03e411b6",
+          "renders": 4
+        },
+        "scenery/crypt-door": {
+          "deterministic": true,
+          "pixelHash": "88ca2065646b0a65e5987ac02885e7d47dcda1c5d25fb48a009b023ec10a3dcf",
+          "renders": 4
+        },
+        "scenery/crypt-wall": {
+          "deterministic": true,
+          "pixelHash": "f896ccb3f77df56e2728b58ac63e2c295787179cefbc56ebbcc6bb5e79cfdb90",
+          "renders": 4
+        },
+        "scenery/dead-tree": {
+          "deterministic": true,
+          "pixelHash": "13383dc5979db3d2dd83e7af238ee1ba11748ee49c95d4116297c34697a4c241",
+          "renders": 4
+        },
+        "scenery/grave-dirt": {
+          "deterministic": true,
+          "pixelHash": "37c55f963d723b994aebd6b6b325667caf0f9f19f112a551609b4841176713e0",
+          "renders": 4
+        },
+        "scenery/iron-fence": {
+          "deterministic": true,
+          "pixelHash": "b17af2109cbddac6fcca5fdb9951851eaa8fe424a29292488639ab56bf1bf5b1",
+          "renders": 4
+        },
+        "scenery/lantern-post": {
+          "deterministic": true,
+          "pixelHash": "5c5a1a8038544f34af6513fa7226029f127f2d070478f49b197d98511162e890",
+          "renders": 4
+        },
+        "scenery/lever--pull": {
+          "deterministic": true,
+          "pixelHash": "e84dccb9730e39ea80f3f8ab5004e054bd50f2887977c0ecadc3e72f4e0443b6",
+          "renders": 4
+        },
+        "scenery/reliquary--open": {
+          "deterministic": true,
+          "pixelHash": "e1b228f0f7f0dfa7f75f27bfb4ec3907d142de5b99e92a2e61466988c96e8438",
+          "renders": 4
+        },
+        "scenery/ruined-wall": {
+          "deterministic": true,
+          "pixelHash": "4062037dec8b14398e2ce11d329f874e247107ef6c71f00bcca8bcedfc3ddd79",
+          "renders": 4
+        },
+        "scenery/soul-brazier--burn": {
+          "deterministic": true,
+          "pixelHash": "7f479554d6d45cfa980d22fc36d8499d64e4561cd5ae82e601fa7abe43d2f661",
+          "renders": 4
+        },
+        "scenery/soul-puddle--shimmer": {
+          "deterministic": true,
+          "pixelHash": "455f3b05994dad68f9c001bb07cc41d28207bf2653ba1b0c3727894a6bf828cb",
+          "renders": 4
+        },
+        "scenery/soul-puddle": {
+          "deterministic": true,
+          "pixelHash": "df21ec20cce9c594a6b7d88da22b82ea1b53de85e35630a82db1804882630544",
+          "renders": 4
+        },
+        "scenery/urn": {
+          "deterministic": true,
+          "pixelHash": "8ad6f54f56d60fa461018ea0b03334b95dca8b3c4cad02a991d368e71d7ef069",
+          "renders": 4
+        },
+        "scenery/wood-fence": {
+          "deterministic": true,
+          "pixelHash": "c2fee903544ad92de612f89ce015a32cd6679b8fb9c7dec56ce30e4840f9b4a4",
+          "renders": 4
+        },
+        "scenes/crypt-entrance": {
+          "deterministic": true,
+          "pixelHash": "1b16f4b5b612f734f64d4378add4354506c2205855d8093cc85a3815cc50be72",
+          "renders": 4
+        },
+        "ui/ability-slot": {
+          "deterministic": true,
+          "pixelHash": "eedbbe43334034dc9e57983f162c14064fce054f0fd568dc4668753e2858fc26",
+          "renders": 4
+        },
+        "ui/button": {
+          "deterministic": true,
+          "pixelHash": "f300d90e1d6aef6dedcdf15cb30848e9e2369b20cbe4852b48b30d03cee14ff5",
+          "renders": 4
+        },
+        "ui/cursor": {
+          "deterministic": true,
+          "pixelHash": "37262ece536100142ffe2e83e43756ae942798651e7b4f6d2d6669f59c12d22d",
+          "renders": 4
+        },
+        "ui/damage-font": {
+          "deterministic": true,
+          "pixelHash": "995ebbf179cd5b096793053479112c55597d155db9ccc11add3a14519a6d1bbc",
+          "renders": 4
+        },
+        "ui/dialog-panel": {
+          "deterministic": true,
+          "pixelHash": "b9342984fd8141249899cf675192ca928e44ef65f66a358aee9cf732f8f8610d",
+          "renders": 4
+        },
+        "ui/health-bar": {
+          "deterministic": true,
+          "pixelHash": "0bb227eb04dc5194407294a3eaeb03f538ae1700f6926d62d48f881686518881",
+          "renders": 4
+        },
+        "ui/inventory-slot": {
+          "deterministic": true,
+          "pixelHash": "be050fcb1274f35e55bad82484da5841641dcbc690fb59dbedcf9eb93b78c9b9",
+          "renders": 4
+        },
+        "ui/portrait-frame": {
+          "deterministic": true,
+          "pixelHash": "4ff75c2622438f66f6bbcfd4bebd5e33118540f4c0850eddd0fa9bfe797d0ab0",
+          "renders": 4
+        },
+        "ui/tooltip": {
+          "deterministic": true,
+          "pixelHash": "3e8ec6415171c637e5208e90da9492f2347cadbbdf44e6cfb44e1e84612e895f",
+          "renders": 4
+        },
+        "vfx/cast-circle": {
+          "deterministic": true,
+          "pixelHash": "6ba2e57418a7d70b8b43933c8bb9cb7c5e1b5ca9de0922743cc3c3bf7512bb2c",
+          "renders": 4
+        },
+        "vfx/dust-puff": {
+          "deterministic": true,
+          "pixelHash": "070c16c12fcb0465742a59b5a8c51a7dab57a25038e827557aa324bdc59a4ecb",
+          "renders": 4
+        },
+        "vfx/soul-bolt": {
+          "deterministic": true,
+          "pixelHash": "56aed1fd0194912701abe55cc4db62573774b63e355208bc5e3d712940d19565",
+          "renders": 4
+        },
+        "vfx/soul-burst": {
+          "deterministic": true,
+          "pixelHash": "20b51d6badbadde8081daf5e20b66bb14428b4eda7f7d6f0ca51e9470383824e",
+          "renders": 4
+        },
+        "vfx/soul-shockwave": {
+          "deterministic": true,
+          "pixelHash": "c916f2e46d8db0af97b7e34ee97935eb776d7123371d6d393c637aa9a479c366",
+          "renders": 4
+        }
+      },
+      "runValues": [
+        {
+          "warmup": true,
+          "wallMs": 25528,
+          "peakRssMb": 2194.4,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 25960,
+          "peakRssMb": 2126.4,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 25354,
+          "peakRssMb": 2098.3,
+          "cgroupPeakMb": null
+        },
+        {
+          "warmup": false,
+          "wallMs": 25752,
+          "peakRssMb": 2204.5,
+          "cgroupPeakMb": null
+        }
+      ]
+    }
+  },
+  "measurements": {
+    "all": {
+      "sheets": [
+        "characters/guard/idle",
+        "characters/guard/slash",
+        "characters/guard/walk",
+        "characters/spider/idle",
+        "characters/spider/spit",
+        "characters/spider/walk",
+        "characters/wolf/bite",
+        "characters/wolf/idle",
+        "characters/wolf/walk",
+        "gear/bone-skull",
+        "gear/helm-crest",
+        "icons/round-shield",
+        "props/reliquary",
+        "props/tombstone",
+        "scenery/bone-pile",
+        "scenery/candle-cluster--flicker",
+        "scenery/crypt-door",
+        "scenery/crypt-wall",
+        "scenery/dead-tree",
+        "scenery/grave-dirt",
+        "scenery/iron-fence",
+        "scenery/lantern-post",
+        "scenery/lever--pull",
+        "scenery/reliquary--open",
+        "scenery/ruined-wall",
+        "scenery/soul-brazier--burn",
+        "scenery/soul-puddle--shimmer",
+        "scenery/soul-puddle",
+        "scenery/urn",
+        "scenery/wood-fence",
+        "scenes/crypt-entrance",
+        "ui/ability-slot",
+        "ui/button",
+        "ui/cursor",
+        "ui/damage-font",
+        "ui/dialog-panel",
+        "ui/health-bar",
+        "ui/inventory-slot",
+        "ui/portrait-frame",
+        "ui/tooltip",
+        "vfx/cast-circle",
+        "vfx/dust-puff",
+        "vfx/soul-bolt",
+        "vfx/soul-burst",
+        "vfx/soul-shockwave"
+      ],
+      "napi": {
+        "wallMs": 48375,
+        "peakRssMb": 1670.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 32508,
+        "wallMsWithoutTypecheck": 32508,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 38012,
+        "peakRssMb": 1768.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium-jobs2": {
+        "wallMs": 25752,
+        "wallMsWithoutTypecheck": 25752,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 31256,
+        "peakRssMb": 2126.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "volume-rig": {
+      "sheets": [
+        "characters/guard/idle",
+        "characters/guard/slash",
+        "characters/guard/walk",
+        "characters/spider/idle",
+        "characters/spider/spit",
+        "characters/spider/walk",
+        "characters/wolf/bite",
+        "characters/wolf/idle",
+        "characters/wolf/walk",
+        "gear/bone-skull",
+        "gear/helm-crest",
+        "icons/round-shield",
+        "props/reliquary",
+        "props/tombstone",
+        "scenery/bone-pile",
+        "scenery/candle-cluster--flicker",
+        "scenery/crypt-door",
+        "scenery/crypt-wall",
+        "scenery/dead-tree",
+        "scenery/grave-dirt",
+        "scenery/iron-fence",
+        "scenery/lantern-post",
+        "scenery/lever--pull",
+        "scenery/reliquary--open",
+        "scenery/ruined-wall",
+        "scenery/soul-brazier--burn",
+        "scenery/soul-puddle--shimmer",
+        "scenery/soul-puddle",
+        "scenery/urn",
+        "scenery/wood-fence",
+        "scenes/crypt-entrance"
+      ],
+      "napi": {
+        "wallMs": 49551,
+        "peakRssMb": 1631.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 30818,
+        "wallMsWithoutTypecheck": 30818,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 36322,
+        "peakRssMb": 1678,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/guard/idle": {
+      "sheets": [
+        "characters/guard/idle"
+      ],
+      "napi": {
+        "wallMs": 7456,
+        "peakRssMb": 495.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 6504,
+        "wallMsWithoutTypecheck": 6504,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 12008,
+        "peakRssMb": 1492.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/guard/slash": {
+      "sheets": [
+        "characters/guard/slash"
+      ],
+      "napi": {
+        "wallMs": 5503,
+        "peakRssMb": 420.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 5347,
+        "wallMsWithoutTypecheck": 5347,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 10851,
+        "peakRssMb": 1424.1,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/guard/walk": {
+      "sheets": [
+        "characters/guard/walk"
+      ],
+      "napi": {
+        "wallMs": 5717,
+        "peakRssMb": 423.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 5750,
+        "wallMsWithoutTypecheck": 5750,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 11254,
+        "peakRssMb": 1456.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/spider/idle": {
+      "sheets": [
+        "characters/spider/idle"
+      ],
+      "napi": {
+        "wallMs": 3723,
+        "peakRssMb": 296,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 4590,
+        "wallMsWithoutTypecheck": 4590,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 10094,
+        "peakRssMb": 1324.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/spider/spit": {
+      "sheets": [
+        "characters/spider/spit"
+      ],
+      "napi": {
+        "wallMs": 4895,
+        "peakRssMb": 325,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 5178,
+        "wallMsWithoutTypecheck": 5178,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 10682,
+        "peakRssMb": 1365.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/spider/walk": {
+      "sheets": [
+        "characters/spider/walk"
+      ],
+      "napi": {
+        "wallMs": 5846,
+        "peakRssMb": 347.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 5331,
+        "wallMsWithoutTypecheck": 5331,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 10835,
+        "peakRssMb": 1440,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/wolf/bite": {
+      "sheets": [
+        "characters/wolf/bite"
+      ],
+      "napi": {
+        "wallMs": 2646,
+        "peakRssMb": 244.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 4161,
+        "wallMsWithoutTypecheck": 4161,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 9665,
+        "peakRssMb": 1206.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/wolf/idle": {
+      "sheets": [
+        "characters/wolf/idle"
+      ],
+      "napi": {
+        "wallMs": 3971,
+        "peakRssMb": 317.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 4809,
+        "wallMsWithoutTypecheck": 4809,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 10313,
+        "peakRssMb": 1325.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:characters/wolf/walk": {
+      "sheets": [
+        "characters/wolf/walk"
+      ],
+      "napi": {
+        "wallMs": 3049,
+        "peakRssMb": 289.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 4166,
+        "wallMsWithoutTypecheck": 4166,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 9670,
+        "peakRssMb": 1219.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:gear/bone-skull": {
+      "sheets": [
+        "gear/bone-skull"
+      ],
+      "napi": {
+        "wallMs": 440,
+        "peakRssMb": 160.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3036,
+        "wallMsWithoutTypecheck": 3036,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8540,
+        "peakRssMb": 1031.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:gear/helm-crest": {
+      "sheets": [
+        "gear/helm-crest"
+      ],
+      "napi": {
+        "wallMs": 481,
+        "peakRssMb": 160.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3057,
+        "wallMsWithoutTypecheck": 3057,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8561,
+        "peakRssMb": 1065.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:icons/round-shield": {
+      "sheets": [
+        "icons/round-shield"
+      ],
+      "napi": {
+        "wallMs": 434,
+        "peakRssMb": 160.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3008,
+        "wallMsWithoutTypecheck": 3008,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8512,
+        "peakRssMb": 1051,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:props/reliquary": {
+      "sheets": [
+        "props/reliquary"
+      ],
+      "napi": {
+        "wallMs": 544,
+        "peakRssMb": 167.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2945,
+        "wallMsWithoutTypecheck": 2945,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8449,
+        "peakRssMb": 1091.1,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:props/tombstone": {
+      "sheets": [
+        "props/tombstone"
+      ],
+      "napi": {
+        "wallMs": 533,
+        "peakRssMb": 175.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3050,
+        "wallMsWithoutTypecheck": 3050,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8554,
+        "peakRssMb": 1085.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/bone-pile": {
+      "sheets": [
+        "scenery/bone-pile"
+      ],
+      "napi": {
+        "wallMs": 722,
+        "peakRssMb": 161.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3020,
+        "wallMsWithoutTypecheck": 3020,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8524,
+        "peakRssMb": 1066,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/candle-cluster--flicker": {
+      "sheets": [
+        "scenery/candle-cluster--flicker"
+      ],
+      "napi": {
+        "wallMs": 624,
+        "peakRssMb": 161,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2976,
+        "wallMsWithoutTypecheck": 2976,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8480,
+        "peakRssMb": 1050.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/crypt-door": {
+      "sheets": [
+        "scenery/crypt-door"
+      ],
+      "napi": {
+        "wallMs": 495,
+        "peakRssMb": 167.1,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2941,
+        "wallMsWithoutTypecheck": 2941,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8445,
+        "peakRssMb": 1071.1,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/crypt-wall": {
+      "sheets": [
+        "scenery/crypt-wall"
+      ],
+      "napi": {
+        "wallMs": 2313,
+        "peakRssMb": 310.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 4368,
+        "wallMsWithoutTypecheck": 4368,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 9872,
+        "peakRssMb": 1321.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/dead-tree": {
+      "sheets": [
+        "scenery/dead-tree"
+      ],
+      "napi": {
+        "wallMs": 492,
+        "peakRssMb": 157,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2957,
+        "wallMsWithoutTypecheck": 2957,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8461,
+        "peakRssMb": 1034.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/grave-dirt": {
+      "sheets": [
+        "scenery/grave-dirt"
+      ],
+      "napi": {
+        "wallMs": 1848,
+        "peakRssMb": 267.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 4071,
+        "wallMsWithoutTypecheck": 4071,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 9575,
+        "peakRssMb": 1139.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/iron-fence": {
+      "sheets": [
+        "scenery/iron-fence"
+      ],
+      "napi": {
+        "wallMs": 1949,
+        "peakRssMb": 247.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3736,
+        "wallMsWithoutTypecheck": 3736,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 9240,
+        "peakRssMb": 1351.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/lantern-post": {
+      "sheets": [
+        "scenery/lantern-post"
+      ],
+      "napi": {
+        "wallMs": 434,
+        "peakRssMb": 158.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2883,
+        "wallMsWithoutTypecheck": 2883,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8387,
+        "peakRssMb": 1058.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/lever--pull": {
+      "sheets": [
+        "scenery/lever--pull"
+      ],
+      "napi": {
+        "wallMs": 961,
+        "peakRssMb": 196.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3272,
+        "wallMsWithoutTypecheck": 3272,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8776,
+        "peakRssMb": 1097.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/reliquary--open": {
+      "sheets": [
+        "scenery/reliquary--open"
+      ],
+      "napi": {
+        "wallMs": 604,
+        "peakRssMb": 176.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3005,
+        "wallMsWithoutTypecheck": 3005,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8509,
+        "peakRssMb": 1049.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/ruined-wall": {
+      "sheets": [
+        "scenery/ruined-wall"
+      ],
+      "napi": {
+        "wallMs": 1566,
+        "peakRssMb": 274.1,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3682,
+        "wallMsWithoutTypecheck": 3682,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 9186,
+        "peakRssMb": 1178.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/soul-brazier--burn": {
+      "sheets": [
+        "scenery/soul-brazier--burn"
+      ],
+      "napi": {
+        "wallMs": 866,
+        "peakRssMb": 190.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3154,
+        "wallMsWithoutTypecheck": 3154,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8658,
+        "peakRssMb": 1085.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/soul-puddle--shimmer": {
+      "sheets": [
+        "scenery/soul-puddle--shimmer"
+      ],
+      "napi": {
+        "wallMs": 412,
+        "peakRssMb": 140.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2866,
+        "wallMsWithoutTypecheck": 2866,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8370,
+        "peakRssMb": 1024.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/soul-puddle": {
+      "sheets": [
+        "scenery/soul-puddle"
+      ],
+      "napi": {
+        "wallMs": 353,
+        "peakRssMb": 146.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2825,
+        "wallMsWithoutTypecheck": 2825,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8329,
+        "peakRssMb": 1053.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/urn": {
+      "sheets": [
+        "scenery/urn"
+      ],
+      "napi": {
+        "wallMs": 455,
+        "peakRssMb": 165.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2892,
+        "wallMsWithoutTypecheck": 2892,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8396,
+        "peakRssMb": 1057.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenery/wood-fence": {
+      "sheets": [
+        "scenery/wood-fence"
+      ],
+      "napi": {
+        "wallMs": 685,
+        "peakRssMb": 189.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3236,
+        "wallMsWithoutTypecheck": 3236,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8740,
+        "peakRssMb": 1106.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:scenes/crypt-entrance": {
+      "sheets": [
+        "scenes/crypt-entrance"
+      ],
+      "napi": {
+        "wallMs": 1369,
+        "peakRssMb": 208,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3690,
+        "wallMsWithoutTypecheck": 3690,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 9194,
+        "peakRssMb": 1152.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/ability-slot": {
+      "sheets": [
+        "ui/ability-slot"
+      ],
+      "napi": {
+        "wallMs": 430,
+        "peakRssMb": 144.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2920,
+        "wallMsWithoutTypecheck": 2920,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8424,
+        "peakRssMb": 1021.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/button": {
+      "sheets": [
+        "ui/button"
+      ],
+      "napi": {
+        "wallMs": 336,
+        "peakRssMb": 132.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2757,
+        "wallMsWithoutTypecheck": 2757,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8261,
+        "peakRssMb": 1022,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/cursor": {
+      "sheets": [
+        "ui/cursor"
+      ],
+      "napi": {
+        "wallMs": 432,
+        "peakRssMb": 144.1,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2879,
+        "wallMsWithoutTypecheck": 2879,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8383,
+        "peakRssMb": 1062.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/damage-font": {
+      "sheets": [
+        "ui/damage-font"
+      ],
+      "napi": {
+        "wallMs": 661,
+        "peakRssMb": 167.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3193,
+        "wallMsWithoutTypecheck": 3193,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8697,
+        "peakRssMb": 1054,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/dialog-panel": {
+      "sheets": [
+        "ui/dialog-panel"
+      ],
+      "napi": {
+        "wallMs": 477,
+        "peakRssMb": 167,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3027,
+        "wallMsWithoutTypecheck": 3027,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8531,
+        "peakRssMb": 1045.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/health-bar": {
+      "sheets": [
+        "ui/health-bar"
+      ],
+      "napi": {
+        "wallMs": 368,
+        "peakRssMb": 141.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3009,
+        "wallMsWithoutTypecheck": 3009,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8513,
+        "peakRssMb": 997.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/inventory-slot": {
+      "sheets": [
+        "ui/inventory-slot"
+      ],
+      "napi": {
+        "wallMs": 368,
+        "peakRssMb": 143.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 2956,
+        "wallMsWithoutTypecheck": 2956,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8460,
+        "peakRssMb": 1026.6,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/portrait-frame": {
+      "sheets": [
+        "ui/portrait-frame"
+      ],
+      "napi": {
+        "wallMs": 439,
+        "peakRssMb": 142.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3138,
+        "wallMsWithoutTypecheck": 3138,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8642,
+        "peakRssMb": 1036.4,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:ui/tooltip": {
+      "sheets": [
+        "ui/tooltip"
+      ],
+      "napi": {
+        "wallMs": 373,
+        "peakRssMb": 140.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3066,
+        "wallMsWithoutTypecheck": 3066,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8570,
+        "peakRssMb": 999.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:vfx/cast-circle": {
+      "sheets": [
+        "vfx/cast-circle"
+      ],
+      "napi": {
+        "wallMs": 444,
+        "peakRssMb": 142.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3156,
+        "wallMsWithoutTypecheck": 3156,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8660,
+        "peakRssMb": 1024.7,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:vfx/dust-puff": {
+      "sheets": [
+        "vfx/dust-puff"
+      ],
+      "napi": {
+        "wallMs": 388,
+        "peakRssMb": 141.9,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3106,
+        "wallMsWithoutTypecheck": 3106,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8610,
+        "peakRssMb": 1003.2,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:vfx/soul-bolt": {
+      "sheets": [
+        "vfx/soul-bolt"
+      ],
+      "napi": {
+        "wallMs": 621,
+        "peakRssMb": 174.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3400,
+        "wallMsWithoutTypecheck": 3400,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8904,
+        "peakRssMb": 1106.5,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:vfx/soul-burst": {
+      "sheets": [
+        "vfx/soul-burst"
+      ],
+      "napi": {
+        "wallMs": 407,
+        "peakRssMb": 140.3,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3075,
+        "wallMsWithoutTypecheck": 3075,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8579,
+        "peakRssMb": 1023.1,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    },
+    "sheet:vfx/soul-shockwave": {
+      "sheets": [
+        "vfx/soul-shockwave"
+      ],
+      "napi": {
+        "wallMs": 518,
+        "peakRssMb": 155,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      },
+      "chromium": {
+        "wallMs": 3221,
+        "wallMsWithoutTypecheck": 3221,
+        "typecheckMs": 5504,
+        "wallMsWithTypecheck": 8725,
+        "peakRssMb": 1046.8,
+        "cgroupPeakMb": null,
+        "deterministic": true,
+        "renders": 4,
+        "measuredRuns": 3
+      }
+    }
+  },
+  "comparison": {
+    "characters/guard/idle": {
+      "sizeA": "3456x2592",
+      "sizeB": "3456x2592",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 801001,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "6e85259255593aa1e32fae89d3632a29fc0b60b4f5ae804bfe8018790c2e2e36",
+      "hashB": "6e85259255593aa1e32fae89d3632a29fc0b60b4f5ae804bfe8018790c2e2e36",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": false,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [
+        "/meta/data/grips/gripGap/frame: \"SW_3\" | \"SW_4\""
+      ],
+      "sideBySide": "side-by-side/characters/guard/idle.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "10384x2592"
+    },
+    "characters/guard/slash": {
+      "sizeA": "2592x2592",
+      "sizeB": "2592x2592",
+      "sizeMismatch": false,
+      "differingPixels": 71,
+      "differingShare": 0.0000105679,
+      "differingOfDrawnShare": 0.000112953,
+      "drawnPixels": 628578,
+      "maxDelta": 99,
+      "deltaBuckets": {
+        "upTo2": 9,
+        "upTo8": 19,
+        "above32": 40
+      },
+      "hashA": "0070088dd6c945bd29361886bedb067bf3ee7dfe1df38dd4410af188c3df7d43",
+      "hashB": "9bc9081a76b3209b204aecba0f83b3727c1dd1cb5461dcf459d0bd333a57217a",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": false,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [
+        "/meta/data/grips/wristLimit/frame: \"SW_2\" | \"NE_2\"",
+        "/meta/data/grips/gripDrift/frame: \"NW_3\" | \"NE_3\"",
+        "/meta/data/grips/errors[0]: \"wristLimit: the right wrist needs radial deviation 22° (limit 20°) to hold its item (1.102 of its limit; 16 of 192 frames, worst SW_2): the hand stops at its limit and the handle leaves the fist; turn the item less against the forearm (the clip's `weaponYaw` / `weaponPitch`: a rest the engine chose is already turned to where the wrist holds it), or turn the forearm with it\" | \"wristLimit: the right wrist needs radial deviation 22° (limit 20°) to hold its item (1.102 of its limit; 16 of 192 frames, worst NE_2): the hand stops at its limit and the handle leaves the fist; turn the item less against the forearm (the clip's `weaponYaw` / `weaponPitch`: a rest the engine chose is already turned to where the wrist holds it), or turn the forearm with it\""
+      ],
+      "sideBySide": "side-by-side/characters/guard/slash.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "7792x2592"
+    },
+    "characters/guard/walk": {
+      "sizeA": "2592x2592",
+      "sizeB": "2592x2592",
+      "sizeMismatch": false,
+      "differingPixels": 2,
+      "differingShare": 2.97687e-7,
+      "differingOfDrawnShare": 0.0000032579,
+      "drawnPixels": 613893,
+      "maxDelta": 1,
+      "deltaBuckets": {
+        "upTo2": 2,
+        "upTo8": 2,
+        "above32": 0
+      },
+      "hashA": "ffb5bda3c97f7d0270ea460cab0584438b25f93b3d66cbf68f06df340d1a9b80",
+      "hashB": "61cd184ad4d8dfdbbb9c229818556b63d41b51029c1fdd7463721e91c640c6e6",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": false,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [
+        "/meta/data/grips/gripGap/frame: \"SW_5\" | \"N_7\"",
+        "/meta/data/grips/wristLimit/frame: \"N_3\" | \"W_3\"",
+        "/meta/data/grips/gripDrift/frame: \"E_2\" | \"NE_10\"",
+        "/meta/data/grips/gripDrift/hand: \"left\" | \"right\""
+      ],
+      "sideBySide": "side-by-side/characters/guard/walk.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "7792x2592"
+    },
+    "characters/spider/idle": {
+      "sizeA": "2048x1792",
+      "sizeB": "2048x1792",
+      "sizeMismatch": false,
+      "differingPixels": 93,
+      "differingShare": 0.0000253405,
+      "differingOfDrawnShare": 0.000167514,
+      "drawnPixels": 555176,
+      "maxDelta": 8,
+      "deltaBuckets": {
+        "upTo2": 61,
+        "upTo8": 93,
+        "above32": 0
+      },
+      "hashA": "9b4105b52784265996b6341d2047a042ac650d26ca059b9e832132a61869201f",
+      "hashB": "1c6b62aeefe7741673dd36a862331c0443e88d9cf0f8b0bab1bbf404f4e72a85",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/characters/spider/idle.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "6160x1792"
+    },
+    "characters/spider/spit": {
+      "sizeA": "2560x1792",
+      "sizeB": "2560x1792",
+      "sizeMismatch": false,
+      "differingPixels": 138,
+      "differingShare": 0.0000300816,
+      "differingOfDrawnShare": 0.00019053,
+      "drawnPixels": 724296,
+      "maxDelta": 11,
+      "deltaBuckets": {
+        "upTo2": 91,
+        "upTo8": 133,
+        "above32": 0
+      },
+      "hashA": "46e32330ba30e3c26293a4bfc6e5a04fd2266866c01b6627770ed806b6522e02",
+      "hashB": "2dd5379d8a77cea8645c7d5089271f89f4aa1f60e0022a681e706ef0796f5167",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/characters/spider/spit.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "7696x1792"
+    },
+    "characters/spider/walk": {
+      "sizeA": "3072x1792",
+      "sizeB": "3072x1792",
+      "sizeMismatch": false,
+      "differingPixels": 249,
+      "differingShare": 0.0000452314,
+      "differingOfDrawnShare": 0.000301154,
+      "drawnPixels": 826819,
+      "maxDelta": 11,
+      "deltaBuckets": {
+        "upTo2": 176,
+        "upTo8": 242,
+        "above32": 0
+      },
+      "hashA": "233a84ba7cb0b224a71c79b83548aed6740f45c8bf2f61df9a8dcb210a597dae",
+      "hashB": "8f7cc259893037cb3bf0191e71d95ecb50dd27dd9965c7cfb31c2f1bfff60564",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/characters/spider/walk.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "3072x5392"
+    },
+    "characters/wolf/bite": {
+      "sizeA": "2240x1536",
+      "sizeB": "2240x1536",
+      "sizeMismatch": false,
+      "differingPixels": 43,
+      "differingShare": 0.0000124977,
+      "differingOfDrawnShare": 0.0000935218,
+      "drawnPixels": 459786,
+      "maxDelta": 55,
+      "deltaBuckets": {
+        "upTo2": 8,
+        "upTo8": 15,
+        "above32": 6
+      },
+      "hashA": "c4d89420265e2baa55e3efe92ef7af6106ff33ca68c01b4758beb86434bcb5bc",
+      "hashB": "cf6a591918f3d0795e2e6d5972547d15278a43e2a24cf5562671b4a7623e2500",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/characters/wolf/bite.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "6736x1536"
+    },
+    "characters/wolf/idle": {
+      "sizeA": "3584x1536",
+      "sizeB": "3584x1536",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 707452,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "35123ce1846deee6946704874702e027c3217e440ee074dac4092307a773dc89",
+      "hashB": "35123ce1846deee6946704874702e027c3217e440ee074dac4092307a773dc89",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/characters/wolf/idle.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "3584x4624"
+    },
+    "characters/wolf/walk": {
+      "sizeA": "2688x1536",
+      "sizeB": "2688x1536",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 537087,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "4ec4a6af1e661120f38f25927707ba35dbcdb3248391c31ff53c460df1ac8cf9",
+      "hashB": "4ec4a6af1e661120f38f25927707ba35dbcdb3248391c31ff53c460df1ac8cf9",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/characters/wolf/walk.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "2688x4624"
+    },
+    "gear/bone-skull": {
+      "sizeA": "216x2592",
+      "sizeB": "216x2592",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 5202,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "702382335017174ccb28d63b19fffd52834c1c1f575f98f08cb3fa652b8820cf",
+      "hashB": "702382335017174ccb28d63b19fffd52834c1c1f575f98f08cb3fa652b8820cf",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/gear/bone-skull.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "664x2592"
+    },
+    "gear/helm-crest": {
+      "sizeA": "216x2592",
+      "sizeB": "216x2592",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 9315,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "db55623915d5c9a25850d90766c02aef5b57c9a07c8ba8ff60f215909b029895",
+      "hashB": "db55623915d5c9a25850d90766c02aef5b57c9a07c8ba8ff60f215909b029895",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/gear/helm-crest.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "664x2592"
+    },
+    "icons/round-shield": {
+      "sizeA": "96x96",
+      "sizeB": "96x96",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 9196,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "65dbeab92964a6feb29d754dcf13cdeb754ab8ab9a0719c5738111157f775f7f",
+      "hashB": "65dbeab92964a6feb29d754dcf13cdeb754ab8ab9a0719c5738111157f775f7f",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/icons/round-shield.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "304x96"
+    },
+    "props/reliquary": {
+      "sizeA": "160x1536",
+      "sizeB": "160x1536",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 57242,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "4643ab6ffd2957f8746a1b16a78bcc5c14396cad0608aa94606e4ca508657a72",
+      "hashB": "4643ab6ffd2957f8746a1b16a78bcc5c14396cad0608aa94606e4ca508657a72",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/props/reliquary.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "496x1536"
+    },
+    "props/tombstone": {
+      "sizeA": "128x640",
+      "sizeB": "128x640",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 22598,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "d7e4c2b4846f55d9f84a5670781949a6a54a7e53d996a7f6e18acf5567a5c9a3",
+      "hashB": "d7e4c2b4846f55d9f84a5670781949a6a54a7e53d996a7f6e18acf5567a5c9a3",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/props/tombstone.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "400x640"
+    },
+    "scenery/bone-pile": {
+      "sizeA": "256x960",
+      "sizeB": "256x960",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 53114,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "89cfdbdf32b3761e7769fbf00f6311a5d33651c6b81448aae6f499af6f040d1a",
+      "hashB": "89cfdbdf32b3761e7769fbf00f6311a5d33651c6b81448aae6f499af6f040d1a",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/bone-pile.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "784x960"
+    },
+    "scenery/candle-cluster--flicker": {
+      "sizeA": "768x360",
+      "sizeB": "768x360",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 99224,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "aaea9ec2349536a90b66760e59fbfac306a2d803a291644b35c2171d03e411b6",
+      "hashB": "aaea9ec2349536a90b66760e59fbfac306a2d803a291644b35c2171d03e411b6",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/candle-cluster--flicker.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "768x1096"
+    },
+    "scenery/crypt-door": {
+      "sizeA": "224x1184",
+      "sizeB": "224x1184",
+      "sizeMismatch": false,
+      "differingPixels": 130,
+      "differingShare": 0.000490167,
+      "differingOfDrawnShare": 0.00345616,
+      "drawnPixels": 37614,
+      "maxDelta": 100,
+      "deltaBuckets": {
+        "upTo2": 14,
+        "upTo8": 33,
+        "above32": 41
+      },
+      "hashA": "6fa53e878879c35d2ab70aa378dcf05f98d9c1f5e0e9bae1766dc4a2d9d5d4f5",
+      "hashB": "88ca2065646b0a65e5987ac02885e7d47dcda1c5d25fb48a009b023ec10a3dcf",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/crypt-door.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "688x1184"
+    },
+    "scenery/crypt-wall": {
+      "sizeA": "9216x608",
+      "sizeB": "9216x608",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 1560520,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "f896ccb3f77df56e2728b58ac63e2c295787179cefbc56ebbcc6bb5e79cfdb90",
+      "hashB": "f896ccb3f77df56e2728b58ac63e2c295787179cefbc56ebbcc6bb5e79cfdb90",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/crypt-wall.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "9216x1840"
+    },
+    "scenery/dead-tree": {
+      "sizeA": "1440x480",
+      "sizeB": "1440x480",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 93708,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "13383dc5979db3d2dd83e7af238ee1ba11748ee49c95d4116297c34697a4c241",
+      "hashB": "13383dc5979db3d2dd83e7af238ee1ba11748ee49c95d4116297c34697a4c241",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/dead-tree.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "1440x1456"
+    },
+    "scenery/grave-dirt": {
+      "sizeA": "7200x72",
+      "sizeB": "7200x72",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 283800,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "37c55f963d723b994aebd6b6b325667caf0f9f19f112a551609b4841176713e0",
+      "hashB": "37c55f963d723b994aebd6b6b325667caf0f9f19f112a551609b4841176713e0",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/grave-dirt.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "7200x232"
+    },
+    "scenery/iron-fence": {
+      "sizeA": "9216x608",
+      "sizeB": "9216x608",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 986346,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "b17af2109cbddac6fcca5fdb9951851eaa8fe424a29292488639ab56bf1bf5b1",
+      "hashB": "b17af2109cbddac6fcca5fdb9951851eaa8fe424a29292488639ab56bf1bf5b1",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/iron-fence.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "9216x1840"
+    },
+    "scenery/lantern-post": {
+      "sizeA": "224x1312",
+      "sizeB": "224x1312",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 59419,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "5c5a1a8038544f34af6513fa7226029f127f2d070478f49b197d98511162e890",
+      "hashB": "5c5a1a8038544f34af6513fa7226029f127f2d070478f49b197d98511162e890",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/lantern-post.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "688x1312"
+    },
+    "scenery/lever--pull": {
+      "sizeA": "1024x640",
+      "sizeB": "1024x640",
+      "sizeMismatch": false,
+      "differingPixels": 2869,
+      "differingShare": 0.00437775,
+      "differingOfDrawnShare": 0.0133187,
+      "drawnPixels": 215411,
+      "maxDelta": 255,
+      "deltaBuckets": {
+        "upTo2": 1181,
+        "upTo8": 2022,
+        "above32": 513
+      },
+      "hashA": "b65ad6085de84c1c0118816974d2c02a5a50ee45b4ee51c168fa67951e47399c",
+      "hashB": "e84dccb9730e39ea80f3f8ab5004e054bd50f2887977c0ecadc3e72f4e0443b6",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/lever--pull.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "1024x1936"
+    },
+    "scenery/reliquary--open": {
+      "sizeA": "160x1536",
+      "sizeB": "160x1536",
+      "sizeMismatch": false,
+      "differingPixels": 279,
+      "differingShare": 0.00113525,
+      "differingOfDrawnShare": 0.00372701,
+      "drawnPixels": 74859,
+      "maxDelta": 2,
+      "deltaBuckets": {
+        "upTo2": 279,
+        "upTo8": 279,
+        "above32": 0
+      },
+      "hashA": "c71891810412e957f07cf14b7dc0eeb90a1f7a0497d76de9ab9c394974697dc8",
+      "hashB": "e1b228f0f7f0dfa7f75f27bfb4ec3907d142de5b99e92a2e61466988c96e8438",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/reliquary--open.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "496x1536"
+    },
+    "scenery/ruined-wall": {
+      "sizeA": "9216x304",
+      "sizeB": "9216x304",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 789326,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "4062037dec8b14398e2ce11d329f874e247107ef6c71f00bcca8bcedfc3ddd79",
+      "hashB": "4062037dec8b14398e2ce11d329f874e247107ef6c71f00bcca8bcedfc3ddd79",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/ruined-wall.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "9216x928"
+    },
+    "scenery/soul-brazier--burn": {
+      "sizeA": "1280x312",
+      "sizeB": "1280x312",
+      "sizeMismatch": false,
+      "differingPixels": 2076,
+      "differingShare": 0.00519832,
+      "differingOfDrawnShare": 0.0145755,
+      "drawnPixels": 142431,
+      "maxDelta": 255,
+      "deltaBuckets": {
+        "upTo2": 565,
+        "upTo8": 936,
+        "above32": 663
+      },
+      "hashA": "0f1b57ca1e2ea9098b40e8491083a9d635dbc5ca91d58a43f87f6600ef0b0fef",
+      "hashB": "7f479554d6d45cfa980d22fc36d8499d64e4561cd5ae82e601fa7abe43d2f661",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/soul-brazier--burn.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "1280x952"
+    },
+    "scenery/soul-puddle--shimmer": {
+      "sizeA": "896x252",
+      "sizeB": "896x252",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 38796,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "455f3b05994dad68f9c001bb07cc41d28207bf2653ba1b0c3727894a6bf828cb",
+      "hashB": "455f3b05994dad68f9c001bb07cc41d28207bf2653ba1b0c3727894a6bf828cb",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/soul-puddle--shimmer.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "896x772"
+    },
+    "scenery/soul-puddle": {
+      "sizeA": "336x84",
+      "sizeB": "336x84",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 4850,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "df21ec20cce9c594a6b7d88da22b82ea1b53de85e35630a82db1804882630544",
+      "hashB": "df21ec20cce9c594a6b7d88da22b82ea1b53de85e35630a82db1804882630544",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/soul-puddle.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "336x268"
+    },
+    "scenery/urn": {
+      "sizeA": "128x192",
+      "sizeB": "128x192",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 2159,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "8ad6f54f56d60fa461018ea0b03334b95dca8b3c4cad02a991d368e71d7ef069",
+      "hashB": "8ad6f54f56d60fa461018ea0b03334b95dca8b3c4cad02a991d368e71d7ef069",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/urn.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "400x192"
+    },
+    "scenery/wood-fence": {
+      "sizeA": "6912x304",
+      "sizeB": "6912x304",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 225324,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "c2fee903544ad92de612f89ce015a32cd6679b8fb9c7dec56ce30e4840f9b4a4",
+      "hashB": "c2fee903544ad92de612f89ce015a32cd6679b8fb9c7dec56ce30e4840f9b4a4",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenery/wood-fence.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "6912x928"
+    },
+    "scenes/crypt-entrance": {
+      "sizeA": "1248x984",
+      "sizeB": "1248x984",
+      "sizeMismatch": false,
+      "differingPixels": 6545,
+      "differingShare": 0.00532967,
+      "differingOfDrawnShare": 0.0104891,
+      "drawnPixels": 623982,
+      "maxDelta": 5,
+      "deltaBuckets": {
+        "upTo2": 5921,
+        "upTo8": 6545,
+        "above32": 0
+      },
+      "hashA": "0990e10fbe95886b127754fb88530b70bf3111aecba6e20f5a5d493f0e60a7da",
+      "hashB": "1b16f4b5b612f734f64d4378add4354506c2205855d8093cc85a3815cc50be72",
+      "atlasMatch": false,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 1.47e-16,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/scenes/crypt-entrance.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "3760x984"
+    },
+    "ui/ability-slot": {
+      "sizeA": "128x512",
+      "sizeB": "128x512",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 65440,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "eedbbe43334034dc9e57983f162c14064fce054f0fd568dc4668753e2858fc26",
+      "hashB": "eedbbe43334034dc9e57983f162c14064fce054f0fd568dc4668753e2858fc26",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/ability-slot.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "400x512"
+    },
+    "ui/button": {
+      "sizeA": "128x192",
+      "sizeB": "128x192",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 24480,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "f300d90e1d6aef6dedcdf15cb30848e9e2369b20cbe4852b48b30d03cee14ff5",
+      "hashB": "f300d90e1d6aef6dedcdf15cb30848e9e2369b20cbe4852b48b30d03cee14ff5",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/button.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "400x192"
+    },
+    "ui/cursor": {
+      "sizeA": "56x168",
+      "sizeB": "56x168",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 3184,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "37262ece536100142ffe2e83e43756ae942798651e7b4f6d2d6669f59c12d22d",
+      "hashB": "37262ece536100142ffe2e83e43756ae942798651e7b4f6d2d6669f59c12d22d",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/cursor.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "184x168"
+    },
+    "ui/damage-font": {
+      "sizeA": "560x44",
+      "sizeB": "560x44",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 8783,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "995ebbf179cd5b096793053479112c55597d155db9ccc11add3a14519a6d1bbc",
+      "hashB": "995ebbf179cd5b096793053479112c55597d155db9ccc11add3a14519a6d1bbc",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/damage-font.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "560x148"
+    },
+    "ui/dialog-panel": {
+      "sizeA": "192x144",
+      "sizeB": "192x144",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 27588,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "b9342984fd8141249899cf675192ca928e44ef65f66a358aee9cf732f8f8610d",
+      "hashB": "b9342984fd8141249899cf675192ca928e44ef65f66a358aee9cf732f8f8610d",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/dialog-panel.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "592x144"
+    },
+    "ui/health-bar": {
+      "sizeA": "1024x36",
+      "sizeB": "1024x36",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 15216,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "0bb227eb04dc5194407294a3eaeb03f538ae1700f6926d62d48f881686518881",
+      "hashB": "0bb227eb04dc5194407294a3eaeb03f538ae1700f6926d62d48f881686518881",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/health-bar.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "1024x124"
+    },
+    "ui/inventory-slot": {
+      "sizeA": "120x360",
+      "sizeB": "120x360",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 43164,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "be050fcb1274f35e55bad82484da5841641dcbc690fb59dbedcf9eb93b78c9b9",
+      "hashB": "be050fcb1274f35e55bad82484da5841641dcbc690fb59dbedcf9eb93b78c9b9",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/inventory-slot.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "376x360"
+    },
+    "ui/portrait-frame": {
+      "sizeA": "128x144",
+      "sizeB": "128x144",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 9178,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "4ff75c2622438f66f6bbcfd4bebd5e33118540f4c0850eddd0fa9bfe797d0ab0",
+      "hashB": "4ff75c2622438f66f6bbcfd4bebd5e33118540f4c0850eddd0fa9bfe797d0ab0",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/portrait-frame.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "400x144"
+    },
+    "ui/tooltip": {
+      "sizeA": "112x72",
+      "sizeB": "112x72",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 8040,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "3e8ec6415171c637e5208e90da9492f2347cadbbdf44e6cfb44e1e84612e895f",
+      "hashB": "3e8ec6415171c637e5208e90da9492f2347cadbbdf44e6cfb44e1e84612e895f",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/ui/tooltip.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "112x232"
+    },
+    "vfx/cast-circle": {
+      "sizeA": "2240x268",
+      "sizeB": "2240x268",
+      "sizeMismatch": false,
+      "differingPixels": 3437,
+      "differingShare": 0.00572528,
+      "differingOfDrawnShare": 0.0197056,
+      "drawnPixels": 174417,
+      "maxDelta": 255,
+      "deltaBuckets": {
+        "upTo2": 991,
+        "upTo8": 1584,
+        "above32": 784
+      },
+      "hashA": "01d85d1138559a13eb6117c18328d13513c4fa5d54e89f8687d7004827f5292a",
+      "hashB": "6ba2e57418a7d70b8b43933c8bb9cb7c5e1b5ca9de0922743cc3c3bf7512bb2c",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/vfx/cast-circle.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "2240x820"
+    },
+    "vfx/dust-puff": {
+      "sizeA": "960x144",
+      "sizeB": "960x144",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 26261,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "070c16c12fcb0465742a59b5a8c51a7dab57a25038e827557aa324bdc59a4ecb",
+      "hashB": "070c16c12fcb0465742a59b5a8c51a7dab57a25038e827557aa324bdc59a4ecb",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/vfx/dust-puff.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "960x448"
+    },
+    "vfx/soul-bolt": {
+      "sizeA": "1056x3136",
+      "sizeB": "1056x3136",
+      "sizeMismatch": false,
+      "differingPixels": 45187,
+      "differingShare": 0.013645,
+      "differingOfDrawnShare": 0.0627945,
+      "drawnPixels": 719601,
+      "maxDelta": 255,
+      "deltaBuckets": {
+        "upTo2": 23191,
+        "upTo8": 28566,
+        "above32": 12072
+      },
+      "hashA": "1497d47e4341ce5472552fa4f1dba3ff2cd811d2a5677317a1ccb08e2d17fc7e",
+      "hashB": "56aed1fd0194912701abe55cc4db62573774b63e355208bc5e3d712940d19565",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/vfx/soul-bolt.png",
+      "sideBySideLayout": "chromium | napi | differences (magenta)",
+      "sideBySideSize": "3184x3136"
+    },
+    "vfx/soul-burst": {
+      "sizeA": "1512x232",
+      "sizeB": "1512x232",
+      "sizeMismatch": false,
+      "differingPixels": 3921,
+      "differingShare": 0.0111778,
+      "differingOfDrawnShare": 0.0521056,
+      "drawnPixels": 75251,
+      "maxDelta": 255,
+      "deltaBuckets": {
+        "upTo2": 1455,
+        "upTo8": 2038,
+        "above32": 1324
+      },
+      "hashA": "aca413aedb8c7eb47ca49bf6375030089b48197e5f97bb0cee6dea023ea7ae99",
+      "hashB": "20b51d6badbadde8081daf5e20b66bb14428b4eda7f7d6f0ca51e9470383824e",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/vfx/soul-burst.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "1512x712"
+    },
+    "vfx/soul-shockwave": {
+      "sizeA": "3648x388",
+      "sizeB": "3648x388",
+      "sizeMismatch": false,
+      "differingPixels": 0,
+      "differingShare": 0,
+      "differingOfDrawnShare": 0,
+      "drawnPixels": 391556,
+      "maxDelta": 0,
+      "deltaBuckets": {
+        "upTo2": 0,
+        "upTo8": 0,
+        "above32": 0
+      },
+      "hashA": "c916f2e46d8db0af97b7e34ee97935eb776d7123371d6d393c637aa9a479c366",
+      "hashB": "c916f2e46d8db0af97b7e34ee97935eb776d7123371d6d393c637aa9a479c366",
+      "atlasMatch": true,
+      "hasAtlas": true,
+      "atlasMatchWithinTolerance": true,
+      "atlasMaxRelativeNumberDelta": 0,
+      "atlasDifferences": [],
+      "sideBySide": "side-by-side/vfx/soul-shockwave.png",
+      "sideBySideLayout": "chromium over napi over differences (magenta)",
+      "sideBySideSize": "3648x1180"
+    }
+  },
+  "comparisonAlso": {}
+}
