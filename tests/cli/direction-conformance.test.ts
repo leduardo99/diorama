@@ -101,6 +101,8 @@ interface ExpectedBad {
       const found = await runChecks(ref, ROOT);
       assert.deepEqual(found.errors, [], `every sheet of ${name} draws`);
       assert.deepEqual(found.findings.filter((finding) => finding.tier === 'A1').map((finding) => `${finding.rule} ${finding.sheet} cell ${finding.cell}`), [], `${name} is a good fixture: no open A1 finding`);
+      // The heuristic (A2) checks hold the good fixtures too: a good fixture draws no warning, so LT-02 and every A2 rule after it is held to art that is right (D-06).
+      assert.deepEqual(found.findings.filter((finding) => finding.tier === 'A2').map((finding) => `${finding.rule} ${finding.sheet} cell ${finding.cell}`), [], `${name} is a good fixture: no A2 warning`);
       judged++;
     }
 
@@ -175,8 +177,8 @@ interface ExpectedBad {
       assert.equal(noAtlas.status, 1);
       assert.match(noAtlas.text, /--atlas goes with --image/, '--atlas alone says it needs --image');
       const volume = cli('tests/fixtures/primitives', '--image', join(scratch, 'plain.png'));
-      assert.equal(volume.status, 1);
-      assert.match(volume.text, /volume art direction, which has no checks/, 'a project whose direction has no checks says so');
+      assert.equal(volume.status, 0, `a plain picture has no finding against a volume lock:\n${volume.text}`);
+      assert.match(volume.text, /no open finding against the style lock/, 'and check --image says so');
       // A lock that names a removed direction is a message with no stack, in `check` as in `check --image`. The project is a folder of
       // `projects/` (the commands look nowhere else), removed when the test ends.
       mkdirSync('projects', { recursive: true });
@@ -193,8 +195,10 @@ interface ExpectedBad {
       rmSync(removedProject, { recursive: true, force: true });
     }
   }
-  // A direction with no checks draws nothing here: `check` on it starts no renderer.
-  assert.deepEqual(await runChecks(findProject('tests/fixtures/primitives', ROOT)!, ROOT), { findings: [], deviations: [], errors: [] }, 'a volume project is not judged, and so is not rendered');
+  // Volume has heuristic checks, so a volume project is rendered and judged: the good fixture has nothing open, and the bad one is judged exactly above.
+  assert.deepEqual(await runChecks(findProject('tests/fixtures/primitives', ROOT)!, ROOT), { findings: [], deviations: [], errors: [] }, 'a good volume project is judged and has no finding');
+  // A direction's registry entry lists the heuristic checks of `@diorama/core/heuristics`, the way every later A2 check is added.
+  assert.deepEqual(directions.volume.checks.map((check) => check.id), ['pillow-shading'], 'the volume entry lists the heuristic checks');
 }
 
 console.log('✅ art direction registry checks passed\n');

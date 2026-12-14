@@ -13,6 +13,7 @@
   "tests/cli/dev-server.test.ts": 0.2,
   "tests/cli/direction-conformance.test.ts": 12.8,
   "tests/cli/fixtures.test.ts": 9.0,
+  "tests/cli/heuristic-checks.test.ts": 5.4,
   "tests/cli/layout.test.ts": 1.1,
   "tests/cli/lock-rerender.test.ts": 66.2,
   "tests/cli/manifest.test.ts": 35.6,
