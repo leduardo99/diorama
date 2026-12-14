@@ -40,6 +40,20 @@ export function lightAxisOf(lock: unknown): readonly [number, number] {
   return TOWARD_LIGHT.nw;
 }
 
+/** OKLab lightness of a pixel, remembered by color: a sheet has a few hundred distinct colors and millions of pixels. */
+function lightnessCache(): (r: number, g: number, b: number) => number {
+  const seen = new Map<number, number>();
+  return (r, g, b) => {
+    const key = (r << 16) | (g << 8) | b;
+    let value = seen.get(key);
+    if (value === undefined) {
+      value = lightnessOf(r, g, b);
+      seen.set(key, value);
+    }
+    return value;
+  };
+}
+
 /** What was measured in one shape, for the finding's evidence. */
 export interface PillowMeasure {
   /** The shape's interior in art pixels. */
@@ -62,6 +76,7 @@ function measureShape(
   width: number,
   scale: number,
   axis: readonly [number, number],
+  lightnessAt: (r: number, g: number, b: number) => number,
 ): (PillowMeasure & { cx: number; cy: number }) | null {
   const ring = PILLOW_LIMITS.ringArtPixels * scale;
   const xs: number[] = [];
@@ -72,7 +87,7 @@ function measureShape(
     if (distance[at] <= ring || raster.data[at * 4 + 3] < PILLOW_LIMITS.interiorAlpha) continue;
     xs.push(at % width);
     ys.push(Math.floor(at / width));
-    lightness.push(lightnessOf(raster.data[at * 4], raster.data[at * 4 + 1], raster.data[at * 4 + 2]));
+    lightness.push(lightnessAt(raster.data[at * 4], raster.data[at * 4 + 1], raster.data[at * 4 + 2]));
     dist.push(distance[at]);
   }
   const interior = xs.length / (scale * scale);
@@ -135,22 +150,56 @@ const two = (value: number): string => {
   return text === '-0.00' ? '0.00' : text;
 };
 
+/**
+ * The smallest rectangle of a cell that holds every pixel at or above the alpha cutoff, with one transparent pixel around it where the cell has room (so a
+ * shape that touches the rectangle's edge is a shape with an edge there, as it was in the cell), or null for a cell with nothing in it.
+ */
+function opaqueBounds(input: CheckInput, cell: { x: number; y: number; width: number; height: number }): { x: number; y: number; width: number; height: number } | null {
+  let x0 = cell.width;
+  let y0 = cell.height;
+  let x1 = -1;
+  let y1 = -1;
+  for (let y = 0; y < cell.height; y++) {
+    const row = ((cell.y + y) * input.width + cell.x) * 4 + 3;
+    for (let x = 0; x < cell.width; x++) {
+      if (input.pixels[row + x * 4] < PILLOW_LIMITS.alphaCutoff) continue;
+      if (x < x0) x0 = x;
+      if (x > x1) x1 = x;
+      if (y < y0) y0 = y;
+      y1 = y;
+    }
+  }
+  if (x1 < 0) return null;
+  x0 = Math.max(0, x0 - 1);
+  y0 = Math.max(0, y0 - 1);
+  x1 = Math.min(cell.width - 1, x1 + 1);
+  y1 = Math.min(cell.height - 1, y1 + 1);
+  return { x: cell.x + x0, y: cell.y + y0, width: x1 - x0 + 1, height: y1 - y0 + 1 };
+}
+
 /** The pillow-shaded shapes of a sheet, one finding each, located at the shape's middle in art pixels from its cell's top left. */
 export function pillowFindings(input: CheckInput): Finding[] {
   const findings: Finding[] = [];
   const role = roleOf(input.atlas);
   if (role !== undefined && (PILLOW_LIMITS.skippedRoles as readonly string[]).includes(role)) return findings;
   const axis = lightAxisOf(input.lock);
+  const lightnessAt = lightnessCache();
   for (const cell of input.cells) {
     if (cell.width === 0 || cell.height === 0) continue;
-    const raster = cropRgba(input.pixels, input.width, cell.x, cell.y, cell.width, cell.height);
+    const bounds = opaqueBounds(input, cell);
+    if (bounds === null) continue;
+    // Only the part of the cell that holds a shape is measured: most of a sheet's cells are mostly transparent.
+    const raster = cropRgba(input.pixels, input.width, bounds.x, bounds.y, bounds.width, bounds.height);
     const mask = alphaMask(raster, PILLOW_LIMITS.alphaCutoff);
     const distance = distanceToEdge(mask, raster.width, raster.height);
     const { label, sizes } = connectedRegions(mask, raster.width, raster.height);
+    // A shape too small to hold the interior the check needs, even before its contour is taken off, is left out without being listed.
+    const wanted = sizes.map(size => size / (input.scale * input.scale) >= PILLOW_LIMITS.minInteriorArtPixels);
     const members: number[][] = sizes.map(() => []);
-    for (let at = 0; at < label.length; at++) if (label[at] > 0) members[label[at] - 1].push(at);
+    for (let at = 0; at < label.length; at++) if (label[at] > 0 && wanted[label[at] - 1]) members[label[at] - 1].push(at);
     for (const indices of members) {
-      const measure = measureShape(raster, indices, distance, raster.width, input.scale, axis);
+      if (indices.length === 0) continue;
+      const measure = measureShape(raster, indices, distance, raster.width, input.scale, axis, lightnessAt);
       if (measure === null || !isPillow(measure)) continue;
       findings.push({
         rule: 'LT-02',
@@ -158,8 +207,8 @@ export function pillowFindings(input: CheckInput): Finding[] {
         sheet: input.sheet,
         cell: cell.index,
         frame: cell.frame,
-        x: Math.round(measure.cx / input.scale),
-        y: Math.round(measure.cy / input.scale),
+        x: Math.round((bounds.x - cell.x + measure.cx) / input.scale),
+        y: Math.round((bounds.y - cell.y + measure.cy) / input.scale),
         measured: `edge ${two(measure.edgeCorrelation)}, light ${two(measure.lightCorrelation)} (radial R2 ${two(measure.radialR2)}, plane R2 ${two(measure.planeR2)}, ${Math.round(measure.interior)} px, ${measure.tones} tones)`,
         threshold: PILLOW_THRESHOLD_TEXT,
         hint: 'Shade from the light, not from the outline: pick each step of the ramp from the side of the form that faces the lock\'s light, and put the shadow on the side away from it.',
