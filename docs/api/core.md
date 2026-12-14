@@ -19,6 +19,7 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`alpha`](#alpha)
   - [`lerpColor`](#lerpcolor)
   - [`hexToOklab`](#hextooklab)
+  - [`rgbToOklab`](#rgbtooklab)
   - [`oklabDistance`](#oklabdistance)
   - [`defineNineSlice`](#definenineslice)
   - [`defineBar`](#definebar)
@@ -198,6 +199,17 @@ so a drawing never depends on it. Throws on text that is not a hex color.
 
 ```ts
 function hexToOklab(hex: string): Oklab
+```
+
+---
+
+### `rgbToOklab`
+
+An sRGB color given as three channels from 0 to 255, in OKLab: what `hexToOklab` computes, for code that reads pixels (the measure
+core) and cannot afford to build a hex string for each one.
+
+```ts
+function rgbToOklab(r: number, g: number, b: number): Oklab
 ```
 
 ---
