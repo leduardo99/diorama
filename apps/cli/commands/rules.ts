@@ -80,7 +80,7 @@ export async function runRules(positionals: string[], flags: Record<string, stri
     }
     if (action === 'show') {
       const id = rest[0];
-      if (!id) refuse('a rule id is required: npm run rules -- show <id>', 'For example: npm run rules -- show PX-02');
+      if (!id) refuse('a rule id is required: npm run rules -- show <id>', 'For example: npm run rules -- show J-01');
       const rule = showRule(id, root);
       if (flags['json']) process.stdout.write(`${JSON.stringify(rule, null, 2)}\n`);
       else printRule(rule);

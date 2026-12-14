@@ -34,7 +34,7 @@ The changed lines are counted with `grep -c '^[-+][^-+]'` on that output, and ea
 | [packer](packer.md) | same | keep Diorama |
 | [ui](ui.md) | same | keep Diorama |
 | [theme](theme.md) | missing | superseded |
-| [pixel](pixel.md) | missing | rewrite |
+| [pixel](pixel.md) | missing | superseded |
 
 ## The base check
 

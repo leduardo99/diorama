@@ -1,11 +1,10 @@
 /**
- * What a render backend is called in a cache key, from facts that need no disk and no browser: the pixel backend's version
- * and the Chromium revision a Playwright manifest names. The backends (apps/cli/render/backends/) and the local server's
+ * What a render backend is called in a cache key, from facts that need no disk and no browser: the Chromium revision a
+ * Playwright manifest names. The backends (apps/cli/render/backends/) and the local server's
  * preview route (apps/server/src/preview.ts) both take their `{ id, version }` from here, so a key the server computes is the
  * key the exporter stored under, character for character (REND-01, D-29).
  *
- * Nothing here reads a file or starts a process: the manifest's text is given, and the platform and zlib version are the
- * caller's (`process`).
+ * Nothing here reads a file or starts a process: the manifest's text is given, and the platform is the caller's (`process`).
  */
 
 import { jsonValueSchema, parseJson } from '@diorama/schema';
@@ -15,14 +14,6 @@ export const PLAYWRIGHT_MANIFEST = 'node_modules/playwright-core/browsers.json';
 
 /** The platform a render was drawn on, as part of a version (`darwin-arm64`). */
 export const platformOf = (process: { platform: string; arch: string }): string => `${process.platform}-${process.arch}`;
-
-/**
- * The pixel backend's version: its schema version, and the zlib that deflated the PNG (the encoded bytes depend on it), on the
- * platform the bytes were made on.
- */
-export function pixelVersion(process: { platform: string; arch: string; versions: { zlib?: string } }): string {
-  return `pixel 1 (indexed PNG, zlib ${process.versions.zlib}) on ${platformOf(process)}`;
-}
 
 /** The Chromium revision a Playwright manifest (`browsers.json`) names, or null when the text does not name one. */
 export function chromiumRevisionOf(manifestText: string): string | null {
@@ -45,14 +36,13 @@ export function chromiumVersion(manifestText: string, process: { platform: strin
 }
 
 /**
- * What a backend is called in a cache key, by its id: `pixel` needs nothing but the process, `chromium` needs Playwright's
- * manifest (null when the text is not available or names no Chromium, so the caller says the key cannot be told without
- * starting a browser). The exporter's backends and the server's preview route key a sheet from this alone.
+ * What a backend is called in a cache key, by its id: `chromium` needs Playwright's manifest (null when the text is not available or
+ * names no Chromium, so the caller says the key cannot be told without starting a browser). The exporter's backends and the
+ * server's preview route key a sheet from this alone.
  */
 export function backendVersion(
-  id: 'chromium' | 'pixel',
-  facts: { process: { platform: string; arch: string; versions: { zlib?: string } }; playwrightManifest: string | null },
+  _id: 'chromium',
+  facts: { process: { platform: string; arch: string }; playwrightManifest: string | null },
 ): string | null {
-  if (id === 'pixel') return pixelVersion(facts.process);
   return facts.playwrightManifest === null ? null : chromiumVersion(facts.playwrightManifest, facts.process);
 }

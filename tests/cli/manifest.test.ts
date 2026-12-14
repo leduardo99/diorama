@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { deflateSync } from 'node:zlib';
-import { encodeIndexedPng, encodePng } from '../../apps/cli/png.js';
+import { encodePng } from '../../apps/cli/png.js';
 import { canonicalJson, diffSets, hashPixels, type SheetHash } from '../../apps/cli/sheet-hash.js';
 
 console.log('🧪 Checking the export manifest ...\n');
@@ -31,33 +31,44 @@ const makeAssets = (name: string): string => {
   put(dir, 'dir/b.json', '{"frames":{"y":{"w":2,"h":2}}}');
   return dir;
 };
+const crcTable = Array.from({ length: 256 }, (_, n) => {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+  return c >>> 0;
+});
+const crc = (buf: Buffer) => {
+  let c = 0xffffffff;
+  for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+};
+const chunk = (type: string, data: Buffer) => {
+  const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const sum = Buffer.alloc(4);
+  sum.writeUInt32BE(crc(body));
+  return Buffer.concat([length, body, sum]);
+};
+const SIGNATURE = Buffer.from('89504e470d0a1a0a', 'hex');
 /** An 8-bit RGB PNG (colour type 2) of one flat colour: the encoder only writes RGBA, so this one is built by hand. */
 const rgbPng = (w: number, h: number, color: [number, number, number]): Buffer => {
-  const crcTable = Array.from({ length: 256 }, (_, n) => {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    return c >>> 0;
-  });
-  const crc = (buf: Buffer) => {
-    let c = 0xffffffff;
-    for (const b of buf) c = crcTable[(c ^ b) & 0xff] ^ (c >>> 8);
-    return (c ^ 0xffffffff) >>> 0;
-  };
-  const chunk = (type: string, data: Buffer) => {
-    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
-    const length = Buffer.alloc(4);
-    length.writeUInt32BE(data.length);
-    const sum = Buffer.alloc(4);
-    sum.writeUInt32BE(crc(body));
-    return Buffer.concat([length, body, sum]);
-  };
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(w, 0);
   ihdr.writeUInt32BE(h, 4);
   ihdr.set([8, 2, 0, 0, 0], 8);
   const raw = Buffer.alloc(h * (1 + w * 3));
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) raw.set(color, y * (1 + w * 3) + 1 + x * 3);
-  return Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+  return Buffer.concat([SIGNATURE, chunk('IHDR', ihdr), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
+};
+/** An 8-bit indexed PNG (colour type 3) of one flat colour: index 1 of a two-entry palette, index 0 clear. The manifest tells such a sheet by its colour type. */
+const indexedPng = (w: number, h: number, color: [number, number, number]): Buffer => {
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(w, 0);
+  ihdr.writeUInt32BE(h, 4);
+  ihdr.set([8, 3, 0, 0, 0], 8);
+  const raw = Buffer.alloc(h * (1 + w), 1);
+  for (let y = 0; y < h; y++) raw[y * (1 + w)] = 0;
+  return Buffer.concat([SIGNATURE, chunk('IHDR', ihdr), chunk('PLTE', Buffer.from([0, 0, 0, ...color])), chunk('tRNS', Buffer.from([0])), chunk('IDAT', deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]);
 };
 const run = (...args: string[]) => spawnSync('npx', ['tsx', 'scripts/manifest.ts', ...args], { encoding: 'utf8' });
 const read = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
@@ -325,10 +336,10 @@ try {
 
   // Test 15 (D-42): version 2 carries a platform for each set, and a version 1 file still reads, every hash as it was.
   {
-    /** A pixel set: 8-bit indexed PNGs, as the pixel backend writes them, and an atlas. */
+    /** A set of 8-bit indexed PNGs, which no backend writes any more but the manifest still tells by their colour type, and an atlas. */
     const indexed = (name: string, shade = 10): string => {
       const dir = join(root, name);
-      put(dir, 'props/crate.png', encodeIndexedPng(4, 4, new Uint8Array(16).fill(1), [[shade, 20, 30]]));
+      put(dir, 'props/crate.png', indexedPng(4, 4, [shade, 20, 30]));
       put(dir, 'props/crate.json', '{"frames":{"crate":{"w":4,"h":4}},"meta":{"filter":"nearest"}}');
       return dir;
     };
@@ -345,7 +356,7 @@ try {
     assert.equal(run('write', '--set', `mixed=${join(root, 'half')}`, '--out', join(root, 'x2.json')).status, 2, 'a missing folder is still a usage error');
     const halfway = join(root, 'half');
     put(halfway, 'a.png', image(2, 2, [1, 1, 1, 255]));
-    put(halfway, 'b.png', encodeIndexedPng(2, 2, new Uint8Array(4).fill(1), [[1, 1, 1]]));
+    put(halfway, 'b.png', indexedPng(2, 2, [1, 1, 1]));
     assert.equal(run('write', '--set', `half=${halfway}`, '--out', join(root, 'half.json')).status, 0);
     assert.equal(read(join(root, 'half.json')).sets.half.platform, undefined, 'one RGBA sheet among indexed ones is not a set that is the same everywhere');
 
@@ -408,6 +419,49 @@ try {
     d = run('diff', join(root, 'bad.json'), both);
     assert.equal(d.status, 2);
     assert.match(d.stderr, /bogus/);
+  }
+
+  // Test 16: `drop` writes the manifest without the named sets, every other byte the same, and `diff` proves what it did.
+  {
+    const keep = makeAssets('drop-keep');
+    const goneA = makeAssets('drop-gone-a');
+    put(goneA, 'extra.png', image(2, 2, [9, 9, 9, 255]));
+    const goneB = join(root, 'drop-gone-b');
+    put(goneB, 'only.png', image(2, 2, [7, 7, 7, 255]));
+    const three = join(root, 'drop-three.json');
+    assert.equal(run('write', '--set', `a=${keep}`, '--set', `pixel=${goneA}`, '--set', `pixel-bad=${goneB}`, '--out', three).status, 0);
+    const before = read(three);
+    const out = join(root, 'drop-out.json');
+    const dropped = run('drop', 'pixel', 'pixel-bad', '--manifest', three, '--out', out);
+    assert.equal(dropped.status, 0, `${dropped.stdout}${dropped.stderr}`);
+    assert.match(dropped.stdout, /Dropped set "pixel" \(3 sheets\)\./);
+    assert.match(dropped.stdout, /Dropped set "pixel-bad" \(1 sheet\)\./);
+    const after = read(out);
+    assert.deepEqual(Object.keys(after.sets), ['a'], 'the named sets are gone');
+    assert.deepEqual(after.sets.a, before.sets.a, 'every hash of the set that stays is as it was');
+    assert.deepEqual([after.version, after.platform], [before.version, before.platform], 'the version and the platform are unchanged');
+    const was = new Set(readFileSync(three, 'utf8').split('\n'));
+    const sheetLines = readFileSync(out, 'utf8').split('\n').filter(line => line.includes('"pixels"'));
+    assert.equal(sheetLines.length, 2, 'one line per sheet that stays');
+    assert.ok(sheetLines.every(line => was.has(line)), 'and each is byte for byte the line it was');
+    const d = run('diff', three, out);
+    assert.equal(d.status, 1, 'the sets differ');
+    assert.match(d.stdout, /Set "pixel" is gone\./);
+    assert.match(d.stdout, /Set "pixel-bad" is gone\./);
+    assert.match(d.stdout, /0 sheets changed: 0 atlas, 0 pixels, 0 both; 0 added, 4 removed\./, 'only removals, no sheet changed or added');
+    // Dropping one set leaves the other; an unknown set and an --out that is the --manifest file are usage errors, and nothing is written.
+    const one = join(root, 'drop-one.json');
+    assert.equal(run('drop', 'pixel', '--manifest', three, '--out', one).status, 0);
+    assert.deepEqual(Object.keys(read(one).sets), ['a', 'pixel-bad']);
+    const unknown = run('drop', 'nope', '--manifest', three, '--out', join(root, 'drop-unknown.json'));
+    assert.equal(unknown.status, 2);
+    assert.match(unknown.stderr, /has no set "nope"/);
+    assert.equal(existsSync(join(root, 'drop-unknown.json')), false, 'a refused drop writes nothing');
+    const same = run('drop', 'pixel', '--manifest', three, '--out', three);
+    assert.equal(same.status, 2);
+    assert.match(same.stderr, /--out must not be the --manifest file/);
+    assert.equal(read(three).sets.pixel !== undefined, true, 'the manifest it read is untouched');
+    assert.equal(run('drop', '--manifest', three, '--out', out).status, 2, 'no set named is a usage error');
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

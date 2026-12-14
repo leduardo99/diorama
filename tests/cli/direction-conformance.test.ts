@@ -1,12 +1,12 @@
 /**
  * The registry of art directions (ARCH-04, D-44): a project's style lock picks its direction, the direction picks the backend, and
  * nothing outside the registry asks "is this pixel art?". The suite reads the registry itself, so a direction added later is held to
- * the same rules with no change here.
+ * the same rules with no change here. Diorama has one direction, `volume`; the two it removed are refused with a message.
  */
 
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { judgeImageFile, matchOverrides, readLockFile, runChecks, runLockChecks } from '../../apps/cli/checks.js';
@@ -19,34 +19,39 @@ console.log('🧪 Checking the art direction registry ...\n');
 
 // Test 4: the lock's direction is the project's; no lock is volume; a direction outside the registry lists the ones inside it.
 {
-  assert.equal(directionOf({ dir: 'tests/fixtures/pixel' }).id, 'pixel', 'the pixel fixture is a pixel project');
-  assert.equal(directionOf({ dir: 'tests/fixtures/pixel' }).backend, 'pixel', 'drawn by the pixel backend');
   assert.equal(directionOf({ dir: 'tests/fixtures/primitives' }).id, 'volume', 'the primitives fixture is a volume project');
   assert.equal(directionOf({ dir: 'tests/fixtures/primitives' }).backend, 'chromium', 'drawn in Chromium');
   assert.equal(directionOf({ dir: 'tests/fixtures/does-not-exist' }).id, 'volume', 'a folder with no lock is volume, as every project was before the lock');
   assert.equal(directionOfLock('{ not json').id, 'volume', 'a lock that is not JSON is left to `check`, and draws as it did');
-  assert.equal(directionOfLock('{"direction":"painted"}').id, 'painted');
-  assert.throws(() => directionOfLock('{"direction":"isometric"}'), (err: Error) => /pixel/.test(err.message) && /painted/.test(err.message) && /volume/.test(err.message) && /isometric/.test(err.message), 'an unknown direction fails with the list of known ones');
+  assert.deepEqual(Object.keys(directions), ['volume'], 'the registry holds one direction');
+  assert.equal(directionOfLock('{"direction":"volume"}').id, 'volume');
+  assert.throws(() => directionOfLock('{"direction":"isometric"}'), (err: Error) => /volume/.test(err.message) && /isometric/.test(err.message), 'an unknown direction fails with the list of known ones');
+  // A direction Diorama removed is refused with a message that says so and says what to write, never drawn as volume (T-02-97).
+  for (const removed of ['pixel', 'painted']) {
+    assert.throws(
+      () => directionOfLock(`{"direction":"${removed}"}`),
+      (err: Error) => err.message.includes(JSON.stringify(removed)) && /removed from Diorama on 2026-12-14/.test(err.message) && /2\.5D/.test(err.message) && /"volume"/.test(err.message),
+      `a lock that names ${removed} is refused with the removed message`,
+    );
+  }
   assert.throws(() => directionOfLock('{"direction":"toString"}'), /not one of the known art directions/, 'a name inherited from Object is not a direction');
 }
 
-// Every registered direction names itself, its backend, and a backend the registry can make; the pixel one starts no browser.
+// Every registered direction names itself, its backend, and a backend the registry can make.
 {
   for (const [id, direction] of Object.entries(directions)) {
     assert.equal(direction.id, id, `${id} is registered under its own id`);
-    assert.ok(['pixel', 'chromium'].includes(direction.backend), `${id} names a backend`);
+    assert.ok(direction.backend === 'chromium', `${id} names a backend`);
     const backend = backendFor(direction, { rootDir: process.cwd() });
     assert.equal(backend.id, direction.backend, `${id} draws with the backend it names`);
     assert.equal(typeof backend.version, 'function');
     await backend.close();
   }
-  assert.deepEqual([...directions.pixel.presets].sort(), ['pixel-16', 'pixel-32', 'pixel-48'], 'the pixel direction offers the three size presets');
-  assert.equal(directions.pixel.trim, false, 'pixel sheets are not trimmed');
   assert.equal(directions.volume.trim, true);
 }
 
-// No code outside the registry tests a lock's direction for 'pixel' (the options of `new-project`, a flag of the command line, are not a lock).
-// The lock schema is the one other place: "a pixel lock has its pixel block" is a rule of the lock's own format, not a choice of backend.
+// No code outside the registry tests a lock's direction for a removed one (the options of `new-project`, a flag of the command line, are not a lock).
+// The lock schema is the one other place: it names the directions a lock may say, which is not a choice of backend.
 {
   const files: string[] = [];
   const walk = (dir: string) => {
@@ -61,7 +66,7 @@ console.log('🧪 Checking the art direction registry ...\n');
   const found = files
     .filter((file) => !file.endsWith(join('apps', 'cli', 'directions.ts')) && !file.endsWith(join('packages', 'schema', 'src', 'style-lock.ts')))
     .filter((file) => /\.direction\s*[!=]==?\s*['"]pixel['"]|\.backend\s*[!=]==?\s*['"]pixel['"]/.test(readFileSync(file, 'utf8')));
-  assert.deepEqual(found, [], `these files test for the pixel direction outside apps/cli/directions.ts:\n${found.join('\n')}`);
+  assert.deepEqual(found, [], `these files test for a removed direction outside apps/cli/directions.ts:\n${found.join('\n')}`);
 }
 
 /** What a `<name>-bad-expected.json` lists: the findings of the project's sheets, and of the images made outside Diorama to hold against another project's lock. */
@@ -80,9 +85,11 @@ interface ExpectedBad {
   const ROOT = resolve('.');
   const fixtures = readdirSync('tests/fixtures', { withFileTypes: true }).filter((entry) => entry.isDirectory()).map((entry) => entry.name).sort();
   const rules = loadRules(ROOT).map((loaded) => loaded.rule);
+  let withChecks = 0;
   let judged = 0;
   for (const direction of Object.values(directions)) {
     if (direction.checks.length === 0) continue;
+    withChecks++;
     const mine = fixtures.filter((name) => directionOf({ dir: join('tests/fixtures', name) }).id === direction.id);
     const bad = mine.filter((name) => name.endsWith('-bad'));
     const good = mine.filter((name) => !name.endsWith('-bad'));
@@ -148,13 +155,16 @@ interface ExpectedBad {
     const exact = rules.filter((rule) => rule.tier === 'A1' && rule.direction.includes(direction.id));
     for (const rule of exact) assert.ok(raised.has(rule.id), `${rule.id} is an exact rule of ${direction.id} and no bad fixture raises it`);
   }
-  assert.ok(judged > 0, 'at least one direction has checks, and the suite judged its fixtures');
+  // Vacuous while no direction has checks, kept for the next one: a direction with checks has fixtures, and the suite judged them.
+  assert.ok(judged >= withChecks, 'every direction with checks had its fixtures judged');
 
   // `check --image` refuses what it cannot judge with a message, never a stack (T-02-29). What the function refuses (a missing file, a file that is not
   // a PNG, a picture that declares more pixels than it may, an atlas that does not fit) is tested in tests/cli/check-runner.test.ts with a direction of its
   // own; here the command: an option that needs the other, a direction with no checks to run, and `--json`.
   {
     const scratch = mkdtempSync(join(tmpdir(), 'diorama-02-11-'));
+    const removedName = `zz-removed-direction-${process.pid}`;
+    const removedProject = join('projects', removedName);
     try {
       writeFileSync(join(scratch, 'plain.png'), transparentPng(4, 4));
       const cli = (...args: string[]) => {
@@ -167,12 +177,20 @@ interface ExpectedBad {
       const volume = cli('tests/fixtures/primitives', '--image', join(scratch, 'plain.png'));
       assert.equal(volume.status, 1);
       assert.match(volume.text, /volume art direction, which has no checks/, 'a project whose direction has no checks says so');
-      const json = cli('tests/fixtures/pixel', '--image', 'tests/fixtures/pixel-bad-images/px-03-soft-alpha.png', '--json');
-      assert.equal(json.status, 1);
-      const report = JSON.parse(json.text) as { ok: boolean; checks: { findings: { rule: string }[] } };
-      assert.deepEqual([report.ok, report.checks.findings.map((finding) => finding.rule)], [false, ['PX-03']], '--json prints the findings as data');
+      // A lock that names a removed direction is a message with no stack, in `check` as in `check --image`. The project is a folder of
+      // `projects/` (the commands look nowhere else), removed when the test ends.
+      mkdirSync('projects', { recursive: true });
+      mkdirSync(removedProject, { recursive: true });
+      writeFileSync(join(removedProject, 'style.lock.json'), JSON.stringify({ version: 1, direction: 'pixel' }));
+      for (const args of [[removedName], [removedName, '--image', join(scratch, 'plain.png')]]) {
+        const refused = cli(...args);
+        assert.equal(refused.status, 1, `check ${args.join(' ')} refuses the removed direction`);
+        assert.match(refused.text, /removed from Diorama on 2026-12-14/);
+        assert.doesNotMatch(refused.text, /at .*\.ts:\d+/, 'a refusal is a message, never a stack trace');
+      }
     } finally {
       rmSync(scratch, { recursive: true, force: true });
+      rmSync(removedProject, { recursive: true, force: true });
     }
   }
   // A direction with no checks draws nothing here: `check` on it starts no renderer.

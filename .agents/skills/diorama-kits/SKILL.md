@@ -46,7 +46,6 @@ The generator writes one sheet per catalog entry (scenery: also one per extra st
    - A scene (`SceneData`, saved by the viewer's Scenery tab or written as JSON): `npm run new-scene -- <project> <name> --scene <file.json>` validates it against the catalog and writes `src/scenes/<name>.ts` and its sheet; then export `scenes/`.
    - An outfit (`OutfitData`, saved by the viewer's Customize tab): `npm run new-outfit-character -- <project> <name> --from <character> --outfit <file.json>` writes a character that wears it; then export `characters/<name>/`.
    - A character that cues an effect names it in `defineCharacter({ effects })` (volume guide 06 §1.1).
-5. **Tile sets in a pixel project** (a path or river a game places by neighbours) are not a kit: `definePixelTileSet` draws a blob set from 20 quarters or a Wang set from edges, and the tile checks hold it together ([pixel guide 03](../../../docs/guides/pixel/03-tiles.md)).
 
 ## Rules
 
