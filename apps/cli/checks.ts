@@ -4,8 +4,8 @@
  *
  * Which checks run is the direction's (`directions[...].checks`, apps/cli/directions.ts): this file never asks what the direction
  * is for that, and a direction with no checks renders nothing here. Volume has the heuristic (A2) checks, so `check` on a volume
- * project renders its sheets (from the render cache when nothing changed). Export judges each sheet right after drawing it and
- * prints the findings with exit 0; `check` exits 1 on any open A1 finding, on an A2 finding of a rule promoted for the project's
+ * project renders its sheets (from the render cache when nothing changed). Export judges each sheet it draws (not one served from the
+ * render cache, which would put the cost of measuring on the warm re-export) and prints the findings with exit 0; `check` exits 1 on any open A1 finding, on an A2 finding of a rule promoted for the project's
  * direction (D-08) and, with `--strict`, on any open A2 finding: an A2 finding is a warning until one of those.
  *
  * A deviation (D-06) is an entry of the lock's `overrides` whose `field` is `rule:<ID>`, whose `target` names the sheet (its id or

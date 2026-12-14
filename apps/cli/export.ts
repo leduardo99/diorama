@@ -449,8 +449,10 @@ async function exportSingleAsset(
   // Draw, build the atlas and trim (apps/cli/render/render-sheet.ts), then write.
   const rendered = await renderSheet(session, sheetRequest(task, args), caching, lock);
   const written = await writeRenderedSheet(rendered, assetsDir, task.outRelBase, { noJson: args.noJson });
-  // The checks of the art direction look at the sheet that was written: their findings are printed, and never stop the export (D-22).
-  const judged = judge && !args.mockup ? judge(task.outRelBase, rendered) : undefined;
+  // The checks of the art direction look at the sheet that was written: their findings are printed, and never stop the export (D-22). A sheet served from the
+  // render cache is not judged again: it was judged when it was drawn, and decoding every cached sheet to measure it would put a heuristic check's cost
+  // on the warm re-export (REND-05). `npm run check` judges every sheet, drawn or cached.
+  const judged = judge && !args.mockup && !rendered.cached ? judge(task.outRelBase, rendered) : undefined;
 
   const elapsed = Date.now() - taskStart;
   return {
