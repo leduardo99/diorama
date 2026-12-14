@@ -5,6 +5,7 @@
     "pixel": {
       "platform": "any",
       "sheets": {
+        "characters/figure/idle": {"pixels":"efeec77923b4a72c1b9a75b7549412281a526ed5e0a545eb37ec2d645c69c22b","atlas":"45c2896301eb8d34c6051ccfb4fa06879eb98c0fd01bc1520449c3761a57faeb","size":"84x42"},
         "effects/spark": {"pixels":"daf0d22ddd97fc0fc19b8e8b45a411e1d1baf3f1546dfdffd22f1d4053307f56","atlas":"6c4ddee225942c08b2bd7502a0289f885dab4fb7263db39aa3391d73ee0b6cd0","size":"72x18"},
         "props/chest": {"pixels":"aaadc1ba5e7659a468ea097cf7ec67d6ad2f5015644243e326b75603c777d367","atlas":"f49389f24b38832a5561798d5985bb2eba08e0ce932ccc13f44c0f9f2a81eb3f","size":"108x18"},
         "props/crate": {"pixels":"ecd76fe78ac4db39a043772599885fe8bc16c45179e40c656dc58f197f3c4a62","atlas":"e69888650536addfa1338d4a956682adaee1928217bbb6acd6a6073ccc022a48","size":"18x18"},
