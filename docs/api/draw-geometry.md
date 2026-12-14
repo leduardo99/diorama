@@ -10,15 +10,23 @@ Polygons and compound shapes, CSG booleans, offsets and rounded corners, deforma
   - [`Shape`](#shape)
   - [`CompoundShape`](#compoundshape)
   - [`Polygon`](#polygon)
+  - [`Group`](#group)
 - [Functions & Operations](#functions--operations)
   - [`brushes`](#brushes)
+  - [`mirror`](#mirror)
+  - [`revolve`](#revolve)
   - [`attach`](#attach)
   - [`scatterAlong`](#scatteralong)
 - [Types & Interfaces](#types--interfaces)
   - [`PolygonRegion`](#polygonregion)
+  - [`GroupItem`](#groupitem)
+  - [`GroupEntry`](#groupentry)
+  - [`ItemStyle`](#itemstyle)
   - [`ParamSpec`](#paramspec)
   - [`ParamSpecs`](#paramspecs)
   - [`ParamDescription`](#paramdescription)
+  - [`MirrorOptions`](#mirroroptions)
+  - [`RevolveOptions`](#revolveoptions)
   - [`AttachOptions`](#attachoptions)
   - [`Scatterable`](#scatterable)
   - [`ScatterAlongOptions`](#scatteralongoptions)
@@ -204,6 +212,54 @@ new Polygon(attrsOrPoints: Point[] | PolygonOptions): Polygon
 
 ---
 
+### `Group`
+
+A set of shapes and paths that move, rotate and draw as one.
+
+**Constructor:**
+```ts
+new Group(itemsOrEntries?: (GroupItem | GroupEntry)[]): Group
+```
+
+**Properties:**
+
+- `items: GroupItem[]`
+- `entries: GroupEntry[]`
+- `bounds: BoundingBox` — Aggregates the bounding box of all children.
+- `center: Point` — The geometric center of the group's bounding box.
+- `anchorNames: string[]` — Names of the custom anchors set with setAnchor.
+
+**Instance Methods:**
+
+- `.add(item: GroupItem, style?: ItemStyle | undefined): this`
+  Adds an item to the group with an optional deferred style.
+- `.remove(item: GroupItem): this`
+  Removes a child item from the group.
+- `.flatten(): (Shape | Path)[]`
+  Flattens nested groups into a flat array of leaf Shape and Path instances.
+- `.anchor(name: AnchorRef): Point`
+  Resolves a named anchor point on the group's collective bounding box.
+- `.setAnchor(name: string, at: Point): this`
+  Registers a custom named anchor on the group (absolute Point). It follows the group's translate/rotate/scale/moveTo and clone(). Built-in names cannot be redefined.
+- `.translate(dx: number, dy: number): this`
+  Translates all children in the group by (dx, dy).
+- `.rotate(angleDegrees: number, pivot?: Point | AnchorRef | undefined): this`
+  Rotates all children in the group around a shared pivot point (defaults to group center).
+- `.scale(sx: number, sy?: number, pivot?: Point | AnchorRef | undefined): this`
+  Scales all children in the group around a shared pivot point (defaults to group center).
+- `.moveTo(target: Point, myAnchor?: AnchorRef): this`
+  Moves the group so that `myAnchor` aligns with `target`.
+- `.clone(): Group`
+  Deep clones the group and all its children.
+- `.render(ctx: CanvasRenderingContext2D, fallbackStyle?: ItemStyle | undefined): this`
+  Renders every child in the group. If an entry has an assigned style, it uses that style; otherwise falls back to the provided fallbackStyle.
+- `.draw(ctx: CanvasRenderingContext2D, style?: ShapeStyle | ShapeStyleOptions | undefined): this`
+  Renders every child in the group using its own .draw() method.
+- `.stroke(ctx: CanvasRenderingContext2D, strokeStyle?: StrokeStyle<{}> | StrokeOptions | undefined): this`
+  Strokes every child in the group.
+
+---
+
 ## Functions & Operations
 
 ### `brushes`
@@ -212,6 +268,33 @@ The built-in brush factories: `brushes.chalk({ width: 3, color })` returns a Str
 
 ```ts
 const brushes: { ribbon: BrushFactory<{ width: number; color: string; caliperNoise: number; taperEnd: boolean; }>; clean: BrushFactory<{ width: number; color: string; }>; chalk: BrushFactory<{ width: number; color: string; grain: number; intensity: number; }>; bristle: BrushFactory<{ width: number; color: string; bristles: number; }>; }
+```
+
+---
+
+### `mirror`
+
+Builds a symmetric whole from one half.
+
+- Shape: returns the union of the shape and its reflection.
+- Path: walks the path, then the reflected path backwards, so half a contour becomes a full outline.
+  Use `{ close: true }` for a fillable loop: `mirror(halfOutline, { close: true }).close()`.
+
+```ts
+function mirror(item: Shape, options?: MirrorOptions | undefined): Shape
+function mirror(item: Path, options?: MirrorOptions | undefined): Path
+```
+
+---
+
+### `revolve`
+
+2D lathe: the silhouette of a solid of revolution. Draw ONE side of the object as an open path
+(e.g. the right half of a vase from rim to foot) and get the full filled shape.
+The ends of the profile are joined to the axis with straight lines (flat rim and base).
+
+```ts
+function revolve(profile: Path, options?: RevolveOptions): Shape
 ```
 
 ---
@@ -250,6 +333,33 @@ interface PolygonRegion {
   outer: Point[];
   holes: Point[][];
 }
+```
+
+### `GroupItem`
+
+Anything a Group can contain: a Shape, a Path or another Group.
+
+```ts
+type GroupItem = Shape | Path | Group
+```
+
+### `GroupEntry`
+
+A child of a Group with the style it draws with, when it has its own.
+
+```ts
+interface GroupEntry {
+  item: GroupItem;
+  style?: ItemStyle;
+}
+```
+
+### `ItemStyle`
+
+A style an entry of a Group can carry: a fill style for shapes, a stroke style for paths.
+
+```ts
+type ItemStyle = StrokeOptions | ShapeStyle | ShapeStyleOptions | StrokeStyle<{}>
 ```
 
 ### `ParamSpec`
@@ -295,6 +405,38 @@ interface ParamDescription {
   options?: readonly unknown[];
   /** Name of the brush that declared this parameter's documentation. */
   declaredBy: string;
+}
+```
+
+### `MirrorOptions`
+
+Options for `mirror`: axis, position and which side to keep.
+
+```ts
+interface MirrorOptions {
+  /** `'x'` reflects left <-> right across a vertical line (default); `'y'` reflects top <-> bottom across a horizontal line. */
+  axis?: "x" | "y";
+  /** Coordinate of the mirror line (x for axis 'x', y for axis 'y'). Overrides `side`. */
+  at?: number;
+  /** Which edge of the item's bounds is the mirror line when `at` is omitted. `'max'` (default) mirrors toward increasing coordinates: a LEFT half (axis 'x') is reflected to its right. Use `'min'` for a right half. */
+  side?: "min" | "max";
+  /** Paths only: return a closed loop (joins the last reflected point back to the first). Default false. */
+  close?: boolean;
+}
+```
+
+### `RevolveOptions`
+
+Options for `revolve`: axis, position and steps.
+
+```ts
+interface RevolveOptions {
+  /** Axis of symmetry: `'x'` = vertical axis, profile reflected left <-> right (default); `'y'` = horizontal axis. */
+  axis?: "x" | "y";
+  /** Coordinate of the axis. Default: the profile's min edge, i.e. the profile is the right (or bottom) half. */
+  at?: number;
+  /** Optionally resample the profile to this many points before mirroring. */
+  steps?: number;
 }
 ```
 

@@ -7,7 +7,7 @@ Diorama and NoctAssetForge (MIT, owned by the same person) share an ancestor, an
 - **Diorama is the base.** The image gate and every exported sheet depend on it. A module of NoctAssetForge enters only when Diorama lacks it or when it is provably better, and each case has a page here with its reason.
 - **A duplicate is deleted in the pull request that adds its replacement.** There is no `legacy` or `compat` folder under `packages/` or `apps/`.
 - **No module exists twice.** `tests/engine/no-duplicates.test.ts` reads this index and fails when a page is missing or lacks its fields, when the ordered-dither matrix is defined more than once, when `interface RenderBackend` does not exist exactly once, when a symbol that only NoctAssetForge has (`PixelCanvas`, `defineTheme`) appears, and when a folder named `legacy` or `compat` exists.
-- The brush engine of NoctAssetForge is covered module by module as its parts are merged: the registry, the built-in brushes, their renderers and the stroke style are in [brush-registry](brush-registry.md), [brush-renderers](brush-renderers.md) and [brush-core](brush-core.md). Only what the volume textures and the cutout ink line draw with is merged (D-42); each page names what is left out and why.
+- The brush engine of NoctAssetForge is covered module by module as its parts are merged: the registry, the built-in brushes, their renderers and the stroke style are in [brush-registry](brush-registry.md), [brush-renderers](brush-renderers.md) and [brush-core](brush-core.md); the shape helpers (`mirror`, `revolve`, `Group`) and the surface patterns are in [brush-ops](brush-ops.md). Only what the volume textures and the cutout ink line draw with is merged (D-42); each page names what is left out and why.
 
 ## The method
 
@@ -38,6 +38,7 @@ The changed lines are counted with `grep -c '^[-+][^-+]'` on that output, and ea
 | [brush-registry](brush-registry.md) | missing | take Noct |
 | [brush-renderers](brush-renderers.md) | diverged | merge |
 | [brush-core](brush-core.md) | diverged | merge |
+| [brush-ops](brush-ops.md) | missing | take Noct |
 
 ## The base check
 

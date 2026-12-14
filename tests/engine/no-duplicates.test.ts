@@ -20,8 +20,8 @@ console.log('🧪 Checking that no module exists twice ...\n');
 const DIFFMAP = 'docs/diffmap';
 const STATUSES = ['same', 'diverged', 'missing'];
 const DECISIONS = ['keep Diorama', 'take Noct', 'merge', 'rewrite', 'superseded'];
-/** The modules the diff map must cover (D-34), and the three pages of the brush merge (PNT-01, D-42). */
-const MODULES = ['asset', 'random', 'color', 'noise', 'packer', 'ui', 'theme', 'pixel', 'brush-registry', 'brush-renderers', 'brush-core'];
+/** The modules the diff map must cover (D-34), and the four pages of the brush merge (PNT-01, D-42). */
+const MODULES = ['asset', 'random', 'color', 'noise', 'packer', 'ui', 'theme', 'pixel', 'brush-registry', 'brush-renderers', 'brush-core', 'brush-ops'];
 
 /** Reads the value of a labelled line (`Status: same`) from a page, or '' when the line is absent or empty. */
 function field(page: string, label: string): string {
@@ -112,6 +112,20 @@ const dispatches = matches(engineAndApps, /\brenderStroke\b/g);
 assert.equal(dispatches.length, 0, `renderStroke was superseded by the brush registry:\n${dispatches.map(f => `  - ${f}`).join('\n')}`);
 const leftOut = matches(engineAndApps, /\b(?:renderSketchStroke|renderDoubleStroke|renderStampStroke)\b/g);
 assert.equal(leftOut.length, 0, `a brush renderer that the diff map leaves out appeared:\n${leftOut.map(f => `  - ${f}`).join('\n')}`);
+
+// The shape helpers are ported once, and the parts of the brush set that D-42 leaves out stay out: the modeling and
+// primitive ops, `params.ts`, the screen-space textures and the stamps (see docs/diffmap/brush-ops.md).
+const groups = matches(sourceFiles('packages', 'apps'), /\bclass Group\b/g);
+assert.deepEqual(groups, [join('packages', 'draw', 'src', 'shapes', 'group.ts')], 'exactly one Group class exists');
+const mirrors = matches(sourceFiles('packages', 'apps'), /\bexport function mirror\b/g);
+assert.deepEqual([...new Set(mirrors)], [join('packages', 'draw', 'src', 'ops', 'symmetry.ts')], 'exactly one mirror exists');
+const patternTables = matches(sourceFiles('packages', 'apps'), /\bexport function cellHash\b/g);
+assert.deepEqual(patternTables, [join('packages', 'volume', 'src', 'patterns.ts')], 'the surface patterns are defined once, in @diorama/volume');
+for (const left of ['stamps', 'params.ts', join('ops', 'model.ts'), join('ops', 'primitive.ts'), join('textures', 'custom.ts'), join('textures', 'stamp-scatter.ts')]) {
+  assert.ok(!existsSync(join('packages', 'draw', 'src', left)), `packages/draw/src/${left} stays out (D-42)`);
+}
+const leftOutApis = matches(engineAndApps, /\b(?:StampScatter|StampAsset|definePrimitive|defineModel)\b/g);
+assert.equal(leftOutApis.length, 0, `an API that the diff map leaves out appeared:\n${leftOutApis.map(f => `  - ${f}`).join('\n')}`);
 
 // Symbols that exist only in NoctAssetForge have not been copied over (the diff map says what replaces them).
 const noctOnly = matches(engineAndApps, /\b(?:PixelCanvas|defineTheme)\b/g);
