@@ -24,7 +24,7 @@ export const MAX_RESULTS = 5;
 /** A rule problem the command prints as is: the message may span lines. */
 export class RulesError extends Error {}
 
-/** What the search is held to: a rule applies when it names the direction, its size range holds the size and its outline modes hold the mode. Unset means any. */
+/** What the search is held to: a rule applies when it names the direction and its outline modes hold the mode. Unset means any. */
 export type RulesScope = RulesSearchResult['scope'];
 
 /** A rule with the file it was read from. */
@@ -66,8 +66,6 @@ interface IndexedRule {
   /** The review images of a judgment rule, empty for any other. */
   review: string[];
   direction: Rule['direction'];
-  sizeMin: number | null;
-  sizeMax: number | null;
   outline: string[] | null;
   /** The first source of the rule: the one a result cites. */
   citation: { title: string; author: string; url: string; accessed: string };
@@ -81,7 +79,7 @@ interface IndexedRule {
 export const rulesIndexOptions: Options<IndexedRule> = {
   idField: 'id',
   fields: ['id', 'title', 'statement', 'tags'],
-  storeFields: ['id', 'title', 'statement', 'tier', 'check', 'review', 'direction', 'sizeMin', 'sizeMax', 'outline', 'citation'],
+  storeFields: ['id', 'title', 'statement', 'tier', 'check', 'review', 'direction', 'outline', 'citation'],
   searchOptions: { boost: { id: 3, title: 2 }, prefix: true, fuzzy: 0.2, combineWith: 'AND' },
 };
 
@@ -97,8 +95,6 @@ function documentOf(rule: Rule): IndexedRule {
     check: rule.check,
     review: rule.review ?? [],
     direction: rule.direction,
-    sizeMin: rule.appliesTo.size?.[0] ?? null,
-    sizeMax: rule.appliesTo.size?.[1] ?? null,
     outline: rule.appliesTo.outline ?? null,
     citation: { title: first.title, author: first.author, url: first.url, accessed: first.accessed },
   };
@@ -126,11 +122,8 @@ export function searchRules(query: string, scope: RulesScope, root: string): Rul
   const index = MiniSearch.loadJSON<IndexedRule>(readFileSync(file, 'utf8'), rulesIndexOptions);
   const applies = (result: SearchResult): boolean => {
     const direction = result['direction'] as IndexedRule['direction'];
-    const sizeMin = result['sizeMin'] as number | null;
-    const sizeMax = result['sizeMax'] as number | null;
     const outline = result['outline'] as string[] | null;
     if (scope.direction !== undefined && !direction.includes(scope.direction)) return false;
-    if (scope.size !== undefined && sizeMin !== null && sizeMax !== null && (scope.size < sizeMin || scope.size > sizeMax)) return false;
     if (scope.outline !== undefined && outline !== null && !outline.includes(scope.outline)) return false;
     return true;
   };

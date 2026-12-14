@@ -70,20 +70,18 @@ function rgbaOf(decoded: Decoded): Uint8Array {
 }
 
 /**
- * What a check is given for a sheet: the decoded image (with its palette indices when it is an indexed PNG), the cells, the atlas and the lock.
- * The scale is the atlas's `meta.scale`; an image with no atlas is read at `fallbackScale` (the lock's `pixel.exportScale` for an image made elsewhere), else 1.
+ * What a check is given for a sheet: the decoded image, the cells, the atlas and the lock.
+ * The scale is the atlas's `meta.scale`; an image with no atlas is read at scale 1.
  */
-export function checkInputOf(sheet: string, png: Uint8Array, atlas: AtlasDocument | null, lock: unknown, fallbackScale = 1): CheckInput {
+export function checkInputOf(sheet: string, png: Uint8Array, atlas: AtlasDocument | null, lock: unknown): CheckInput {
   const decoded = decodePng(Buffer.from(png));
-  const scale = atlas && typeof atlas.meta.scale === 'number' && Number.isFinite(atlas.meta.scale) && atlas.meta.scale > 0 ? atlas.meta.scale : fallbackScale;
+  const scale = atlas && typeof atlas.meta.scale === 'number' && Number.isFinite(atlas.meta.scale) && atlas.meta.scale > 0 ? atlas.meta.scale : 1;
   return {
     sheet,
     width: decoded.width,
     height: decoded.height,
     scale,
     pixels: rgbaOf(decoded),
-    indices: decoded.indices ?? null,
-    palette: decoded.palette ?? null,
     cells: cellsOf(atlas, decoded.width, decoded.height),
     atlas,
     lock,
@@ -125,7 +123,7 @@ export function runLockChecks(lock: unknown): Finding[] {
   const id = (lock as { direction?: unknown }).direction;
   if (typeof id !== 'string' || !Object.prototype.hasOwnProperty.call(directions, id)) return [];
   const direction = directions[id as keyof typeof directions];
-  const input: CheckInput = { sheet: LOCK_SHEET, width: 0, height: 0, scale: 1, pixels: new Uint8Array(0), indices: null, palette: null, cells: [], atlas: null, lock };
+  const input: CheckInput = { sheet: LOCK_SHEET, width: 0, height: 0, scale: 1, pixels: new Uint8Array(0), cells: [], atlas: null, lock };
   return direction.checks.filter(check => check.scope === 'lock').flatMap(check => check.run(input));
 }
 
@@ -186,17 +184,10 @@ export const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
 /** Why an image or its atlas cannot be judged: a message for the person who gave it, never a stack. */
 export class ImageCheckError extends Error {}
 
-/** The lock's `pixel.exportScale` when it is a whole number of at least 1, the scale an image with no atlas is held to; 1 otherwise. */
-function exportScaleOf(lock: unknown): number {
-  const pixel = lock !== null && typeof lock === 'object' ? (lock as { pixel?: unknown }).pixel : null;
-  const scale = pixel !== null && typeof pixel === 'object' ? (pixel as { exportScale?: unknown }).exportScale : null;
-  return typeof scale === 'number' && Number.isInteger(scale) && scale >= 1 ? scale : 1;
-}
-
 /**
  * Judges a PNG made outside Diorama against a project's lock (`check --image`, CHK-02): the checks of the direction run on it exactly
  * as on a sheet the exporter wrote, with the image's file name as the sheet. With `atlasPath` its cells and scale are the atlas's;
- * without one it is a single cell at the lock's `pixel.exportScale`. A file that is not a PNG, is too large or cannot be decoded
+ * without one it is a single cell at scale 1. A file that is not a PNG, is too large or cannot be decoded
  * is an `ImageCheckError`, never a crash: the input is as untrusted as a swatch file.
  */
 export function judgeImageFile(direction: ArtDirection, imagePath: string, atlasPath: string | undefined, lock: unknown): { sheet: string; findings: Finding[]; deviations: Finding[] } {
@@ -223,7 +214,7 @@ export function judgeImageFile(direction: ArtDirection, imagePath: string, atlas
   }
   let input: CheckInput;
   try {
-    input = checkInputOf(sheet, bytes, atlas, lock, exportScaleOf(lock));
+    input = checkInputOf(sheet, bytes, atlas, lock);
   } catch (err) {
     throw new ImageCheckError(`${sheet}: the image cannot be read as a PNG: ${(err as Error).message}`);
   }

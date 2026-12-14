@@ -10,17 +10,15 @@
  */
 
 import type { ArtDirection, ArtDirectionId } from '@diorama/core/direction';
+import { isRemovedDirection, removedDirectionHint } from '@diorama/schema';
 
-const volume: ArtDirection = { id: 'volume', backend: 'chromium', checks: [], ruleTags: [], trim: true };
+const volume: ArtDirection = { id: 'volume', backend: 'chromium', checks: [], ruleTags: [] };
 
 /** Every art direction, by the id a style lock names. */
 export const directions: Readonly<Record<ArtDirectionId, ArtDirection>> = { volume };
 
 /** The direction of a project with no style lock, and of one whose lock does not say. */
 export const DEFAULT_DIRECTION: ArtDirectionId = 'volume';
-
-/** The directions Diorama had and removed. */
-const REMOVED = new Set(['pixel', 'painted']);
 
 /** Whether an id is one of the registry's. */
 const isKnown = (id: string): id is ArtDirectionId => Object.prototype.hasOwnProperty.call(directions, id);
@@ -38,9 +36,7 @@ export function directionOfLock(text: string | null): ArtDirection {
     named = undefined;
   }
   if (named === undefined) return directions[DEFAULT_DIRECTION];
-  if (typeof named === 'string' && REMOVED.has(named)) {
-    throw new Error(`style.lock.json: the direction ${JSON.stringify(named)} was removed from Diorama on 2026-12-14. Diorama makes 2.5D assets (direction "volume"): set "direction" to "volume" in style.lock.json`);
-  }
+  if (typeof named === 'string' && isRemovedDirection(named)) throw new Error(`style.lock.json: ${removedDirectionHint(named)}`);
   if (typeof named !== 'string' || !isKnown(named)) {
     throw new Error(`style.lock.json: the direction ${JSON.stringify(named)} is not one of the known art directions (${Object.keys(directions).join(', ')}): set "direction" to one of them`);
   }

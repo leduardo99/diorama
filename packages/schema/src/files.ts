@@ -14,8 +14,8 @@ const sheetHash = z.strictObject({ pixels: str, atlas: str.nullable(), size: str
 
 /**
  * `tests/gate/exports-manifest.json`: named sets of sheets, each with its hashes. Version 1 is a record of sheets per set; version 2
- * (D-42) gives each set an optional `platform` next to its `sheets`: `any` for a set drawn with no browser, whose pixels and atlases are
- * the same on every machine, and none for a set that is only comparable on the manifest's own `platform`. A reader accepts both.
+ * gives each set its `sheets`. Every set is comparable only on the manifest's own `platform`; a version 2 file written when some sets
+ * recorded a `platform` of their own (`any`) still reads, and the tool that reads it ignores that field and does not write it back.
  */
 export const manifestSchema = z.discriminatedUnion('version', [
   z.strictObject({
@@ -26,7 +26,7 @@ export const manifestSchema = z.discriminatedUnion('version', [
   }),
   z.strictObject({
     version: z.literal(2),
-    /** `<platform>-<arch>` of the machine that hashed the sheets: the platform of every set that records none. */
+    /** `<platform>-<arch>` of the machine that hashed the sheets: the platform every set is compared on. */
     platform: str,
     sets: z.record(str, z.strictObject({ platform: str.optional(), sheets: z.record(str, sheetHash) })),
   }),

@@ -49,7 +49,6 @@ export function formatStyleLock(lock: StyleLock): string {
     version: lock.version,
     direction: lock.direction,
     palette: { ...(palette.source ? { source: palette.source } : {}), tokens: palette.tokens, ramps: palette.ramps, highlights: palette.highlights },
-    ...(lock.pixel ? { pixel: lock.pixel } : {}),
     outline: { mode: outline.mode, ...(outline.token !== undefined ? { token: outline.token } : {}) },
     light: lock.light,
     camera: { tilt: camera.tilt, ...(camera.heightBoost !== undefined ? { heightBoost: camera.heightBoost } : {}) },

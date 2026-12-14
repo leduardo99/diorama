@@ -16,7 +16,7 @@ import { spawnSync } from 'node:child_process';
 import { join, relative, resolve } from 'node:path';
 import { createRenderCache } from '../../apps/cli/render/cache.js';
 import { createKeyer } from '../../apps/cli/render/key.js';
-import { ABSENT, createLockReads, createLockStamp, lockHashOf, lockValueAt, orderPath } from '../../apps/cli/render/lock-hash.js';
+import { ABSENT, createLockReads, createLockStamp, lockHashOf, lockValueAt } from '../../apps/cli/render/lock-hash.js';
 import { nodeCacheStore, nodeSourceReader } from '../../apps/cli/render/node-store.js';
 import { renderSheet } from '../../apps/cli/render/render-sheet.js';
 import { stubSession } from './stub-session.js';
@@ -81,11 +81,10 @@ const setToken = (project: { dir: string }, name: string, from: string, to: stri
   assert.equal(lockValueAt(lock, 'facings'), '4');
   assert.equal(lockValueAt(lock, 'version'), '1');
   assert.equal(lockValueAt(lock, 'palette.tokens.no.such'), ABSENT, 'a token the lock lacks is ABSENT, never a color');
-  assert.equal(lockValueAt(lock, 'pixel.size'), ABSENT, 'a field of the lock\'s roots that this lock lacks is ABSENT');
   assert.equal(lockValueAt({ ...lock, facings: undefined }, 'facings'), ABSENT, 'a field the lock lacks is ABSENT');
   assert.equal(lockValueAt(lock, 'palette.tokens'), JSON.stringify(Object.entries(lock.palette.tokens)), 'the whole palette keeps the lock order');
-  assert.equal(lockValueAt(lock, orderPath(['stone', 'ink', 'wood'])), '["ink","wood","stone"]', 'order: the named tokens as the lock lists them');
-  for (const unknown of ['nothing', 'nothing.at.all', 'camera.', '.camera', 'cameratilt', 'palette.order:{not json']) assert.equal(lockValueAt(lock, unknown), undefined, `"${unknown}" is no path of the lock: never equal to a recorded value`);
+  for (const unknown of ['nothing', 'nothing.at.all', 'camera.', '.camera', 'cameratilt', 'pixel.size', 'pixel']) assert.equal(lockValueAt(lock, unknown), undefined, `"${unknown}" is no path of the lock: never equal to a recorded value`);
+  assert.equal(lockValueAt(lock, 'palette.order:["ink","wood"]'), ABSENT, 'the palette order of a PNG is no path of the lock any more: nothing in the palette answers it');
   assert.equal(lockValueAt(undefined, '*'), undefined, 'a lock that is not JSON answers nothing');
   assert.equal(lockValueAt(null, 'camera.tilt'), undefined, 'a null lock answers nothing');
 }
@@ -197,21 +196,6 @@ try {
   const restored = await pass();
   assert.deepEqual(restored.drawn, [], 'the cube as it was is served from what was stored for it');
   assert.equal(hashOf(restored.cube), hashOf(first.cube), 'and says the lockHash it had');
-
-  // The order of two colors a sheet uses is part of its PNG: a sheet that asks for it is drawn again when one of them moves past the other.
-  const RAMP = 'props/ramp.ts';
-  const ordered = stubSession({ projectDir: p.dir, counter, reads: { [RAMP]: [orderPath(['wood', 'woodLit'])] } });
-  const withOrder = async () => {
-    counter.sheets.length = 0;
-    await renderSheet(ordered, { project: p.name, sheet: RAMP, options: { mockup: false, trim: false, noJson: false } }, caching, createLockStamp(sources.read, sources.list, p.rel));
-    return [...counter.sheets];
-  };
-  assert.deepEqual(await withOrder(), [RAMP], 'a sheet reading an order is drawn once');
-  assert.deepEqual(await withOrder(), [], 'and then served');
-  editLock(p, (lock) => { const { stone, ...rest } = lock.palette.tokens; lock.palette.tokens = { ...rest, stone }; });
-  assert.deepEqual(await withOrder(), [], 'a color it does not name moving in the lock draws nothing');
-  editLock(p, (lock) => { const { woodLit, ...rest } = lock.palette.tokens; lock.palette.tokens = { ...rest, woodLit }; });
-  assert.deepEqual(await withOrder(), [RAMP], 'a color it names moving past another draws that sheet');
 
   // A field of the lock both sheets read (facings): both are drawn again. A field neither reads (outline, light, camera): nothing.
   editLock(p, (lock) => { lock.facings = 8; });

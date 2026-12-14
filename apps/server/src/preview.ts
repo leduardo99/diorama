@@ -2,8 +2,8 @@
  * The preview route (`GET /__api/preview?project=<id>&sheet=<sheet>&page=<n>`, REND-01, D-29, D-45): a sheet page's image,
  * answered from the project's render cache (`<project>/.diorama/cache/`, apps/cli/render/cache.ts), so what the viewer shows
  * is the image export writes and the checks read. The server never renders: on a cache hit it answers the stored bytes (200),
- * and on a miss it queues the existing `export` job for that one sheet and answers with the job (202), which keeps Chromium and
- * the pixel worker in the command's process and the queue's one-export-at-a-time rule.
+ * and on a miss it queues the existing `export` job for that one sheet and answers with the job (202), which keeps Chromium
+ * in the command's process and the queue's one-export-at-a-time rule.
  *
  * The key is computed exactly as the exporter computes it: the sheet's closure by content, the engine hash, the backend's id and
  * version (apps/cli/render/versions.ts), the project's default export options, and the lock values the entry read

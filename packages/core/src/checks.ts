@@ -20,7 +20,7 @@ export type CheckTier = 'A1' | 'A2' | 'J';
  * finding only when the measure is strictly past the limit the rule names.
  */
 export interface Finding {
-  /** The id of the rule it enforces, as the rules search lists it: `PX-02`. */
+  /** The id of the rule it enforces, as the rules search lists it: `J-01`. */
   rule: string;
   tier: CheckTier;
   /** The sheet, from the project's `sheets/` without the extension: `props/crate`. */
@@ -58,14 +58,10 @@ export interface CheckInput {
   sheet: string;
   width: number;
   height: number;
-  /** The whole-number scale the image was written at (the lock's `exportScale`); 1 when it was not scaled. A cell's art pixel is `scale` image pixels across. */
+  /** The whole-number scale the image was written at (the atlas's `meta.scale`); 1 when it was not scaled. A cell's art pixel is `scale` image pixels across. */
   scale: number;
   /** The image as RGBA bytes, row after row. */
   pixels: Uint8Array;
-  /** The palette indices row after row, when the image is an indexed PNG (0 is clear); null for an RGBA image. */
-  indices: Uint8Array | null;
-  /** The PLTE bytes (red, green, blue per entry, entry 0 first), when the image is indexed; null otherwise. */
-  palette: Uint8Array | null;
   /** The cells of the sheet in the order the atlas lists them. One cell covering the whole image when the sheet has no atlas. */
   cells: CheckCell[];
   /** The atlas of the sheet, already read through the schema; null for a single image without one. */

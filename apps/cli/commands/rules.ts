@@ -1,8 +1,8 @@
 /**
  * `npm run rules -- search <words> [--project <name>] [--json]` and `npm run rules -- show <id> [--json]`: the rules knowledge
  * base (RULE-03, D-23). `search` answers "which rules apply to what I am drawing", at most five, each with its statement, its
- * tier, the check that enforces it and one citation; with `--project` the rules are held to that project's direction, character
- * size and outline mode. `show` prints one rule in full: why it exists, what to change and every source.
+ * tier, the check that enforces it and one citation; with `--project` the rules are held to that project's direction and
+ * outline mode. `show` prints one rule in full: why it exists, what to change and every source.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,7 +18,7 @@ function refuse(message: string, hint?: string): never {
   throw new Error(hint ? `${message}\n${hint}` : message);
 }
 
-/** The scope of a project: its direction, and from its lock the character size and the outline mode (a project with no lock is a volume project, as everywhere). */
+/** The scope of a project: its direction, and from its lock the outline mode (a project with no lock is a volume project, as everywhere). */
 function scopeOf(name: string, root: string): RulesScope {
   const ref = findProject(name, root);
   if (!ref) {
@@ -31,7 +31,6 @@ function scopeOf(name: string, root: string): RulesScope {
     const lock = parseStyleLock(readFileSync(file, 'utf8'), `${ref.rel}/style.lock.json`);
     if (lock.ok) {
       scope.outline = lock.value.outline.mode;
-      if (lock.value.pixel) scope.size = lock.value.pixel.size;
     }
   }
   return scope;

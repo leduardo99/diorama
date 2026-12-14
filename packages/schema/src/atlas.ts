@@ -398,7 +398,7 @@ const metaOf = <D extends z.ZodType>(dataSchema: D) =>
     rows: num.optional(),
     /** Contract 2: the hash of the style-lock reads this sheet was drawn from (`sha256` of `{ version, reads }`); it changes only when what the sheet read changes. Absent for a project with no lock. */
     lockHash: str.optional(),
-    /** Contract 2: how a player samples the image when it draws it scaled. Absent means `linear`; `nearest` is for pixel art, where a soft edge is a wrong edge. */
+    /** Contract 2: how a player samples the image when it draws it scaled. Absent means `linear`; `nearest` keeps hard edges. No exporter writes it today. */
     filter: z.enum(['nearest', 'linear']).optional(),
     /** Contract 2: the whole-number scale the sheet is meant to be shown at. A suggestion: a player scales by whole numbers only. */
     displayScale: z.number().int().min(1).optional(),

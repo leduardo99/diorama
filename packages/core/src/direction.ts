@@ -1,7 +1,8 @@
 /**
  * The art direction a project works in (ARCH-04, D-44): the one place that says which renderer draws its sheets, which checks
- * judge them, which rules apply and which presets start it. A direction is data plus the checks it brings, held in a registry
- * (apps/cli/directions.ts) and chosen by the style lock's `direction`, so no code outside the registry asks "is this pixel art?".
+ * judge them and which rules apply. A direction is data plus the checks it brings, held in a registry (apps/cli/direction-registry.ts)
+ * and chosen by the style lock's `direction`, so no code outside the registry asks which direction a project is. Diorama has one
+ * direction today, `volume`; the type and the registry stay so that a later direction is one more entry, not a rewrite.
  *
  * Types only.
  */
@@ -22,6 +23,4 @@ export interface ArtDirection {
   checks: Check[];
   /** The tags of the rules that apply, for the rules search. */
   ruleTags: string[];
-  /** Whether `--trim` applies to its sheets. */
-  trim: boolean;
 }

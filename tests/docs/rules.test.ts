@@ -118,10 +118,10 @@ function lintRules(root: string, checks: readonly Check[]): string[] {
 
 const scratch = mkdtempSync(join(tmpdir(), 'diorama-02-10-lint-'));
 process.on('exit', () => rmSync(scratch, { recursive: true, force: true }));
-// The good rule is a committed judgment rule made into an exact one of a synthetic id (`PX-02`, which the schema allows): the repository holds no exact rule
+// The good rule is a committed judgment rule made into an exact one of a synthetic id (`CL-02`, which the schema allows): the repository holds no exact rule
 // any more, and what the lint refuses is shown on small folders, whatever rules the real folder holds.
 const { review: _review, ...judgment } = parseRule(readFileSync(join(ROOT, RULES_DIR, 'J-01.json'), 'utf8')).value as Rule;
-const good: Rule = { ...judgment, id: 'PX-02', tier: 'A1', check: 'color-budget' };
+const good: Rule = { ...judgment, id: 'CL-02', tier: 'A1', check: 'color-budget' };
 const check = (id: string, rules: string[]): Check => ({ id, rules, tier: 'A1', run: () => [] });
 let folders = 0;
 function folderOf(files: Record<string, unknown>): string {
@@ -130,19 +130,21 @@ function folderOf(files: Record<string, unknown>): string {
   for (const [name, content] of Object.entries(files)) writeFileSync(join(root, RULES_DIR, name), typeof content === 'string' ? content : JSON.stringify(content, null, 2));
   return root;
 }
-const lintOf = (files: Record<string, unknown>, checks: Check[] = [check('color-budget', ['PX-02'])]) => lintRules(folderOf(files), checks);
+const lintOf = (files: Record<string, unknown>, checks: Check[] = [check('color-budget', ['CL-02'])]) => lintRules(folderOf(files), checks);
 const only = (problems: string[], pattern: RegExp) => problems.filter(problem => pattern.test(problem));
 
 // Test 4a: a clean folder passes; a folder with no rule file, an unparsable file and a schema error each fail.
 {
-  assert.deepEqual(lintOf({ 'PX-02.json': good }), [], 'the good rule lints clean');
+  assert.deepEqual(lintOf({ 'CL-02.json': good }), [], 'the good rule lints clean');
   assert.deepEqual(lintOf({}), ['rules/ holds no rule file'], 'a rules/ folder with no rule file fails');
-  assert.ok(only(lintOf({ 'PX-02.json': '{ nope' }), /not-json|PX-02\.json/).length > 0, 'a file that is not JSON fails');
-  assert.ok(only(lintOf({ 'PX-02.json': { ...good, surprise: 1 } }), /unknown-key/).length > 0, 'an unknown field is refused');
-  for (const field of ['statement', 'fix', 'why', 'title'] as const) assert.ok(lintOf({ 'PX-02.json': { ...good, [field]: '' } }).length > 0, `an empty ${field} is refused`);
-  assert.ok(lintOf({ 'PX-02.json': { ...good, sources: [] } }).length > 0, 'a rule with no source is refused');
+  assert.ok(only(lintOf({ 'CL-02.json': '{ nope' }), /not-json|CL-02\.json/).length > 0, 'a file that is not JSON fails');
+  assert.ok(only(lintOf({ 'CL-02.json': { ...good, surprise: 1 } }), /unknown-key/).length > 0, 'an unknown field is refused');
+  for (const field of ['statement', 'fix', 'why', 'title'] as const) assert.ok(lintOf({ 'CL-02.json': { ...good, [field]: '' } }).length > 0, `an empty ${field} is refused`);
+  assert.ok(lintOf({ 'CL-02.json': { ...good, sources: [] } }).length > 0, 'a rule with no source is refused');
   assert.equal(ruleSchema.safeParse({ ...good, appliesTo: { tags: [] } }).success, true, 'appliesTo.tags may be empty');
-  assert.equal(ruleSchema.safeParse({ ...good, appliesTo: { tags: [], size: [48, 16] } }).success, false, 'a size range runs from small to large');
+  assert.equal(ruleSchema.safeParse({ ...good, appliesTo: { tags: [], size: [16, 48] } }).success, false, 'a size range is not a field of a rule any more');
+  assert.equal(ruleSchema.safeParse({ ...good, id: 'PX-02' }).success, false, 'the pixel area is gone');
+  assert.equal(ruleSchema.safeParse({ ...good, direction: ['pixel'] }).success, false, 'a rule names the volume direction');
   const { approvedBy: _who, ...unsigned } = good;
   assert.equal(ruleSchema.safeParse({ ...unsigned, status: 'approved' }).success, false, 'an approved rule says who approved it');
   assert.equal(ruleSchema.safeParse({ ...unsigned, status: 'approved', approvedBy: 'the maintainer' }).success, true);
@@ -152,15 +154,15 @@ const only = (problems: string[], pattern: RegExp) => problems.filter(problem =>
 
 // Test 4b, RULE-01: the id equals the file name, in case too; ids that differ only in case cannot both exist; ids are uppercase <AREA>-<NN>.
 {
-  assert.ok(only(lintOf({ 'PX-03.json': good }), /does not match the file name/).length > 0, 'an id that is not its file name fails');
+  assert.ok(only(lintOf({ 'CL-03.json': good }), /does not match the file name/).length > 0, 'an id that is not its file name fails');
   assert.ok(only(lintOf({ 'px-02.json': good }), /does not match the file name/).length > 0, 'a lowercase file name for an uppercase id fails');
   assert.equal(ruleSchema.safeParse({ ...good, id: 'px-02' }).success, false, 'a lowercase id is not an id');
-  assert.equal(ruleSchema.safeParse({ ...good, id: 'ZZ-02' }).success, false, 'the area is one of PX, CL, OL, TL, AN, J');
-  assert.equal(ruleSchema.safeParse({ ...good, id: 'PX-2' }).success, false, 'two digits');
+  assert.equal(ruleSchema.safeParse({ ...good, id: 'ZZ-02' }).success, false, 'the area is one of LT, TX, SV, CL, OL, TL, AN, J');
+  assert.equal(ruleSchema.safeParse({ ...good, id: 'CL-2' }).success, false, 'two digits');
   // Ids are uppercase by the schema and equal their file name, so two ids that differ only in case cannot both exist, on any file system.
-  assert.ok(only(lintOf({ 'PX-03.json': good, 'PX-02.json': good }), /PX-03\.json: the id "PX-02" does not match/).length > 0, 'two files for one id fail: the one whose name is not its id is refused');
-  const sorted = ruleFiles(folderOf({ 'PX-10.json': good, 'PX-02.json': good, 'AN-01.json': good, 'index.json': '{}', 'notes.txt': 'x' }));
-  assert.deepEqual(sorted, ['AN-01.json', 'PX-02.json', 'PX-10.json'], 'files are read in code-unit order, the index and other files left out');
+  assert.ok(only(lintOf({ 'CL-03.json': good, 'CL-02.json': good }), /CL-03\.json: the id "CL-02" does not match/).length > 0, 'two files for one id fail: the one whose name is not its id is refused');
+  const sorted = ruleFiles(folderOf({ 'CL-10.json': good, 'CL-02.json': good, 'AN-01.json': good, 'index.json': '{}', 'notes.txt': 'x' }));
+  assert.deepEqual(sorted, ['AN-01.json', 'CL-02.json', 'CL-10.json'], 'files are read in code-unit order, the index and other files left out');
 }
 
 // Test 4c, RULE-01 statement: at most 160 code points, counted as characters, not UTF-16 units.
@@ -174,59 +176,59 @@ const only = (problems: string[], pattern: RegExp) => problems.filter(problem =>
 
 // Test 4d, RULE-04: the content licence of the stored text is not NC, ND, unknown or empty; the licence of a source may be anything stated.
 {
-  for (const licence of ['CC BY-NC 4.0', 'CC-BY-ND', 'unknown', 'Non-Commercial', 'no derivatives']) assert.ok(only(lintOf({ 'PX-02.json': { ...good, content: { origin: 'original', licence } } }), /content\.licence/).length > 0, `${licence} is refused`);
-  assert.ok(lintOf({ 'PX-02.json': { ...good, content: { origin: 'original', licence: '' } } }).length > 0, 'an empty content licence fails');
-  for (const licence of ['MIT', 'CC BY 4.0', 'CC0']) assert.deepEqual(only(lintOf({ 'PX-02.json': { ...good, content: { origin: 'original', licence } } }), /content\.licence/), [], `${licence} is accepted`);
+  for (const licence of ['CC BY-NC 4.0', 'CC-BY-ND', 'unknown', 'Non-Commercial', 'no derivatives']) assert.ok(only(lintOf({ 'CL-02.json': { ...good, content: { origin: 'original', licence } } }), /content\.licence/).length > 0, `${licence} is refused`);
+  assert.ok(lintOf({ 'CL-02.json': { ...good, content: { origin: 'original', licence: '' } } }).length > 0, 'an empty content licence fails');
+  for (const licence of ['MIT', 'CC BY 4.0', 'CC0']) assert.deepEqual(only(lintOf({ 'CL-02.json': { ...good, content: { origin: 'original', licence } } }), /content\.licence/), [], `${licence} is accepted`);
   for (const sourceLicence of ['none-stated', 'all-rights-reserved', 'CC BY-NC 4.0']) {
     const sources = [{ ...good.sources[0], sourceLicence }];
-    assert.deepEqual(lintOf({ 'PX-02.json': { ...good, sources } }), [], `a source whose page says "${sourceLicence}" is provenance only`);
+    assert.deepEqual(lintOf({ 'CL-02.json': { ...good, sources } }), [], `a source whose page says "${sourceLicence}" is provenance only`);
   }
-  assert.ok(lintOf({ 'PX-02.json': { ...good, sources: [{ ...good.sources[0], sourceLicence: '' }] } }).length > 0, 'a source records what its page says, even if that is "none-stated"');
-  assert.ok(lintOf({ 'PX-02.json': { ...good, sources: [{ ...good.sources[0], accessed: '2026-02-30' }] } }).length > 0, 'an access date is a real date');
-  assert.ok(lintOf({ 'PX-02.json': { ...good, sources: [{ ...good.sources[0], url: 'not a url' }] } }).length > 0, 'a source has a URL');
+  assert.ok(lintOf({ 'CL-02.json': { ...good, sources: [{ ...good.sources[0], sourceLicence: '' }] } }).length > 0, 'a source records what its page says, even if that is "none-stated"');
+  assert.ok(lintOf({ 'CL-02.json': { ...good, sources: [{ ...good.sources[0], accessed: '2026-02-30' }] } }).length > 0, 'an access date is a real date');
+  assert.ok(lintOf({ 'CL-02.json': { ...good, sources: [{ ...good.sources[0], url: 'not a url' }] } }).length > 0, 'a source has a URL');
 }
 
 // Test 4e, RULE-04 encoding and injection (T-02-27): hidden and bidirectional characters, non-NFC text and an assistant's voice.
 {
   for (const [name, character] of [['zero-width space', '​'], ['left-to-right mark', '‎'], ['right-to-left override', '‮'], ['isolate', '⁦'], ['byte order mark', '﻿'], ['soft hyphen', '­'], ['tag character', '\u{E0041}'], ['control character', '\u0007']] as const) {
-    assert.ok(only(lintOf({ 'PX-02.json': { ...good, why: `${good.why} a${character}b` } }), /hidden, bidirectional, format or control/).length > 0, `a ${name} is refused`);
+    assert.ok(only(lintOf({ 'CL-02.json': { ...good, why: `${good.why} a${character}b` } }), /hidden, bidirectional, format or control/).length > 0, `a ${name} is refused`);
   }
-  assert.ok(only(lintOf({ 'PX-02.json': { ...good, fix: 'café' } }), /not NFC/).length > 0, 'a decomposed string is refused');
-  assert.deepEqual(lintOf({ 'PX-02.json': { ...good, fix: 'café' } }), [], 'a composed one is fine');
+  assert.ok(only(lintOf({ 'CL-02.json': { ...good, fix: 'café' } }), /not NFC/).length > 0, 'a decomposed string is refused');
+  assert.deepEqual(lintOf({ 'CL-02.json': { ...good, fix: 'café' } }), [], 'a composed one is fine');
   for (const text of ['As an AI I would say fewer colors', 'I cannot draw this', "I'm sorry, but", 'Certainly! Here is', 'as a language model']) {
-    assert.ok(only(lintOf({ 'PX-02.json': { ...good, why: text } }), /assistant/).length > 0, `"${text}" reads as an assistant`);
+    assert.ok(only(lintOf({ 'CL-02.json': { ...good, why: text } }), /assistant/).length > 0, `"${text}" reads as an assistant`);
   }
 }
 
 // Test 5, RULE-05: both directions between rules and checks, each pairing once, sorted by rule then check.
 {
-  assert.deepEqual(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02']), check('second', ['PX-02'])]), [], 'a rule named by two checks is covered once, with no problem');
-  assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02']), check('second', ['PX-02'])]), /does not cite/).length === 0);
-  assert.ok(only(lintOf({ 'PX-02.json': good }, []), /not registered/).length > 0, 'an A1 rule whose check is not registered fails');
-  assert.ok(only(lintOf({ 'PX-02.json': { ...good, check: null } }), /names no check/).length > 0, 'an A1 rule with check null fails');
-  assert.deepEqual(lintOf({ 'PX-02.json': { ...good, tier: 'J', check: null, review: ['gray'] } }, []), [], 'a judgement rule needs no check: it names the review image that serves it');
-  assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', [])]), /cites no rule/).length > 0, 'a registered check that cites no rule fails');
-  assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02', 'PX-77'])]), /PX-77/).length > 0, 'a check citing a rule that does not exist fails');
-  assert.ok(only(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02']), check('other', ['PX-88'])]), /PX-88/).length > 0, 'a second check citing nothing real fails');
-  assert.deepEqual(lintOf({ 'PX-02.json': good }, [check('color-budget', ['PX-02', 'PX-02'])]), [], 'a rule cited twice by one check is one pairing');
-  const unpaired = lintOf({ 'PX-02.json': good, 'PX-03.json': { ...good, id: 'PX-03', check: 'other' } }, [check('color-budget', ['PX-02']), check('other', ['PX-04']), check('third', ['PX-09'])]);
+  assert.deepEqual(lintOf({ 'CL-02.json': good }, [check('color-budget', ['CL-02']), check('second', ['CL-02'])]), [], 'a rule named by two checks is covered once, with no problem');
+  assert.ok(only(lintOf({ 'CL-02.json': good }, [check('color-budget', ['CL-02']), check('second', ['CL-02'])]), /does not cite/).length === 0);
+  assert.ok(only(lintOf({ 'CL-02.json': good }, []), /not registered/).length > 0, 'an A1 rule whose check is not registered fails');
+  assert.ok(only(lintOf({ 'CL-02.json': { ...good, check: null } }), /names no check/).length > 0, 'an A1 rule with check null fails');
+  assert.deepEqual(lintOf({ 'CL-02.json': { ...good, tier: 'J', check: null, review: ['gray'] } }, []), [], 'a judgement rule needs no check: it names the review image that serves it');
+  assert.ok(only(lintOf({ 'CL-02.json': good }, [check('color-budget', [])]), /cites no rule/).length > 0, 'a registered check that cites no rule fails');
+  assert.ok(only(lintOf({ 'CL-02.json': good }, [check('color-budget', ['CL-02', 'CL-77'])]), /CL-77/).length > 0, 'a check citing a rule that does not exist fails');
+  assert.ok(only(lintOf({ 'CL-02.json': good }, [check('color-budget', ['CL-02']), check('other', ['CL-88'])]), /CL-88/).length > 0, 'a second check citing nothing real fails');
+  assert.deepEqual(lintOf({ 'CL-02.json': good }, [check('color-budget', ['CL-02', 'CL-02'])]), [], 'a rule cited twice by one check is one pairing');
+  const unpaired = lintOf({ 'CL-02.json': good, 'CL-03.json': { ...good, id: 'CL-03', check: 'other' } }, [check('color-budget', ['CL-02']), check('other', ['CL-04']), check('third', ['CL-09'])]);
   assert.deepEqual(unpaired, [
-    'PX-03 names the check "other", which does not cite it back',
-    'the check "other" cites PX-04, and no rules/PX-04.json exists',
-    'the check "third" cites PX-09, and no rules/PX-09.json exists',
+    'CL-03 names the check "other", which does not cite it back',
+    'the check "other" cites CL-04, and no rules/CL-04.json exists',
+    'the check "third" cites CL-09, and no rules/CL-09.json exists',
   ], 'missing pairs are listed by rule id, then check id');
 }
 
 // Test 4, D-26: a judgment rule is looked at in a review image and is never passed, failed or scored.
 {
   const judgment = { ...good, tier: 'J', check: null, review: ['gray', 'silhouette'] };
-  assert.deepEqual(lintOf({ 'PX-02.json': judgment }, []), [], 'a judgment rule with its review images and no check lints clean');
+  assert.deepEqual(lintOf({ 'CL-02.json': judgment }, []), [], 'a judgment rule with its review images and no check lints clean');
   const { review: _review, ...withoutReview } = judgment;
-  assert.ok(only(lintOf({ 'PX-02.json': withoutReview }, []), /review \[missing\]|review.*names the review image/).length > 0, 'a judgment rule with no review image fails');
-  assert.ok(only(lintOf({ 'PX-02.json': { ...judgment, review: [] } }, []), /review/).length > 0, 'an empty list of review images fails');
-  assert.ok(only(lintOf({ 'PX-02.json': { ...judgment, check: 'color-budget' } }, [check('color-budget', ['PX-02'])]), /has no check/).length > 0, 'a judgment rule with a check fails: it cannot pass or fail');
-  assert.ok(only(lintOf({ 'PX-02.json': { ...good, review: ['gray'] } }), /only a judgment/).length > 0, 'an exact (A1) rule with a review image only fails');
-  assert.ok(only(lintOf({ 'PX-02.json': { ...judgment, review: ['sepia'] } }, []), /review/).length > 0, 'a review image that does not exist fails');
+  assert.ok(only(lintOf({ 'CL-02.json': withoutReview }, []), /review \[missing\]|review.*names the review image/).length > 0, 'a judgment rule with no review image fails');
+  assert.ok(only(lintOf({ 'CL-02.json': { ...judgment, review: [] } }, []), /review/).length > 0, 'an empty list of review images fails');
+  assert.ok(only(lintOf({ 'CL-02.json': { ...judgment, check: 'color-budget' } }, [check('color-budget', ['CL-02'])]), /has no check/).length > 0, 'a judgment rule with a check fails: it cannot pass or fail');
+  assert.ok(only(lintOf({ 'CL-02.json': { ...good, review: ['gray'] } }), /only a judgment/).length > 0, 'an exact (A1) rule with a review image only fails');
+  assert.ok(only(lintOf({ 'CL-02.json': { ...judgment, review: ['sepia'] } }, []), /review/).length > 0, 'a review image that does not exist fails');
   assert.equal(ruleSchema.safeParse({ ...good, tier: 'A2', review: ['gray'] }).success, false, 'a measured (A2) rule has no review image either');
   assert.equal(ruleSchema.safeParse({ ...judgment, threshold: 3 }).success, true, 'the schema does not forbid a threshold text on a judgment rule; the J rules of this repository carry none');
 }

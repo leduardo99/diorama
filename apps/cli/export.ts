@@ -705,9 +705,8 @@ async function main() {
   }
 
   // The project's art direction (its style lock's, apps/cli/directions.ts) picks the backend. Vite and Chromium start when the first
-  // session opens, never before: a run with nothing to render does not pay for them, and a pixel project starts neither.
+  // session opens, never before: a run with nothing to render does not pay for them.
   const direction = directionOf(ref);
-  if (args.trim && !direction.trim) console.log(pc.gray(`  --trim does not apply to a ${direction.id} project: its sheets keep their cells whole.`));
   const backend = backendFor(direction, { rootDir, serverUrl: args.serverUrl });
   const project = { dir: ref.rel, name: projectName };
 

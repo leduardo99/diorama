@@ -49,8 +49,8 @@ export interface AtlasInfo {
    */
   character: { name: string; label: string } | null;
   /**
-   * How a player samples the image when it shows it scaled (`meta.filter`): `nearest` for pixel art, where a soft edge is a wrong
-   * edge, `linear` for the rest. null when the atlas says nothing or says something that is neither word: the viewer shows it smooth.
+   * How a player samples the image when it shows it scaled (`meta.filter`): `nearest` for hard edges, `linear` for
+   * soft ones. null when the atlas says nothing or says something that is neither word: the viewer shows it smooth.
    */
   filter: 'nearest' | 'linear' | null;
   /** The whole number the sheet is meant to be shown at (`meta.displayScale`); null when the atlas has none or it is not a whole number of at least 1. */

@@ -1,7 +1,7 @@
 /**
  * The hash of a style lock (D-38): the sha256 of its canonical JSON, so the order of the keys of the file does not change it and
  * the order inside a ramp does. A Chromium sheet's read-set is the single entry `'*'` holding this hash (coarse: a sheet re-renders
- * when anything in the lock changes); a pixel sheet's read-set is exact: the tokens and fields it read, each with its value
+ * when anything in the lock changes); a backend that reports exact reads lists the tokens and fields it read, each with its value
  * (`lockValueAt`, the one resolver every reader of a read-set uses).
  *
  * The hash an atlas carries (`meta.lockHash`, D-38) is not the lock's: it is `lockHashOfStamp`, the hash of the lock's version
@@ -11,7 +11,7 @@
  */
 
 import { posix } from 'node:path';
-import { byCodeUnit, canonicalJson, sha256 } from '../hashing.js';
+import { canonicalJson, sha256 } from '../hashing.js';
 import { STYLE_LOCK, type ListDir, type SourceRead } from './closure.js';
 
 /** The read-set key that stands for the whole lock. */
@@ -45,15 +45,9 @@ export interface LockStamp {
 export const ABSENT = '\u0000absent';
 
 /** The first segment of the read-set paths that name a field of the lock; a path under any other root is not a path of the lock. */
-const ROOTS = new Set(['version', 'direction', 'palette', 'pixel', 'outline', 'light', 'camera', 'scale', 'facings', 'overrides']);
+const ROOTS = new Set(['version', 'direction', 'palette', 'outline', 'light', 'camera', 'scale', 'facings', 'overrides']);
 
 const TOKENS = 'palette.tokens';
-const ORDER = 'palette.order:';
-
-/** The read-set path that says "the lock order of these tokens": `palette.order:` and the names as a JSON list, sorted by code unit. */
-export function orderPath(tokens: readonly string[]): string {
-  return `${ORDER}${JSON.stringify([...tokens].sort(byCodeUnit))}`;
-}
 
 /**
  * What a read-set path says in a style lock (D-38, LOCK-03): the one resolver `renderSheet` and every other cache reader use, with
@@ -62,8 +56,7 @@ export function orderPath(tokens: readonly string[]): string {
  *   `*`                       the hash of the whole lock (`lockHashOf`)
  *   `palette.tokens.<name>`   the token's color (the name may hold dots: `skin.2`)
  *   `palette.tokens`          every token with its color, in lock order (a drawing that reads the whole palette)
- *   `palette.order:<names>`   which of those tokens come first in the lock, as `orderPath` writes it (the PNG lists colors in that order)
- *   `pixel.size`, `outline`, `outline.mode`, `light`, `facings`, `version`, ...  the field: a string as it is, anything else as canonical JSON
+ *   `camera.tilt`, `outline`, `outline.mode`, `light`, `facings`, `version`, ...  the field: a string as it is, anything else as canonical JSON
  *
  * A path the lock does not have gives `ABSENT`, so a field that appears or goes away is a change. A path that is not a path of the
  * lock (an unknown root, an empty segment) gives undefined, which never equals a recorded value: the entry is stale, never wrongly current.
@@ -85,17 +78,6 @@ export function lockValueAt(lock: unknown, path: string): string | undefined {
     const name = path.slice(TOKENS.length + 1);
     const all = tokens();
     return all && Object.hasOwn(all, name) ? String(all[name]) : ABSENT;
-  }
-  if (path.startsWith(ORDER)) {
-    let wanted: unknown;
-    try {
-      wanted = JSON.parse(path.slice(ORDER.length));
-    } catch {
-      return undefined;
-    }
-    if (!Array.isArray(wanted) || wanted.some((name) => typeof name !== 'string')) return undefined;
-    const all = tokens();
-    return JSON.stringify(Object.keys(all ?? {}).filter((name) => wanted.includes(name)));
   }
   const segments = path.split('.');
   if (!ROOTS.has(segments[0]) || segments.some((segment) => segment === '')) return undefined;

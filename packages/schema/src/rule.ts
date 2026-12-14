@@ -16,11 +16,11 @@ import { validate, parseJson, type ParsedJson, type SchemaResult } from './issue
 
 const str = z.string().min(1);
 
-/** The areas a rule belongs to: PX pixel, CL color, OL outline, TL tile, AN animation, J judgement. */
-export const RULE_AREAS = ['PX', 'CL', 'OL', 'TL', 'AN', 'J'] as const;
+/** The areas a rule belongs to: LT light, TX texture, SV silhouette, CL color, OL outline, TL tile, AN animation, J judgement. */
+export const RULE_AREAS = ['LT', 'TX', 'SV', 'CL', 'OL', 'TL', 'AN', 'J'] as const;
 
-/** A rule id: an uppercase area and two digits, such as `PX-02`. It equals the file's name, so two ids that differ only in case cannot both exist. */
-export const ruleIdSchema = z.string().regex(/^(PX|CL|OL|TL|AN|J)-\d{2}$/, 'an id such as "PX-02": PX, CL, OL, TL, AN or J, a dash and two digits');
+/** A rule id: an uppercase area and two digits, such as `CL-02`. It equals the file's name, so two ids that differ only in case cannot both exist. */
+export const ruleIdSchema = z.string().regex(/^(LT|TX|SV|CL|OL|TL|AN|J)-\d{2}$/, 'an id such as "CL-02": LT, TX, SV, CL, OL, TL, AN or J, a dash and two digits');
 
 /** The longest statement, in code points (not UTF-16 units): a statement is one sentence an agent reads in a list. */
 export const MAX_STATEMENT_CODE_POINTS = 160;
@@ -50,16 +50,12 @@ const source = z.strictObject({
   sourceLicence: str,
 });
 
-const appliesTo = z
-  .strictObject({
-    /** The character heights in pixels the rule applies to, from the smallest to the largest; absent for any size. */
-    size: z.tuple([z.number().int().min(1), z.number().int().min(1)]).optional(),
-    /** The outline modes of the lock it applies to; absent for any. */
-    outline: z.array(z.enum(['none', 'single', 'selective'])).optional(),
-    /** Words that find the rule in a search. May be empty. */
-    tags: z.array(str),
-  })
-  .refine(value => value.size === undefined || value.size[0] <= value.size[1], { path: ['size'], message: 'size runs from the smallest to the largest: [min, max] with min no larger than max' });
+const appliesTo = z.strictObject({
+  /** The outline modes of the lock it applies to; absent for any. */
+  outline: z.array(z.enum(['none', 'single', 'selective'])).optional(),
+  /** Words that find the rule in a search. May be empty. */
+  tags: z.array(str),
+});
 
 /** A rule file. */
 export const ruleSchema = z
@@ -72,7 +68,8 @@ export const ruleSchema = z
     why: str,
     /** `A1` is exact and measured, `A2` is measured against a threshold, `J` is a judgement for a reviewer. */
     tier: z.enum(['A1', 'A2', 'J']),
-    direction: z.array(z.enum(['pixel', 'painted', 'volume'])).min(1),
+    /** The art directions the rule applies to: `volume`, the one direction Diorama has (the list stays so a later direction can share a rule). */
+    direction: z.array(z.enum(['volume'])).min(1),
     appliesTo,
     /** The id of the check that enforces it; null when none does (not allowed for an A1 rule: the lint says so, and a judgment rule has none by the schema). */
     check: str.nullable(),
@@ -100,10 +97,9 @@ export const ruleSchema = z
 /** A rule file as it reads. */
 export type Rule = z.infer<typeof ruleSchema>;
 
-/** The scope a search is held to: the project's direction, the character size of its lock and its outline mode. */
+/** The scope a search is held to: the project's direction and the outline mode of its lock. */
 const scope = z.strictObject({
-  direction: z.enum(['pixel', 'painted', 'volume']).optional(),
-  size: z.number().int().optional(),
+  direction: z.enum(['volume']).optional(),
   outline: z.enum(['none', 'single', 'selective']).optional(),
 });
 
