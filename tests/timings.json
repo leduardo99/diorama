@@ -18,6 +18,7 @@
   "tests/cli/lock-rerender.test.ts": 66.2,
   "tests/cli/manifest.test.ts": 35.6,
   "tests/cli/render-cache.test.ts": 51.3,
+  "tests/cli/render-pool.test.ts": 20.0,
   "tests/cli/render-sheet.test.ts": 27.9,
   "tests/cli/rules-search.test.ts": 28.2,
   "tests/cli/trim.test.ts": 0.2,
