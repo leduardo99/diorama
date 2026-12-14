@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "direction": "volume",
   "palette": {
     "tokens": {
@@ -123,8 +123,7 @@
       "furPale": ["furLit", "furPale", "furPaleLit"],
       "leather": ["leatherDark", "leather", "leatherLit"],
       "hollow": ["ink", "hollow", "robeDark"]
-    },
-    "highlights": []
+    }
   },
   "outline": {
     "mode": "single",

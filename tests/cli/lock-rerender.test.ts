@@ -79,7 +79,7 @@ const setToken = (project: { dir: string }, name: string, from: string, to: stri
   assert.equal(lockValueAt(lock, 'outline.mode'), 'single', 'a string reads as it is');
   assert.equal(lockValueAt(lock, 'light'), '{"direction":"nw"}');
   assert.equal(lockValueAt(lock, 'facings'), '4');
-  assert.equal(lockValueAt(lock, 'version'), '1');
+  assert.equal(lockValueAt(lock, 'version'), '2');
   assert.equal(lockValueAt(lock, 'palette.tokens.no.such'), ABSENT, 'a token the lock lacks is ABSENT, never a color');
   assert.equal(lockValueAt({ ...lock, facings: undefined }, 'facings'), ABSENT, 'a field the lock lacks is ABSENT');
   assert.equal(lockValueAt(lock, 'palette.tokens'), JSON.stringify(Object.entries(lock.palette.tokens)), 'the whole palette keeps the lock order');

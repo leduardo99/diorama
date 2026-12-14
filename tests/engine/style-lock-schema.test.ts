@@ -17,13 +17,11 @@ const FILE = 'style.lock.json';
 
 /** A complete lock, as a plain object a test can edit before it is written out as text. */
 const lock = (): Record<string, any> => ({
-  version: 1,
+  version: 2,
   direction: 'volume',
   palette: {
-    source: { name: 'Test palette', author: 'Nobody', url: 'https://example.com/palette', licence: 'CC0-1.0', accessed: '2026-12-11' },
     tokens: { ink: '#15131a', skinLit: '#e8c8aa', skin: '#b88d6e', skinDark: '#6d4c3d' },
     ramps: { skin: ['skinDark', 'skin', 'skinLit'] },
-    highlights: ['skinLit'],
   },
   outline: { mode: 'single', token: 'ink' },
   light: { direction: 'nw' },
@@ -59,9 +57,14 @@ missingInRamp.palette.ramps.skin = ['skinDark', 'nope', 'skinLit'];
 const rampIssues = failed(missingInRamp);
 assert.deepEqual(codes(rampIssues), ['schema.invalid-value@palette.ramps.skin.1']);
 assert.ok(rampIssues[0].hint.includes('nope'), rampIssues[0].hint);
-const missingHighlight = lock();
-missingHighlight.palette.highlights = ['glint'];
-assert.deepEqual(codes(failed(missingHighlight)), ['schema.invalid-value@palette.highlights.0']);
+// Version 2 has no `highlights` and no `source`: each is an unknown key, and the hint lists what the palette allows.
+for (const gone of ['highlights', 'source']) {
+  const withGone = lock();
+  withGone.palette[gone] = gone === 'highlights' ? [] : { name: 'x', author: 'x', url: 'x', licence: 'x', accessed: 'x' };
+  const refused = failed(withGone);
+  assert.deepEqual(codes(refused), [`schema.unknown-key@palette.${gone}`]);
+  assert.ok(refused[0].hint.includes('Allowed keys: tokens, ramps'), refused[0].hint);
+}
 const noReason = lock();
 noReason.overrides[0].reason = '';
 assert.deepEqual(codes(failed(noReason)), ['schema.invalid-value@overrides.0.reason']);
@@ -69,7 +72,8 @@ assert.deepEqual(codes(failed({ ...lock(), facings: 6 })), ['schema.invalid-valu
 const missingOutlineToken = lock();
 missingOutlineToken.outline.token = 'nope';
 assert.deepEqual(codes(failed(missingOutlineToken)), ['schema.invalid-value@outline.token']);
-assert.equal(failed({ ...lock(), version: 2 })[0].code, 'schema.invalid-value');
+assert.deepEqual(codes(failed({ ...lock(), version: 3 })), ['schema.invalid-value@version'], 'a version Diorama does not know is refused');
+assert.deepEqual(codes(failed({ ...lock(), version: 0 })), ['schema.invalid-value@version']);
 assert.equal(failed({ ...lock(), scale: { character: 0 } })[0].code, 'schema.invalid-value');
 // One direction: `volume`. A lock naming a removed direction or any other value is refused with `schema.invalid-value` at `direction`,
 // and the pixel block it once had is an unknown key.
@@ -117,7 +121,6 @@ assert.ok(noPaletteIssues[0].hint.length > 0);
 const noTokens = lock();
 noTokens.palette.tokens = {};
 noTokens.palette.ramps = {};
-noTokens.palette.highlights = [];
 noTokens.outline = { mode: 'none' };
 const noTokensIssues = failed(noTokens);
 assert.deepEqual(codes(noTokensIssues), ['schema.invalid-value@palette.tokens']);
@@ -129,15 +132,14 @@ assert.deepEqual(codes(emptyRampIssues), ['schema.invalid-value@palette.ramps.sk
 assert.ok(emptyRampIssues[0].hint.length > 0);
 const small = lock();
 small.palette.ramps = { one: ['ink'] };
-small.palette.highlights = [];
 small.overrides = [];
-assert.equal(read(small).ok, true, 'a one-token ramp, highlights: [] and overrides: [] are valid');
+assert.equal(read(small).ok, true, 'a one-token ramp and overrides: [] are valid');
 assert.deepEqual(parseJson('').ok ? [] : parseJson('').issues.map((i) => i.code), ['schema.empty']);
 assert.deepEqual(parseJson('{').ok ? [] : parseJson('{').issues.map((i) => i.code), ['schema.not-json']);
 
 // Test 4 (ordering): the hash ignores the key order of the file and tells a swap inside a ramp.
 const a = lock();
-const b = { overrides: a.overrides, facings: 4, scale: a.scale, camera: { heightBoost: 1.2, tilt: 48 }, light: a.light, outline: { token: 'ink', mode: 'single' }, palette: { highlights: a.palette.highlights, ramps: a.palette.ramps, tokens: Object.fromEntries(Object.entries(a.palette.tokens).reverse()), source: a.palette.source }, direction: 'volume', version: 1 };
+const b = { overrides: a.overrides, facings: 4, scale: a.scale, camera: { heightBoost: 1.2, tilt: 48 }, light: a.light, outline: { token: 'ink', mode: 'single' }, palette: { ramps: a.palette.ramps, tokens: Object.fromEntries(Object.entries(a.palette.tokens).reverse()) }, direction: 'volume', version: 2 };
 assert.equal(lockHashOf(a), lockHashOf(b), 'the order of the keys of the file does not change the hash');
 assert.match(lockHashOf(a), /^[0-9a-f]{64}$/);
 const swapped = lock();
@@ -163,13 +165,48 @@ assert.throws(() => {
 assert.deepEqual(rampOf(a as { palette: { tokens: Record<string, string>; ramps: Record<string, string[]> } }, 'skin'), ['#6d4c3d', '#b88d6e', '#e8c8aa'], 'a ramp reads dark to light');
 assert.throws(() => rampOf(a as { palette: { tokens: Record<string, string>; ramps: Record<string, string[]> } }, 'nope'), /nope/);
 
-// Test 6: every committed lock still reads, and the formatter writes its text back byte for byte (so no lock and no atlas lockHash moves).
+// Test 6: every committed lock is version 2, reads, and the formatter writes its text back byte for byte.
 for (const dir of ['examples/soulkeeper', 'templates/project', 'tests/fixtures/primitives']) {
   const file = resolve(import.meta.dirname, '../..', dir, FILE);
   const text = readFileSync(file, 'utf8');
   const parsed = parseJson(text);
   assert.ok(parsed.ok, `${dir}/${FILE} must read`);
+  assert.equal((JSON.parse(text) as { version: number }).version, 2, `${dir}/${FILE} is version 2`);
+  assert.equal(text.includes('highlights'), false, `${dir}/${FILE} has no highlights`);
   if (parsed.ok) assert.equal(formatStyleLock(parsed.value), text, `${dir}/${FILE} is written back as it is`);
 }
+
+// Test 7: a version 1 lock still reads, validated as version 1 and converted in memory to the version 2 value.
+const v1 = (): Record<string, any> => {
+  const old = lock();
+  old.version = 1;
+  old.palette = { source: { name: 'Test palette', author: 'Nobody', url: 'https://example.com/palette', licence: 'CC0-1.0', accessed: '2026-12-11' }, ...old.palette, highlights: ['skinLit'] };
+  return old;
+};
+const upgraded = read(v1());
+assert.ok(upgraded.ok, 'a version 1 lock reads');
+if (upgraded.ok) {
+  assert.equal(upgraded.value.version, 2, 'its value is version 2');
+  assert.deepEqual(Object.keys(upgraded.value.palette), ['tokens', 'ramps'], 'with neither highlights nor source');
+  assert.deepEqual(upgraded.value.palette.tokens, lock().palette.tokens);
+  assert.deepEqual({ ...upgraded.value, palette: undefined }, { ...lock(), palette: undefined }, 'everything else is as it was written');
+  const current = read(lock());
+  assert.ok(current.ok);
+  if (current.ok) assert.equal(formatStyleLock(upgraded.value), formatStyleLock(current.value), 'and it writes as the same version 2 text');
+}
+const emptyV1 = v1();
+emptyV1.palette.highlights = [];
+delete emptyV1.palette.source;
+assert.equal(read(emptyV1).ok, true, 'highlights: [] and no source read as version 1');
+const badHighlight = v1();
+badHighlight.palette.highlights = ['glint'];
+assert.deepEqual(codes(failed(badHighlight)), ['schema.invalid-value@palette.highlights.0'], 'version 1 stays validated as version 1: a highlight that is no token is refused');
+const noHighlights = v1();
+delete noHighlights.palette.highlights;
+assert.deepEqual(codes(failed(noHighlights)), ['schema.missing@palette.highlights'], 'version 1 still requires its highlights');
+const staleV1 = v1();
+staleV1.palette.ramps.skin = ['skinDark', 'nope'];
+assert.deepEqual(codes(failed(staleV1)), ['schema.invalid-value@palette.ramps.skin.1'], 'the rules across fields apply to version 1 too');
+assert.equal(parseJson(JSON.stringify(v1())).ok, true, 'and the same through the text reader');
 
 console.log('✨ style lock schema checks passed.\n');
