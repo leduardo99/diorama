@@ -100,7 +100,14 @@ export const ATLAS_TOLERANCE = 1e-9;
 
 /** Does the atlas next to each render say the same? Exactly, and up to float noise: the engine's maths runs in Node here and in Chromium there. */
 export function compareAtlas(fileA: string, fileB: string): AtlasComparison {
-  const read = (file: string): unknown => (existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
+  // `meta.lockHash` (D-38) is written by the exporter and not by the spike's napi renderer, which is no exporter: a production backend
+  // stamps it, so it is left out of the comparison instead of showing as a difference on every sheet.
+  const read = (file: string): unknown => {
+    if (!existsSync(file)) return null;
+    const atlas = JSON.parse(readFileSync(file, 'utf8')) as { meta?: Record<string, unknown> };
+    if (atlas.meta && 'lockHash' in atlas.meta) delete atlas.meta.lockHash;
+    return atlas;
+  };
   const a = read(fileA);
   const b = read(fileB);
   const differences: string[] = [];

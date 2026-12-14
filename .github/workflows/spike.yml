@@ -7,6 +7,15 @@ name: Rasterizer spike
 
 on:
   workflow_dispatch:
+    inputs:
+      sheets:
+        description: 'Sheets to render: a comma-separated list, or "all" for every sheet of the sample (the D-37 whole-project set)'
+        default: 'ui/dialog-panel,vfx/soul-burst,props/tombstone,scenery/crypt-wall,characters/guard/walk,characters/spider/walk'
+      rule:
+        description: 'd22 (Phase 1: two directions, napi-batched kept beside) or d37 (Phase 3: the whole sample, volume backend rule)'
+        type: choice
+        options: [d22, d37]
+        default: d22
   pull_request:
     paths:
       - 'scripts/spike-rasterizer/**'
@@ -37,19 +46,42 @@ jobs:
             bash -c 'npm ci && npm --prefix scripts/spike-rasterizer ci --ignore-scripts && npx playwright install --with-deps chromium'
           docker commit spike-setup spike-image
 
-      # The sample's sheets render inside the pinned container: an unmeasured warm-up, then 3 measured runs per backend, the napi
-      # backend on 2 worker threads, Chromium on its default lanes and on --jobs 2, for the whole list, for each direction (painted,
-      # 2.5D) and for each sheet on its own. The subject stays plain `napi`, so the official measurement is reproducible; the
-      # `napi-batched` experiment (docs/perf/rasterizer-decision.md, addendum) runs beside it with --also.
+      # The sheets render inside the pinned container: an unmeasured warm-up, then 3 measured runs per backend, the napi backend on 2
+      # worker threads, Chromium on its default lanes and on --jobs 2, for the whole list and for each sheet on its own. The subject
+      # stays plain `napi`, so the official measurement is reproducible.
+      # - rule d22 (the default, and what a pull request runs): Phase 1's two directions, with the `napi-batched` experiment
+      #   (docs/perf/rasterizer-decision.md, addendum) beside it with --also.
+      # - rule d37 (Phase 3, plan 03-09): `volume-rig` for information instead of the directions, `napi-batched` dropped (it is not
+      #   pixel-identical, so it cannot become a backend), and Chromium's type check timed as its own step beside the export.
+      # The inputs reach the shell through the environment, never spliced into the script.
       - name: Spike
+        env:
+          SHEETS: ${{ inputs.sheets }}
+          RULE: ${{ inputs.rule }}
         run: |
+          SHEETS="${SHEETS:-ui/dialog-panel,vfx/soul-burst,props/tombstone,scenery/crypt-wall,characters/guard/walk,characters/spider/walk}"
+          RULE="${RULE:-d22}"
+          case "$RULE" in
+            d22) EXTRA="--also napi-batched --legacy-directions" ;;
+            d37) EXTRA="" ;;
+            *) echo "rule must be d22 or d37" >&2; exit 2 ;;
+          esac
           mkdir -p spike-out
           docker run --rm --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host \
             -v "$PWD:/w" -w /w -e PLAYWRIGHT_BROWSERS_PATH=/w/.pw-browsers \
+            -e SHEETS="$SHEETS" -e RULE="$RULE" -e EXTRA="$EXTRA" -e ImageOS="${ImageOS:-unknown}" -e ImageVersion="${ImageVersion:-unknown}" \
             spike-image \
-            npx tsx scripts/spike-rasterizer/run.ts --backend napi --compare chromium --also napi-batched --runs 3 --workers 2 --jobs-matrix --groups --out spike-out \
+            bash -c 'npx tsx scripts/spike-rasterizer/run.ts --backend napi --compare chromium $EXTRA --runs 3 --workers 2 --jobs-matrix --groups --sheets "$SHEETS" --out spike-out \
               --pinning "container: docker run --cpuset-cpus=0,1 --memory=12g --memory-swap=12g --ipc=host, image node:26-bookworm@sha256:b355f0cc26c413eda7a4e04be3d14a992b5aa37ee2a5d772f626f01f77c47255" \
-              --runner "ubuntu-latest (${ImageOS:-unknown} ${ImageVersion:-unknown})"
+              --runner "ubuntu-latest ($ImageOS $ImageVersion)"'
+
+      # The verdict of the rule, printed in the log (the report is the artifact).
+      - name: Decide
+        env:
+          RULE: ${{ inputs.rule }}
+        run: |
+          RULE="${RULE:-d22}"
+          docker run --rm -v "$PWD:/w" -w /w spike-image npx tsx scripts/spike-rasterizer/decide.ts --report spike-out/report.json --rule "$RULE" --table
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
