@@ -1,7 +1,7 @@
 /**
  * The stamp of a project's type check (REND-03): what the cached `npm run typecheck` step writes and what the export reads
  * for its hint. The key is built from content, never from a modification time: every file of the project's `src/`, `sheets/` and
- * `game/`, the engine hash (the packages' sources, the render path, the lockfile that pins TypeScript and the type packages, the
+ * `game/`, the files at its root (the style lock the theme imports), what its code imports from elsewhere in the repository, the engine hash (the packages' sources, the render path, the lockfile that pins TypeScript and the type packages, the
  * repository's tsconfig) and the stamp version. A stamp whose key is the current key answers without compiling; any edit makes
  * it stale.
  *
@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { parseJson, typecheckStampSchema, type TypecheckStamp } from '@diorama/schema';
 import { byCodeUnit, canonicalJson, sha256 } from './hashing.js';
 import { LAYOUT, type ProjectRef } from './project.js';
-import { walkFiles, type ListDir, type SourceRead } from './render/closure.js';
+import { createClosureReader, walkFiles, type ListDir, type SourceRead } from './render/closure.js';
 import { engineHash } from './render/engine-hash.js';
 import { nodeSourceReader } from './render/node-store.js';
 
@@ -39,6 +39,12 @@ export async function typecheckKeyOf(project: ProjectRef, source: { read: Source
   const { read, list } = source;
   const files = new Set<string>(await packageManifests(list));
   for (const place of [LAYOUT.src, LAYOUT.sheets, LAYOUT.game]) for (const file of await walkFiles(list, `${project.rel}/${place}`)) files.add(file);
+  // The files at the project root: the style lock the theme reads as JSON, the config, and any other file the code can import.
+  for (const entry of await list(project.rel)) if (!entry.endsWith('/')) files.add(`${project.rel}/${entry}`);
+  // What the project's code reaches outside those folders (a file elsewhere in the repository it imports); the engine's own files are in the engine hash.
+  const closure = createClosureReader(read, list, project.rel);
+  const code = [...files].filter((file) => file.startsWith(`${project.rel}/`) && /\.[cm]?[jt]sx?$/.test(file));
+  for (const entry of code) for (const [file] of (await closure(entry)).files) if (!file.startsWith('packages/')) files.add(file);
   const pairs = await Promise.all([...files].sort(byCodeUnit).map(async (file): Promise<[string, string | null]> => {
     const bytes = await read(file);
     return [file, bytes ? sha256(bytes) : null];

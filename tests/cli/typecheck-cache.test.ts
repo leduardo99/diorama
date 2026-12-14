@@ -82,6 +82,14 @@ try {
   writeFileSync(resolve(project.dir, '.diorama', 'typecheck.json'), '{ "version": 1, "ok": true }', 'utf8');
   assert.equal(typecheck().report.cached, false, 'a stamp that does not fit its schema is not trusted');
 
+  // The theme reads the style lock as JSON: an edit to a file at the project root makes the stamp stale too.
+  assert.equal(typecheck().report.cached, true, 'the stamp is fresh again after the run');
+  const lockFile = resolve(project.dir, 'style.lock.json');
+  const lockText = readFileSync(lockFile, 'utf8');
+  writeFileSync(lockFile, `${lockText}\n`, 'utf8');
+  assert.equal(typecheck().report.cached, false, 'an edit to style.lock.json makes the stamp stale');
+  writeFileSync(lockFile, lockText, 'utf8');
+
   // Test 3: check shares the cached step and fails on the type error, then passes once it is fixed.
   const failed = cli(['check', project.rel, '--json']);
   const failedReport = JSON.parse(failed.stdout);
