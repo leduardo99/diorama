@@ -55,29 +55,6 @@ assert.deepEqual(cliArgs({ command: 'new-project', name: 'my-game', genre: '', c
 assert.throws(() => cliArgs({ command: 'new-project', name: 'my-game', genre: '--force' }), /cannot start with "-"/, 'the genre cannot be a flag');
 assert.throws(() => cliArgs({ command: 'new-project', name: 'my-game', genre: 'jrpg', character: '-5' }), /cannot start with "-"/, 'nor the height');
 
-// The look of a new project (D-28): a direction, for pixel a size preset, and a palette the upload route stored.
-const sha = 'a'.repeat(63) + '1';
-assert.deepEqual(
-  cliArgs({ command: 'new-project', name: 'my-game', direction: 'pixel', preset: 'pixel-16' }),
-  ['apps/cli/cli.ts', 'new-project', 'my-game', '--direction', 'pixel', '--preset', 'pixel-16'],
-);
-assert.deepEqual(
-  cliArgs({ command: 'new-project', name: 'my-game', style: true, direction: 'volume', genre: 'jrpg' }),
-  ['apps/cli/cli.ts', 'new-project', 'my-game', '--style', '--direction', 'volume', '--genre', 'jrpg'],
-);
-assert.deepEqual(
-  cliArgs({ command: 'new-project', name: 'my-game', direction: 'pixel', preset: 'pixel-48', palette: `${sha}.gpl` }),
-  ['apps/cli/cli.ts', 'new-project', 'my-game', '--direction', 'pixel', '--preset', 'pixel-48', '--palette', `.diorama/uploads/${sha}.gpl`],
-  'an upload is passed as its place in the store, built here from its name',
-);
-for (const bad of [{ direction: 'isometric' }, { direction: '--force' }, { direction: 'pixel', preset: 'pixel-64' }, { direction: 'pixel', preset: '-x' }, { direction: 'pixel', preset: 'templates/presets/pixel-16' }]) {
-  assert.throws(() => cliArgs({ command: 'new-project', name: 'my-game', ...bad }), Error, `new-project refuses ${JSON.stringify(bad)}`);
-}
-// A palette is the name an upload was stored under and nothing else: not a path, not another extension, not a flag.
-for (const palette of ['colors.gpl', `${sha}.txt`, `${sha}.GPL`, `../${sha}.gpl`, `.diorama/uploads/${sha}.gpl`, `/etc/${sha}.gpl`, `${sha}.gpl `.trim() + '/x', `-${sha.slice(1)}.gpl`, `${sha}`, `${'A'.repeat(64)}.hex`, `${sha.slice(1)}.png`, '--palette']) {
-  assert.throws(() => cliArgs({ command: 'new-project', name: 'my-game', direction: 'pixel', palette }), Error, `new-project refuses the palette ${JSON.stringify(palette)}`);
-}
-
 // new-kit starts one of the kits in a project of projects/.
 assert.deepEqual(cliArgs({ command: 'new-kit', project, kit: 'scenery' }), ['apps/cli/cli.ts', 'new-kit', `projects/${project}`, 'scenery']);
 assert.throws(() => cliArgs({ command: 'new-kit', project, kit: 'weapons' }), /kit must be scenery, gear, vfx, items/, 'only the kits new-kit knows');

@@ -159,7 +159,7 @@ export function proposeRamps(colors: readonly string[]): PaletteImport {
   const ramps = groups.map(({ name, members }) => {
     const ordered = [...members].sort(byLightness);
     if (ordered.length < MIN_RAMP || ordered.length > MAX_RAMP) {
-      notes.push({ kind: 'ramp-length', colors: ordered.map((entry) => entry.hex), ramp: name, detail: `${name} has ${ordered.length} color${ordered.length === 1 ? '' : 's'}: a ramp has ${MIN_RAMP} to ${MAX_RAMP}.` });
+      notes.push({ kind: 'ramp-length', colors: ordered.map((entry) => entry.hex), detail: `${name} has ${ordered.length} color${ordered.length === 1 ? '' : 's'}: a ramp has ${MIN_RAMP} to ${MAX_RAMP}.` });
     }
     return { name, tokens: ordered.map((entry) => entry.hex) };
   });
@@ -169,10 +169,10 @@ export function proposeRamps(colors: readonly string[]): PaletteImport {
   const lock = { palette: { tokens, ramps: lockRamps } };
   const hexOf = (token: string): string => tokens[token];
   for (const step of badRampSteps(lock)) {
-    notes.push({ kind: 'equal-lightness', colors: [hexOf(step.from.token), hexOf(step.to.token)], ramp: step.ramp, detail: `${step.from.hex} and ${step.to.hex} do not get lighter in ${step.ramp}: a ramp should get lighter at every step (CL-02).` });
+    notes.push({ kind: 'equal-lightness', colors: [hexOf(step.from.token), hexOf(step.to.token)], detail: `${step.from.hex} and ${step.to.hex} do not get lighter in ${step.ramp}: a ramp should get lighter at every step (CL-02).` });
   }
   for (const pair of nearPairs(lock)) {
-    notes.push({ kind: 'near-duplicate', colors: [pair.a.hex, pair.b.hex], distance: pair.distance, detail: `${pair.a.hex} and ${pair.b.hex} are ${pair.distance.toFixed(4)} apart in OKLab: a viewer could not tell them apart (CL-04).` });
+    notes.push({ kind: 'near-duplicate', colors: [pair.a.hex, pair.b.hex], detail: `${pair.a.hex} and ${pair.b.hex} are ${pair.distance.toFixed(4)} apart in OKLab: a viewer could not tell them apart (CL-04).` });
   }
 
   return { colors: entries.map((entry) => entry.hex), ramps, notes };

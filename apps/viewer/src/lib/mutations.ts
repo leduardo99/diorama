@@ -109,11 +109,6 @@ export function useCli() {
   });
 }
 
-/** Sends a palette file to the server and gets the ramps it proposes (nothing is created until the project is). */
-export function usePaletteUpload() {
-  return useMutation({ mutationFn: api.paletteUpload });
-}
-
 /**
  * Starts a kit in a project (`new-kit`: the kit's catalog, its index and a first piece), as a job. The empty project
  * offers the scenery kit (the scene painter's) and the gear kit (Customize's).

@@ -43,9 +43,7 @@ Each palette has a neutral ramp from near-black to near-white and ramps for skin
 npm run new-project -- my-game --direction pixel --preset pixel-32
 ```
 
-`--preset` needs `--direction pixel`, and `--direction pixel` alone starts from `pixel-32`. The project gets `style.lock.json` and an empty `sheets/`, and no `src/theme.ts`: its assets read tokens from the lock. `--direction painted` and `--direction volume` keep the usual template and only set the lock's `direction`. `--genre` needs a theme, so a pixel project does not take it. The viewer's New project tab does the same: pick Pixel art, a size, and optionally a palette file, whose proposed ramps and notes (section 3) it shows before it creates anything.
-
-Then look at what you have:
+`--preset` needs `--direction pixel`, and `--direction pixel` alone starts from `pixel-32`. The project gets `style.lock.json` and an empty `sheets/`, and no `src/theme.ts`: its assets read tokens from the lock. `--direction painted` and `--direction volume` keep the usual template and only set the lock's `direction`. `--genre` needs a theme, so a pixel project does not take it. Then look at what you have:
 
 ```bash
 npm run style-lock -- show my-game
