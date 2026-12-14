@@ -25,8 +25,10 @@ Each item of `labels.json` has `file`, `label` (`good`, or `bad` with a `defect`
 - Art from a commercial game is never stored, never linked and never attached to a pull request, whatever the game. A game's art is a bar to compare against by eye on your own machine, not data.
 - Each image is at most 512 KB and 2048 px on a side, and carries no metadata chunks.
 - Every image in a `real/` folder is listed in its `labels.json` once, and every listed image exists.
-- The labels are the maintainer's. A label stays provisional until the maintainer approves it at a checkpoint.
+- The labels are the maintainer's: a label is approved by the maintainer before it is committed.
 
 ## Status
 
-The labels of the first image are provisional: the maintainer has not reviewed the selection or the labels yet.
+The real set holds 22 images, all labelled `good` and approved by the maintainer on 2026-12-14: 14 with the `volume` finish and 8 with the `cutout` finish, from five CC0 packs by Kenney. No real art labelled `bad` exists here: CC0 art that is clearly flawed is rare, so the `bad` examples come from the synthetic sets.
+
+What the set does not cover: the dark outline, rim light and ink-colour register of the references the project judges against. No permitted art in that register was found, so those checks rely on the synthetic sets.

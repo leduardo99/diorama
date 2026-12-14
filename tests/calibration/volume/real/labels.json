@@ -2,6 +2,32 @@
   "version": 1,
   "items": [
     {
+      "file": "kenney-isometric-buildings-002.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-buildings-1",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Buildings #1",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-buildings-117.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-buildings-1",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Buildings #1",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
       "file": "kenney-isometric-buildings-124.png",
       "label": "good",
       "finish": "volume",
@@ -9,7 +35,257 @@
       "author": "Kenney",
       "licence": "CC0-1.0",
       "pack": "Isometric Buildings #1",
-      "use": ["calibration", "reference"]
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-landscape-000.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-landscape",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Landscape",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-landscape-030.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-landscape",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Landscape",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-landscape-120.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-landscape",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Landscape",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-dungeon-barrelsStacked-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-dungeon",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Dungeon",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-dungeon-stairsSpiral-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-dungeon",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Dungeon",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-dungeon-stoneWallDoor-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-dungeon",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Dungeon",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-dungeon-tableRoundChairs-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-dungeon",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Dungeon",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-library-bookcaseBooks-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-library",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Library",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-library-displayCaseSword-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-library",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Library",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-library-floorCarpet-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-library",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Library",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-isometric-miniature-library-longTableDecorated-S.png",
+      "label": "good",
+      "finish": "volume",
+      "source": "https://opengameart.org/content/isometric-miniature-library",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Isometric Miniature Library",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-bag.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-cactus.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-castle.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-column.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-doorway_open.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-pottery_tall.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-tower.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
+    },
+    {
+      "file": "kenney-scribble-platformer-expansion-window_decorative.png",
+      "label": "good",
+      "finish": "cutout",
+      "source": "https://opengameart.org/content/scribble-platformer-expansion",
+      "author": "Kenney",
+      "licence": "CC0-1.0",
+      "pack": "Scribble Platformer Expansion",
+      "use": [
+        "calibration",
+        "reference"
+      ]
     }
   ]
 }
