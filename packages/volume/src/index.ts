@@ -37,7 +37,23 @@ export {
   type Placed,
   type Piece,
 } from './volume.js';
-export { Stage, StageObject, CONTOUR_DEFAULT, type StageOptions, type ObjectOptions } from './stage.js';
+export { Stage, StageObject, CONTOUR_DEFAULT, type StageOptions, type ObjectOptions, type StageDrawOptions } from './stage.js';
+export {
+  MapTarget,
+  NEUTRAL_NORMAL,
+  MAX_ID_PARTS,
+  cameraNormal,
+  encodeNormal,
+  idColorOf,
+  partOfIdColor,
+  finishNormalMap,
+  loftMesh,
+  type MapPass,
+  type MeshTriangle,
+  type MeshVertex,
+  type NormalConvention,
+  type RenderPass,
+} from './maps.js';
 export { vec3, add3, sub3, scale3, dot3, cross3, len3, norm3, lerp3, mix3, UP, type Vec3 } from './vec3.js';
 export { Grid, EDGE, CORNER, edgeMask, cornerMask, cornerMaskShape } from './grid.js';
 export { defineSpace, SPACE_PRESETS, screenHeight, heightOf, spaceData, scaleFigure, type SpaceProfile, type SpaceScale, type SpaceOptions, type SpacePreset, type SpacePresetName, type SpaceHeight, type WallPlacement } from './space.js';

@@ -16,6 +16,7 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`Decal`](#decal)
   - [`Stage`](#stage)
   - [`StageObject`](#stageobject)
+  - [`MapTarget`](#maptarget)
   - [`Grid`](#grid)
 - [Functions & Operations](#functions--operations)
   - [`cameraLightOf`](#cameralightof)
@@ -35,6 +36,14 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`polygonNormal`](#polygonnormal)
   - [`FORM_DEFAULTS`](#form_defaults)
   - [`CONTOUR_DEFAULT`](#contour_default)
+  - [`NEUTRAL_NORMAL`](#neutral_normal)
+  - [`MAX_ID_PARTS`](#max_id_parts)
+  - [`cameraNormal`](#cameranormal)
+  - [`encodeNormal`](#encodenormal)
+  - [`idColorOf`](#idcolorof)
+  - [`partOfIdColor`](#partofidcolor)
+  - [`finishNormalMap`](#finishnormalmap)
+  - [`loftMesh`](#loftmesh)
   - [`vec3`](#vec3)
   - [`add3`](#add3)
   - [`sub3`](#sub3)
@@ -118,6 +127,12 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`Piece`](#piece)
   - [`StageOptions`](#stageoptions)
   - [`ObjectOptions`](#objectoptions)
+  - [`StageDrawOptions`](#stagedrawoptions)
+  - [`MapPass`](#mappass)
+  - [`MeshTriangle`](#meshtriangle)
+  - [`MeshVertex`](#meshvertex)
+  - [`NormalConvention`](#normalconvention)
+  - [`RenderPass`](#renderpass)
   - [`Vec3`](#vec3)
   - [`SpaceProfile`](#spaceprofile)
   - [`SpaceScale`](#spacescale)
@@ -333,6 +348,9 @@ new Round(sections: Section[], caps?: Face[]): Round
   Optional: where the item stands on the ground (z is ignored), used to sort whole objects.
 - `.draw(ctx: CanvasRenderingContext2D, cam: Camera, style: VolumeStyle): void`
   Draws the item through the camera.
+- `.mesh(cam: Camera): MeshTriangle[]`
+- `.drawMap(target: MapTarget, cam: Camera, pass: MapPass): void`
+  Optional: draws the item in the normal or the id pass, over the pixels `draw` covers. An item without it is filled flat in those passes (a normal that faces the viewer, or its part's id color).
 - `.outlines(cam: Camera): Shape[]`
   Optional: shapes whose union is the projected outline (cheaper than `silhouette`), used for the object's outer contour.
 
@@ -365,6 +383,9 @@ new Tube(points: Vec3[], width: RibbonWidth): Tube
   Optional: where the item stands on the ground (z is ignored), used to sort whole objects.
 - `.draw(ctx: CanvasRenderingContext2D, cam: Camera, style: VolumeStyle): void`
   Draws the item through the camera.
+- `.mesh(cam: Camera): MeshTriangle[]`
+- `.drawMap(target: MapTarget, cam: Camera, pass: MapPass): void`
+  Optional: draws the item in the normal or the id pass, over the pixels `draw` covers. An item without it is filled flat in those passes (a normal that faces the viewer, or its part's id color).
 - `.outlines(cam: Camera): Shape[]`
   Optional: shapes whose union is the projected outline (cheaper than `silhouette`), used for the object's outer contour.
 
@@ -396,6 +417,8 @@ new Blob(parts: (Round | Tube)[]): Blob
   Optional: where the item stands on the ground (z is ignored), used to sort whole objects.
 - `.draw(ctx: CanvasRenderingContext2D, cam: Camera, style: VolumeStyle): void`
   Draws the item through the camera.
+- `.drawMap(target: MapTarget, cam: Camera, pass: MapPass): void`
+  Optional: draws the item in the normal or the id pass, over the pixels `draw` covers. An item without it is filled flat in those passes (a normal that faces the viewer, or its part's id color).
 - `.outlines(cam: Camera): Shape[]`
   Optional: shapes whose union is the projected outline (cheaper than `silhouette`), used for the object's outer contour.
 
@@ -439,6 +462,8 @@ new Decal(origin: Vec3, u: Vec3, v: Vec3, shape: Shape, normal?: Vec3 | undefine
   Optional: where the item stands on the ground (z is ignored), used to sort whole objects.
 - `.draw(ctx: CanvasRenderingContext2D, cam: Camera, style: ShapeStyle | ShapeStyleOptions): void`
   Draws the item through the camera.
+- `.drawMap(target: MapTarget, cam: Camera, pass: MapPass): void`
+  A decal is flat: in the normal pass it has the normal of the surface it lies on, so it lights as that surface does.
 
 ---
 
@@ -468,8 +493,9 @@ new Stage(camera: Camera): Stage
 - `.custom(at: Vec3, draw: (ctx: CanvasRenderingContext2D, cam: Camera) => void, options?: StageOptions): this`
   Adds a custom drawing as its own object standing at `at` (or to the object of its `on` host).
 - `.register(item: Placed, owner: StageObject): void`
-- `.draw(ctx: CanvasRenderingContext2D): void`
-  Draws every object back to front.
+- `.nextPart(): number`
+- `.draw(ctx: CanvasRenderingContext2D, options?: StageDrawOptions): void`
+  Draws every object back to front. With no options, or `pass: 'color'`, it draws the picture. With `pass: 'normal'` it draws the normal map of the same pieces, in the same order (the unit normal of the surface the viewer sees in each pixel, in camera space, the neutral normal where nothing is); with `pass: 'id'`, each part (each `add` and `custom`, in the order they were added) as one flat color, `idColorOf(part)`, and nothing where nothing is. A map pass reads the canvas and writes it back, so draw it on a canvas of its own and nothing else on it (D-13).
 
 ---
 
@@ -501,6 +527,41 @@ new StageObject(owner: Stage, camera: Camera, order: number, options?: ObjectOpt
   Depth of where the object stands, used to sort it against other objects.
 - `.draw(ctx: CanvasRenderingContext2D): void`
   Draws the object's parts back to front.
+- `.drawMaps(target: MapTarget, pass: (part: number) => MapPass): void`
+  Draws the object's parts back to front in the normal or the id pass, in the same order as `draw`. No contour, no line and no texture is drawn: a map holds the surface's own value only, so what the painterly finish adds to the color render never reaches a map.
+
+---
+
+### `MapTarget`
+
+The pixels of the canvas a map pass draws into: read once, drawn into by the pieces of a stage in the order of the color render, written back once.
+Points are in the canvas's logical pixels, like the color render's; the canvas's current transform (its scale, its cell's offset) puts them on its pixels.
+
+**Constructor:**
+```ts
+new MapTarget(ctx: CanvasRenderingContext2D, pass: "normal" | "id"): MapTarget
+```
+
+**Properties:**
+
+- `width: number`
+- `height: number`
+- `data: Uint8ClampedArray<ArrayBufferLike>`
+
+**Instance Methods:**
+
+- `.flush(): void`
+  Writes what was drawn back to the canvas.
+- `.fillShape(shape: Shape, rgb: readonly [number, number, number]): void`
+  Fills the rings of a shape (outer rings and holes, even-odd) with one color: a pixel is filled when its center is inside.
+- `.fillPolygon(points: Point[], rgb: readonly [number, number, number]): void`
+  Fills a polygon (logical pixels) with one color.
+- `.beginDepth(bounds: { x: number; y: number; width: number; height: number; }): void`
+  Clears the depth the meshes that follow are tested against, inside `bounds` (logical pixels): the triangles of one form, or of the parts of one blob, hide each other by depth, and each form is drawn over what was there before it, in painter's order, like the color render.
+- `.mesh(triangles: MeshTriangle[], convention: NormalConvention): void`
+  Draws the triangles of a mesh: each pixel takes the normal, interpolated and made unit again, of the triangle nearest the camera (after `beginDepth`).
+- `.fillDrawing(draw: Drawing, rgb: readonly [number, number, number]): void`
+  Fills with one color every pixel a 2D drawing covers (alpha of 128 or more), for a piece that has no geometry to derive a map from (a flame, a glow, a smear drawn with `@diorama/draw`): in the normal pass it is flat and faces the viewer, in the id pass it is its part's color.
 
 ---
 
@@ -723,6 +784,92 @@ Default outer contour width, as a multiple of each part's outline.
 
 ```ts
 const CONTOUR_DEFAULT: 1.7
+```
+
+---
+
+### `NEUTRAL_NORMAL`
+
+The bytes of a pixel where nothing is drawn: `(0, 0, 1)` encoded, the normal that faces the viewer.
+
+```ts
+const NEUTRAL_NORMAL: readonly [number, number, number]
+```
+
+---
+
+### `MAX_ID_PARTS`
+
+The most parts one stage can give an id color: every color of a table of 16 levels per channel, black left out (it is the background).
+
+```ts
+const MAX_ID_PARTS: number
+```
+
+---
+
+### `cameraNormal`
+
+A world normal in camera space: x to the right of the screen, y up the screen, z towards the viewer. The basis is the camera's own, built from its view
+direction: right `(1, 0, 0)`, up `right x view`, z `view`.
+
+```ts
+function cameraNormal(cam: Camera, n: Vec3): Vec3
+```
+
+---
+
+### `encodeNormal`
+
+The three bytes of a camera-space normal, `(n * 0.5 + 0.5) * 255`. A normal that is edge-on or turned away is lifted to `z = 0.05` with its length kept (a
+surface the viewer sees faces the viewer, and the lift keeps 8-bit rounding from taking it behind the surface); one that points straight away is the neutral normal).
+
+```ts
+function encodeNormal(n: Vec3, convention?: NormalConvention): [number, number, number]
+```
+
+---
+
+### `idColorOf`
+
+The flat color of part `k` in the id pass: a fixed table of sRGB colors (16 levels per channel, black left out, taken with a stride that puts consecutive
+parts far apart), the same for every project. Throws past `MAX_ID_PARTS`.
+
+```ts
+function idColorOf(k: number): [number, number, number]
+```
+
+---
+
+### `partOfIdColor`
+
+The part an id color belongs to, or -1 for a color that is none (the background, or a blend). The inverse of `idColorOf`.
+
+```ts
+function partOfIdColor(r: number, g: number, b: number): number
+```
+
+---
+
+### `finishNormalMap`
+
+Finishes a normal pass into the map that is written: the pixels outside the color picture's mask (`colorAlpha` of 0, one byte per pixel) become the neutral
+normal, and every pixel is opaque. A pixel the pass did not draw is already the neutral normal, which is how the ink line around a part reads (flat, facing
+the viewer). `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
+
+```ts
+function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>): Uint8Array<ArrayBufferLike>
+```
+
+---
+
+### `loftMesh`
+
+The triangles of a round surface made of rings (the cross-sections of a loft, the rings round a tube), with a smooth normal at every vertex from the
+ring's tangent and the way the rings run. `rings` all have the same number of points; the normals point out of the surface, whichever way the points wind.
+
+```ts
+function loftMesh(cam: Camera, rings: Vec3[][]): MeshTriangle[]
 ```
 
 ---
@@ -1648,6 +1795,8 @@ interface Placed {
   draw(ctx: CanvasRenderingContext2D, cam: Camera, style: unknown): void;
   /** Optional: the item split into pieces sorted on their own (faces of a solid), so parts that wrap or touch other parts (a band around a lid) sort correctly face by face. */
   pieces?(cam: Camera, style: unknown): Piece[];
+  /** Optional: draws the item in the normal or the id pass, over the pixels `draw` covers. An item without it is filled flat in those passes (a normal that faces the viewer, or its part's id color). */
+  drawMap?(target: MapTarget, cam: Camera, pass: MapPass): void;
   /** Optional: where the item stands on the ground (z is ignored), used to sort whole objects. */
   ground?(): Vec3;
   /** Optional: projected outline. */
@@ -1665,6 +1814,8 @@ One separately sorted piece of a volume (a face of a solid).
 interface Piece {
   depth: number;
   draw: (ctx: CanvasRenderingContext2D) => void;
+  /** Optional: the same piece in the normal or the id pass (VOL-02): it fills the pixels the piece covers with the pass's value. A piece without it is filled flat (a normal that faces the viewer, or its part's id color) wherever its `draw` covers. */
+  map?: (target: MapTarget, pass: MapPass) => void;
 }
 ```
 
@@ -1696,6 +1847,64 @@ interface ObjectOptions {
   /** Outer contour: the object's whole silhouette is inked with one line this many times the widest outline among its parts (half of it shows outside), so the outside line is heavier than the lines between parts and the object reads as one shape. Default: the camera's `contour` (set once per project), else 1.7; `false` for none. Pass `{ width, color }` for an explicit line (ink outside, material-colored lines inside). */
   contour?: number | false | { width: number; color: string; };
 }
+```
+
+### `StageDrawOptions`
+
+What `Stage.draw` takes besides the canvas: the pass to draw, and which way a normal map's Y runs. A render context fits it, so `stage.draw(ctx, context)` follows the pass the sheet is rendered in.
+
+```ts
+interface StageDrawOptions {
+  /** `'color'` (default) draws the picture; `'normal'` and `'id'` draw the maps of the same pieces (VOL-02). */
+  pass?: RenderPass;
+  /** Which way the normal map's Y runs: `'y-up'` (default, OpenGL's) or `'y-down'`. */
+  convention?: NormalConvention;
+}
+```
+
+### `MapPass`
+
+A pass that is not the color render, as one piece of a stage is asked to draw it.
+
+```ts
+type MapPass = { kind: "normal"; convention: NormalConvention; } | { kind: "id"; part: number; }
+```
+
+### `MeshTriangle`
+
+A triangle of a mesh.
+
+```ts
+type MeshTriangle = [MeshVertex, MeshVertex, MeshVertex]
+```
+
+### `MeshVertex`
+
+One corner of a mesh triangle: where it is on the screen (logical pixels), how far towards the camera, and its normal in camera space.
+
+```ts
+interface MeshVertex {
+  p: Point;
+  depth: number;
+  n: Vec3;
+}
+```
+
+### `NormalConvention`
+
+Which way a normal map's Y runs: `y-up` is OpenGL's (green high when the surface faces the top of the screen), `y-down` is DirectX's.
+
+```ts
+type NormalConvention = "y-up" | "y-down"
+```
+
+### `RenderPass`
+
+What a render draws (D-13): the `color` picture a sheet is, the `normal` map of its volumes (a unit normal in each pixel, in camera space) or the
+`id` map (each part one flat color). A render with no pass is a color render.
+
+```ts
+type RenderPass = "color" | "normal" | "id"
 ```
 
 ### `Vec3`
@@ -1875,7 +2084,7 @@ interface EffectInfo {
   /** Plays round and round (a projectile in flight, an aura); else once. */
   loop?: boolean;
   /** Facings it is drawn in (projectiles: 8 or 16, so its heading reads). Default 1. */
-  directions?: 1 | 4 | 8 | 16;
+  directions?: 16 | 1 | 4 | 8;
   /** Radius it reaches in world units: sizes the exported cell. */
   size: number;
   /** Height of its origin above the floor (a projectile flies at about a hand's height). Default 0. */

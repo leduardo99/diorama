@@ -64,6 +64,7 @@ import { runCache } from './commands/cache.js';
 import { runTypecheck } from './commands/typecheck.js';
 import { runRules } from './commands/rules.js';
 import { runReview } from './commands/review.js';
+import { inspectMaps } from './commands/inspect-maps.js';
 import { ImageCheckError, formatFinding, judgeImageFile, readLockFile, reportOf, runChecks, verdictOf, type ProjectFindings } from './checks.js';
 import { loadRules } from './rules.js';
 import { runStyleLock } from './commands/style-lock.js';
@@ -1030,6 +1031,10 @@ async function inspect(positionals: string[], flags: Record<string, string | tru
     }
   }
 
+  // The sheet's maps (VOL-02, D-14): its texture memory against the budget, and whether its normal map is valid. The maps come from the files beside the sheet.
+  const maps = inspectMaps(file, image);
+  if (maps.failed) process.exitCode = 1;
+
   const quality = qualityOf(image);
   // Off-scale scenery: the typical cell stands much shorter or taller than its nominal height says. The top
   // face, caps and finials add a little, so the band is wider above than below.
@@ -1132,6 +1137,10 @@ async function inspect(positionals: string[], flags: Record<string, string | tru
     distinctOpaqueColors: colors.size,
     ...(cells ? { cells } : {}),
     ...(quality ? { quality } : {}),
+    // The project's total is a line of the text only: it depends on what the project has exported, not on this sheet, and the report is a function of the sheet.
+    textureMemory: maps.textureMemory,
+    ...(maps.normal ? { normalMap: maps.normal } : {}),
+    ...(maps.emissive ? { emissiveMap: maps.emissive } : {}),
     ...(motion
       ? { motion: { ...motion, ...(typeof clipData.loop === 'boolean' ? { loop: clipData.loop } : {}), ...(loopHint ? { hint: loopHint } : {}) } }
       : {}),
@@ -1152,6 +1161,7 @@ async function inspect(positionals: string[], flags: Record<string, string | tru
   console.log(`  reaches edges: ${Object.entries(touches).filter(([, v]) => v).map(([k]) => k).join(', ') || 'none'}`);
   console.log(`  transparent: ${(report.transparentShare * 100).toFixed(1)}%`);
   console.log(`  distinct opaque colors: ${report.distinctOpaqueColors}${colors.size >= 200000 ? '+' : ''}`);
+  for (const line of maps.lines) console.log(line.startsWith('  ✖') ? pc.red(line) : line.startsWith('  ⚠') ? pc.yellow(line) : line);
   if (cells) {
     const c = cells as { count: number; touchingCellEdges: string[]; empty: string[]; pivotToContentBottom?: { min: number; max: number } };
     // Floor tiles are full-bleed by design: say so once instead of listing every frame.

@@ -10,6 +10,7 @@
 
 import { StrokeStyle, type StrokeOptions } from '@diorama/draw';
 import type { Camera } from './camera.js';
+import { idColorOf, MapTarget, NEUTRAL_NORMAL, type MapPass, type NormalConvention, type RenderPass } from './maps.js';
 import type { Piece, Placed } from './volume.js';
 import { vec3, type Vec3 } from './vec3.js';
 
@@ -66,6 +67,16 @@ export const CONTOUR_DEFAULT = 1.7;
 
 interface Entry extends Piece {
   order: number;
+  /** The part (a call of `add` or `custom`, counted over the whole stage) the piece belongs to: its id in the id pass. */
+  part: number;
+}
+
+/** What `Stage.draw` takes besides the canvas: the pass to draw, and which way a normal map's Y runs. A render context fits it, so `stage.draw(ctx, context)` follows the pass the sheet is rendered in. */
+export interface StageDrawOptions {
+  /** `'color'` (default) draws the picture; `'normal'` and `'id'` draw the maps of the same pieces (VOL-02). */
+  pass?: RenderPass;
+  /** Which way the normal map's Y runs: `'y-up'` (default, OpenGL's) or `'y-down'`. */
+  convention?: NormalConvention;
 }
 
 /**
@@ -101,12 +112,17 @@ export class StageObject {
     const floor = this.floorFor(options.on);
     const pieces = item.pieces
       ? item.pieces(cam, style)
-      : [{ depth: item.depth(cam), draw: (ctx: CanvasRenderingContext2D) => item.draw(ctx, cam, style) }];
+      : [{
+          depth: item.depth(cam),
+          draw: (ctx: CanvasRenderingContext2D) => item.draw(ctx, cam, style),
+          map: item.drawMap ? (target: MapTarget, pass: MapPass) => item.drawMap!(target, cam, pass) : undefined,
+        }];
     let top = -Infinity;
+    const part = this.hiding ? -1 : this.owner.nextPart();
     for (const p of pieces) {
       const depth = Math.max(p.depth + bias, floor);
       top = Math.max(top, depth);
-      if (!this.hiding) this.entries.push({ depth, draw: p.draw, order: this.entries.length });
+      if (!this.hiding) this.entries.push({ depth, draw: p.draw, map: p.map, order: this.entries.length, part });
     }
     this.top.set(item, top);
     this.owner.register(item, this);
@@ -139,6 +155,7 @@ export class StageObject {
       depth: Math.max(cam.depth(at) + (options.bias ?? 0), this.floorFor(options.on)),
       draw: ctx => draw(ctx, cam),
       order: this.entries.length,
+      part: this.owner.nextPart(),
     });
     this.grounds.push(vec3(at.x, at.y, 0));
     return this;
@@ -163,6 +180,19 @@ export class StageObject {
       for (const { item } of this.outlined) for (const shape of item.outlines ? item.outlines(this.camera) : [item.silhouette!(this.camera)]) shape.stroke(ctx, line);
     }
     for (const e of sorted) e.draw(ctx);
+  }
+
+  /**
+   * Draws the object's parts back to front in the normal or the id pass, in the same order as `draw`. No contour, no line and no texture is drawn: a map holds
+   * the surface's own value only, so what the painterly finish adds to the color render never reaches a map.
+   */
+  drawMaps(target: MapTarget, pass: (part: number) => MapPass): void {
+    const sorted = this.entries.slice().sort((a, b) => a.depth - b.depth || a.order - b.order);
+    for (const e of sorted) {
+      const p = pass(e.part);
+      if (e.map) e.map(target, p);
+      else target.fillDrawing(e.draw, p.kind === 'id' ? idColorOf(p.part) : NEUTRAL_NORMAL);
+    }
   }
 
   private floorFor(host: Placed | undefined): number {
@@ -195,6 +225,7 @@ export class Stage {
   readonly camera: Camera;
   private objects: StageObject[] = [];
   private owners = new Map<Placed, StageObject>();
+  private parts = 0;
 
   constructor(camera: Camera) {
     this.camera = camera;
@@ -224,11 +255,29 @@ export class Stage {
     this.owners.set(item, owner);
   }
 
-  /** Draws every object back to front. */
-  draw(ctx: CanvasRenderingContext2D): void {
+  /** @internal The id the next part added to this stage takes (0, 1, 2, ... in the order they are added). */
+  nextPart(): number {
+    return this.parts++;
+  }
+
+  /**
+   * Draws every object back to front. With no options, or `pass: 'color'`, it draws the picture. With `pass: 'normal'` it draws the normal map of the
+   * same pieces, in the same order (the unit normal of the surface the viewer sees in each pixel, in camera space, the neutral normal where nothing is);
+   * with `pass: 'id'`, each part (each `add` and `custom`, in the order they were added) as one flat color, `idColorOf(part)`, and nothing where nothing is.
+   * A map pass reads the canvas and writes it back, so draw it on a canvas of its own and nothing else on it (D-13).
+   */
+  draw(ctx: CanvasRenderingContext2D, options: StageDrawOptions = {}): void {
     const keyed = this.objects.map(o => ({ o, key: o.key() }));
     keyed.sort((a, b) => a.o.layer - b.o.layer || a.key - b.key || a.o.order - b.o.order);
-    for (const { o } of keyed) o.draw(ctx);
+    const pass = options.pass ?? 'color';
+    if (pass === 'color') {
+      for (const { o } of keyed) o.draw(ctx);
+      return;
+    }
+    const convention = options.convention ?? 'y-up';
+    const target = new MapTarget(ctx, pass);
+    for (const { o } of keyed) o.drawMaps(target, part => (pass === 'normal' ? { kind: 'normal', convention } : { kind: 'id', part }));
+    target.flush();
   }
 
   private hostOf(on: Placed | undefined): StageObject | undefined {

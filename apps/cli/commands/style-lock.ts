@@ -50,11 +50,12 @@ export function formatStyleLock(lock: StyleLock): string {
   const ordered = {
     version: lock.version,
     direction: lock.direction,
-    palette: { tokens: palette.tokens, ramps: palette.ramps },
+    palette: { tokens: palette.tokens, ramps: palette.ramps, ...(palette.emissive !== undefined ? { emissive: palette.emissive } : {}) },
     outline: { mode: outline.mode, ...(outline.token !== undefined ? { token: outline.token } : {}) },
     light: lock.light,
     camera: { tilt: camera.tilt, ...(camera.heightBoost !== undefined ? { heightBoost: camera.heightBoost } : {}) },
     scale: lock.scale,
+    ...(lock.maps !== undefined ? { maps: lock.maps } : {}),
     ...(lock.facings !== undefined ? { facings: lock.facings } : {}),
     overrides: overrides.map((o) => ({ target: o.target, field: o.field, value: o.value, reason: o.reason })),
   };
