@@ -10,7 +10,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { decodeNormal, normalMapIssues, textureMemoryOf, alphaPlaneOf } from '@diorama/core/measure';
 import { rampStepFor } from '@diorama/draw';
-import { MAX_ID_PARTS, Camera, Frame3, NEUTRAL_NORMAL, Solid, cameraNormal, encodeNormal, finishNormalMap, idColorOf, partOfIdColor, vec3 } from '@diorama/volume';
+import { MAX_ID_PARTS, Camera, Frame3, NEUTRAL_NORMAL, Round, Solid, cameraNormal, encodeNormal, finishNormalMap, idColorOf, partOfIdColor, vec3 } from '@diorama/volume';
 import { decodePng } from '../../apps/cli/png.js';
 import { run } from '../cli/helpers';
 
@@ -310,6 +310,23 @@ try {
 } finally {
   if (process.env.KEEP_PASSES_DIR) console.log(`kept ${DIR}`);
   else rmSync(DIR, { recursive: true, force: true });
+}
+
+// The pole of a round form: the tip of an ellipsoid is a ring of one point, and its normal is the surface's own there (straight up the form for the top, straight
+// down for the bottom), the same for every point of the ring. A zero or an uneven normal there is interpolated into every triangle round the pole and shows
+// as a pinch.
+{
+  const cam = new Camera({ tilt: 48, heightBoost: 1.2, contour: false }).at({ x: 48, y: 72 });
+  const ball = Round.ellipsoid(Frame3.facing(vec3(0, 0, 10), 0), 10, 10, 10);
+  const vertices = ball.mesh(cam).flat();
+  assert.equal(vertices.filter((v) => Math.abs(Math.hypot(v.n.x, v.n.y, v.n.z) - 1) > 1e-6).length, 0, 'every vertex of a mesh has a unit normal, the poles too');
+  for (const [height, up] of [[20, 1], [0, -1]] as const) {
+    const top = cam.project(vec3(0, 0, height));
+    const tip = vertices.filter((v) => Math.hypot(v.p.x - top.x, v.p.y - top.y) < 0.05);
+    assert.ok(tip.length > 0, `the mesh has the pole at ${height}`);
+    const want = cameraNormal(cam, vec3(0, 0, up));
+    for (const v of tip) assert.ok(Math.hypot(v.n.x - want.x, v.n.y - want.y, v.n.z - want.z) < 1e-6, `the pole at ${height} has the normal of the surface there (${v.n.x.toFixed(2)}, ${v.n.y.toFixed(2)}, ${v.n.z.toFixed(2)})`);
+  }
 }
 
 console.log('✨ volume passes tests passed.\n');

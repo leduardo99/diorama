@@ -58,6 +58,7 @@ export function defineNineSlice(o: NineSliceOptions): AssetDefinition {
   const states = o.states ?? ['normal'];
   if (o.insets.left + o.insets.right >= o.width || o.insets.top + o.insets.bottom >= o.height) throw new Error(`ui: the insets of "${o.kind}" leave no middle to stretch`);
   return defineAsset({
+    maps: false,
     width: o.width,
     height: o.height,
     scale: o.scale ?? 2,
@@ -104,6 +105,7 @@ export interface BarOptions {
 export function defineBar(o: BarOptions): AssetDefinition {
   const layers: BarLayer[] = o.cap ? ['back', 'fill', 'frame', 'cap'] : ['back', 'fill', 'frame'];
   return defineAsset({
+    maps: false,
     width: o.width,
     height: o.height,
     scale: o.scale ?? 2,
@@ -145,6 +147,7 @@ export function defineBitmapFont(o: BitmapFontOptions): AssetDefinition {
   if (new Set(chars).size !== chars.length) throw new Error('ui: a bitmap font lists a character twice');
   const advances: Record<string, number> = {};
   return defineAsset({
+    maps: false,
     width: o.cell.w,
     height: o.cell.h,
     scale: o.scale ?? 2,
@@ -182,6 +185,7 @@ export interface UiImageOptions {
 export function defineUiImage(o: UiImageOptions): AssetDefinition {
   const states = o.states ?? ['normal'];
   return defineAsset({
+    maps: false,
     width: o.width,
     height: o.height,
     scale: o.scale ?? 2,

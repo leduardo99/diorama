@@ -5,7 +5,7 @@
  */
 
 import { defineAsset } from '@diorama/core';
-import { Polygon } from '@diorama/draw';
+import { Polygon, alpha } from '@diorama/draw';
 import { Frame3, Round, Solid, Stage, vec3 } from '@diorama/volume';
 import { CAMERA, PALETTES, VOLUMES } from './theme';
 
@@ -15,10 +15,11 @@ const PROP = { width: 96, height: 96, scale: 2, pivot: { x: 48, y: 72 }, data: {
 /** A ball in clay: the sphere the bench's light circles, a unit normal at every pixel it covers. */
 export const sphere = defineAsset({
   ...PROP,
-  render({ ctx, pass, facing = Math.PI / 2 }) {
+  render(context) {
+    const { ctx, facing = Math.PI / 2 } = context;
     const stage = new Stage(CAMERA.at(PROP.pivot));
     stage.object().add(Round.ellipsoid(Frame3.facing(vec3(0, 0, 24), facing), 24, 24, 24), VOLUMES.clay);
-    stage.draw(ctx, { pass });
+    stage.draw(ctx, context);
   },
 });
 
@@ -27,7 +28,8 @@ export const lamp = defineAsset({
   ...PROP,
   height: 128,
   pivot: { x: 48, y: 104 },
-  render({ ctx, pass, facing = Math.PI / 2 }) {
+  render(context) {
+    const { ctx, facing = Math.PI / 2 } = context;
     const cam = CAMERA.at({ x: 48, y: 104 });
     const stage = new Stage(cam);
     stage.object().add(Solid.box(Frame3.facing(vec3(0, 0, 0), facing), 6, 6, 62), VOLUMES.wood);
@@ -35,7 +37,7 @@ export const lamp = defineAsset({
       const at = cam.project(vec3(0, 0, 70));
       Polygon.circle(9, { cx: at.x, cy: at.y }).fill(c, PALETTES.glow);
     });
-    stage.draw(ctx, { pass });
+    stage.draw(ctx, context);
   },
 });
 
@@ -47,9 +49,38 @@ export const turntable = defineAsset({
   ...PROP,
   frames: 2,
   directions: 4,
-  render({ ctx, pass, facing = Math.PI / 2, frameIndex }) {
+  render(context) {
+    const { ctx, facing = Math.PI / 2, frameIndex } = context;
     const stage = new Stage(CAMERA.at(PROP.pivot));
     stage.object().add(Solid.box(Frame3.facing(vec3(0, 0, 4 * frameIndex), facing), 28, 28, 28), VOLUMES.clay);
-    stage.draw(ctx, { pass });
+    stage.draw(ctx, context);
+  },
+});
+
+/**
+ * A ball in clay with a soft halo of light drawn over it and a flat opaque disc over its lower right: the halo is translucent, so it must not erase the ball's
+ * normals under it, and the disc is opaque, so it hides them (and is flat). Both are `custom` pieces, drawn in 2D.
+ */
+export const halo = defineAsset({
+  ...PROP,
+  render(context) {
+    const { ctx, facing = Math.PI / 2 } = context;
+    const cam = CAMERA.at(PROP.pivot);
+    const stage = new Stage(cam);
+    stage.object().add(Round.ellipsoid(Frame3.facing(vec3(0, 0, 24), facing), 24, 24, 24), VOLUMES.clay);
+    const at = cam.project(vec3(0, 0, 24));
+    stage.custom(vec3(0, 0, 24), (c) => {
+      const g = c.createRadialGradient(at.x, at.y, 0, at.x, at.y, 30);
+      g.addColorStop(0, alpha(PALETTES.glow, 0.35));
+      g.addColorStop(1, alpha(PALETTES.glow, 0));
+      c.fillStyle = g;
+      c.beginPath();
+      c.arc(at.x, at.y, 30, 0, Math.PI * 2);
+      c.fill();
+    }, { bias: 50 });
+    stage.custom(vec3(0, 0, 24), (c) => {
+      Polygon.circle(5, { cx: at.x + 9, cy: at.y + 9 }).fill(c, PALETTES.wood);
+    }, { bias: 60 });
+    stage.draw(ctx, context);
   },
 });

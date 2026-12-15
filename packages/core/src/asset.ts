@@ -15,6 +15,18 @@ export type AssetFormat = 'png' | 'jpeg';
  */
 export type RenderPass = 'color' | 'normal' | 'id';
 
+/** How many times a volume `Stage` has drawn a pass other than color. */
+let passAnswers = 0;
+
+/**
+ * Called by a volume `Stage` each time it draws a pass other than color. It lets `defineAsset` know that a sheet asked for a map answered it: a sheet that drew only in
+ * color would otherwise export its color picture as the map, so `defineAsset` refuses it instead (the error names the sheet and the two ways out).
+ * @internal
+ */
+export function markPassAnswered(): void {
+  passAnswers++;
+}
+
 /** Context passed to an asset's `render` function: its size, scale, format and frame. */
 export interface AssetRenderContext {
   /** Logical width of one frame. The exported image is `width × scale` (times `frames` across, for a strip). */
@@ -125,8 +137,8 @@ export interface AssetDefinitionInput {
   /**
    * The maps this sheet exports besides its color (VOL-02, D-14, atlas contract 3): `true` for the normal and the emissive map, `false` for none, or each by name.
    * Left out, the style lock's `maps` decides for every sheet of the project (none when the lock has none). A sheet that is not drawn with a `Stage` (an interface piece,
-   * a flat icon) sets `maps: false`: it has no volume to make a normal of. The normal map is the sheet's own `render` called again with `context.pass` set, so draw the
-   * stage with `stage.draw(ctx, context)`, on a canvas of its own; the emissive map is derived from the colors of the lock's `palette.emissive` tokens.
+   * a flat icon) sets `maps: false`: it has no volume to make a normal of. The normal map is the sheet's own `render` called again with `context.pass` set. The engine's own helpers (characters, gear, items, scenery, scenes, effects) follow it by themselves;
+   * a stage you make by hand is drawn with `stage.draw(ctx, context)`, on a canvas of its own. A render that does not answer the pass fails the export for this sheet instead of exporting a map of its colors. The emissive map is derived from the colors of the lock's `palette.emissive` tokens.
    */
   maps?: boolean | { normal?: boolean; emissive?: boolean };
   /** Output format: 'png' (default) or 'jpeg' */
@@ -188,8 +200,18 @@ export function defineAsset(definition: AssetDefinitionInput): AssetDefinition {
       const edgeMode = definition.antialiasing;
       const isCrisp = edgeMode === 'none' || edgeMode === 'dither';
       const { canvas, ctx } = createCanvas(root, context, { crisp: isCrisp });
+      const mapPass = context.pass !== undefined && context.pass !== 'color';
+      const answersBefore = passAnswers;
       await definition.render({ ...context, root, canvas, ctx });
-      if (edgeMode === 'none' || edgeMode === 'dither') {
+      if (mapPass && passAnswers === answersBefore) {
+        const what = context.pass === 'normal' ? 'a normal map' : `the ${context.pass} pass`;
+        throw new Error(
+          `${context.sourcePath ?? 'this sheet'} was asked for ${what} and its render did not answer the pass, so the map would be its color picture. ` +
+            'Draw its volume with `stage.draw(ctx, context)` (the engine\'s own helpers do), or set `maps: false` on the sheet (or in the style lock) if it has no volume.',
+        );
+      }
+      // A map's pixels are data: only the color picture is thresholded.
+      if (!mapPass && (edgeMode === 'none' || edgeMode === 'dither')) {
         applyEdgeMode(ctx, canvas, edgeMode, definition.alphaThreshold ?? 128);
       }
     }

@@ -14,7 +14,7 @@ import type { Camera } from './camera.js';
 import { Frame3, facingYaw } from './frame.js';
 import type { PieceOption, SceneMaterials } from './scenery.js';
 import { spaceData, type SpaceProfile } from './space.js';
-import { Stage, type StageObject } from './stage.js';
+import { Stage, type StageDrawOptions, type StageObject } from './stage.js';
 import { vec3 } from './vec3.js';
 import type { VolumeStyle } from './volume.js';
 
@@ -133,7 +133,7 @@ export function effectCell(info: EffectInfo, camera: Camera): { width: number; h
 }
 
 /** Draws one frame of an effect with `camera` on its origin: its floor marks, then its parts. */
-export function drawEffectFrame(c: CanvasRenderingContext2D, info: EffectInfo, catalog: EffectCatalog, camera: Camera, f: { frame: number; dir: number; options: Record<string, unknown>; materials: SceneMaterials }): void {
+export function drawEffectFrame(c: CanvasRenderingContext2D, info: EffectInfo, catalog: EffectCatalog, camera: Camera, f: { frame: number; dir: number; options: Record<string, unknown>; materials: SceneMaterials }, draw?: StageDrawOptions): void {
   const stage = new Stage(camera);
   const ground = stage.object({ layer: 0, at: vec3(0, 0, 0) });
   const object = stage.object({ layer: 1, at: vec3(0, 0, 0) });
@@ -147,7 +147,7 @@ export function drawEffectFrame(c: CanvasRenderingContext2D, info: EffectInfo, c
     { object, ground, camera, frame: Frame3.facing(vec3(0, 0, 0), yaw), height: info.height ?? 0, t, frameIndex: frame, frames: info.frames, dir: f.dir, directions, yaw, size: info.size, seed: seed >>> 0, materials: f.materials },
     f.options,
   );
-  stage.draw(c);
+  stage.draw(c, draw);
 }
 
 /** Options of `defineEffect`. */
@@ -205,8 +205,9 @@ export function defineEffect(o: EffectAssetOptions): AssetDefinition {
       camera: { tilt: o.catalog.camera.tilt, heightBoost: o.catalog.camera.heightBoost },
       ...(o.catalog.space ? { space: spaceData(o.catalog.space) } : {}),
     },
-    render({ ctx, frameIndex = 0, direction = 0 }) {
-      drawEffectFrame(ctx, info, o.catalog, o.catalog.camera.at(cell.pivot), { frame: frameIndex, dir: direction, options, materials });
+    render(context) {
+      const { ctx, frameIndex = 0, direction = 0 } = context;
+      drawEffectFrame(ctx, info, o.catalog, o.catalog.camera.at(cell.pivot), { frame: frameIndex, dir: direction, options, materials }, context);
     },
   });
 }

@@ -8,6 +8,7 @@
  *   wrap or touch each other (a band around a lid) are right from every facing.
  */
 
+import { markPassAnswered } from '@diorama/core';
 import { StrokeStyle, type StrokeOptions } from '@diorama/draw';
 import type { Camera } from './camera.js';
 import { idColorOf, MapTarget, NEUTRAL_NORMAL, type MapPass, type NormalConvention, type RenderPass } from './maps.js';
@@ -77,6 +78,11 @@ export interface StageDrawOptions {
   pass?: RenderPass;
   /** Which way the normal map's Y runs: `'y-up'` (default, OpenGL's) or `'y-down'`. */
   convention?: NormalConvention;
+  /**
+   * Only the pixels whose centre is inside this rectangle (logical px: `[left, top, right, bottom]`) are written in a map pass. The color render clips with the canvas's own
+   * `clip()`, which a map pass does not see: a hard, pixel-centre clip keeps the maps of two neighbours from blending at a tile's edge.
+   */
+  clip?: [number, number, number, number];
 }
 
 /**
@@ -167,6 +173,15 @@ export class StageObject {
     return g ? this.camera.depth(vec3(g.x, g.y, 0)) : 0;
   }
 
+  /**
+   * Draws this object alone in the pass of `options` (the color picture when there are none): a sheet's pieces that are cut or clipped apart (a floor tile, a wall run, the
+   * marks under a standing piece) are drawn object by object. A map pass writes the object's own values over what the canvas holds, hard-clipped to `options.clip`.
+   */
+  render(ctx: CanvasRenderingContext2D, options: StageDrawOptions = {}): void {
+    if ((options.pass ?? 'color') === 'color') return this.draw(ctx);
+    drawMaps(ctx, [this], options);
+  }
+
   /** Draws the object's parts back to front. */
   draw(ctx: CanvasRenderingContext2D): void {
     const sorted = this.entries.slice().sort((a, b) => a.depth - b.depth || a.order - b.order);
@@ -191,7 +206,8 @@ export class StageObject {
     for (const e of sorted) {
       const p = pass(e.part);
       if (e.map) e.map(target, p);
-      else target.fillDrawing(e.draw, p.kind === 'id' ? idColorOf(p.part) : NEUTRAL_NORMAL);
+      else if (p.kind === 'id') target.fillDrawing(e.draw, idColorOf(p.part));
+      else target.fillDrawing(e.draw, NEUTRAL_NORMAL, 255);
     }
   }
 
@@ -201,6 +217,18 @@ export class StageObject {
     if (top === undefined) throw new Error('Stage: the `on` part must be added (to the same object) before the items resting on it.');
     return top + 1e-3;
   }
+}
+
+/** Draws objects in the normal or the id pass, in the order given, into the pixels of the canvas, and writes them back. */
+function drawMaps(ctx: CanvasRenderingContext2D, objects: StageObject[], options: StageDrawOptions): void {
+  const pass = options.pass ?? 'color';
+  if (pass === 'color') return;
+  markPassAnswered();
+  const convention = options.convention ?? 'y-up';
+  const target = new MapTarget(ctx, pass);
+  if (options.clip) target.clip(options.clip);
+  for (const o of objects) o.drawMaps(target, part => (pass === 'normal' ? { kind: 'normal', convention } : { kind: 'id', part }));
+  target.flush();
 }
 
 function footprint(points: Vec3[]): Vec3 | undefined {
@@ -274,10 +302,7 @@ export class Stage {
       for (const { o } of keyed) o.draw(ctx);
       return;
     }
-    const convention = options.convention ?? 'y-up';
-    const target = new MapTarget(ctx, pass);
-    for (const { o } of keyed) o.drawMaps(target, part => (pass === 'normal' ? { kind: 'normal', convention } : { kind: 'id', part }));
-    target.flush();
+    drawMaps(ctx, keyed.map(k => k.o), options);
   }
 
   private hostOf(on: Placed | undefined): StageObject | undefined {
