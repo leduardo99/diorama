@@ -16,10 +16,17 @@ A Phaser 4 scene plugin (`this.diorama`, `withDiorama`) that loads sheets by the
   - [`manualClock`](#manualclock)
   - [`sleepOnStart`](#sleeponstart)
   - [`EVENTS`](#events)
+  - [`EMISSIVE_SUFFIX`](#emissive_suffix)
   - [`addSheetTexture`](#addsheettexture)
+  - [`emissiveKeyOf`](#emissivekeyof)
   - [`libraryOf`](#libraryof)
   - [`loadSheets`](#loadsheets)
   - [`maxTextureSizeOf`](#maxtexturesizeof)
+  - [`emissiveOverlay`](#emissiveoverlay)
+  - [`enableSheetLighting`](#enablesheetlighting)
+  - [`flatLit`](#flatlit)
+  - [`hasNormalMap`](#hasnormalmap)
+  - [`litSprite`](#litsprite)
   - [`DEPTH`](#depth)
   - [`DIORAMA_PLUGIN`](#diorama_plugin)
   - [`withDiorama`](#withdiorama)
@@ -33,6 +40,9 @@ A Phaser 4 scene plugin (`this.diorama`, `withDiorama`) that loads sheets by the
 - [Types & Interfaces](#types--interfaces)
   - [`CharacterOptions`](#characteroptions)
   - [`LoadOptions`](#loadoptions)
+  - [`MapKind`](#mapkind)
+  - [`SheetTextureOptions`](#sheettextureoptions)
+  - [`SheetLighting`](#sheetlighting)
   - [`FramePlan`](#frameplan)
   - [`TexturePlan`](#textureplan)
 
@@ -220,12 +230,33 @@ const EVENTS: { readonly CLIP: "clip"; readonly FX_START: "fxstart"; readonly FX
 
 ---
 
-### `addSheetTexture`
+### `EMISSIVE_SUFFIX`
 
-Makes a sheet's texture from its picture and plan: the picture itself, or its bands as the texture's sources, then the frames.
+The suffix of the key of a sheet's emissive texture: `props/lamp` has its emissive map as the texture `props/lamp:emissive`, with the frames of the sheet's own names.
 
 ```ts
-function addSheetTexture(textures: TextureManager, key: string, image: HTMLImageElement, plan: TexturePlan): Texture | null
+const EMISSIVE_SUFFIX: ":emissive"
+```
+
+---
+
+### `addSheetTexture`
+
+Makes a sheet's texture from its picture and plan: the picture itself, or its bands as the texture's sources, then the frames. A normal map becomes the texture's
+data source, in the same bands, so lighting samples the rows the picture does. Every source of the texture is set to the sheet's filter (D-42): smooth unless the atlas says `nearest`.
+
+```ts
+function addSheetTexture(textures: TextureManager, key: string, image: HTMLImageElement, plan: TexturePlan, options?: SheetTextureOptions): Texture | null
+```
+
+---
+
+### `emissiveKeyOf`
+
+The key of the texture that holds a sheet's emissive map.
+
+```ts
+function emissiveKeyOf(key: string): string
 ```
 
 ---
@@ -264,6 +295,60 @@ function maxTextureSizeOf(game: Game): number
 
 ---
 
+### `emissiveOverlay`
+
+The glow of a sprite: an image of the sheet's emissive map at the sprite's frame, drawn additively and never lit, so what the sheet says glows stays as bright as it was
+drawn whatever the lights do. It follows the sprite (position, origin, scale, rotation, flip, alpha, depth, visibility and frame, just before each render) and goes
+when the sprite does. Null when the sprite's sheet has no emissive map.
+
+```ts
+function emissiveOverlay(sprite: Sprite): Image | null
+```
+
+---
+
+### `enableSheetLighting`
+
+Turns the scene's lights on (WebGL; the canvas renderer draws every sprite unlit) and returns them, to add lights to.
+
+```ts
+function enableSheetLighting(scene: Scene, options?: SheetLighting): LightsManager
+```
+
+---
+
+### `flatLit`
+
+A sprite with no normal map in the scene's ambient light (D-41): its color is multiplied by the ambient color, within rounding, and no light moves it. Call it again after the
+ambient color changes. Returns the sprite.
+
+```ts
+function flatLit<T extends Sprite>(sprite: T, scene?: Scene): T
+```
+
+---
+
+### `hasNormalMap`
+
+Whether a texture has a normal map: the loader attaches one as the texture's data source.
+
+```ts
+function hasNormalMap(texture: Texture): boolean
+```
+
+---
+
+### `litSprite`
+
+An image of a sheet's frame that the scene's lights shade: `setLighting(true)` when the sheet has a normal map, `flatLit` when it has none. The frame is the atlas's name for
+the cell (`frame_0`, `S_3`), which carries the sheet's pivot as its origin.
+
+```ts
+function litSprite(scene: Scene, x: number, y: number, key: string, frame?: string | number | undefined): Image
+```
+
+---
+
 ### `DEPTH`
 
 Depths under every `depthKey`: the ground (a scene's picture) first, then the effects of `layer: 'ground'`, which keep the
@@ -287,8 +372,9 @@ const DIORAMA_PLUGIN: PluginObjectItem
 
 ### `withDiorama`
 
-A game config with the plugin in every scene (`this.diorama`) and `pixelArt` on, so frames are never smoothed. With the
-canvas renderer the plugin also turns the cameras' `roundPixels` off, which `pixelArt` forces on (see `created`).
+A game config with the plugin in every scene (`this.diorama`) and `pixelArt` on, so positions are whole pixels. How a texture is sampled is each sheet's own: the loader
+sets every texture's filter from the atlas's `meta.filter`, smooth when it has none (D-42), whatever `pixelArt` says (WebGL; the canvas renderer follows `pixelArt`).
+With the canvas renderer the plugin also turns the cameras' `roundPixels` off, which `pixelArt` forces on (see `created`).
 
 ```ts
 function withDiorama(config: GameConfig): GameConfig
@@ -406,6 +492,38 @@ interface LoadOptions {
   assets?: string;
   /** The longest side of a texture, px. Default the renderer's: WebGL's `MAX_TEXTURE_SIZE`, no limit on canvas. */
   maxTextureSize?: number;
+}
+```
+
+### `MapKind`
+
+The kinds of map a sheet carries beyond its color (atlas contract 3).
+
+```ts
+type MapKind = "normal" | "emissive"
+```
+
+### `SheetTextureOptions`
+
+What a sheet's texture is made with besides its picture.
+
+```ts
+interface SheetTextureOptions {
+  /** The sheet's normal map, the texture's data source (cut into the same bands as the picture): the sprites that opt in to lighting read it. */
+  normal?: HTMLImageElement;
+  /** How the picture is sampled when it is drawn scaled: the atlas's `meta.filter`. Default `linear` (smooth), even in a game with `pixelArt`, whose default is nearest. */
+  filter?: "nearest" | "linear";
+}
+```
+
+### `SheetLighting`
+
+What `enableSheetLighting` sets.
+
+```ts
+interface SheetLighting {
+  /** The color of what no light reaches (an integer RGB, `0x303040`). Default Phaser's own, a dark gray. */
+  ambient?: number;
 }
 ```
 
