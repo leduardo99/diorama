@@ -53,12 +53,12 @@
     },
     "synthetic": {
       "sheets": {
-        "characters/figure/idle": {"pixels":"2e021928810ed7c5a86c92ff4cf475b2a5e4c3736b166ac5194eaf46e4120213","atlas":"6b0311759c7f7323adb31342155a82e99eefdd1cbf2cb7d67a78f2c929d3e5a8","size":"1536x1792"},
-        "props/cube": {"pixels":"836b5047d1c09f23c7a9a3999f1408400d69a0c7f1538f7482bc0cc282810819","atlas":"6f0c67ec6e8361c350cabe8fae4b37ecf791deff4bf00ccfc1e9b6e870492a08","size":"192x1536"},
-        "props/ramp": {"pixels":"ef724de2405e07e63ccf5f98917eeca8030357817c9e0d2025303291a3e60fcb","atlas":"0ed7264d6739722de26cc50841c77daf68f57563c73bd6369ce4ec1a19dfe916","size":"192x1536"},
-        "props/sphere": {"pixels":"6d094e881bde6b71b7fb06427e7dcc33879d206a6df576c0103470ff67a00359","atlas":"0bfa72417fa3c55721ccfb189363bb9fa6af7899fc159545226a834c20db8520","size":"192x1536"},
-        "sprites/outlined": {"pixels":"502b2f53ec19d951e7d1f3168c41fcc3bc6a66ca8e0523515291b47bace84378","atlas":"1ac19c01e895289270d630500c66edcee585602c2370ed9ad3242d5c62e61230","size":"128x128"},
-        "tiles/floor": {"pixels":"137537e259598a1fdab915662d9980e0222b0c8315093c9ba0256ebee7340d94","atlas":"2d876c6653e806f0c4bf8be1e27c38ec31ee45b1941480c86ac109afc5a924b7","size":"2880x72"}
+        "characters/figure/idle": {"pixels":"f7caecd3e9da290789b07ed40fd85946f2fa8806459aa24f986db662991a0088","atlas":"7cb425e5ee92cd46d1e58e47e18c42441acbf2a7f7c67843af83617aba3e7c67","size":"1536x1792"},
+        "props/cube": {"pixels":"4d946f31acef0f774a5639ac24333e0dd2ddd02a281681a6490f21ee386f2cfc","atlas":"0e6b1929d40b3f81330e796601537751805fe8e2cdd54eb7bc66f4a1e633e246","size":"192x1536"},
+        "props/ramp": {"pixels":"a276ddd24cad8605ea824eba14cdb57519109214519afc11732834884c6d114e","atlas":"50701516970e2fbe956f21fb07aa0fd372032f2f2ac9449a9e8e4706531d7eed","size":"192x1536"},
+        "props/sphere": {"pixels":"5802b80d9ae67122b0330192e4dc3e4318e76b1c3e1036c2b94448fe48623323","atlas":"d5ac73e4c79941bf0857a1383e84234692ff97ad9347061888b4a1e795ecf3d7","size":"192x1536"},
+        "sprites/outlined": {"pixels":"502b2f53ec19d951e7d1f3168c41fcc3bc6a66ca8e0523515291b47bace84378","atlas":"b1d60ebc6971a591f063ffb94252ad2cccc4348d6ae465e3b8100b4a2cb15852","size":"128x128"},
+        "tiles/floor": {"pixels":"a3db46954daba8a8a910ed8128a6d646b9f62c0576979e7d1c8dd47c2bef1c81","atlas":"b52ac73c46fe65b1e7a6809210ce1e44e1161e568cf4b6d51db2d976edf9a0c0","size":"2880x72"}
       }
     }
   }

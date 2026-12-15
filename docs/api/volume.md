@@ -1628,7 +1628,7 @@ interface CameraOptions {
   tilt?: number;
   /** Vertical stretch applied to heights. The tilted view shortens vertical parts (legs, walls) more than depth; 1.2 compensates so figures and props read at a natural height. Default 1.2. */
   heightBoost?: number;
-  /** The project's light, from `cameraLightOf(lock)`. Default: that of a lock with no light, `nw` at 45 degrees with 0.35 ambient. */
+  /** The project's light, from `cameraLightOf(lock)`. Default: that of a lock with no light, `sw` at 45 degrees with 0.35 ambient. */
   light?: LightOptions;
   /** Screen position of the world origin, in logical pixels. Default { x: 0, y: 0 }. */
   origin?: Point;
@@ -1646,7 +1646,7 @@ The project's light: where it comes from, on the ground plane and above it. A pr
 
 ```ts
 interface LightOptions {
-  /** Direction the light comes from on the ground plane, in degrees: 0 = from the right (+x), 90 = from the camera side (+y, the bottom of the screen), 180 = from the left, 270 = from behind (the top of the screen). `nw` is 225. */
+  /** Direction the light comes from on the ground plane, in degrees: 0 = from the right (+x), 90 = from the camera side (+y, the bottom of the screen), 180 = from the left, 270 = from behind (the top of the screen). `nw` is 225, `sw` (the default) 135. */
   azimuth: number;
   /** Height of the light above the ground plane, in degrees (90 = straight down). */
   elevation: number;
@@ -1657,7 +1657,7 @@ interface LightOptions {
 
 ### `LightSource`
 
-What `cameraLightOf` needs of a style lock: a JSON import of `style.lock.json` fits it. A lock without a light has the light `nw`.
+What `cameraLightOf` needs of a style lock: a JSON import of `style.lock.json` fits it. A lock without a light has the light `sw`, the lower left.
 
 ```ts
 interface LightSource {

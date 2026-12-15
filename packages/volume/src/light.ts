@@ -12,7 +12,7 @@
 import { lightAxisOf } from '@diorama/core/heuristics';
 import type { LightOptions } from './camera.js';
 
-/** What `cameraLightOf` needs of a style lock: a JSON import of `style.lock.json` fits it. A lock without a light has the light `nw`. */
+/** What `cameraLightOf` needs of a style lock: a JSON import of `style.lock.json` fits it. A lock without a light has the light `sw`, the lower left. */
 export interface LightSource {
   light?: {
     direction?: string;

@@ -26,7 +26,13 @@ const TOWARD_LIGHT: Record<string, readonly [number, number]> = {
   nw: [-Math.SQRT1_2, -Math.SQRT1_2],
 };
 
-/** Where the lock's light comes from, as a unit vector in image coordinates: its compass direction, the first two numbers of a vector (x to the right, y down, pointing toward the light), or north-west when the lock says neither. */
+/**
+ * The side of the screen a lock with no light is lit from: the one default of the project's light, read by the camera, by `style-lock init` and by this check.
+ * The lower left lights the top and the faces turned to the camera; a light from behind (`nw`) leaves them nearly black.
+ */
+export const DEFAULT_LIGHT_DIRECTION = 'sw';
+
+/** Where the lock's light comes from, as a unit vector in image coordinates: its compass direction, the first two numbers of a vector (x to the right, y down, pointing toward the light), or the default side (`sw`, the lower left) when the lock says neither. */
 export function lightAxisOf(lock: unknown): readonly [number, number] {
   const light = lock !== null && typeof lock === 'object' ? (lock as { light?: unknown }).light : undefined;
   if (light !== null && typeof light === 'object') {
@@ -37,7 +43,7 @@ export function lightAxisOf(lock: unknown): readonly [number, number] {
       if (length > 0) return [vector[0] / length, vector[1] / length];
     }
   }
-  return TOWARD_LIGHT.nw;
+  return TOWARD_LIGHT[DEFAULT_LIGHT_DIRECTION];
 }
 
 /** OKLab lightness of a pixel, remembered by color: a sheet has a few hundred distinct colors and millions of pixels. */
