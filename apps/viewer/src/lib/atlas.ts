@@ -22,3 +22,11 @@ export function playbackKind(atlas: Atlas | undefined): PlaybackKind {
   if (!atlas) return 'still';
   return isAnimated(atlas) ? 'animated' : 'sheet';
 }
+
+/**
+ * The whole cell a frame's rectangle belongs to (exported px): a packed sheet cuts each frame's empty margins and keeps where
+ * the rest lay in it (`ox`, `oy`) and its size; in any other sheet the rectangle is the cell. Pivots are measured in the cell.
+ */
+export function cellOf(rect: { width: number; height: number; ox?: number; oy?: number; cellW?: number; cellH?: number }) {
+  return { ox: rect.ox ?? 0, oy: rect.oy ?? 0, cellW: rect.cellW ?? rect.width, cellH: rect.cellH ?? rect.height };
+}

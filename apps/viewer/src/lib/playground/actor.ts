@@ -1,49 +1,47 @@
 import { advance as advanceActor, createActor, frameIndex, play, press, reset as resetActor, shown, shownFrame, steer, takeEvents, toFloor, type ClipEvent as RuntimeClipEvent, type Floor, type LastEvent } from '@diorama/runtime';
-import type { Character, Clip } from './library';
+import type { Character, Clip, Library } from './library';
+import type { Room } from './stage';
 import { floorAt, inView, viewOf, viewOfActor, viewPointOf, type Actor, type AssetRef } from './view';
 
 /**
  * The playground's characters: the runtime's clip player (`@diorama/runtime`: priority, cancel, hold, events, root motion,
  * steering at `groundSpeed`), placed in the view. Positions here are actor units (exported pixels of the view); the
- * runtime moves actors on the floor, and the view keeps them between its sides and the scene's walls.
+ * runtime moves actors on the floor, and the view keeps them inside its stage (`stage.ts`) and the scene's walls.
  */
 
 export { facingOf, type Input } from '@diorama/runtime';
 export type { Actor };
 
 /**
- * The frame an actor shows now, and where its feet sit in the rectangle the view draws (exported px): the sheet's pivot,
- * else the middle of that rectangle's bottom. The view draws a frame's rectangle as it is, trimmed or not, at the feet less
- * this pivot, so the fallback measures that rectangle; the runtime's `shownFrame` measures a packed frame's untrimmed cell,
- * for hosts that draw the trimmed part at its offset in it.
+ * The frame an actor shows now and where it goes round its feet (exported px): the whole cell's corner (`cell`) and the corner
+ * of the rectangle to draw (`left`, `top`). In a packed sheet the rectangle is the frame without its empty margins, which lies
+ * at `ox`, `oy` in the cell; the feet (the pivot) are measured in the cell either way.
  */
 export function currentFrame(actor: Actor) {
   const now = shownFrame(actor);
-  return { ...now, pivot: now.clip.atlas.meta.pivot ?? { x: now.rect.width / 2, y: now.rect.height } };
+  const { frame, pivot } = now;
+  return { ...now, left: frame.ox - pivot.x, top: frame.oy - pivot.y, cell: { left: -pivot.x, top: -pivot.y, width: frame.cellW, height: frame.cellH } };
 }
 
 export type ClipEvent = Omit<RuntimeClipEvent<AssetRef>, 'actor'> & { actor: Actor };
 
 export type Emit = (event: ClipEvent) => void;
 
-/** Exported pixels kept between the anchor and the side edges of the scene. */
+/** The least room (exported px) kept between the anchor and the side edges of the floor. */
 const EDGE = 60;
-/** Room kept between the anchor and the scene's side edges: what the sprite sticks out of its anchor, at most a third of the scene. */
-function sideRoom(clip: Clip, bounds: Bounds) {
-  const { frameWidth = 0, pivot } = clip.atlas.meta;
+/** Room kept between the anchor and the floor's edges: what a cell of the clip sticks out of its anchor, at most a third of the floor. */
+export function cellRoom(clip: Clip, bounds: Pick<Bounds, 'width' | 'height'>): Room {
+  const { frameWidth = 0, frameHeight = 0, pivot } = clip.atlas.meta;
   const anchor = pivot?.x ?? frameWidth / 2;
   const cap = bounds.width / 3;
-  return { left: Math.min(Math.max(EDGE, anchor), cap), right: Math.min(Math.max(EDGE, frameWidth - anchor), cap) };
+  return { left: Math.min(Math.max(EDGE, anchor), cap), right: Math.min(Math.max(EDGE, frameWidth - anchor), cap), top: Math.min(pivot?.y ?? frameHeight, bounds.height / 3) };
 }
-
-const clampX = (x: number, clip: Clip, bounds: Bounds) => {
-  const { left, right } = sideRoom(clip, bounds);
-  return Math.max(left, Math.min(bounds.width - right, x));
-};
 
 export interface Bounds {
   width: number;
   height: number;
+  /** What the body covers round its feet, kept inside the edges; by default the clip's cell (`cellRoom`). */
+  room?: Room;
   /** What the floor allows of a step from one point to another (a scene's walls and closed doors) for a body of `radius` world units: the point it ends at. */
   constrain?: (from: { x: number; y: number }, to: { x: number; y: number }, radius?: number) => { x: number; y: number };
 }
@@ -51,8 +49,7 @@ export interface Bounds {
 const NO_BOUNDS: Bounds = { width: Infinity, height: Infinity };
 
 /**
- * The view as the runtime's floor: a move keeps the sprite's room inside the view's sides, stays between its top and
- * bottom, and goes as far as the scene lets it. The view draws each sheet at its own export scale, so a clip moves its
+ * The view as the runtime's floor: a move keeps the body's room inside the floor's edges and goes as far as the scene lets it. The view draws each sheet at its own export scale, so a clip moves its
  * sprite by its own `meta.scale` (`groundSpeed × meta.scale` px per second, root motion likewise), across the view and,
  * shrunk by the camera's tilt, in depth.
  */
@@ -62,7 +59,8 @@ function viewFloor(actor: Actor, bounds: Bounds): Floor {
     move: (from, delta, radius, clip) => {
       const at = viewPointOf(view, from);
       const ahead = { x: at.x + delta.x * view.kx * clip.scale, y: at.y + delta.y * view.ky * clip.scale };
-      const to = { x: clampX(ahead.x, clip as Clip, bounds), y: Math.max(0, Math.min(bounds.height, ahead.y)) };
+      const { left, right, top } = bounds.room ?? cellRoom(clip as Clip, bounds);
+      const to = { x: Math.max(left, Math.min(bounds.width - right, ahead.x)), y: Math.max(top, Math.min(bounds.height, ahead.y)) };
       return floorAt(view, bounds.constrain ? bounds.constrain(at, to, radius) : to);
     },
   };
@@ -86,6 +84,31 @@ const emitAll = (events: RuntimeClipEvent<AssetRef>[], emit: Emit) => {
 /** A character (or a sprite, without one) standing at a point of the view, showing `clip`. */
 export function newActor(id: number, clip: Clip, x: number, y: number, character: Character | null = null, row = 0): Actor {
   return inView(createActor(character ?? clip, toFloor(viewOf(character, clip.scale), { x, y }), { id, clip, row }), { x, y });
+}
+
+/** The clip a character stands in: its idle, else the first thing it has. */
+export const restingClip = (character: Character): Clip => character.idle ?? character.locomotion[0] ?? character.actions[0] ?? character.clips[0];
+
+/**
+ * Gives an actor what the library holds of it now. A character's sheets arrive one by one, and come again after an export: an
+ * actor made before that would keep the clips of then (a character whose first sheet was its hit would only ever play it).
+ * One that stood in for lack of an idle goes to its idle once that arrives; any other keeps its clip, its place and its time.
+ */
+export function refreshActor(actor: Actor, library: Pick<Library, 'characters' | 'sprites'>) {
+  const was = actor.character;
+  if (!was) {
+    const path = actor.clip.asset.subpath;
+    actor.clip = library.sprites.find((sprite) => sprite.id === path)?.clip ?? actor.clip;
+    return;
+  }
+  const now = library.characters.find((c) => c.id === was.id);
+  if (!now || now === was) return;
+  const again = (clip: Clip) => now.clips.find((c) => c.key === clip.key);
+  actor.character = now;
+  actor.clip = (was.idle === null && now.idle) || again(actor.clip) || restingClip(now);
+  if (actor.stance) actor.stance = again(actor.stance) ?? null;
+  if (actor.act) actor.act.clip = again(actor.act.clip) ?? actor.act.clip;
+  if (actor.queued) actor.queued.clip = again(actor.queued.clip) ?? actor.queued.clip;
 }
 
 /** Back to idle (the runtime's `reset`), forgetting the events the HUD shows, strides or not. */

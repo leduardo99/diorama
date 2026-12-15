@@ -2,14 +2,15 @@ import assert from 'node:assert/strict';
 import { buildRows, entrySubtitle, findsCharacter, listEntries, matches, pushRecent, RECENT_LIMIT, sceneToPlay, type Entry } from '../../apps/viewer/src/lib/playground/catalog';
 import { createTranslator } from '../../apps/viewer/src/i18n/core';
 import { shownFrame, type Atlas, type CharacterManifest } from '@diorama/runtime';
-import { advance, currentFrame, hudOf, isStep, newActor, pressClip, reset, startClip, stepPlayer, type ClipEvent } from '../../apps/viewer/src/lib/playground/actor';
+import { advance, currentFrame, hudOf, isStep, newActor, pressClip, refreshActor, reset, startClip, stepPlayer, type ClipEvent } from '../../apps/viewer/src/lib/playground/actor';
 import { socketPoint, spawnFromEvent, stepEffects, type Effect } from '../../apps/viewer/src/lib/playground/effects';
 import { buildLibrary } from '../../apps/viewer/src/lib/playground/library';
+import { cameraAt, CHECKER, NO_ROOM, onStage, settleDrift, stageOf } from '../../apps/viewer/src/lib/playground/stage';
 import { DEFAULT_ZOOM, fitZoom, ZOOMS } from '../../apps/viewer/src/lib/playground/view';
 import type { AssetFileMeta } from '../../apps/viewer/src/lib/types';
 import { DIRS, clipSheet as sheet, type ClipSpec } from '../runtime/helpers';
 
-console.log('🧪 Checking the playground (palette search, folders, recents; the runtime\'s actors in the view: moves and root motion in actor units at each clip\'s scale, exact view points, the view\'s sides, sockets, the generic rings; the HUD\'s strides, only when asked; the zoom that fits a scene)...\n');
+console.log('🧪 Checking the playground (palette search, folders, recents; the runtime\'s actors in the view: moves and root motion in actor units at each clip\'s scale, exact view points, the view\'s sides, sockets, the generic rings; the HUD\'s strides, only when asked; the zoom that fits a scene; the floor, the camera and the body kept in view; sheets that arrive late or again)...\n');
 
 const entry = (key: string, name: string, group: string, kind: Entry['kind'] = 'animated') =>
   ({ key, name, group, kind, subtitle: '', cover: {}, armed: {} }) as unknown as Entry;
@@ -365,17 +366,102 @@ const strider = newActor(8, halved.idle!, 100, 200, halved);
 for (let t = 0; t < 1 - 1e-9; t += 0.01) stepPlayer(strider, { dx: 1, dy: 0, run: false }, 0.01, { width: 5000, height: 5000 }, emit);
 assert.ok(Math.abs(strider.x - 100 - 40) < 1e-6, `40 px at its own scale (${strider.x})`);
 
-// The view draws a frame's rectangle as it is, trimmed or not, at the feet less the pivot: without `meta.pivot` the feet
-// are at the middle of that rectangle's bottom, as the playground always drew a packed sprite. The runtime's own
-// `shownFrame` measures the untrimmed cell instead, for hosts that draw the trimmed part at its offset in it.
+// A packed sheet cuts each frame's empty margins: the view draws what is left at its place in the whole cell, so a frame stands on
+// its feet whether its sheet is packed or not, and frames cut differently do not jump about.
 const packedAtlas = {
   meta: { mode: 'strip', frameCount: 1, frameWidth: 100, frameHeight: 100, scale: 2, data: { role: 'prop' } },
   frames: { frame_0: { x: 3, y: 5, width: 40, height: 60, ox: 30, oy: 20, cellW: 100, cellH: 100 } },
 } as Atlas;
 const packedSprite = newActor(9, buildLibrary([asset('props', 'packed')], new Map([['props/packed.png', packedAtlas]])).sprites[0].clip, 100, 200);
-assert.deepEqual(currentFrame(packedSprite).pivot, { x: 20, y: 60 }, 'the middle of the drawn rectangle\'s bottom');
+assert.deepEqual(currentFrame(packedSprite).pivot, { x: 50, y: 100 }, 'without a pivot, the middle of the whole cell\'s bottom, as the runtime has it');
+assert.deepEqual([currentFrame(packedSprite).left, currentFrame(packedSprite).top], [30 - 50, 20 - 100], 'drawn at its offset in the cell');
+assert.deepEqual(currentFrame(packedSprite).cell, { left: -50, top: -100, width: 100, height: 100 });
 assert.deepEqual(currentFrame(packedSprite).rect, { x: 3, y: 5, width: 40, height: 60, ox: 30, oy: 20, cellW: 100, cellH: 100 });
-assert.deepEqual(shownFrame(packedSprite).pivot, { x: 50, y: 100 }, 'the runtime\'s: the untrimmed cell\'s');
+assert.deepEqual(shownFrame(packedSprite).pivot, currentFrame(packedSprite).pivot);
+const pivoted = { ...packedAtlas, meta: { ...packedAtlas.meta, pivot: { x: 50, y: 70 } } } as Atlas;
+const packedOnPivot = currentFrame(newActor(9, buildLibrary([asset('props', 'packed')], new Map([['props/packed.png', pivoted]])).sprites[0].clip, 100, 200));
+assert.deepEqual([packedOnPivot.left, packedOnPivot.top], [30 - 50, 20 - 70], 'the pivot is a point of the whole cell, not of the rectangle');
+assert.deepEqual([currentFrame(a).left, currentFrame(a).top], [-currentFrame(a).pivot.x, -currentFrame(a).pivot.y], 'a sheet that is not packed is drawn from its cell\'s corner');
 assert.deepEqual(currentFrame(a).pivot, a.clip.atlas.meta.pivot, 'a sheet\'s own pivot is the pivot either way');
+
+// ---- The floor and the camera: where an actor stands never depends on the window or the zoom ----
+
+const plain = stageOf(null);
+assert.ok(plain.open && plain.width % CHECKER === 0 && plain.height % CHECKER === 0, 'the plain floor is a whole number of checker squares');
+assert.deepEqual(stageOf({ width: 900, height: 700 }), { width: 900, height: 700, open: false }, 'a scene is its own floor');
+const body = { left: 40, right: 50, top: 120 };
+// On the plain floor the whole body stays inside the edges; in a scene the walls hold the feet, and a thing can stand anywhere on it.
+assert.deepEqual(onStage(plain, { x: -500, y: -500 }, body), { x: 40, y: 120 });
+assert.deepEqual(onStage(plain, { x: 1e6, y: 1e6 }, body), { x: plain.width - 50, y: plain.height });
+assert.deepEqual(onStage(stageOf({ width: 900, height: 700 }), { x: -500, y: 1e6 }, body), { x: 0, y: 700 });
+// The same through the keys: walking up stops with the head at the edge, not with the feet there.
+const climber = newActor(20, mage.idle!, 400, 300, mage);
+for (let t = 0; t < 6; t += 0.01) stepPlayer(climber, { dx: 0, dy: -1, run: true }, 0.01, { width: plain.width, height: plain.height, room: body }, () => {});
+assert.equal(climber.y, 120);
+
+// Wherever it stands, at any zoom and in any window, the body is in view, and the camera is on a whole screen pixel.
+for (const stage of [plain, stageOf({ width: 1248, height: 984 }), stageOf({ width: 300, height: 200 })]) {
+  for (const zoom of [0.37, 1, 2, 3, 4]) {
+    for (const view of [{ width: 1180, height: 790 }, { width: 701, height: 455 }, { width: 2400, height: 1300 }]) {
+      for (const at of [{ x: 0, y: 0 }, { x: stage.width, y: stage.height }, { x: stage.width / 2, y: stage.height / 3 }]) {
+        const feet = onStage(stage, at, body);
+        const cam = cameraAt(stage, view, zoom, { x: feet.x, y: feet.y - body.top / 2 }, body);
+        assert.ok(Number.isInteger(cam.x) && Number.isInteger(cam.y), 'whole pixels');
+        const x = feet.x * zoom - cam.x;
+        const y = feet.y * zoom - cam.y;
+        const where = `${stage.width}×${stage.height} at ${zoom}× in ${view.width}×${view.height}: (${x}, ${y})`;
+        const middle = y - (body.top / 2) * zoom;
+        assert.ok(x >= 0 && x <= view.width && middle >= 0 && middle <= view.height, `the body is in view: ${where}`);
+        // All of it, unless the zoom makes it taller than the view.
+        if (body.top * zoom < view.height) assert.ok(y <= view.height + 1 && y - body.top * zoom >= -1, `from head to feet: ${where}`);
+      }
+    }
+  }
+}
+// A floor smaller than the view is centred in it, as a fitted scene is.
+assert.deepEqual(cameraAt(stageOf({ width: 300, height: 200 }), { width: 1000, height: 700 }, 2, { x: 10, y: 10 }, NO_ROOM), { x: -200, y: -150 });
+// Walking is followed exactly: a body with whole pixels stays on the same pixel of the view at every step.
+const seen = new Set<number>();
+for (let x = 800; x < 840; x += 0.37) seen.add(Math.round(x * 2) - cameraAt(plain, { width: 1001, height: 700 }, 2, { x, y: 600 }, body).x);
+assert.equal(seen.size, 1, 'no shimmer between the character and the camera');
+// A jump (another character taken) is eased and ends.
+let drift = { x: 400, y: -300 };
+drift = settleDrift(drift, 0.016);
+assert.ok(drift.x < 400 && drift.x > 300, 'it does not cut');
+for (let t = 0; t < 1; t += 0.016) drift = settleDrift(drift, 0.016);
+assert.deepEqual(drift, { x: 0, y: 0 }, 'and is over within a second');
+
+// ---- Sheets that arrive one by one, and again after an export ----
+
+// A character made when only its hit had arrived stands in with it; once the rest is there it stands idle and answers the keys.
+const early = newActor(21, partial.characters[0].clips[0], 400, 300, partial.characters[0]);
+assert.equal(early.clip.key, 'hit');
+refreshActor(early, library);
+assert.equal(early.character, mage);
+assert.equal(early.clip.key, 'idle');
+pressClip(early, early.character!.actions[0]);
+stepPlayer(early, { dx: 0, dy: 0, run: false }, 0.01, room, () => {});
+assert.equal(early.act?.clip.key, 'slash');
+// Exported again: the same clip, place, time and action, from the new sheets.
+const exported = buildLibrary(assets, withManifest);
+early.time = 0.2;
+const stood = [early.x, early.y];
+refreshActor(early, exported);
+assert.equal(early.act?.clip, exported.characters[0].clips.find((c) => c.key === 'slash'));
+assert.equal(early.clip, exported.characters[0].idle);
+assert.deepEqual([early.time, early.x, early.y], [0.2, ...stood]);
+// A clip chosen for a placed character stays; one that is gone leaves it idle.
+const posed = newActor(22, mage.clips.find((c) => c.key === 'howl')!, 100, 200, mage);
+refreshActor(posed, exported);
+assert.equal(posed.clip, exported.characters[0].clips.find((c) => c.key === 'howl'));
+refreshActor(posed, buildLibrary(assets.filter((x) => x.filename !== 'howl.png'), new Map([...withManifest].filter(([path]) => !path.endsWith('howl.png')))));
+assert.equal(posed.clip.key, 'idle');
+// A sprite takes its new sheet too, and a character that is gone is left as it is.
+const chest = newActor(23, props.sprites[0].clip, 100, 200);
+const moreProps = buildLibrary([asset('props', 'chest')], new Map([['props/chest.png', (() => { const a = sheet(specs[0]); a.meta.data = { role: 'prop' }; return a; })()]]));
+refreshActor(chest, moreProps);
+assert.equal(chest.clip, moreProps.sprites[0].clip);
+refreshActor(early, moreProps);
+assert.equal(early.character, exported.characters[0]);
 
 console.log('✅ playground palette + view checks passed');
