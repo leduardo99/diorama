@@ -38,12 +38,16 @@ export function categoryOf(kind: ActionKind): 'idle' | 'locomotion' | 'action' {
  * - `cast`: a skill commits (its wind-up is over, it can no longer be cancelled);
  * - `release`: a skill's effect leaves (a projectile, a wave);
  * - `cancel`: from this frame on, the action may be interrupted by another one;
+ * - `cancel:<kind>`: from this frame on, a clip of that kind may interrupt it, earlier than the others (`cancel:dodge`: a dodge
+ *   gets out of a blow that the next blow has to wait for);
  * - `land`: a body or a jump touches the ground;
  * - `step:<leg>`: a foot touches down (locomotion adds these);
  * - `spawn:<socket>`: something appears at that socket on this frame (see `defineCharacter`).
  */
 export const EVENTS = { hit: 'hit', cast: 'cast', release: 'release', cancel: 'cancel', land: 'land' } as const;
 
+/** Event name from which a clip of `kind` may interrupt this one, before its `cancel`. */
+export const cancelEvent = (kind: ActionKind) => `cancel:${kind}`;
 /** Event name for a foot touching down. */
 export const stepEvent = (leg: string) => `step:${leg}`;
 /** Event name for something appearing at a socket (a projectile leaving a hand). */

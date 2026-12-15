@@ -2,7 +2,8 @@
  * Keyboard controls from a character's manifest (`controls`, which the runtime turns into `locomotion` and `actions`): W, A,
  * S and D steer, Shift runs in the last move clip, and 1 to 9 play the actions in the runtime's order (attack, skill, dodge,
  * jump...). The keys are read at the start of the character's step: steering is what is held then, and a digit pressed since
- * the last step plays its action even when it was let go before the step came. The keys are not captured: Phaser's capture
+ * the last step asks for its action (`press`) even when it was let go before the step came, so a press just before an action may
+ * start is kept for a moment instead of lost. The keys are not captured: Phaser's capture
  * would stop every W, A, S, D, Shift and digit on the whole window, and a text field on the page could not be typed in.
  */
 
@@ -34,14 +35,14 @@ export class KeyboardControls {
     });
   }
 
-  /** Sets the character's steering from W, A, S, D and Shift, and plays the actions of the digits pressed since the last read. */
+  /** Sets the character's steering from W, A, S, D and Shift, and asks for the actions of the digits pressed since the last read. */
   read(character: DioramaCharacter) {
     if (this.destroyed) return;
     const { W, A, S, D, SHIFT } = this.moves;
     character.steering = { dx: Number(D.isDown) - Number(A.isDown), dy: Number(S.isDown) - Number(W.isDown), run: SHIFT.isDown };
     for (const index of this.pressed.splice(0)) {
       const clip = character.character.actions[index];
-      if (clip) character.act(clip.key);
+      if (clip) character.press(clip.key);
     }
   }
 

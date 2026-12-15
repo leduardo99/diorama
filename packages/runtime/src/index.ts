@@ -22,8 +22,8 @@ export { DEFAULT_TILT, buildLibrary, effectSheetOf, type Character, type Clip, t
 export { clipFrames, clipNames, eventsByFrame, eventsOf, facingOf, frameIndex, framesOf, rowFor, type Frame } from './frames.js';
 export { projectionOf, toFloor, toScreen, type Projection } from './projection.js';
 export {
-  BODY_RADIUS, FREE_FLOOR, advance, canStart, createActor, face, frameSocket, play, priorityOf, reset, shown, shownFrame, socketAt, stance, steer, takeEvents,
-  type Active, type Actor, type ClipEvent, type Floor, type Input, type LastEvent,
+  BODY_RADIUS, FREE_FLOOR, QUEUE_SECONDS, advance, canStart, createActor, face, frameSocket, play, press, priorityOf, reset, shown, shownFrame, socketAt, stance, steer, takeEvents,
+  type Active, type Actor, type ClipEvent, type Floor, type Input, type LastEvent, type Queued,
 } from './actor.js';
 export { cues, cuesOn, frameOfFx, hasCues, liftAt, rowOfHeading, stepFx, type Fx, type FxEvent, type FxWorld } from './effects.js';
 export { canStep, cellAt, findPath, flightStop, moveIn } from './navigation.js';

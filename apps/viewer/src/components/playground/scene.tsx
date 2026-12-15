@@ -1,6 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, type Ref, type RefObject } from 'react';
 import type { Vec3 } from '@diorama/volume';
-import { advance, facingOf, hudOf, newActor, reset, startClip, stepPlayer, type Actor, type Bounds, type ClipEvent, type HudInfo, type Input } from '@/lib/playground/actor';
+import { advance, facingOf, hudOf, newActor, pressClip, reset, startClip, stepPlayer, type Actor, type Bounds, type ClipEvent, type HudInfo, type Input } from '@/lib/playground/actor';
 import { spawnFromEvent, stepEffects, type Effect } from '@/lib/playground/effects';
 import { floorY, hasCues, playCues, stepFx, type Fx } from '@/lib/playground/vfx';
 import type { Armed, Character } from '@/lib/playground/library';
@@ -284,7 +284,8 @@ export function Scene({ player, images, options, armed, resetKey, onPlaced, onSe
         const index = actionIndexOf(e);
         if (index !== null && actions[index]) {
           e.preventDefault();
-          startClip(me, actions[index], emit);
+          // A key held down repeats: only the press itself asks for the action, as a game's button does.
+          if (!e.repeat) pressClip(me, actions[index]);
         } else if (isKey('hit', key)) startClip(me, hit, emit);
         else if (isKey('death', key)) startClip(me, death, emit);
         else if (isKey('reset', key)) reset(me);

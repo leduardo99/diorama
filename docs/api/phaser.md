@@ -74,6 +74,8 @@ new DioramaCharacter(scene: Scene, character: Character<SheetRef>, pos: Vec2, op
 
 - `.act(key: string): boolean`
   Starts an action (a clip key), if priority and `cancel` allow it; false when refused. Its first events come with the next step.
+- `.press(key: string, options?: { within?: number | undefined; heading?: number | undefined; } | undefined): boolean`
+  Asks for an action the way a button does: its next step starts it, or keeps the press for a moment (`within` seconds) and starts it as soon as priority and `cancel` allow it, along `heading` (a world yaw) or the way it is steered then. False when it has no such clip.
 - `.stance(key: string | null): boolean`
   A looping clip as its base instead of idle (a defend pose, a cast loop); null back to idle. False when it has no such loop.
 - `.face(heading: number): this`
@@ -100,7 +102,7 @@ new KeyboardControls(scene: Scene): KeyboardControls
 **Instance Methods:**
 
 - `.read(character: DioramaCharacter): void`
-  Sets the character's steering from W, A, S, D and Shift, and plays the actions of the digits pressed since the last read.
+  Sets the character's steering from W, A, S, D and Shift, and asks for the actions of the digits pressed since the last read.
 - `.destroy(): void`
   Stops listening to the digits (the character does it when it is destroyed, or given other controls). The keys stay the scene's.
 

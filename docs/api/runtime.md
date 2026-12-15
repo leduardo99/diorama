@@ -36,12 +36,14 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
   - [`toScreen`](#toscreen)
   - [`BODY_RADIUS`](#body_radius)
   - [`FREE_FLOOR`](#free_floor)
+  - [`QUEUE_SECONDS`](#queue_seconds)
   - [`advance`](#advance)
   - [`canStart`](#canstart)
   - [`createActor`](#createactor)
   - [`face`](#face)
   - [`frameSocket`](#framesocket)
   - [`play`](#play)
+  - [`press`](#press)
   - [`priorityOf`](#priorityof)
   - [`reset`](#reset)
   - [`shown`](#shown)
@@ -126,6 +128,7 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
   - [`Floor`](#floor)
   - [`Input`](#input)
   - [`LastEvent`](#lastevent)
+  - [`Queued`](#queued)
   - [`Fx`](#fx)
   - [`FxEvent`](#fxevent)
   - [`FxWorld`](#fxworld)
@@ -431,6 +434,16 @@ const FREE_FLOOR: Floor
 
 ---
 
+### `QUEUE_SECONDS`
+
+Seconds a press is kept when the action may not start yet: long enough for a press just before the `cancel`, too short to play by surprise.
+
+```ts
+const QUEUE_SECONDS: 0.2
+```
+
+---
+
 ### `advance`
 
 Moves the clocks forward: events, root motion, and the end of an action (back to the base clip, or frozen when it holds).
@@ -444,7 +457,8 @@ function advance<A extends SheetRef>(actor: Actor<A>, dt: number, floor?: Floor)
 ### `canStart`
 
 Whether a clip may start now. Death and hit interrupt anything (a hit cannot follow death); any other action
-only replaces a lower or equal one from its `cancel` event on, or once it has ended. A held clip is final.
+only replaces a lower or equal one from its `cancel` event on (or from `cancel:<kind>`, for the clips of that kind), or
+once it has ended. A held clip is final.
 
 ```ts
 function canStart<A extends SheetRef>(actor: Actor<A>, clip: Clip<A>): boolean
@@ -497,6 +511,19 @@ function play<A extends SheetRef>(actor: Actor<A>, key: string | Clip<A> | null 
 
 ---
 
+### `press`
+
+Asks for an action the way a button does: the next step starts it (a clip, or a clip key of the actor's character) if it
+may start, else the press is kept for `within` seconds of the actor's clock and starts it on the very step it may. The last
+press wins. The action goes along `heading` (a world yaw: an aimed blow), else the way the input points when it starts.
+False when the character has no such clip, or a held one is shown.
+
+```ts
+function press<A extends SheetRef>(actor: Actor<A>, key: string | Clip<A> | null | undefined, o?: { within?: number | undefined; heading?: number | undefined; }): boolean
+```
+
+---
+
 ### `priorityOf`
 
 death beats hit beats every other action; locomotion and idle are not actions at all.
@@ -509,7 +536,7 @@ function priorityOf(clip: Clip<SheetRef>): 2 | 4 | 3
 
 ### `reset`
 
-Back to idle: forgets the action, the frozen clip, the stance, the facing of the last event and the events `play` kept.
+Back to idle: forgets the action, the frozen clip, the stance, the facing of the last event, the events `play` kept and the action pressed.
 
 ```ts
 function reset<A extends SheetRef>(actor: Actor<A>): void
@@ -564,7 +591,8 @@ function stance<A extends SheetRef>(actor: Actor<A>, key: string | Clip<A> | nul
 ### `steer`
 
 Moves an actor by its input at exactly the speed its gait was authored for (`groundSpeed`, rule 2), so the feet do not
-slide: the first gait walks, the last one runs. Moving cancels an action once its `cancel` event has passed, never before.
+slide: the first gait walks, the last one runs. Moving cancels an action once its `cancel` event has passed, never before,
+and an action pressed (`press`) goes first.
 
 ```ts
 function steer<A extends SheetRef>(actor: Actor<A>, input: Input, dt: number, floor?: Floor): ClipEvent<A>[]
@@ -1771,6 +1799,8 @@ interface Actor<A extends SheetRef = SheetRef> {
   baseFired: number;
   /** Events `play` fired, handed out by the next step. */
   pending: ClipEvent<A>[];
+  /** The action pressed and not started yet (`press`). */
+  queued: Queued<A> | null;
 }
 ```
 
@@ -1826,6 +1856,20 @@ interface LastEvent {
   name: string;
   clip: string;
   frame: number;
+}
+```
+
+### `Queued`
+
+An action a button asked for, kept until it may start or its time runs out.
+
+```ts
+interface Queued<A extends SheetRef = SheetRef> {
+  clip: Clip<A>;
+  /** Seconds it is still kept, on the actor's clock. */
+  left: number;
+  /** The world yaw it starts along; null for the way the input points when it starts. */
+  heading: number | null;
 }
 ```
 

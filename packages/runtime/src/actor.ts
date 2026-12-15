@@ -2,6 +2,7 @@
  * The clip player: contract §5 rules 1 to 8. An actor stands on a floor point (world units) and shows one clip at a
  * time: its base clip (idle, the gait it walks in, or a stance) or an action, which priority, `cancel` and `hold` decide.
  * Steps return the events their frames reached; `play` keeps the events it fires for the next step (or `takeEvents`).
+ * `press` is what a button does: it keeps an action that may not start yet, and a step starts it as soon as it may.
  */
 
 import type { Vec2 } from './contract/atlas.js';
@@ -27,6 +28,18 @@ export interface LastEvent {
   clip: string;
   frame: number;
 }
+
+/** An action a button asked for, kept until it may start or its time runs out. */
+export interface Queued<A extends SheetRef = SheetRef> {
+  clip: Clip<A>;
+  /** Seconds it is still kept, on the actor's clock. */
+  left: number;
+  /** The world yaw it starts along; null for the way the input points when it starts. */
+  heading: number | null;
+}
+
+/** Seconds a press is kept when the action may not start yet: long enough for a press just before the `cancel`, too short to play by surprise. */
+export const QUEUE_SECONDS = 0.2;
 
 /** World units a character's body reaches from its feet: a scene's floor stops it this far short of a wall. */
 export const BODY_RADIUS = 9;
@@ -57,6 +70,8 @@ export interface Actor<A extends SheetRef = SheetRef> {
   baseFired: number;
   /** Events `play` fired, handed out by the next step. */
   pending: ClipEvent<A>[];
+  /** The action pressed and not started yet (`press`). */
+  queued: Queued<A> | null;
 }
 
 /** What the player holds: a direction (any length; none to stand) and the run modifier. */
@@ -99,13 +114,16 @@ export function createActor<A extends SheetRef>(of: Character<A> | Clip<A>, pos:
   const character = 'clips' in of ? of : null;
   const clip = o.clip ?? (character ? (character.idle ?? character.locomotion[0] ?? character.actions[0] ?? character.clips[0]) : (of as Clip<A>));
   const row = o.row ?? (o.heading !== undefined ? rowFor(clip.atlas, o.heading) : 0);
-  return { id: o.id, character, clip, pos: { x: pos.x, y: pos.y }, row, time: 0, act: null, held: null, stance: null, radius: o.radius ?? BODY_RADIUS, lastEvent: null, baseClip: null, baseFired: -1, pending: [] };
+  return { id: o.id, character, clip, pos: { x: pos.x, y: pos.y }, row, time: 0, act: null, held: null, stance: null, radius: o.radius ?? BODY_RADIUS, lastEvent: null, baseClip: null, baseFired: -1, pending: [], queued: null };
 }
 
 /** death beats hit beats every other action; locomotion and idle are not actions at all. */
 export const priorityOf = (clip: Clip<SheetRef>) => (clip.kind === 'death' ? 4 : clip.kind === 'hit' ? 3 : 2);
 
 const cancellable = (act: Active<SheetRef>) => act.clip.cancelFrame !== null && Math.floor(act.time * act.clip.fps) >= act.clip.cancelFrame;
+
+/** Whether an action in progress lets a clip of this kind in: from its `cancel` event on, or from a `cancel:<kind>` one. */
+const letsIn = (act: Active<SheetRef>, kind: string) => cancellable(act) || act.clip.events.some((e) => e.name === `cancel:${kind}` && Math.floor(act.time * act.clip.fps) >= e.frame);
 
 /** What is being drawn for an actor right now. */
 export function shown<A extends SheetRef>(actor: Actor<A>) {
@@ -128,7 +146,8 @@ export function shownFrame<A extends SheetRef>(actor: Actor<A>) {
 
 /**
  * Whether a clip may start now. Death and hit interrupt anything (a hit cannot follow death); any other action
- * only replaces a lower or equal one from its `cancel` event on, or once it has ended. A held clip is final.
+ * only replaces a lower or equal one from its `cancel` event on (or from `cancel:<kind>`, for the clips of that kind), or
+ * once it has ended. A held clip is final.
  */
 export function canStart<A extends SheetRef>(actor: Actor<A>, clip: Clip<A>): boolean {
   if (actor.held) return false;
@@ -136,7 +155,7 @@ export function canStart<A extends SheetRef>(actor: Actor<A>, clip: Clip<A>): bo
   if (!current) return true;
   if (clip.kind === 'death') return current.clip.kind !== 'death';
   if (clip.kind === 'hit') return current.clip.kind !== 'death';
-  return priorityOf(clip) >= priorityOf(current.clip) && cancellable(current);
+  return priorityOf(clip) >= priorityOf(current.clip) && letsIn(current, clip.kind);
 }
 
 const clipNamed = <A extends SheetRef>(actor: Actor<A>, key: string | Clip<A>) => (typeof key === 'string' ? actor.character?.clips.find((c) => c.key === key) : key);
@@ -159,11 +178,36 @@ const eventOf = <A extends SheetRef>(actor: Actor<A>, clip: Clip<A>, row: number
 export function play<A extends SheetRef>(actor: Actor<A>, key: string | Clip<A> | null | undefined): boolean {
   const clip = key ? clipNamed(actor, key) : undefined;
   if (!clip || !canStart(actor, clip)) return false;
+  // A blow taken, or a fall, forgets what was asked for before it.
+  if (clip.kind === 'hit' || clip.kind === 'death') actor.queued = null;
   actor.act = { clip, time: 0, row: actor.row, travelled: 0, fired: -1 };
   // `start` is not an event of the sheet: it is the moment the action begins, which effects can be cued on.
   actor.pending.push(eventOf(actor, clip, actor.act.row, 0, 'start', [], actor.act));
   fire(actor, actor.act, actor.pending);
   return true;
+}
+
+/**
+ * Asks for an action the way a button does: the next step starts it (a clip, or a clip key of the actor's character) if it
+ * may start, else the press is kept for `within` seconds of the actor's clock and starts it on the very step it may. The last
+ * press wins. The action goes along `heading` (a world yaw: an aimed blow), else the way the input points when it starts.
+ * False when the character has no such clip, or a held one is shown.
+ */
+export function press<A extends SheetRef>(actor: Actor<A>, key: string | Clip<A> | null | undefined, o: { within?: number; heading?: number } = {}): boolean {
+  const clip = key ? clipNamed(actor, key) : undefined;
+  if (!clip || actor.held) return false;
+  actor.queued = { clip, left: o.within ?? QUEUE_SECONDS, heading: o.heading ?? null };
+  return true;
+}
+
+/** Starts the action that was pressed, if it may start now, turned to its heading or to the input's. */
+function serve<A extends SheetRef>(actor: Actor<A>, toward: number | null) {
+  const { queued } = actor;
+  if (!queued || !canStart(actor, queued.clip)) return;
+  const heading = queued.heading ?? toward;
+  actor.queued = null;
+  if (heading !== null) actor.row = rowFor(queued.clip.atlas, heading);
+  play(actor, queued.clip);
 }
 
 /** The events fired since the last step (by `play`), handed out once. */
@@ -208,9 +252,10 @@ export function face<A extends SheetRef>(actor: Actor<A>, heading: number) {
   actor.row = rowFor(actor.clip.atlas, heading);
 }
 
-/** Back to idle: forgets the action, the frozen clip, the stance, the facing of the last event and the events `play` kept. */
+/** Back to idle: forgets the action, the frozen clip, the stance, the facing of the last event, the events `play` kept and the action pressed. */
 export function reset<A extends SheetRef>(actor: Actor<A>) {
   actor.pending = [];
+  actor.queued = null;
   actor.act = null;
   actor.held = null;
   actor.stance = null;
@@ -289,22 +334,38 @@ function step<A extends SheetRef>(actor: Actor<A>, dt: number, floor: Floor, out
   }
 }
 
+/**
+ * A step with the queue around it: an action this step let in starts within it, so a kept press never waits for the next
+ * one. A press is kept on the actor's clock, so a host that stops it (a step of 0 s) loses none.
+ */
+function stepQueued<A extends SheetRef>(actor: Actor<A>, dt: number, floor: Floor, out: ClipEvent<A>[], toward: number | null) {
+  step(actor, dt, floor, out);
+  if (!actor.queued) return;
+  serve(actor, toward);
+  out.push(...takeEvents(actor));
+  if (actor.queued && (actor.queued.left -= dt) <= 0) actor.queued = null;
+}
+
 /** Moves the clocks forward: events, root motion, and the end of an action (back to the base clip, or frozen when it holds). */
 export function advance<A extends SheetRef>(actor: Actor<A>, dt: number, floor: Floor = FREE_FLOOR): ClipEvent<A>[] {
+  serve(actor, null);
   const out = takeEvents(actor);
-  step(actor, dt, floor, out);
+  stepQueued(actor, dt, floor, out, null);
   return out;
 }
 
 /**
  * Moves an actor by its input at exactly the speed its gait was authored for (`groundSpeed`, rule 2), so the feet do not
- * slide: the first gait walks, the last one runs. Moving cancels an action once its `cancel` event has passed, never before.
+ * slide: the first gait walks, the last one runs. Moving cancels an action once its `cancel` event has passed, never before,
+ * and an action pressed (`press`) goes first.
  */
 export function steer<A extends SheetRef>(actor: Actor<A>, input: Input, dt: number, floor: Floor = FREE_FLOOR): ClipEvent<A>[] {
+  const toward = input.dx !== 0 || input.dy !== 0 ? Math.atan2(input.dy, input.dx) : null;
+  serve(actor, toward);
   const out = takeEvents(actor);
   const character = actor.character;
   if (!character || actor.held) return out;
-  const wantsToMove = (input.dx !== 0 || input.dy !== 0) && character.locomotion.length > 0;
+  const wantsToMove = toward !== null && character.locomotion.length > 0;
 
   if (actor.act && wantsToMove && cancellable(actor.act)) {
     actor.act = null;
@@ -316,7 +377,7 @@ export function steer<A extends SheetRef>(actor: Actor<A>, input: Input, dt: num
       const length = Math.hypot(input.dx, input.dy);
       const gait = input.run ? character.locomotion.at(-1)! : character.locomotion[0];
       actor.pos = floor.move(actor.pos, { x: (input.dx / length) * gait.groundSpeed * dt, y: (input.dy / length) * gait.groundSpeed * dt }, actor.radius, gait);
-      actor.row = rowFor(gait.atlas, Math.atan2(input.dy, input.dx));
+      actor.row = rowFor(gait.atlas, toward);
       next = gait;
     }
     if (next !== actor.clip) {
@@ -324,7 +385,7 @@ export function steer<A extends SheetRef>(actor: Actor<A>, input: Input, dt: num
       actor.time = 0;
     }
   }
-  step(actor, dt, floor, out);
+  stepQueued(actor, dt, floor, out, toward);
   return out;
 }
 
