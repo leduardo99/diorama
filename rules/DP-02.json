@@ -1,0 +1,80 @@
+{
+  "id": "DP-02",
+  "title": "The nearer part is in front of the farther one, in every facing and frame",
+  "statement": "In every facing and frame the nearer part covers the farther one, no part passes through another or sits on one that should read apart, and tones do not flip.",
+  "why": "Sources: Wikipedia's page on depth perception says that when one object partly blocks the view of another, people see it as closer, so a wrong order tells the eye that the far part is near; James Gurney's post on overlapping says that a picture looks flat and awkward when its shapes only touch, and more three-dimensional when they overlap. Its page on the painter's algorithm, which draws parts in order of depth, says the method fails for overlaps that cannot be put in one order and for polygons that pierce each other: a long part, such as a staff, a spear or a plank, has an end near the viewer and an end far from it, so no single place on it says what it is in front of. The rest is Diorama's own convention. Sort a long part whole, by the side of the body it is on (all in front or all behind), not by its middle, so it never goes behind the head and over the chest in one picture. Draw a band round a part inside that part's outline, so its ends can never lie over what is in front of that part. Draw a thin plate, such as a leaf, as one flat piece sorted at its middle, never as an extruded slab sorted face by face, so two of them never cut through each other. Choose a tone from the rest pose, not from the animated surface, so a part that swings does not blink between two tones when it sits near the limit between two steps of its ramp. A correct order is not enough: parts that should read apart need clear space between them in every facing and frame. A limb that swings (a free hand beside a skirt or a cloak) takes a path that stays outside the widest part of the body, measured over the whole clip, plus its own radius: a target beside the body and wide of the skirt, with the elbow pointing out. Sort order cannot save a hand that is inside the body, because it vanishes and comes back during the walk. A held long part with a lantern or hook at its end is turned in the fist, facing by facing, so that its end is carried as far as it can go to the side on screen, clear of the figure: otherwise in some facings it stands right behind the head and seems to grow out of it, and in others it covers the hand and the chest even though the order is right. Look in the one-to-one image at every facing, and across the filmstrip at every frame: the order changes between two frames only when two parts really swap places, and no part that should read apart lies on another. Measuring the order and the tone between frames is future work (the motion checks); today this is a judgment.",
+  "tier": "J",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "in front",
+      "behind",
+      "overlap",
+      "crossing",
+      "cuts through",
+      "clipping",
+      "sorting",
+      "depth",
+      "order",
+      "long",
+      "staff",
+      "spear",
+      "sword",
+      "pole",
+      "plank",
+      "belt",
+      "band",
+      "sleeve",
+      "leaf",
+      "plate",
+      "blink",
+      "flicker",
+      "flip",
+      "swap",
+      "frame",
+      "facing",
+      "held",
+      "swing",
+      "swinging",
+      "limb",
+      "lantern"
+    ]
+  },
+  "check": null,
+  "review": [
+    "one-to-one",
+    "filmstrip"
+  ],
+  "fix": "Sort a long part whole, by the side of the body it is on; paint bands inside their host's outline; draw a thin plate as one flat piece; take tones from the rest pose; keep a swinging limb outside the body, and turn a held part so its end clears the figure in every facing.",
+  "sources": [
+    {
+      "title": "Depth perception",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Depth_perception",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    },
+    {
+      "title": "Painter's algorithm",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Painter%27s_algorithm",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    },
+    {
+      "title": "Overlapping",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2012/07/overlapping.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright James Gurney. The site allows quoting its text and images on non-commercial sites with credit and a link; cited here by title and link only, nothing copied."
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}

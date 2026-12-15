@@ -13,9 +13,9 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import type { Check } from '@diorama/core/checks';
-import { parseRule, ruleSchema, type Rule } from '@diorama/schema';
+import { parseRule, RULE_AREAS, ruleSchema, type Rule } from '@diorama/schema';
 import { directions } from '../../apps/cli/directions.js';
-import { buildIndexText, ruleFiles, RULES_DIR, RULES_INDEX } from '../../apps/cli/rules.js';
+import { buildIndexText, ruleFiles, RULES_DIR, RULES_INDEX, searchRules } from '../../apps/cli/rules.js';
 
 console.log('🧪 Checking the rules knowledge base ...\n');
 
@@ -112,6 +112,19 @@ function lintRules(root: string, checks: readonly Check[]): string[] {
   assert.ok(rules.every(rule => rule.sources.length >= 1 && rule.sources.every(source => source.sourceLicence.trim() !== '')), 'every rule cites a source and records the licence its page states');
 }
 
+// D-44: the depth and material rules are found by the plain words an agent would use, the right one first.
+{
+  const first = (query: string) => searchRules(query, { direction: 'volume' }, ROOT).results[0]?.id;
+  assert.equal(first('flame inside glass'), 'DP-01', 'a flame in a lamp is DP-01');
+  assert.equal(first('part in front'), 'DP-02', 'which part is in front is DP-02');
+  assert.equal(first('in front'), 'DP-02', 'the words in front alone are DP-02, not the container rule');
+  assert.equal(first('contact shadow'), 'DP-04', 'a contact shadow is DP-04');
+  assert.equal(first('swinging hand'), 'DP-02', 'a hand that swings through the body is DP-02');
+  for (const [word, id] of [['inside', 'DP-01'], ['glass', 'TX-03'], ['flame', 'DP-01'], ['overlap', 'DP-02'], ['clipping', 'DP-03'], ['floating', 'DP-04'], ['grip', 'DP-04'], ['metal', 'TX-03'], ['cloth', 'TX-03'], ['wood', 'TX-03']] as const) {
+    assert.ok(searchRules(word, { direction: 'volume' }, ROOT).results.some(result => result.id === id), `"${word}" finds ${id}`);
+  }
+}
+
 // ---------------------------------------------------------------------------------------------
 // What the lint refuses, on small folders (RULE-01, RULE-04, RULE-05 edges).
 // ---------------------------------------------------------------------------------------------
@@ -157,8 +170,12 @@ const only = (problems: string[], pattern: RegExp) => problems.filter(problem =>
   assert.ok(only(lintOf({ 'CL-03.json': good }), /does not match the file name/).length > 0, 'an id that is not its file name fails');
   assert.ok(only(lintOf({ 'px-02.json': good }), /does not match the file name/).length > 0, 'a lowercase file name for an uppercase id fails');
   assert.equal(ruleSchema.safeParse({ ...good, id: 'px-02' }).success, false, 'a lowercase id is not an id');
-  assert.equal(ruleSchema.safeParse({ ...good, id: 'ZZ-02' }).success, false, 'the area is one of LT, TX, SV, UI, PR, CL, OL, TL, AN, J');
-  for (const id of ['LT-01', 'TX-01', 'SV-01', 'UI-01', 'PR-01']) assert.equal(ruleSchema.safeParse({ ...good, id }).success, true, `${id} is an id of a rule area`);
+  assert.equal(ruleSchema.safeParse({ ...good, id: 'ZZ-02' }).success, false, 'the area is one of LT, TX, SV, DP, UI, PR, CL, OL, TL, AN, J');
+  for (const id of ['LT-01', 'TX-01', 'SV-01', 'DP-01', 'UI-01', 'PR-01']) assert.equal(ruleSchema.safeParse({ ...good, id }).success, true, `${id} is an id of a rule area`);
+  const refused = ruleSchema.safeParse({ ...good, id: 'DQ-01' });
+  assert.equal(refused.success, false, 'DQ is not a rule area: only DP is');
+  const hint = refused.success ? '' : refused.error.issues.map(issue => issue.message).join(' ');
+  for (const area of RULE_AREAS) assert.ok(hint.includes(area), `the hint for a bad id names the area ${area}`);
   for (const id of ['PT-01', 'PX-01']) assert.equal(ruleSchema.safeParse({ ...good, id }).success, false, `${id}: the painted and pixel areas are not rule areas`);
   assert.equal(ruleSchema.safeParse({ ...good, id: 'CL-2' }).success, false, 'two digits');
   // Ids are uppercase by the schema and equal their file name, so two ids that differ only in case cannot both exist, on any file system.

@@ -1,0 +1,81 @@
+{
+  "id": "TX-03",
+  "title": "A material reads without its color",
+  "statement": "In gray, each material still reads: metal has a narrow hard light, cloth none, wood has grain, glass shows what is behind it, and a glow is the brightest value.",
+  "why": "Sources: James Gurney writes that a matte sphere shows no highlight, that on a shiny one the highlight is a mirror image of the light source and gets sharper and brighter as the surface gets smoother, that it is not at the same place as the brightest area of the lit side, and that where a reflection crosses something seen through glass the colors and values of the two add, with reflections showing most in the dark parts of the glass; Wikipedia's page on specular highlights says a highlight is the bright spot that appears on shiny objects and falls off from its center. That is all the sources say. Which look suits wood grain, and that a glow is the brightest value, are Diorama's own convention, a way to look and not a measurement. Turn the colors off (the gray image) and check that four things differ without them. Metal: a small, hard, bright light and a clearly dark side, with a sharp step between them. Cloth: no hard light at all, a soft and wide shadow and a few folds. Wood: lines of grain along its length, and a rougher edge. Glass: what is behind it is seen through it, with a thin bright edge, and the glass itself is pale. A glow (a flame, a gem, a magic light) is the brightest value of the piece and sits on a darker value, so it reads as the light source and not as a yellow paint. If two materials turn into the same gray, one of them is not yet drawn as its material, however different their colors are.",
+  "tier": "J",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "material",
+      "metal",
+      "metallic",
+      "iron",
+      "steel",
+      "cloth",
+      "fabric",
+      "wood",
+      "wooden",
+      "grain",
+      "glass",
+      "transparent",
+      "glow",
+      "shiny",
+      "matte",
+      "highlight",
+      "gray",
+      "value",
+      "texture"
+    ]
+  },
+  "check": null,
+  "review": [
+    "gray"
+  ],
+  "fix": "Give each material its own mark: a hard narrow light and a dark side for metal, none for cloth, grain for wood, a see-through pale body for glass, the brightest value for a glow.",
+  "sources": [
+    {
+      "title": "Highlights and Specularity, Part 1",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2013/03/highlights-and-specularity-part-1.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright James Gurney. The site allows quoting its text and images on non-commercial sites with credit and a link; cited here by title and link only, nothing copied."
+    },
+    {
+      "title": "Specular and Diffuse Reflection",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2010/12/specular-and-diffuse-reflection.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright James Gurney. The site allows quoting its text and images on non-commercial sites with credit and a link; cited here by title and link only, nothing copied."
+    },
+    {
+      "title": "Light and Form, Part 1",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2010/02/light-and-form-part-1_15.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright James Gurney. The site allows quoting its text and images on non-commercial sites with credit and a link; cited here by title and link only, nothing copied."
+    },
+    {
+      "title": "Richard Estes: Reflections and Transparency",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2014/12/richard-estes-reflections-and.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright James Gurney. The site allows quoting its text and images on non-commercial sites with credit and a link; cited here by title and link only, nothing copied."
+    },
+    {
+      "title": "Specular highlight",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Specular_highlight",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}

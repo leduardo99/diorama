@@ -20,6 +20,7 @@ This skill covers how to plan, build and check volume assets. It does not repeat
 | Exact signatures | [volume API](../../../docs/api/volume.md) |
 | The quality floor and defaults (tones, lines, accent, detail tiers, sorting, cost) | [quality bar](../diorama-review/references/quality-bar.md) |
 | Silhouette, value contrast, proportions, readability per facing | [readability](../diorama-review/references/readability.md) |
+| Something inside a container (a flame in a lamp), a long held part, a mark on a round part, parts that touch, materials that must read in gray | [depth and contact](references/depth-and-contact.md) (rules DP-01..DP-04, TX-03, SV-13) |
 | Anything with `frames > 1` (opening lids, flames, banners, pendulums; characters also follow diorama-rig) | [motion](../diorama-review/references/motion.md) |
 | A set of related pieces driven by a catalog (scenery, effects, items) | the `diorama-kits` skill |
 
@@ -55,9 +56,9 @@ Reject or rewrite volume code that:
 
 - Creates a `Camera` inside an asset, or changes tilt, height boost or light per asset. Use the theme's `CAMERA.at(origin)`.
 - Shades a form with a gradient, or with more than 5 levels. A form is a few steps of its ramp (3 to 5, from the lock's light): give a material a ramp of 3 to 5 tones (`shadeRampOf(rampOf(lock, 'wood'))` for the steps of a lock ramp) and let the light pick.
-- Projects or sorts by hand (`ctx` calls in world space, manual depth arrays, drawing parts in a fixed order). Everything goes through the `Stage`.
+- Projects or sorts by hand (`ctx` calls in world space, manual depth arrays). Everything goes through the `Stage`. Two uses of `bias` are not this and are taught in [depth and contact](references/depth-and-contact.md): stepping the parts of one container in a fixed list, and sorting one long part whole by the side of the body it is on.
 - Builds in world coordinates instead of a `Frame3`, or rotates points by hand to make facings.
-- Uses `bias` to keep an attachment on top of its host. Use `on`.
+- Uses `bias` to keep an attachment on top of its host. Use `on`. A band round a part, or a mark on a round part, is neither: paint it inside the part's outline (`inside`), because `on` with a large bias put belt ends over the sleeves.
 - Adds the parts of one physical thing with separate `stage.add` calls (they then sort as separate objects). Group them with `stage.object()`.
 - Mirrors one direction to produce another for an asymmetric object.
 - Stretches heights by hand to compensate for the camera (`heightBoost` already does).
@@ -73,7 +74,8 @@ Reject or rewrite volume code that:
 2. **Silhouette and value.** The silhouette alone identifies the object. `npm run contact -- <png> --gray` shows the value structure: adjacent parts must not merge into one gray (see the readability reference).
 3. **Quality bar.** `npm run inspect -- <png>` prints `quality` with no warnings, or the report says why a warning does not apply (a style that differs on purpose says so in `STYLE.md`). The details the style keeps are named in the report.
 4. **Consistency.** Same camera, light and world scale as the other volume assets of the project; compare side by side with one of them (`npm run contact -- <png> --with <other.png>`, plus `--zoom N` when the cells differ in size).
-5. **Layout.** `inspect` reports `touchingCellEdges: []` and `empty: []`, and `pivotToContentBottom` has a small spread between rows (negative values are expected; see guide 01).
+5. **Depth and touch.** In every facing: what is inside is inside, the nearer part covers the farther, parts that touch look joined, each material reads in gray (rules DP-01..DP-04 and TX-03; `npm run rules -- show DP-01`).
+6. **Layout.** `inspect` reports `touchingCellEdges: []` and `empty: []`, and `pivotToContentBottom` has a small spread between rows (negative values are expected; see guide 01).
 
 ## Reporting
 

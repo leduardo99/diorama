@@ -16,11 +16,11 @@ import { validate, parseJson, type ParsedJson, type SchemaResult } from './issue
 
 const str = z.string().min(1);
 
-/** The areas a rule belongs to: LT light, TX texture, SV silhouette, UI interface art, PR pre-render framing, CL color, OL outline, TL tile, AN animation, J judgement. */
-export const RULE_AREAS = ['LT', 'TX', 'SV', 'UI', 'PR', 'CL', 'OL', 'TL', 'AN', 'J'] as const;
+/** The areas a rule belongs to: LT light, TX texture, SV silhouette, DP depth and placement (what is inside, in front, touching), UI interface art, PR pre-render framing, CL color, OL outline, TL tile, AN animation, J judgement. */
+export const RULE_AREAS = ['LT', 'TX', 'SV', 'DP', 'UI', 'PR', 'CL', 'OL', 'TL', 'AN', 'J'] as const;
 
 /** A rule id: an uppercase area and two digits, such as `CL-02`. It equals the file's name, so two ids that differ only in case cannot both exist. */
-export const ruleIdSchema = z.string().regex(/^(LT|TX|SV|UI|PR|CL|OL|TL|AN|J)-\d{2}$/, 'an id such as "CL-02": LT, TX, SV, UI, PR, CL, OL, TL, AN or J, a dash and two digits');
+export const ruleIdSchema = z.string().regex(new RegExp(`^(${RULE_AREAS.join('|')})-\\d{2}$`), `an id such as "CL-02": ${RULE_AREAS.slice(0, -1).join(', ')} or ${RULE_AREAS[RULE_AREAS.length - 1]}, a dash and two digits`);
 
 /**
  * What a heuristic (A2) rule's promotion is, for one direction (D-08, RULE-02). A rule ships at `warn`: its findings are warnings that a lock
