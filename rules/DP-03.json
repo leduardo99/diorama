@@ -2,7 +2,7 @@
   "id": "DP-03",
   "title": "A detail belongs to its surface",
   "statement": "A mark on a round part follows its curve, narrows toward the edge, and never passes the outline of the part it is on.",
-  "why": "Wikipedia's page on perspective says that an object's size along the line of sight appears shorter than its size across it. This is foreshortening, and a mark lying on a ball is seen that way: wide in the middle of the ball and thinner toward its edge. A flat disc laid on the surface keeps its full size at the edge, sticks out past the outline and then disappears all at once when the surface turns away. The rest is Diorama's own convention. Paint spots, eyes, stripes and stitches inside the outline of the part they are on (the `inside` function of its style does this, because it is clipped to that outline). Put each point of a mark on the surface and project it. A point on the far side of the edge goes to the edge, so the mark shrinks into the edge as the part turns. Look at the one-to-one image in every facing, above all where a mark is near the edge: nothing of the mark is outside the part, and no mark is a perfect flat circle at the edge.",
+  "why": "Sources: Wikipedia's page on perspective says that an object's size along the line of sight appears shorter than its size across it; James Gurney's post on circles in perspective says that a circle seen edge-on is a straight line, and that the circles on an object grow fuller as the eye moves toward them from the horizon. This is foreshortening, and a mark lying on a ball is seen that way: wide in the middle of the ball and thinner toward its edge. A flat disc laid on the surface keeps its full size at the edge, sticks out past the outline and then disappears all at once when the surface turns away. The rest is Diorama's own convention. Paint spots, eyes, stripes and stitches inside the outline of the part they are on (the `inside` function of its style does this, because it is clipped to that outline). Put each point of a mark on the surface and project it. A point on the far side of the edge goes to the edge, so the mark shrinks into the edge as the part turns. Look at the one-to-one image in every facing, above all where a mark is near the edge: nothing of the mark is outside the part, and no mark is a perfect flat circle at the edge.",
   "tier": "J",
   "direction": [
     "volume"
@@ -47,6 +47,13 @@
       "url": "https://en.wikipedia.org/wiki/Foreshortening",
       "accessed": "2026-12-15",
       "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    },
+    {
+      "title": "Circles in Perspective",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2016/10/ellipses-in-perspective.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright James Gurney. The site allows quoting its text and images on non-commercial sites with credit and a link; cited here by title and link only, nothing copied."
     }
   ],
   "content": {
