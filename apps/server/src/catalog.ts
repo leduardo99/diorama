@@ -12,7 +12,7 @@
 import { extname } from 'node:path';
 import { atlasMetaReadSchema } from '@diorama/schema';
 import { IMAGE_RE } from '../../cli/freshness';
-import { isExtraPage, pageFile } from '../../cli/trim';
+import { isExtraPage, isMapImage, pageFile } from '../../cli/trim';
 import { LAYOUT, isSheetFile } from '../../cli/project';
 import { createSourceReader, type Engine } from '../../cli/sources';
 import { WorkspaceError, type Workspace } from './workspace';
@@ -223,8 +223,8 @@ export async function buildAssetCatalog(ws: Workspace): Promise<AssetFileMeta[]>
     const have = new Set(files);
     const sheets = new Set(await filesOf(ws, sheetsDir));
     for (const subpath of files) {
-      // A trimmed sheet's extra pages (`idle.1.png`) belong to its first page's asset (apps/cli/trim.ts).
-      if (!IMAGE_RE.test(subpath) || isExtraPage(subpath, (rel) => have.has(rel))) continue;
+      // A trimmed sheet's extra pages (`idle.1.png`) belong to its first page's asset (apps/cli/trim.ts), and so do its maps (`idle.normal.png`, atlas contract 3).
+      if (!IMAGE_RE.test(subpath) || isExtraPage(subpath, (rel) => have.has(rel)) || isMapImage(subpath, (rel) => have.has(rel))) continue;
       const file = `${assetsDir}/${subpath}`;
       const ext = extname(subpath).toLowerCase().slice(1);
       const info = await ws.stat(file);

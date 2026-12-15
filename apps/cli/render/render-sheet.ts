@@ -15,11 +15,13 @@
  */
 
 import { formatIssues, jsonValueSchema, parseJson, validateAtlasData } from '@diorama/schema';
-import { decodePng, encodePng } from '../png.js';
-import { DEFAULT_MAX_PAGE, pageFile, trimSheet } from '../trim.js';
+import { decodePng, encodePng, type Decoded } from '../png.js';
+import { DEFAULT_MAX_PAGE, pageFile, trimSheet, type Companion } from '../trim.js';
 import { basename } from 'node:path';
 import { buildAtlas, buildGroupAtlas, imageExtension, sheetBase, type TrimmedLayout } from './atlas.js';
-import { SheetError, type BackendSession, type RenderGroupRequest, type RenderRequest } from './backend.js';
+import { deriveEmissive } from './emissive.js';
+import { lockMapsOf } from './maps.js';
+import { SheetError, type BackendSession, type MapsWanted, type RenderGroupRequest, type RenderRequest } from './backend.js';
 import { groupTarget } from './write.js';
 import type { RenderCache, StoredSheet } from './cache.js';
 import type { Keyer } from './key.js';
@@ -30,6 +32,8 @@ import type { AtlasDocument } from '@diorama/schema';
 export interface RenderedSheet {
   /** The image: one page, or one per page of a trimmed sheet. */
   pages: Uint8Array[];
+  /** The maps the sheet carries (atlas contract 3), each with one image per page like `pages`; absent for a sheet with none. */
+  maps?: SheetMaps;
   format: 'png' | 'jpeg';
   /** The atlas JSON, null for a single image without `data`. */
   atlas: AtlasDocument | null;
@@ -49,6 +53,12 @@ export interface RenderedSheet {
   cached?: boolean;
 }
 
+/** The pages of each map a sheet carries. */
+export interface SheetMaps {
+  normal?: Uint8Array[];
+  emissive?: Uint8Array[];
+}
+
 /** The render cache of a pass and what it needs to find a sheet in it: the keys, and the current value of each style-lock read. */
 export interface RenderCaching {
   cache: RenderCache;
@@ -63,7 +73,7 @@ export function lazySession(open: () => Promise<BackendSession>): BackendSession
   let opened: Promise<BackendSession> | undefined;
   const session = () => (opened ??= open());
   return {
-    render: async (request) => (await session()).render(request),
+    render: async (request, context) => (await session()).render(request, context),
     renderGroup: async (request) => {
       const real = await session();
       if (!real.renderGroup) throw new SheetError('this backend cannot draw group sheets (--grid, --compact)');
@@ -85,6 +95,7 @@ function fromStored(stored: StoredSheet): RenderedSheet {
   }
   return {
     pages: stored.pages,
+    ...(stored.maps ? { maps: stored.maps } : {}),
     format: stored.format,
     atlas,
     reads: stored.reads,
@@ -114,6 +125,7 @@ async function remember(caching: RenderCaching, key: string, rendered: RenderedS
       reads: rendered.reads,
       format: rendered.format,
       pages: rendered.pages,
+      ...(rendered.maps ? { maps: rendered.maps } : {}),
       atlas: rendered.atlas === null ? null : JSON.stringify(rendered.atlas),
       pagesOwned: rendered.pagesOwned,
       label: rendered.label,
@@ -166,9 +178,25 @@ function lockHashOf(stamp: LockStamp | null, reported: Record<string, string>): 
   return lockHashOfStamp({ version: stamp.version, reads: Object.keys(reported).length ? reported : stamp.reads });
 }
 
+/** A decoded picture as RGBA: a file with no alpha (the browser writes an opaque shot as RGB) is opaque everywhere. */
+function rgbaOf(image: Decoded): Decoded {
+  if (image.channels === 4) return image;
+  const pixels = Buffer.alloc(image.width * image.height * 4, 255);
+  for (let i = 0; i < image.width * image.height; i++) image.pixels.copy(pixels, i * 4, i * 3, i * 3 + 3);
+  return { width: image.width, height: image.height, channels: 4, pixels };
+}
+
+/** The smaller of a PNG written with no row filters and with them: flat-coloured art often packs smaller plain, soft shading filtered. */
+function smallestPng(width: number, height: number, pixels: Buffer): Buffer {
+  const plain = encodePng(width, height, pixels, { filter: 'none', level: 9 });
+  const filtered = encodePng(width, height, pixels, { filter: 'adaptive', level: 9 });
+  return filtered.length < plain.length ? filtered : plain;
+}
+
 async function drawSheet(session: BackendSession, request: RenderRequest, stamp: LockStamp | null): Promise<RenderedSheet> {
   const started = Date.now();
-  const output = await session.render(request);
+  const lockMaps = lockMapsOf(stamp?.lock);
+  const output = await session.render(request, lockMaps.normal || lockMaps.emissive ? { maps: { normal: lockMaps.normal, emissive: lockMaps.emissive } } : undefined);
   const backendMs = Date.now() - started;
   const options = request.options;
   const meta = output.meta;
@@ -199,13 +227,49 @@ async function drawSheet(session: BackendSession, request: RenderRequest, stamp:
   let trimBytes: { before: number; after: number } | undefined;
   let layout: TrimmedLayout | undefined;
   const lockHash = lockHashOf(stamp, output.reads);
-  const untrimmed = buildAtlas(output, request, undefined, lockHash);
+
+  // The maps (atlas contract 3): the normal map came with the render, the emissive map is derived from the color picture and the lock's emissive tokens. A review render and a JPEG carry none.
+  const wanted = options.mockup || ext !== 'png' ? null : meta.maps ?? null;
+  let maps: SheetMaps | undefined;
+  let mapImages: Companion[] = [];
+  let mapKinds: ('normal' | 'emissive')[] = [];
+  if (wanted) {
+    if (options.noJson) throw new SheetError(`${request.sheet}: the sheet carries maps, and a map is named in the atlas: export it without --no-json, or declare \`maps: false\` on the sheet`);
+    const color = decodePng(Buffer.from(output.image));
+    if (color.channels !== 4) throw new SheetError(`${request.sheet}: the sheet's picture has no alpha, so it has no map to make`);
+    const same = (map: Decoded, what: string) => {
+      if (map.width !== color.width || map.height !== color.height || map.channels !== 4) throw new SheetError(`${request.sheet}: the ${what} map is ${map.width}x${map.height} and the sheet ${color.width}x${color.height}: a map has the size of its sheet`);
+    };
+    if (wanted.normal) {
+      if (!output.normal) throw new SheetError(`${request.sheet}: the sheet carries a normal map and the renderer made none`);
+      const normal = rgbaOf(decodePng(Buffer.from(output.normal)));
+      same(normal, 'normal');
+      mapKinds.push('normal');
+      mapImages.push({ image: normal, fill: [128, 128, 255, 255] });
+      // Always RGBA, opaque: a map is read by its size and its four channels, whatever the browser wrote.
+      maps = { normal: [smallestPng(normal.width, normal.height, normal.pixels)] };
+    }
+    if (wanted.emissive) {
+      if (lockMaps.emissiveHexes.length === 0) throw new SheetError(`${request.sheet}: the sheet carries an emissive map, and the style lock lists no \`palette.emissive\` token (a token of \`palette.tokens\`) to make it of`);
+      const pixels = Buffer.from(deriveEmissive(color.pixels, color.width, color.height, lockMaps.emissiveHexes));
+      // A sheet with nothing that glows has no emissive map: it would be a picture of nothing, and a texture to hold in memory.
+      if (pixels.some((byte) => byte !== 0)) {
+        mapKinds.push('emissive');
+        mapImages.push({ image: { width: color.width, height: color.height, channels: 4, pixels }, fill: [0, 0, 0, 0] });
+        maps = { ...maps, emissive: [smallestPng(color.width, color.height, pixels)] };
+      }
+    }
+  }
+  // What the sheet carries in the end, which the atlas lists.
+  const carried: MapsWanted | undefined = maps ? { normal: maps.normal !== undefined, emissive: maps.emissive !== undefined } : undefined;
+
+  const untrimmed = buildAtlas(output, request, undefined, lockHash, carried);
   if (untrimmed && options.trim && ext === 'png' && !options.noJson && (frameCount > 1 || directionCount > 1)) {
     const before = output.image.length;
     const cells = Object.entries(untrimmed.frames).map(([name, f]) => ({ name, x: f.x, y: f.y, width: f.width, height: f.height }));
     let trimmed: ReturnType<typeof trimSheet>;
     try {
-      trimmed = trimSheet(decodePng(Buffer.from(output.image)), cells, options.maxPage ?? DEFAULT_MAX_PAGE);
+      trimmed = trimSheet(decodePng(Buffer.from(output.image)), cells, options.maxPage ?? DEFAULT_MAX_PAGE, mapImages);
     } catch (err) {
       throw new SheetError(String((err as Error).message));
     }
@@ -213,17 +277,16 @@ async function drawSheet(session: BackendSession, request: RenderRequest, stamp:
     let after = 0;
     pages = [];
     for (const image of trimmed.pages) {
-      // Flat-coloured art often packs smaller without row filters, soft shading with them: keep the smaller of the two.
-      const plain = encodePng(image.width, image.height, image.pixels, { filter: 'none', level: 9 });
-      const filtered = encodePng(image.width, image.height, image.pixels, { filter: 'adaptive', level: 9 });
-      const bytes = filtered.length < plain.length ? filtered : plain;
+      const bytes = smallestPng(image.width, image.height, image.pixels);
       pages.push(bytes);
       after += bytes.length;
     }
+    // Each map is cut with the color's rectangles and written in as many pages, named like the color's.
+    if (maps) maps = Object.fromEntries(mapKinds.map((kind, k) => [kind, trimmed.companions[k].map((page) => smallestPng(page.width, page.height, page.pixels))]));
     layout = { frames: trimmed.frames, pageNames, width: trimmed.pages[0].width, height: trimmed.pages[0].height };
     trimBytes = { before, after };
   }
-  const atlas = layout ? buildAtlas(output, request, layout, lockHash) : untrimmed;
+  const atlas = layout ? buildAtlas(output, request, layout, lockHash, carried) : untrimmed;
 
   const sheetParts = [frameCount > 1 ? `${frameCount} frames` : '', directionCount > 1 ? `${directionCount} directions` : ''].filter(Boolean);
   const scaleLabel = finalScale !== 1 ? ` @${finalScale}x` : '';
@@ -231,6 +294,7 @@ async function drawSheet(session: BackendSession, request: RenderRequest, stamp:
 
   return {
     pages,
+    ...(maps ? { maps } : {}),
     format,
     atlas,
     reads: output.reads,

@@ -120,7 +120,7 @@ assert.deepEqual(typeErrors.map((d) => ts.flattenDiagnosticMessageText(d.message
 
 // The constants agree too.
 assert.deepEqual(EDGE, PRODUCED_EDGE, 'the edge bits of `navigation.walls`');
-assert.equal(CONTRACT, 2);
+assert.equal(CONTRACT, 3);
 
 // Contract 2 adds four optional fields to `meta`, in the schema and in the runtime's reader (D-30, D-38, D-39).
 {
@@ -135,6 +135,19 @@ assert.equal(CONTRACT, 2);
   }
   assert.throws(() => readSheet('a/b', withMeta({ displayScale: 'big' })), /meta\.displayScale: expected a number/, 'the runtime refuses a field of the wrong kind');
   assert.throws(() => readSheet('a/b', withMeta({ filtre: 'nearest' })), /unknown key "filtre"/, 'and still refuses a key the contract does not name');
+}
+
+// Contract 3 adds `meta.maps` (the normal and emissive maps of a sheet that opted in), in the schema and in the runtime's reader (VOL-02, EXP-01).
+{
+  const withMeta = (extra: Record<string, unknown>) => ({ meta: { mode: 'strip', width: 16, height: 16, scale: 1, format: 'png', image: 'a.png', ...extra }, frames: {} });
+  const maps = { normal: { image: 'a.normal.png', convention: 'y-up', encoding: 'rgb8' }, emissive: { image: 'a.emissive.png' } };
+  assert.ok(parseAtlas(JSON.stringify(withMeta({ maps, data: { role: 'prop', contract: 3 } })), 'a.json').ok, 'the schema accepts the maps');
+  assert.ok(parseAtlas(JSON.stringify(withMeta({ maps: { normal: maps.normal } })), 'a.json').ok, 'each map is optional');
+  assert.deepEqual(readSheet('a/b', withMeta({ maps })).warnings, [], 'the runtime reads them with no warning');
+  for (const [bad, path] of [[{ maps: { normal: { image: 'a.png', convention: 'left', encoding: 'rgb8' } } }, 'meta.maps.normal.convention'], [{ maps: { normal: { image: 'a.png', convention: 'y-up', encoding: 'rgba16' } } }, 'meta.maps.normal.encoding'], [{ maps: { emissive: { image: '../a.png' } } }, 'meta.maps.emissive.image']] as const) {
+    const refused = parseAtlas(JSON.stringify(withMeta(bad)), 'a.json');
+    assert.ok(!refused.ok && refused.lines.some((line) => line.includes(path)), `${JSON.stringify(bad)} is refused at ${path}`);
+  }
 }
 
 // What the sample's export wrote reads as the runtime's types.

@@ -9,7 +9,8 @@ import { writeFile } from 'node:fs/promises';
 import { basename, relative } from 'node:path';
 import { parseAtlas, type AtlasDocument } from '@diorama/schema';
 import type { TrimmedFrame } from '../trim.js';
-import type { BackendOutput, GroupMeta, RenderGroupRequest, RenderRequest } from './backend.js';
+import type { BackendOutput, GroupMeta, MapsWanted, RenderGroupRequest, RenderRequest } from './backend.js';
+import { MAPS_CONTRACT, NORMAL_CONVENTION, mapFile } from './maps.js';
 
 /** A sheet's path under `sheets/` without its extension: `props/crate.ts` is `props/crate`. */
 export const sheetBase = (sheet: string): string => sheet.replace(/\.(ts|js)$/, '');
@@ -35,8 +36,11 @@ type AtlasFrame = Record<string, unknown>;
  * (`SW_3`). A trimmed sheet says where each frame sits on its page and where it sat in its cell. `lockHash` is the hash of what
  * the sheet read of the style lock (`lockHashOfStamp`), absent for a project with no lock. The contract's `filter`, `displayScale`
  * and `padding` fields are not written: no renderer asks for them, and a player reads their absence as a linear, unpadded sheet.
+ *
+ * `maps` says which maps the sheet carries (atlas contract 3): the atlas then lists them in `meta.maps`, stamps `meta.data.contract: 3`, and exists even for a single
+ * image with no `data`. A sheet that carries none gets neither field, so its atlas is what it always was (D-45).
  */
-export function buildAtlas(output: BackendOutput, request: RenderRequest, trimmed?: TrimmedLayout, lockHash?: string): AtlasDocument | null {
+export function buildAtlas(output: BackendOutput, request: RenderRequest, trimmed?: TrimmedLayout, lockHash?: string, maps?: MapsWanted): AtlasDocument | null {
   const meta = output.meta;
   const finalScale = output.scale;
   const width = meta.width;
@@ -47,7 +51,9 @@ export function buildAtlas(output: BackendOutput, request: RenderRequest, trimme
   const fps = meta.fps ?? 5;
   const directionCount = meta.directionCount ?? 1;
   const directionNames = meta.directionNames ?? ['S'];
-  if (!(frameCount > 1 || directionCount > 1 || meta.data)) return null;
+  const carries = maps !== undefined && (maps.normal || maps.emissive);
+  if (!(frameCount > 1 || directionCount > 1 || meta.data || carries)) return null;
+  const data = carries ? { ...(meta.data ?? {}), contract: MAPS_CONTRACT } : meta.data;
 
   const frames: Record<string, AtlasFrame> = {};
   for (let d = 0; d < directionCount; d++)
@@ -100,7 +106,7 @@ export function buildAtlas(output: BackendOutput, request: RenderRequest, trimme
       ...(meta.pivot
         ? { pivot: { x: Math.round(meta.pivot.x * finalScale), y: Math.round(meta.pivot.y * finalScale), logical: meta.pivot } }
         : {}),
-      ...(meta.data ? { data: meta.data } : {}),
+      ...(data ? { data } : {}),
       frameWidth: Math.round(frameWidth * finalScale),
       frameHeight: Math.round(frameHeight * finalScale),
       fps,
@@ -111,6 +117,14 @@ export function buildAtlas(output: BackendOutput, request: RenderRequest, trimme
       image: `${basename(sheetBase(request.sheet))}.${ext}`,
       ...(meta.animations ? { animations: meta.animations } : {}),
       ...trimmedMeta,
+      ...(carries
+        ? {
+            maps: {
+              ...(maps.normal ? { normal: { image: mapFile(sheetBase(request.sheet), 'normal', 0), convention: NORMAL_CONVENTION, encoding: 'rgb8' } } : {}),
+              ...(maps.emissive ? { emissive: { image: mapFile(sheetBase(request.sheet), 'emissive', 0) } } : {}),
+            },
+          }
+        : {}),
       ...(lockHash ? { lockHash } : {}),
     },
     frames,

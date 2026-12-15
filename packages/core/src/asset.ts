@@ -122,6 +122,13 @@ export interface AssetDefinitionInput {
    * data with no such role is the game's own and is written as it is.
    */
   data?: Record<string, unknown>;
+  /**
+   * The maps this sheet exports besides its color (VOL-02, D-14, atlas contract 3): `true` for the normal and the emissive map, `false` for none, or each by name.
+   * Left out, the style lock's `maps` decides for every sheet of the project (none when the lock has none). A sheet that is not drawn with a `Stage` (an interface piece,
+   * a flat icon) sets `maps: false`: it has no volume to make a normal of. The normal map is the sheet's own `render` called again with `context.pass` set, so draw the
+   * stage with `stage.draw(ctx, context)`, on a canvas of its own; the emissive map is derived from the colors of the lock's `palette.emissive` tokens.
+   */
+  maps?: boolean | { normal?: boolean; emissive?: boolean };
   /** Output format: 'png' (default) or 'jpeg' */
   format?: AssetFormat;
   /** JPEG quality (1-100), default 90 */

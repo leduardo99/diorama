@@ -24,8 +24,8 @@ import type { Bundler } from '../bundle.js';
 import { PLAYWRIGHT_MANIFEST, chromiumRevisionOf, platformOf } from '../versions.js';
 import {
   SheetError,
-  type BackendOutput, type BackendProject, type BackendSession, type GroupMeta, type ImageFormat, type RenderBackend,
-  type RenderGroupRequest, type RenderRequest, type SheetMeta,
+  type BackendOutput, type BackendProject, type BackendSession, type GroupMeta, type ImageFormat, type MapsWanted, type RenderBackend,
+  type RenderContext, type RenderGroupRequest, type RenderRequest, type SheetMeta,
 } from '../backend.js';
 
 export interface ChromiumOptions {
@@ -239,16 +239,16 @@ class ChromiumSession implements BackendSession {
    * the next sheet opens fresh ones. A page that broke under the sheet (closed, crashed) gets it one
    * more try.
    */
-  async render(request: RenderRequest): Promise<BackendOutput> {
+  async render(request: RenderRequest, context: RenderContext = {}): Promise<BackendOutput> {
     try {
-      return await this.renderOnce(request);
+      return await this.renderOnce(request, context);
     } catch (firstErr) {
       await this.lane?.reset();
       if (!isBrokenPage(firstErr)) throw firstErr;
       console.log(pc.dim(`  ↻ ${request.sheet.replace(/\.(ts|js)$/, '')}: the page broke (${String((firstErr as Error)?.message ?? firstErr).split('\n')[0]}); trying again in a fresh one`));
       await new Promise((r) => setTimeout(r, 400));
       try {
-        return await this.renderOnce(request);
+        return await this.renderOnce(request, context);
       } catch (retryErr) {
         await this.lane?.reset();
         throw retryErr;
@@ -256,7 +256,7 @@ class ChromiumSession implements BackendSession {
     }
   }
 
-  private async renderOnce(request: RenderRequest): Promise<BackendOutput> {
+  private async renderOnce(request: RenderRequest, context: RenderContext): Promise<BackendOutput> {
     const options = request.options;
     const defaultScale = options.scale || 1;
     const sheet = { dir: this.project.dir, file: request.sheet };
@@ -284,7 +284,7 @@ class ChromiumSession implements BackendSession {
     await page.setViewportSize(finalScale === defaultScale ? DEFAULT_VIEWPORT : sheetViewport);
 
     const rendered = await withTimeout(
-      page.evaluate((req) => window.__ASSET_RUNNER__!.render(req), { project: request.project, ...sheet, preview: Boolean(options.mockup), scale: finalScale }),
+      page.evaluate((req) => window.__ASSET_RUNNER__!.render(req), { project: request.project, ...sheet, preview: Boolean(options.mockup), scale: finalScale, lockMaps: context.maps }),
       RENDER_TIMEOUT_MS,
       'rendering the sheet'
     );
@@ -307,7 +307,20 @@ class ChromiumSession implements BackendSession {
       scale: 'device',
     });
 
-    return { image, format, scale: finalScale, meta, reads: {} };
+    // 4. A sheet that carries a normal map is drawn again with the pass set (D-13): the same pieces, so the map has the picture's depth, occlusion and size. The pixels are
+    // data, so the shot has no background and is taken at the picture's own size and device scale.
+    let normal: Uint8Array | undefined;
+    if (meta.maps?.normal && !options.mockup && format === 'png') {
+      const again = await withTimeout(
+        page.evaluate((req) => window.__ASSET_RUNNER__!.render(req), { project: request.project, ...sheet, preview: false, scale: finalScale, pass: 'normal' as const, lockMaps: context.maps }),
+        RENDER_TIMEOUT_MS,
+        'rendering the normal map',
+      );
+      if (again.error !== undefined) throw new SheetError(again.error);
+      normal = await page.locator('#asset-root').screenshot({ type: 'png', omitBackground: true, scale: 'device' });
+    }
+
+    return { image, format, scale: finalScale, meta, reads: {}, ...(normal ? { normal } : {}) };
   }
 
   async renderGroup(request: RenderGroupRequest): Promise<BackendOutput<GroupMeta>> {
@@ -454,7 +467,7 @@ declare global {
     /** The calls of apps/cli/runner.html, made once per sheet in a page that stays open. */
     __ASSET_RUNNER__?: {
       declare(request: { dir: string; file: string }): Promise<{ declared?: DeclaredSize; error?: string }>;
-      render(request: { project: string; dir: string; file: string; preview: boolean; scale: number }): Promise<{ metadata?: SheetMeta; error?: string }>;
+      render(request: { project: string; dir: string; file: string; preview: boolean; scale: number; pass?: 'color' | 'normal' | 'id'; lockMaps?: MapsWanted }): Promise<{ metadata?: SheetMeta; error?: string }>;
     };
     __ASSET_READY__?: boolean;
     __ASSET_ERROR__?: string | null;

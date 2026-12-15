@@ -368,6 +368,25 @@ const frame = z.strictObject({
   cellH: num.optional(),
 });
 
+/**
+ * A map's file name, as the atlas names it (contract 3, T-03-34): a path from the atlas's own folder, never one that leaves it. No scheme, no drive, no backslash, no
+ * absolute path, no `..` segment and no empty one, so a game that joins it to the folder of the atlas can only reach what is under that folder.
+ */
+const mapImage = str.min(1).refine(
+  (path) => !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(path) && !path.startsWith('/') && !path.includes('\\') && !path.includes('\0') && path.split('/').every((name) => name !== '' && name !== '.' && name !== '..'),
+  { message: 'a map is a file in the atlas\'s own folder: a relative path with no "..", no drive or scheme and no backslash' },
+);
+
+/**
+ * Contract 3: the maps a volume sheet carries besides its color, present only when the sheet opted in. Each has the color sheet's size, cells, padding, trim rectangles and
+ * pivot. `normal` is a unit normal per pixel (`(n * 0.5 + 0.5) * 255` in rgb, camera space), its `convention` says which way Y runs and `encoding` how it is stored;
+ * `emissive` is the sheet's glowing pixels in their color, transparent elsewhere. A sheet packed in pages (`--trim`) has the maps' pages named like the color's.
+ */
+const mapsMeta = z.strictObject({
+  normal: z.strictObject({ image: mapImage, convention: z.enum(['y-up', 'y-down']), encoding: z.literal('rgb8') }).optional(),
+  emissive: z.strictObject({ image: mapImage }).optional(),
+});
+
 /** The layout of a sheet; `data` is whatever `dataSchema` says. */
 const metaOf = <D extends z.ZodType>(dataSchema: D) =>
   z.strictObject({
@@ -404,6 +423,8 @@ const metaOf = <D extends z.ZodType>(dataSchema: D) =>
     displayScale: z.number().int().min(1).optional(),
     /** Contract 2: transparent pixels around each cell, so a scaled cell does not bleed into its neighbour. */
     padding: z.number().int().min(0).optional(),
+    /** Contract 3: the normal and emissive maps of a sheet that opted in. Written with `data.contract: 3`; a sheet with no maps has neither. */
+    maps: mapsMeta.optional(),
   });
 
 /** An atlas of the engine's roles: strict at every level, `meta.data` told apart by `role`. */

@@ -68,7 +68,9 @@ const blobName = z.string().regex(/^[0-9a-f]{64}$/);
 export const cacheEntrySchema = z.strictObject({
   reads: z.record(z.string(), z.string()),
   format: imageFormat,
+  /** The sheet's pages, then the normal map's, then the emissive map's: `maps` says how many of the last blobs belong to each. */
   pages: z.array(blobName).min(1),
+  maps: z.strictObject({ normal: z.number().int().positive().optional(), emissive: z.number().int().positive().optional() }).optional(),
   atlas: blobName.nullable(),
   pagesOwned: z.boolean(),
   label: z.string(),

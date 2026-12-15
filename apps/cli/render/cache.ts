@@ -44,12 +44,29 @@ export interface StoredSheet {
   reads: Record<string, string>;
   format: 'png' | 'jpeg';
   pages: Uint8Array[];
+  /** The maps of a sheet that carries them (atlas contract 3), each with one image per page; stored as blobs after the pages and read back apart from them. */
+  maps?: { normal?: Uint8Array[]; emissive?: Uint8Array[] };
   /** The atlas JSON text exactly as it will be parsed back, or null for a sheet without one. */
   atlas: string | null;
   pagesOwned: boolean;
   label: string;
   frames?: number;
   trim?: { before: number; after: number };
+}
+
+/**
+ * An entry's blobs as the sheet's pages and maps: the pages of a sheet with maps are followed by the normal map's pages and then the emissive map's, and `maps` counts each.
+ * Kept in the one list so every rule about blobs (references, eviction, a hash that fails) holds for the maps without a case of its own.
+ */
+function splitPages(entry: CacheEntry, stored: Map<string, Uint8Array>): Pick<StoredSheet, 'pages' | 'maps'> {
+  const all = entry.pages.map((name) => stored.get(name)!);
+  const normal = entry.maps?.normal ?? 0;
+  const emissive = entry.maps?.emissive ?? 0;
+  const count = all.length - normal - emissive;
+  return {
+    pages: all.slice(0, count),
+    ...(entry.maps ? { maps: { ...(entry.maps.normal !== undefined ? { normal: all.slice(count, count + normal) } : {}), ...(entry.maps.emissive !== undefined ? { emissive: all.slice(count + normal) } : {}) } } : {}),
+  };
 }
 
 /** The current value of a read of the style lock (`undefined` when it is not there). */
@@ -229,7 +246,7 @@ export function createRenderCache(store: CacheStore, options: { capBytes?: numbe
       return {
         reads: entry.reads,
         format: entry.format,
-        pages: entry.pages.map((name) => stored.get(name)!),
+        ...splitPages(entry, stored),
         atlas: entry.atlas ? decoder.decode(stored.get(entry.atlas)!) : null,
         pagesOwned: entry.pagesOwned,
         label: entry.label,
@@ -249,7 +266,9 @@ export function createRenderCache(store: CacheStore, options: { capBytes?: numbe
         }
         return name;
       };
-      const pages = await Promise.all(sheet.pages.map(store1));
+      const normalPages = sheet.maps?.normal ?? [];
+      const emissivePages = sheet.maps?.emissive ?? [];
+      const pages = await Promise.all([...sheet.pages, ...normalPages, ...emissivePages].map(store1));
       const atlas = sheet.atlas === null ? null : await store1(encoder.encode(sheet.atlas));
       await exclusive(async () => {
         const known = await knownBlobs();
@@ -259,6 +278,7 @@ export function createRenderCache(store: CacheStore, options: { capBytes?: numbe
           reads: sheet.reads,
           format: sheet.format,
           pages,
+          ...(sheet.maps ? { maps: { ...(sheet.maps.normal ? { normal: normalPages.length } : {}), ...(sheet.maps.emissive ? { emissive: emissivePages.length } : {}) } } : {}),
           atlas,
           pagesOwned: sheet.pagesOwned,
           label: sheet.label,
