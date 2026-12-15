@@ -21,6 +21,7 @@ Procedural characters and creatures for `@diorama/volume`: skeletons as data (hu
   - [`restFeet`](#restfeet)
   - [`categoryOf`](#categoryof)
   - [`stepEvent`](#stepevent)
+  - [`cancelEvent`](#cancelevent)
   - [`spawnEvent`](#spawnevent)
   - [`EVENTS`](#events)
   - [`LOCOMOTION_KINDS`](#locomotion_kinds)
@@ -344,6 +345,16 @@ function stepEvent(leg: string): string
 
 ---
 
+### `cancelEvent`
+
+Event name from which a clip of `kind` may interrupt this one, before its `cancel`.
+
+```ts
+function cancelEvent(kind: ActionKind): string
+```
+
+---
+
 ### `spawnEvent`
 
 Event name for something appearing at a socket (a projectile leaving a hand).
@@ -361,6 +372,8 @@ Standard event names, understood by games and the playground (custom names are a
 - `cast`: a skill commits (its wind-up is over, it can no longer be cancelled);
 - `release`: a skill's effect leaves (a projectile, a wave);
 - `cancel`: from this frame on, the action may be interrupted by another one;
+- `cancel:<kind>`: from this frame on, a clip of that kind may interrupt it, earlier than the others (`cancel:dodge`: a dodge
+  gets out of a blow that the next blow has to wait for);
 - `land`: a body or a jump touches the ground;
 - `step:<leg>`: a foot touches down (locomotion adds these);
 - `spawn:<socket>`: something appears at that socket on this frame (see `defineCharacter`).

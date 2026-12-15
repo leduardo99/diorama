@@ -17,7 +17,7 @@
   `idle()` lasts 2 s by default, which is only 4 fps at 8 frames: pass `idle(skeleton, { seconds: 1.6 })` with 16 frames (10 fps). Choose frames from the target;
 - `loop`: **defaults to false** in `defineClip`. Idles and every other cycle must pass `loop: true`, or the clip plays once and its closure is never checked;
 - `speed`, the ground speed the game moves the sprite at;
-- `events`: named moments, exported at **frame = round(t × frames)**. Standard names (`EVENTS`): `hit` (deal damage), `cast` (a skill commits), `release` (its effect leaves), `cancel` (the action may be interrupted from here), `land`, `step:<leg>` (`stepEvent`), `spawn:<socket>` (`spawnEvent`, something appears at that socket);
+- `events`: named moments, exported at **frame = round(t × frames)**. Standard names (`EVENTS`): `hit` (deal damage), `cast` (a skill commits), `release` (its effect leaves), `cancel` (the action may be interrupted from here), `cancel:<kind>` (`cancelEvent`: a clip of that kind may interrupt it earlier, such as `cancel:dodge` in the windup of a blow), `land`, `step:<leg>` (`stepEvent`), `spawn:<socket>` (`spawnEvent`, something appears at that socket);
 - `travel` (optional): root motion of an action that covers ground (§3).
 
 ## 2. Locomotion from a gait

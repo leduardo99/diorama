@@ -1,4 +1,4 @@
-import { advance as advanceActor, createActor, frameIndex, play, reset as resetActor, shown, shownFrame, steer, takeEvents, toFloor, type ClipEvent as RuntimeClipEvent, type Floor, type LastEvent } from '@diorama/runtime';
+import { advance as advanceActor, createActor, frameIndex, play, press, reset as resetActor, shown, shownFrame, steer, takeEvents, toFloor, type ClipEvent as RuntimeClipEvent, type Floor, type LastEvent } from '@diorama/runtime';
 import type { Character, Clip } from './library';
 import { floorAt, inView, viewOf, viewOfActor, viewPointOf, type Actor, type AssetRef } from './view';
 
@@ -100,6 +100,12 @@ export function startClip(actor: Actor, clip: Clip | null | undefined, emit: Emi
   emitAll(takeEvents(actor), emit);
   return true;
 }
+
+/**
+ * Asks for an action the way a button does: the actor's next step starts it, or keeps it for a moment and starts it as soon as
+ * priority and cancel let it (the runtime's `press`, which a game plays by too).
+ */
+export const pressClip = (actor: Actor, clip: Clip | null | undefined): boolean => press(actor, clip);
 
 /** Moves the clocks forward: events, root motion, and the end of an action (back to idle, or frozen when it holds). */
 export function advance(actor: Actor, dt: number, emit: Emit = () => {}, bounds: Bounds = NO_BOUNDS) {
