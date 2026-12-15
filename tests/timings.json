@@ -21,6 +21,7 @@
   "tests/cli/render-cache.test.ts": 51.3,
   "tests/cli/render-pool.test.ts": 20.0,
   "tests/cli/render-sheet.test.ts": 27.9,
+  "tests/cli/review-reference.test.ts": 18.1,
   "tests/cli/rules-search.test.ts": 28.2,
   "tests/cli/trim.test.ts": 0.2,
   "tests/cli/typecheck-cache.test.ts": 18.4,
