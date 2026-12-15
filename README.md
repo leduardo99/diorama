@@ -8,7 +8,7 @@
 
 Diorama is for any kind of 2.5D game, in any look the theme can express: cute or realistic, flat or shaded. The look is the project's own (its `src/theme.ts`), and the engine only keeps a quality floor. When a project has a grid, give it a space profile (`npm run new-project -- <name> --genre <preset>`): a preset sets how big a cell is against a character, how tall walls and doors are and whether walls stand on cell borders or through cell centres (`jrpg`, `action-rpg`, `tactics`, `farm-sim` and `dungeon-crawler` are five such sets, and any number in them can be overridden). A game that fits none of them overrides what differs. The engine draws a tilted top-down 3/4 view on a rectangular grid today; side view, isometric and hex grids are on the [roadmap](https://github.com/users/leduardo99/projects/1).
 
-Everything is deterministic: the same source exports the same pixels. Sheets are rasterized to PNG (or JPEG) through headless Chromium.
+Everything is deterministic: the same source exports the same pixels. Sheets are rasterized to PNG (or JPEG) through headless Chromium, which is fetched the first time a sheet is drawn.
 
 ## Contents
 
@@ -41,10 +41,11 @@ Requires Node.js 26 or newer.
 
 ```bash
 npm install
-npx playwright install chromium
 npm run doctor
 npm test
 ```
+
+Installing downloads no browser. The first command that draws a sheet (an export, or `npm test`) fetches Chromium once, about 300 MB, and says so in one line; `npx playwright install chromium` fetches it ahead of time, and where the `CI` variable is set Diorama never downloads it and stops with that command instead. Commands that only read what was already drawn, such as `inspect` and `check` on sheets the render cache holds, never need it.
 
 To open the viewer: on Windows, run `dev.bat`; on macOS and Linux, run `sh dev.sh`. Any system can run `npm run view` and then open `http://127.0.0.1:5173`. With no project yet, it says what Diorama is and offers "New project" and "Try the sample".
 

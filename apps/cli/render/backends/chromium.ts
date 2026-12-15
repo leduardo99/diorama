@@ -13,14 +13,15 @@
  * browser are shared by every session; each session (an export lane) keeps its own pages.
  */
 
-import { chromium, type Browser, type BrowserContext, type Page, type Route } from 'playwright';
-import { readFileSync } from 'node:fs';
+import type { Browser, BrowserContext, Page, Route } from 'playwright';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile, realpath } from 'node:fs/promises';
 import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pc from 'picocolors';
+import { launchBrowser } from '../browser.js';
 import type { Bundler } from '../bundle.js';
-import { chromiumRevisionOf, platformOf } from '../versions.js';
+import { PLAYWRIGHT_MANIFEST, chromiumRevisionOf, platformOf } from '../versions.js';
 import {
   SheetError,
   type BackendOutput, type BackendProject, type BackendSession, type GroupMeta, type ImageFormat, type RenderBackend,
@@ -371,10 +372,16 @@ class ChromiumSession implements BackendSession {
   }
 }
 
-/** The Chromium revision this Playwright launches, read from its manifest: no browser is started to ask. */
-function bundledChromium(): string | null {
+/**
+ * The Chromium revision this Playwright launches, read from its manifest: no browser is started to ask, and Playwright is not
+ * loaded (the file is read from the repository, where `check` and `inspect` look for it too, and only a layout that keeps it
+ * elsewhere asks Node to find the package).
+ */
+function bundledChromium(rootDir: string): string | null {
   try {
-    return chromiumRevisionOf(readFileSync(fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core'))), 'utf8'));
+    const here = resolve(rootDir, PLAYWRIGHT_MANIFEST);
+    const file = existsSync(here) ? here : fileURLToPath(new URL('browsers.json', import.meta.resolve('playwright-core')));
+    return chromiumRevisionOf(readFileSync(file, 'utf8'));
   } catch {
     return null;
   }
@@ -401,10 +408,11 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
       timings.server = Date.now() - bundlerStart;
       return made;
     })();
-    const browser = chromium.launch({
-      headless: true,
-      args: ['--enable-webgl', '--font-render-hinting=medium'],
-    }).then((b) => { launched = b; timings.browser = Date.now() - browserStart; return b; });
+    // Playwright is loaded here, and the browser is fetched first when it is not installed (apps/cli/render/browser.ts).
+    const browser = import('playwright').then(({ chromium }) => launchBrowser(
+      () => chromium.launch({ headless: true, args: ['--enable-webgl', '--font-render-hinting=medium'] }),
+      () => chromium.executablePath(),
+    )).then((b) => { launched = b; timings.browser = Date.now() - browserStart; return b; });
     const [bundlerResult, browserResult] = await Promise.allSettled([bundler, browser]);
     if (bundlerResult.status === 'rejected' || browserResult.status === 'rejected') {
       if (browserResult.status === 'fulfilled') await browserResult.value.close().catch(() => {});
@@ -422,7 +430,7 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
     async version() {
       // Chromium draws a little differently on each platform, so the platform is part of what a cached image was drawn by.
       const platform = platformOf(process);
-      const bundled = bundledChromium();
+      const bundled = bundledChromium(rootDir);
       if (bundled) return `${bundled} on ${platform}`;
       starting ??= start();
       return `chromium ${(await starting).browser.version()} on ${platform}`;

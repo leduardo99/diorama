@@ -1,17 +1,21 @@
 /**
  * Environment check for Diorama.
  *
- * Verifies what the export pipeline and the test suite need (Node.js, the installed dependencies,
- * headless Chromium, and the four engine packages `@diorama/core`, `@diorama/draw`, `@diorama/volume` and
- * `@diorama/rig`), and prints the command that fixes each failure. Exits with code 1 if any check fails.
+ * Verifies what the export pipeline and the test suite need (Node.js, the installed dependencies, and the four
+ * engine packages `@diorama/core`, `@diorama/draw`, `@diorama/volume` and `@diorama/rig`), and prints the command that
+ * fixes each failure. Exits with code 1 if any check fails.
+ *
+ * It also says, for each art direction, which backend draws it and whether that backend can run here. The browser is not
+ * installed with Diorama: it is fetched on the first render (apps/cli/render/browser.ts), so a missing one is a note, never
+ * a failure.
  *
  *   npm run doctor
  */
 
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { chromium } from 'playwright';
 import { packageEnginesSchema, parseJson } from '@diorama/schema';
+import { directions } from '../apps/cli/direction-registry.js';
 
 interface Check {
   label: string;
@@ -20,6 +24,8 @@ interface Check {
 }
 
 const checks: Check[] = [];
+/** What the environment says without it being a problem: printed, never counted as a failure. */
+const notes: string[] = [];
 const add = (label: string, ok: boolean, fix?: string) => checks.push({ label, ok, fix });
 
 // 1. Node version (package.json "engines" is >=26).
@@ -35,18 +41,23 @@ const declared = [...Object.keys(pkg.dependencies ?? {}), ...Object.keys(pkg.dev
 const missing = declared.filter(name => !existsSync(resolve('node_modules', name, 'package.json')));
 add(`Dependencies installed (${declared.length} declared)`, missing.length === 0, missing.length ? 'Run: npm install' : undefined);
 
-// 3. Headless Chromium used by the export pipeline.
+// 3. The backend of each art direction, and whether it can run here. Chromium is fetched by the first render, so its absence is a note.
 let chromiumPath = '';
 try {
-  chromiumPath = chromium.executablePath();
+  chromiumPath = (await import('playwright')).chromium.executablePath();
 } catch {
   chromiumPath = '';
 }
-add(
-  `Playwright Chromium${chromiumPath ? `: ${chromiumPath}` : ' not resolved'}`,
-  chromiumPath !== '' && existsSync(chromiumPath),
-  'Run: npx playwright install chromium',
-);
+for (const direction of Object.values(directions)) {
+  if (direction.backend === 'chromium') {
+    const here = chromiumPath !== '' && existsSync(chromiumPath);
+    notes.push(
+      here
+        ? `direction ${direction.id}: drawn in Chromium, which is installed (${chromiumPath})`
+        : `direction ${direction.id}: drawn in Chromium, which is not installed here: the first render fetches it (about 300 MB), or run: npx playwright install chromium`,
+    );
+  }
+}
 
 // 4. TypeScript configuration present.
 const tsconfigPath = resolve('tsconfig.json');
@@ -83,6 +94,8 @@ for (const check of checks) {
     if (check.fix) console.log(`        -> ${check.fix}`);
   }
 }
+
+for (const note of notes) console.log(`  note  ${note}`);
 
 console.log(failed === 0 ? '\nEnvironment is ready.' : `\n${failed} check(s) failed.`);
 process.exit(failed === 0 ? 0 : 1);

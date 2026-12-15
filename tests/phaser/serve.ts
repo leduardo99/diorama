@@ -10,6 +10,7 @@ import { createServer as createHttpServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { chromium, type Browser } from 'playwright';
+import { launchBrowser } from '../../apps/cli/render/browser.js';
 import { createServer } from 'vite';
 import { writeFixtures } from './fixtures';
 
@@ -82,7 +83,11 @@ export async function serve(pages: Record<string, { module: string; body?: strin
     const address = http.address();
     const base = `http://127.0.0.1:${typeof address === 'object' && address ? address.port : 0}`;
     // WebGL in software: headless Chromium has no GPU, and SwiftShader draws what a GPU would.
-    browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+    // The browser is fetched here when it is not installed (not under CI, which installs it first), as the exporter fetches it.
+    browser = await launchBrowser(
+      () => chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }),
+      () => chromium.executablePath(),
+    );
     return { base, browser, close };
   } catch (error) {
     await close();

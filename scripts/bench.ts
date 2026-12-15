@@ -46,7 +46,6 @@ import { createServer as createNetServer } from 'node:net';
 import { arch, availableParallelism, cpus, platform } from 'node:os';
 import { dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { chromium } from 'playwright';
 import { readRunToken } from '../apps/cli/api-token.js';
 import { benchReportSchema, benchTimingSchema, packageEnginesSchema, parseJson, perfTargetsSchema, type PerfTargets } from '@diorama/schema';
 
@@ -385,6 +384,7 @@ async function startViewerServer(): Promise<{ origin: string; process: ChildProc
 
 /** Opens a project's asset list in a fresh Chromium, lets it settle, and reads the JS heap after a forced GC and the browser's RSS. */
 async function measureList(origin: string, viteRoot: number, project: string): Promise<{ heapMb: number; rssMb: number; assets: number }> {
+  const { chromium } = await import('playwright');
   const browser = await chromium.launch({ headless: true, args: ['--enable-webgl'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
@@ -568,6 +568,7 @@ async function main(): Promise<void> {
 
   if (on.has('--viewer')) checkViewerFolders();
 
+  const { chromium } = await import('playwright');
   const probe = await chromium.launch({ headless: true });
   const chromiumVersion = probe.version();
   await probe.close();

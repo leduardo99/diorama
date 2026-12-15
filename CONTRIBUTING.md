@@ -15,10 +15,11 @@ Working with a coding agent (Claude Code, Codex, Cursor or another)? [AGENTS.md]
 
 ```bash
 npm install
-npx playwright install chromium
 npm run doctor
 npm test
 ```
+
+`npm install` downloads no browser: the first command that draws a sheet (an export, or `npm test`) fetches Chromium once, about 300 MB, with one line saying so. `npx playwright install chromium` does it ahead of time, which CI does; where the `CI` variable is set Diorama does not download it and stops with that command.
 
 `npm run example` copies the sample project from `examples/` to `projects/` and exports it there, so the viewer (`npm run view`), which shows only the projects of `projects/`, has something to show; with no project at all, the viewer's "Try the sample" runs it. Run it again and it keeps your copy and exports only the sheets whose code changed; `--force` replaces the copy, after moving it to the viewer's trash. The sample itself, the one you change when you work on it, stays in `examples/`, and two commands reach it without naming it: `npm run export:sample` and `npm run check:sample`.
 
