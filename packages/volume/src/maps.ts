@@ -166,16 +166,18 @@ export function loftMesh(cam: Camera, rings: Vec3[][]): MeshTriangle[] {
     const along = sub3(rings[Math.min(rows - 1, k + 1)][i], rings[Math.max(0, k - 1)][i]);
     return cross3(around, along);
   };
-  // One sign for the whole surface, from a ring in its middle: out is away from the ring's own center.
-  const mid = Math.floor((rows - 1) / 2);
-  let sign = 1;
-  for (let i = 0; i < m; i++) {
-    const s = dot3(raw(mid, i), sub3(rings[mid][i], centerOf(rings[mid])));
-    if (Math.abs(s) > 1e-12) {
-      sign = s > 0 ? 1 : -1;
-      break;
-    }
-  }
+  // One sign for the whole surface: out is away from each ring's own center, and every point of every ring votes. One point cannot decide it: on a bent tube the
+  // points on the inside of the elbow have a tangent along the surface that runs backwards, and a ring in the middle of the bend voted the whole surface inside out.
+  let vote = 0;
+  rings.forEach((ring, k) => {
+    const c = centerOf(ring);
+    ring.forEach((point, i) => {
+      const n = norm3(raw(k, i));
+      const out = norm3(sub3(point, c));
+      vote += dot3(n, out);
+    });
+  });
+  const sign = vote < 0 ? -1 : 1;
   const vertices = rings.map((ring, k) => {
     const c = centerOf(ring);
     return ring.map((point, i) => {
@@ -187,7 +189,13 @@ export function loftMesh(cam: Camera, rings: Vec3[][]): MeshTriangle[] {
         const next = k === 0 ? 1 : k === rows - 1 ? rows - 2 : -1;
         const away = next < 0 ? vec3(0, 0, 0) : sub3(c, centerOf(rings[next]));
         n = len3(away) > 1e-9 ? norm3(away) : norm3(sub3(point, c));
-      } else if (sign < 0) n = vec3(-n.x, -n.y, -n.z);
+      } else {
+        if (sign < 0) n = vec3(-n.x, -n.y, -n.z);
+        // A surface of rings never turns its normal against the way out of its ring: where it does (the inside of a tight bend, where the neighbouring rings
+        // cross and the tangent along the tube runs backwards) the normal is the wrong way round, so it is turned back. A normal square to the way out is left.
+        const out = sub3(point, c);
+        if (len3(out) > 1e-9 && dot3(n, norm3(out)) < -0.3) n = vec3(-n.x, -n.y, -n.z);
+      }
       return { p: cam.project(point), depth: cam.depth(point), n: cameraNormal(cam, n) } satisfies MeshVertex;
     });
   });

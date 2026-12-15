@@ -70,12 +70,12 @@ export const halo = defineAsset({
     stage.object().add(Round.ellipsoid(Frame3.facing(vec3(0, 0, 24), facing), 24, 24, 24), VOLUMES.clay);
     const at = cam.project(vec3(0, 0, 24));
     stage.custom(vec3(0, 0, 24), (c) => {
-      const g = c.createRadialGradient(at.x, at.y, 0, at.x, at.y, 30);
-      g.addColorStop(0, alpha(PALETTES.glow, 0.35));
+      const g = c.createRadialGradient(at.x, at.y, 0, at.x, at.y, 40);
+      g.addColorStop(0, alpha(PALETTES.glow, 0.5));
       g.addColorStop(1, alpha(PALETTES.glow, 0));
       c.fillStyle = g;
       c.beginPath();
-      c.arc(at.x, at.y, 30, 0, Math.PI * 2);
+      c.arc(at.x, at.y, 40, 0, Math.PI * 2);
       c.fill();
     }, { bias: 50 });
     stage.custom(vec3(0, 0, 24), (c) => {

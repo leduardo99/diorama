@@ -17,6 +17,13 @@ export const NORMAL_LIMITS = {
   lengthTolerance: 0.02,
   /** The most a channel of a pixel outside the mask may differ from the neutral normal's (128, 128, 255). */
   neutralTolerance: 1,
+  /**
+   * An edge-on surface inside a cell, away from its outline, is a part turned inside out (a bent tube or loft whose normals point into it reads as an
+   * edge-on rainbow). A pixel is edge-on below this z (the engine lifts a surface that is edge-on or turned away to 0.05), away from the outline when no pixel
+   * within `radius` is outside the surface, and a cell is judged when it has `minSurface` surface pixels. Past `share` of those pixels, a cell is reported.
+   * Clean exports measure 0.9% at most in a cell; a tube turned inside out 3.9% and more.
+   */
+  edgeOn: { z: 0.12, radius: 3, minSurface: 200, share: 0.025 },
 } as const;
 
 /** The normal that faces the viewer, as the bytes of a pixel that has no surface (`(0, 0, 1)` encoded). */
@@ -110,4 +117,62 @@ export function normalMapIssues(
 /** The bytes of the textures a sheet and its maps take in the video memory of a game: RGBA8, no mipmaps, so `width * height * 4` for the color and again for each map. */
 export function textureMemoryOf(width: number, height: number, mapCount: number): number {
   return width * height * 4 * (1 + mapCount);
+}
+
+
+/** A cell of a sheet, in pixels. */
+export interface EdgeOnCell {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A cell that has too much edge-on surface away from its outline: how much of its surface, and how many pixels. */
+export interface EdgeOnFinding {
+  /** The index of the cell in the list that was given. */
+  cell: number;
+  share: number;
+  surface: number;
+}
+
+/**
+ * The cells of a normal map whose surface is edge-on in its middle, not only at its rim (see `NORMAL_LIMITS.edgeOn`). `normal` is the map's RGBA bytes, `width` by
+ * `height`. The surface is every pixel that is not the neutral normal, so a map of nothing but neutral pixels has none and no cell is judged. A map that is the
+ * right unit length and is wrong only in which way it points passes `normalMapIssues`; this is the measure that tells.
+ */
+export function edgeOnCells(normal: ArrayLike<number>, width: number, height: number, cells: readonly EdgeOnCell[]): EdgeOnFinding[] {
+  const { z: zLimit, radius, minSurface, share: limit } = NORMAL_LIMITS.edgeOn;
+  const [nr, ng, nb] = NEUTRAL_NORMAL_BYTES;
+  const found: EdgeOnFinding[] = [];
+  cells.forEach((cell, index) => {
+    const [x0, y0] = [Math.max(0, cell.x), Math.max(0, cell.y)];
+    const [x1, y1] = [Math.min(width, cell.x + cell.width), Math.min(height, cell.y + cell.height)];
+    const onSurface = (x: number, y: number) => {
+      const i = (y * width + x) * 4;
+      return normal[i] !== nr || normal[i + 1] !== ng || normal[i + 2] !== nb;
+    };
+    let surface = 0;
+    let edgeOn = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        if (!onSurface(x, y)) continue;
+        surface++;
+        if (decodeNormal(normal[(y * width + x) * 4], normal[(y * width + x) * 4 + 1], normal[(y * width + x) * 4 + 2])[2] >= zLimit) continue;
+        let outline = false;
+        for (let dy = -radius; dy <= radius && !outline; dy++) {
+          for (let dx = -radius; dx <= radius; dx++) {
+            const [xx, yy] = [x + dx, y + dy];
+            if (xx < x0 || yy < y0 || xx >= x1 || yy >= y1 || !onSurface(xx, yy)) {
+              outline = true;
+              break;
+            }
+          }
+        }
+        if (!outline) edgeOn++;
+      }
+    }
+    if (surface >= minSurface && edgeOn / surface > limit) found.push({ cell: index, share: edgeOn / surface, surface });
+  });
+  return found;
 }

@@ -10,7 +10,7 @@
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { alphaPlaneOf, decodeNormal, normalMapIssues } from '@diorama/core/measure';
+import { alphaPlaneOf, decodeNormal, edgeOnCells, normalMapIssues } from '@diorama/core/measure';
 import { decodePng, type Decoded } from '../../apps/cli/png.js';
 import { run } from './helpers';
 
@@ -99,6 +99,20 @@ const dir = resolve(LIT);
   for (let y = 0; y < s.height; y++) for (let x = 0; x < s.width; x++) if (sheet.px(sheet.normal, s.x + x, s.y + y).join() !== sheet.px(sheet.normal, e.x + x, e.y + y).join()) differing++;
   assert.ok(differing > 100, `the facings have normal maps of their own (${differing} pixels differ between S and E)`);
   console.log(`✔ character: 8 cells, S leans ${turned.S_0.left.toFixed(2)} / ${turned.S_0.right.toFixed(2)}, E leans ${turned.E_0.left.toFixed(2)} / ${turned.E_0.right.toFixed(2)}`);
+}
+
+// The same character with both arms bent hard: the tube of a bent arm is outside in, in every facing (the share of pixels at the lifted minimum z is only the
+// rim, and no cell has an edge-on middle).
+{
+  const sheet = sheetOf(dir, 'characters/figure/bend');
+  assert.equal(sheet.cells.length, 8, 'four facings of two frames');
+  for (const [key, cell] of sheet.cells) {
+    const points = surfaces(sheet, cell);
+    const lifted = points.filter((p) => p.n[2] < 0.12).length / points.length;
+    assert.ok(lifted < 0.06, `bend ${key}: the share of pixels at the lifted minimum z is only the rim (${(lifted * 100).toFixed(1)}%)`);
+  }
+  assert.deepEqual(edgeOnCells(sheet.normal.pixels, sheet.normal.width, sheet.normal.height, sheet.cells.map(([, c]) => c)), [], 'bend: no cell has an edge-on middle');
+  console.log('✔ bent arms: every cell outside in');
 }
 
 // The scenery kit: a round prop turns, a floor is neutral (flat), a decal has the normal of the floor it lies on.
@@ -194,6 +208,41 @@ const dir = resolve(LIT);
   assert.ok(different > 40 && different < 900, `halo: only the opaque disc changes the map (${different} pixels)`);
   for (let i = 0; i < neutralInHalo.length; i += 2) assert.deepEqual(halo.px(halo.normal, neutralInHalo[i], neutralInHalo[i + 1]).slice(0, 3), NEUTRAL, 'halo: where the opaque disc is, the map is flat (neutral)');
   console.log(`✔ translucent: ${same} pixels keep the ball's normals under the halo, the opaque disc hides ${different}`);
+
+  // The halo is a gradient of the emissive token, alpha 0.5 to 0: its emissive map follows it as it was drawn, with the picture's own alpha and no holes down to the
+  // alpha floor, and the opaque ball and disc are not in it.
+  const emissive = png(join(dir, 'assets', 'props', 'halo.emissive.png'));
+  const color = halo.color;
+  // The ball is the opaque part of the picture: its centroid and its reach tell the halo (outside it) from the ball's own soft edge.
+  let [cx, cy, opaque] = [0, 0, 0];
+  for (let i = 0; i < color.width * color.height; i++) {
+    if (color.pixels[i * 4 + 3] === 255) {
+      cx += i % color.width;
+      cy += Math.floor(i / color.width);
+      opaque++;
+    }
+  }
+  [cx, cy] = [cx / opaque, cy / opaque];
+  const reach = Math.sqrt(opaque / Math.PI) + 6;
+  let soft = 0;
+  let holes = 0;
+  let lit = 0;
+  for (let i = 0; i < color.width * color.height; i++) {
+    const a = color.pixels[i * 4 + 3];
+    const e = emissive.pixels[i * 4 + 3];
+    if (e > 0) {
+      lit++;
+      assert.equal(e, a, 'an emissive pixel has the color picture\'s alpha');
+      assert.ok(a >= 24 && a < 255, `only the soft part of the halo glows (alpha ${a})`);
+    }
+    if (a >= 24 && a < 255 && Math.hypot((i % color.width) - cx, Math.floor(i / color.width) - cy) > reach) {
+      soft++;
+      if (e === 0) holes++;
+    }
+  }
+  assert.ok(lit > 2000, `the halo is in the emissive map (${lit} pixels)`);
+  assert.ok(soft > 1500 && holes / soft < 0.01, `the soft glow has no holes: ${holes} of its ${soft} pixels are missing`);
+  console.log(`✔ soft glow: ${lit} emissive pixels, ${holes} of ${soft} soft pixels missing`);
 }
 
 // A sheet that cannot answer the pass is refused, naming the sheet and the two ways out.

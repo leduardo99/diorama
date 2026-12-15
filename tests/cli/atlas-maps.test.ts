@@ -61,7 +61,7 @@ assert.equal(CONTRACT, 3);
       continue;
     }
     lit++;
-    assert.ok(isEmissiveMatch([emissive.pixels[at], emissive.pixels[at + 1], emissive.pixels[at + 2]], rgb(glow)), `an emissive pixel is the token's color (${glow})`);
+    assert.ok(isEmissiveMatch([emissive.pixels[at], emissive.pixels[at + 1], emissive.pixels[at + 2]], rgb(glow), emissive.pixels[at + 3]), `an emissive pixel is the token's color (${glow})`);
     assert.equal(emissive.pixels[at + 3], lamp.pixels[at + 3], 'with the color picture\'s alpha');
   }
   assert.ok(lit > 200, `the bulb is in the emissive map (${lit} pixels)`);
