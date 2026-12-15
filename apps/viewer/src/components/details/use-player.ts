@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { z } from 'zod';
 import { useQuery } from '@tanstack/react-query';
 import { atlasQuery } from '@/lib/queries';
-import { clipFrames, clipNames, eventsByFrame, playbackKind, type Rect } from '@/lib/atlas';
+import { cellOf, clipFrames, clipNames, eventsByFrame, playbackKind, type Rect } from '@/lib/atlas';
 import { sheetRows } from '@/lib/rows';
 import { integerZoom } from '@/lib/sheet-filter';
 import { useSheetImage } from '@/lib/sheet-source';
@@ -49,6 +49,7 @@ export function usePlayer(asset: AssetFileMeta, directionIndex: number) {
   const fps = fpsOverride ?? (atlasFps || 8);
   const index = Math.min(cursor, Math.max(0, frames.length - 1));
   const current = frames.at(index);
+  const cell = current && cellOf(current);
 
   // Playback clock: accumulates real time so the rate holds even when a frame is late.
   useEffect(() => {
@@ -81,10 +82,10 @@ export function usePlayer(asset: AssetFileMeta, directionIndex: number) {
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
-  const fitScale = current ? Math.min((stage.width - 48) / current.width, (stage.height - 48) / current.height) : 1;
+  const fitScale = cell ? Math.min((stage.width - 48) / cell.cellW, (stage.height - 48) / cell.cellH) : 1;
   // A pixel sheet fits by whole steps only, the largest that fills the view (a fraction would smear its pixels); the others fit by any fraction.
   const pixel = asset.atlasInfo?.filter === 'nearest';
-  const wholeFit = current ? Math.min(integerZoom(stage.width - 48, current.width), integerZoom(stage.height - 48, current.height)) : 1;
+  const wholeFit = cell ? Math.min(integerZoom(stage.width - 48, cell.cellW), integerZoom(stage.height - 48, cell.cellH)) : 1;
   const scale = zoom === 'fit' ? (pixel ? wholeFit : fitScale >= 1 ? Math.floor(fitScale) : Math.max(0.1, fitScale)) : zoom;
 
   const seek = (to: number) => {

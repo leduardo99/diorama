@@ -1,6 +1,8 @@
-import { currentFrame, type Actor } from '@/lib/playground/actor';
+import { cellOf } from '@/lib/atlas';
+import { currentFrame, restingClip, type Actor } from '@/lib/playground/actor';
 import type { Effect } from '@/lib/playground/effects';
 import type { Clip } from '@/lib/playground/library';
+import { CHECKER, type Room, type Stage } from '@/lib/playground/stage';
 import type { World } from '@/lib/scenery/background';
 import { frameOfFx, type EffectSheet, type Fx } from '@/lib/playground/vfx';
 import type { Live, Standing } from '@/lib/scenery/living';
@@ -68,16 +70,11 @@ function solidBounds(image: HTMLImageElement, rect: { x: number; y: number; widt
   return box;
 }
 
-const stableCache = new Map<string, Box>();
+const unions = new WeakMap<Clip[], Box>();
 
-/**
- * Everything an actor can ever cover, relative to its anchor: the union of the solid pixels of every frame,
- * direction and animation it has. Null until all of its sheets are loaded, so a partial box is never kept.
- */
-export function stableBox(actor: Actor, images: Map<string, HTMLImageElement>): Box | null {
-  const clips = actor.character?.clips ?? [actor.clip];
-  const key = actor.character ? `character:${actor.character.id}` : actor.clip.asset.url;
-  const cached = stableCache.get(key);
+/** Everything these clips can cover, relative to the anchor: the union of the solid pixels of every frame and direction. Null until all their sheets are loaded, so a partial box is never kept. */
+function unionOf(clips: Clip[], images: Map<string, HTMLImageElement>): Box | null {
+  const cached = unions.get(clips);
   if (cached) return cached;
   if (clips.some((clip) => !images.has(clip.asset.url))) return null;
   const union: Box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
@@ -86,17 +83,40 @@ export function stableBox(actor: Actor, images: Map<string, HTMLImageElement>): 
     const rows = Math.max(1, clip.atlas.meta.directions?.length ?? 1);
     for (let row = 0; row < rows; row++) {
       for (const rect of clip.rects(row)) {
-        const pivot = clip.atlas.meta.pivot ?? { x: rect.width / 2, y: rect.height };
+        const { ox, oy, cellW, cellH } = cellOf(rect);
+        const pivot = clip.atlas.meta.pivot ?? { x: cellW / 2, y: cellH };
         const box = solidBounds(image, rect);
-        union.left = Math.min(union.left, box.left - pivot.x);
-        union.top = Math.min(union.top, box.top - pivot.y);
-        union.right = Math.max(union.right, box.right - pivot.x);
-        union.bottom = Math.max(union.bottom, box.bottom - pivot.y);
+        union.left = Math.min(union.left, ox + box.left - pivot.x);
+        union.top = Math.min(union.top, oy + box.top - pivot.y);
+        union.right = Math.max(union.right, ox + box.right - pivot.x);
+        union.bottom = Math.max(union.bottom, oy + box.bottom - pivot.y);
       }
     }
   }
-  stableCache.set(key, union);
+  unions.set(clips, union);
   return union;
+}
+
+/** A clip alone as a list, the same list every time: what its box is kept by. */
+const alone = new WeakMap<Clip, Clip[]>();
+const only = (clip: Clip) => alone.get(clip) ?? alone.set(clip, [clip]).get(clip)!;
+
+/** Everything an actor can ever cover, relative to its anchor, whatever it plays. Null until all of its sheets are loaded. */
+export const stableBox = (actor: Actor, images: Map<string, HTMLImageElement>): Box | null => unionOf(actor.character?.clips ?? only(actor.clip), images);
+
+/** What an actor covers standing: the box of its idle (a sprite's, of its clip), or its cell until that sheet is loaded. */
+export function standingBox(actor: Actor, images: Map<string, HTMLImageElement>): Box {
+  const clip = actor.character ? restingClip(actor.character) : actor.clip;
+  const box = unionOf(only(clip), images);
+  if (box) return box;
+  const { left, top, width, height } = currentFrame(actor).cell;
+  return { left, top, right: left + width, bottom: top + height };
+}
+
+/** The room a standing body takes round its feet. */
+export function roomOf(actor: Actor, images: Map<string, HTMLImageElement>): Room {
+  const box = standingBox(actor, images);
+  return { left: Math.max(0, -box.left), right: Math.max(0, box.right), top: Math.max(0, -box.top) };
 }
 
 let probe: CanvasRenderingContext2D | null = null;
@@ -113,9 +133,9 @@ function alphaAt(image: HTMLImageElement, x: number, y: number): number {
 /** The nearest actor under a world point whose pixel there is solid, so clicking the empty corners of a frame misses. */
 export function pick(actors: Actor[], images: Map<string, HTMLImageElement>, x: number, y: number): Actor | undefined {
   for (const actor of [...actors].sort((a, b) => b.y - a.y)) {
-    const { clip, rect, pivot } = currentFrame(actor);
-    const lx = x - (actor.x - pivot.x);
-    const ly = y - (actor.y - pivot.y);
+    const { clip, rect, left, top } = currentFrame(actor);
+    const lx = x - (actor.x + left);
+    const ly = y - (actor.y + top);
     if (lx < 0 || ly < 0 || lx >= rect.width || ly >= rect.height) continue;
     const image = images.get(clip.asset.url);
     if (image && alphaAt(image, rect.x + Math.floor(lx), rect.y + Math.floor(ly)) >= SOLID_ALPHA) return actor;
@@ -123,23 +143,36 @@ export function pick(actors: Actor[], images: Map<string, HTMLImageElement>, x: 
   return undefined;
 }
 
-export function drawGround(ctx: CanvasRenderingContext2D, width: number, height: number, zoom: number) {
-  const css = getComputedStyle(ctx.canvas);
-  ctx.fillStyle = css.getPropertyValue('--checker-a') || '#111';
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = css.getPropertyValue('--checker-b') || '#181818';
-  const cell = 32 * zoom;
-  for (let y = 0; y * cell < height; y++) {
-    for (let x = y % 2; x * cell < width; x += 2) ctx.fillRect(x * cell, y * cell, cell, cell);
-  }
-}
-
 /**
- * Where a scene's drawing starts in actor units: centred in the view, on a whole number of screen pixels, so that
- * everything drawn on it (the ground, the frames of what stands) stays on one pixel grid with the characters.
+ * The checker floor under everything, drawn for the part of it the camera (`cam`, screen px) shows. The plain floor ends at a
+ * line, with nothing past it; round a scene the checker goes on.
  */
-export function worldAt(world: World, width: number, height: number, zoom: number) {
-  return { x: Math.round((width - world.width * zoom) / 2) / zoom, y: Math.round((height - world.height * zoom) / 2) / zoom };
+export function drawGround(ctx: CanvasRenderingContext2D, stage: Stage, view: { width: number; height: number }, cam: { x: number; y: number }, zoom: number) {
+  const css = getComputedStyle(ctx.canvas);
+  const [a, b, edge] = [css.getPropertyValue('--checker-a') || '#111', css.getPropertyValue('--checker-b') || '#181818', css.getPropertyValue('--border') || '#333'];
+  const cell = CHECKER * zoom;
+  const floor = stage.open ? { left: 0, top: 0, right: stage.width * zoom, bottom: stage.height * zoom } : { left: -Infinity, top: -Infinity, right: Infinity, bottom: Infinity };
+  const left = Math.max(cam.x, floor.left);
+  const top = Math.max(cam.y, floor.top);
+  const right = Math.min(cam.x + view.width, floor.right);
+  const bottom = Math.min(cam.y + view.height, floor.bottom);
+  ctx.clearRect(cam.x, cam.y, view.width, view.height);
+  ctx.fillStyle = a;
+  ctx.fillRect(left, top, right - left, bottom - top);
+  ctx.fillStyle = b;
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, right - left, bottom - top);
+  ctx.clip();
+  for (let y = Math.floor(top / cell); y * cell < bottom; y++) {
+    const first = Math.floor(left / cell);
+    for (let x = first + Math.abs((first + y) % 2); x * cell < right; x += 2) ctx.fillRect(x * cell, y * cell, cell, cell);
+  }
+  ctx.restore();
+  if (!stage.open) return;
+  ctx.strokeStyle = edge;
+  ctx.lineWidth = 2;
+  ctx.strokeRect(0, 0, floor.right, floor.bottom);
 }
 
 /** The scene's ground (floors and decals): never in front of a character. */
@@ -181,18 +214,22 @@ export function drawActor(
   opts: SceneOptions,
   isPlayer: boolean,
   isSelected: boolean,
+  /** Where the view starts on the floor (screen px): the label stays inside it. */
+  viewTop: number,
 ) {
-  const { clip, rect, pivot, row, index } = currentFrame(actor);
+  const { clip, rect, pivot, row, index, cell, ...at } = currentFrame(actor);
   const image = images.get(clip.asset.url);
   if (!image) return;
   const z = opts.zoom;
-  const left = Math.round(actor.x * z - pivot.x * z);
-  const top = Math.round(actor.y * z - pivot.y * z);
+  const cellLeft = Math.round(actor.x * z - pivot.x * z);
+  const cellTop = Math.round(actor.y * z - pivot.y * z);
+  const left = cellLeft + Math.round((at.left - cell.left) * z);
+  const top = cellTop + Math.round((at.top - cell.top) * z);
 
   if (opts.shadow) {
     ctx.fillStyle = 'rgb(0 0 0 / 0.35)';
     ctx.beginPath();
-    ctx.ellipse(actor.x * z, actor.y * z, rect.width * 0.16 * z, rect.width * 0.06 * z, 0, 0, Math.PI * 2);
+    ctx.ellipse(actor.x * z, actor.y * z, cell.width * 0.16 * z, cell.width * 0.06 * z, 0, 0, Math.PI * 2);
     ctx.fill();
   }
   if (isSelected) {
@@ -203,14 +240,14 @@ export function drawActor(
     ctx.strokeStyle = AMBER;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(actor.x * z, actor.y * z, rect.width * 0.2 * z, rect.width * 0.075 * z, 0, 0, Math.PI * 2);
+    ctx.ellipse(actor.x * z, actor.y * z, cell.width * 0.2 * z, cell.width * 0.075 * z, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
   ctx.drawImage(image, rect.x, rect.y, rect.width, rect.height, left, top, rect.width * z, rect.height * z);
   if (opts.bounds) {
     ctx.strokeStyle = 'rgb(255 255 255 / 0.25)';
     ctx.lineWidth = 1;
-    ctx.strokeRect(left + 0.5, top + 0.5, rect.width * z, rect.height * z);
+    ctx.strokeRect(cellLeft + 0.5, cellTop + 0.5, cell.width * z, cell.height * z);
   }
   if (opts.anchor) {
     ctx.strokeStyle = AMBER;
@@ -222,12 +259,12 @@ export function drawActor(
     ctx.lineTo(actor.x * z, actor.y * z + 6);
     ctx.stroke();
   }
-  if (opts.sockets) drawSockets(ctx, clip, row, { left, top }, z, index);
+  if (opts.sockets) drawSockets(ctx, clip, row, { left: cellLeft, top: cellTop }, z, index);
   if (isPlayer || isSelected) {
     ctx.fillStyle = 'rgb(255 255 255 / 0.9)';
     ctx.font = '11px ui-monospace, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(`${clip.key} · ${clip.atlas.meta.directions?.[row] ?? 'S'}`, actor.x * z, Math.max(14, top + 14));
+    ctx.fillText(`${clip.key} · ${clip.atlas.meta.directions?.[row] ?? 'S'}`, actor.x * z, Math.max(viewTop + 14, (actor.y + standingBox(actor, images).top) * z - 8));
     ctx.textAlign = 'left';
   }
 }

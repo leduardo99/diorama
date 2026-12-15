@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { useT } from '@/i18n';
+import { cellOf } from '@/lib/atlas';
 import { filterClass, smoothingOf } from '@/lib/sheet-filter';
 import { cn } from '@/lib/utils';
 import type { AssetFileMeta } from '@/lib/types';
@@ -17,17 +18,19 @@ export function Stage({ player, asset, highlight, ring = null, flight = null }: 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const flyingRef = useRef<HTMLDivElement>(null);
   const smooth = smoothingOf(asset.atlasInfo);
+  // A packed sheet cuts the empty margins of each frame: the stage keeps the whole cell, so the frames do not jump about.
+  const { cellW, cellH, ox, oy } = cellOf(current ?? { width: 0, height: 0 });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     const ctx = canvas?.getContext('2d');
     if (!canvas || !ctx || !image || !current) return;
-    if (canvas.width !== current.width) canvas.width = current.width;
-    if (canvas.height !== current.height) canvas.height = current.height;
+    if (canvas.width !== cellW) canvas.width = cellW;
+    if (canvas.height !== cellH) canvas.height = cellH;
     ctx.imageSmoothingEnabled = smooth;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.drawImage(image, current.x, current.y, current.width, current.height, 0, 0, current.width, current.height);
-  }, [image, current, smooth]);
+    ctx.drawImage(image, current.x, current.y, current.width, current.height, ox, oy, current.width, current.height);
+  }, [image, current, smooth, cellW, cellH, ox, oy]);
 
   // Wheel zooms the stage; the listener is native because React registers wheel handlers as passive.
   useEffect(() => {
@@ -73,7 +76,7 @@ export function Stage({ player, asset, highlight, ring = null, flight = null }: 
           </Alert>
         )}
         {current && (
-          <div className="relative m-auto shrink-0" style={{ width: current.width * scale, height: current.height * scale }}>
+          <div className="relative m-auto shrink-0" style={{ width: cellW * scale, height: cellH * scale }}>
             {ring !== null && pivot && (
               <div
                 className="pointer-events-none absolute rounded-full border border-dashed border-primary/70"
@@ -110,7 +113,7 @@ export function Stage({ player, asset, highlight, ring = null, flight = null }: 
       )}
       {currentEvents.length > 0 && <Badge className="absolute bottom-3 left-3 font-mono">{currentEvents.join(' · ')}</Badge>}
       <Badge variant="secondary" className="absolute right-3 bottom-3 tabular-nums">
-        {current ? `${current.width}×${current.height}` : ''} · {Math.round(scale * 100)}%
+        {current ? `${cellW}×${cellH}` : ''} · {Math.round(scale * 100)}%
       </Badge>
     </div>
   );

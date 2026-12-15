@@ -195,8 +195,10 @@ export function PlaygroundView() {
             onHud={setHud}
             onControl={setPlayerId}
             player={player}
+            library={library}
             images={images}
             options={options}
+            scene={sceneName}
             armed={armed}
             resetKey={resetKey}
             onPlaced={() => {

@@ -36,7 +36,13 @@ export function SceneToolbar({ options, zoom, onZoom, scenes, scene, onScene, on
   // Where characters can go is the scene's: it has none without one.
   const toggles: Array<keyof Pick<SceneOptions, 'shadow' | 'anchor' | 'bounds' | 'sockets' | 'stepEvents' | 'navigation'>> = ['shadow', 'anchor', 'bounds', 'sockets', 'stepEvents', ...(scene ? (['navigation'] as const) : [])];
   return (
-    <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-4 py-2">
+    <div
+      className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b px-4 py-2"
+      onClick={(e) => {
+        // A control that was clicked hands the keys back to the scene: the arrows would go through the toolbar and Space press the control again.
+        if (e.detail > 0 && e.target instanceof Element && e.target.closest('[role=radio], [role=switch], [data-scene-clear]')) document.getElementById('playground-canvas')?.focus({ preventScroll: true });
+      }}
+    >
       <Field orientation="horizontal" className="w-auto">
         <FieldTitle id="playground-zoom">{t('playground.toolbar.zoom')}</FieldTitle>
         {/* Fit is the whole scene in view, so it is offered with one; a Fit kept without a scene shows the zoom it falls back to. */}
@@ -84,7 +90,7 @@ export function SceneToolbar({ options, zoom, onZoom, scenes, scene, onScene, on
         </Field>
       )}
       {armed && <span className="text-muted-foreground">{t('playground.toolbar.placing')}</span>}
-      <Button variant="outline" size="sm" className="ml-auto" onClick={onReset}>
+      <Button variant="outline" size="sm" className="ml-auto" data-scene-clear onClick={onReset}>
         <Trash2Icon data-icon="inline-start" />
         {t('playground.toolbar.clear')}
       </Button>
