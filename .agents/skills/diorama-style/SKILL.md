@@ -41,7 +41,7 @@ npm run new-project -- my-game --style --genre tactics --character 64
 1. **`PALETTES`** (the lock's `palette.tokens`): named colors, each material with a `Lit`, a base and a `Dark` step that differ clearly in value. A new color is a new token in the lock, never a literal in a file.
 2. **`RAMPS`**: the three tones per material, written in the theme from those tokens.
 3. **`STROKES`**: line weights and the renderer (`'ribbon'`, calligraphic, or `'clean'`, uniform).
-4. **`CONTOUR` and `CAMERA`**: the outline around every object, and the `tilt`, `heightBoost` and `light` (`azimuth`, `elevation`, `ambient`) of the view. One camera and one light for the whole project.
+4. **`CONTOUR` and `CAMERA`**: the outline around every object, and the `tilt`, `heightBoost` and `light` of the view. The light is written in the lock (`light.direction`, one of `n` to `nw`, with optional `elevation` and `ambient`) and the theme reads it: `light: cameraLightOf(lock)`. One camera and one light for the whole project.
 5. **`VOLUMES`**: the materials of volume assets, each with a `ramp`, an inner-line `stroke`, a crease `edge` and optional form shading (`form`, `bands`, `texture`).
 6. **`GLOWS` and `SHAPE_STYLES`**: glows, soft shadows and flat marks.
 
@@ -53,7 +53,7 @@ The theme can express the sets below and many more. They are examples of how far
 | `CONTOUR` | thick (about 2.2), a clean dark color | medium (about 1.25) | hairline (about 0.8) |
 | Strokes | `'clean'` renderer; no inner lines (leave `stroke` out of `VOLUMES`) | `'ribbon'` renderer; inner lines in a dark shade of each material | `'clean'` renderer; inner lines at about 0.5 |
 | Form shading | two bands (`bands: 2`, `form: { highlight: false }`) | the defaults: core shadow, base, highlight | the defaults with a narrow highlight |
-| `CAMERA` light | high (elevation about 60), strong ambient (about 0.5) | `azimuth` 140, `elevation` 45, `ambient` 0.35 | lower (elevation about 35), `ambient` 0.25 |
+| Lock `light` | high (`elevation` about 60), strong `ambient` (about 0.5) | `direction` `nw`, `elevation` 45, `ambient` 0.35 | lower (`elevation` about 35), `ambient` 0.25 |
 | Textures | none | `Grit` or `Stipple` on stone and wood | none, or a faint `Hatch` |
 | Accent | one flat bright shape | a glow (`GLOWS.accent`) | the single warmest ramp, small |
 

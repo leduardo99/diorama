@@ -18,6 +18,10 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`StageObject`](#stageobject)
   - [`Grid`](#grid)
 - [Functions & Operations](#functions--operations)
+  - [`cameraLightOf`](#cameralightof)
+  - [`lightStepOf`](#lightstepof)
+  - [`DEFAULT_ELEVATION`](#default_elevation)
+  - [`DEFAULT_AMBIENT`](#default_ambient)
   - [`DIRECTION_NAMES`](#direction_names)
   - [`facingYaw`](#facingyaw)
   - [`directionName`](#directionname)
@@ -26,6 +30,8 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`ringOnEllipsoid`](#ringonellipsoid)
   - [`bandOnEllipsoid`](#bandonellipsoid)
   - [`rampTone`](#ramptone)
+  - [`rampSteps`](#rampsteps)
+  - [`shadeRampOf`](#shaderampof)
   - [`polygonNormal`](#polygonnormal)
   - [`FORM_DEFAULTS`](#form_defaults)
   - [`CONTOUR_DEFAULT`](#contour_default)
@@ -99,6 +105,7 @@ Tilted orthographic camera with one project light, local frames that turn object
 - [Types & Interfaces](#types--interfaces)
   - [`CameraOptions`](#cameraoptions)
   - [`LightOptions`](#lightoptions)
+  - [`LightSource`](#lightsource)
   - [`EllipsoidAxis`](#ellipsoidaxis)
   - [`EllipsoidRing`](#ellipsoidring)
   - [`FormShading`](#formshading)
@@ -184,7 +191,9 @@ new Camera(options?: CameraOptions): Camera
 - `contour?: false | { width: number; color: string; }`
 - `viewDir: Vec3` — Unit vector from the scene towards the camera.
 - `lightDir: Vec3` — Unit vector from the scene towards the light.
-- `lightOnScreen: Point` — Screen direction (unit, logical pixels) pointing towards the light, used to place cel highlights.
+- `lightOnScreen: Point` — Screen direction (unit, logical pixels) pointing towards the light, used to place cel highlights: the side of a form the light
+comes from, as the lock names it (`nw` is up and to the left). It is the compass of the picture, `(cos azimuth, sin azimuth)`,
+so the elevation never moves a highlight to the wrong side: it says how hard the light falls, in `shade`.
 
 **Instance Methods:**
 
@@ -520,6 +529,50 @@ A floor grid with cells a whole number of pixels on screen.
 
 ## Functions & Operations
 
+### `cameraLightOf`
+
+The light of the camera for a lock: `azimuth` is the screen angle of the lock's direction, 0 = from the right, 90 = from the
+bottom of the screen (the camera side), 180 = from the left, 270 = from the top (a vector gives its own angle, not the nearest
+of eight); `elevation` and `ambient` are the lock's, or 45 and 0.35. The elevation of a vector is not read from its z: a
+lock that wants another height says `elevation`. An elevation or an ambient outside its range is clamped (the schema refuses it).
+
+```ts
+function cameraLightOf(lock: LightSource | undefined): Required<LightOptions>
+```
+
+---
+
+### `lightStepOf`
+
+The side of the screen the lock's light comes from, as a step `[dx, dy]` of -1, 0 or 1 towards it (x to the right, y down the screen):
+`nw` is `[-1, -1]`. A vector counts as the nearest of the eight (a component under about two fifths of the other is 0).
+
+```ts
+function lightStepOf(lock: LightSource | undefined): readonly [number, number]
+```
+
+---
+
+### `DEFAULT_ELEVATION`
+
+The elevation a lock without one lights from, in degrees: the default of the lock's `light.elevation`.
+
+```ts
+const DEFAULT_ELEVATION: 45
+```
+
+---
+
+### `DEFAULT_AMBIENT`
+
+The ambient light a lock without one gives, 0 to 1: the default of the lock's `light.ambient`.
+
+```ts
+const DEFAULT_AMBIENT: 0.35
+```
+
+---
+
 ### `DIRECTION_NAMES`
 
 Screen directions in export order, for 1, 4 or 8 facings: starts facing the camera (S) and turns clockwise on screen.
@@ -612,11 +665,34 @@ function bandOnEllipsoid(cam: Camera, frame: Frame3, forward: number, side: numb
 
 ### `rampTone`
 
-Tone of a ramp for a light amount `t` in 0..1 (0 = in shadow, 1 = facing the light).
-With 3 bands: below 0.22 dark, below 0.62 base, otherwise lit.
+Tone of a ramp for a light amount `t` in 0..1 (0 = in shadow, 1 = facing the light), one of its steps.
+With 3 bands (the default): the ramp's steps (three: below 0.22 dark, below 0.62 base, otherwise lit; a ramp with `steps` has up to five). 2 bands: dark and base.
+0 blends smoothly between the three tones; a face of a solid never asks for it unless the style does.
 
 ```ts
 function rampTone(ramp: ShadeRamp, t: number, bands?: 0 | 2 | 3): string
+```
+
+---
+
+### `rampSteps`
+
+The colors a ramp shades with, dark to light: its `steps` (sampled down to 5 evenly if there are more), or `dark`, `base` and `lit`.
+A form never shows more than 5 levels (D-40).
+
+```ts
+function rampSteps(ramp: ShadeRamp): readonly string[]
+```
+
+---
+
+### `shadeRampOf`
+
+A `ShadeRamp` from the colors of one ramp of the style lock, dark to light (`rampOf(lock, 'wood')`): three to five colors are the
+steps, a longer ramp is sampled down to five, and a ramp of two colors gets the blend of them as its base.
+
+```ts
+function shadeRampOf(colors: readonly string[]): ShadeRamp
 ```
 
 ---
@@ -1405,7 +1481,7 @@ interface CameraOptions {
   tilt?: number;
   /** Vertical stretch applied to heights. The tilted view shortens vertical parts (legs, walls) more than depth; 1.2 compensates so figures and props read at a natural height. Default 1.2. */
   heightBoost?: number;
-  /** The project's light. Default: from the upper left, slightly towards the camera. */
+  /** The project's light, from `cameraLightOf(lock)`. Default: that of a lock with no light, `nw` at 45 degrees with 0.35 ambient. */
   light?: LightOptions;
   /** Screen position of the world origin, in logical pixels. Default { x: 0, y: 0 }. */
   origin?: Point;
@@ -1418,16 +1494,27 @@ interface CameraOptions {
 
 ### `LightOptions`
 
-The project's light: where it comes from, on the ground plane and above it.
+The project's light: where it comes from, on the ground plane and above it. A project reads it from its style lock with
+`cameraLightOf(lock)` and never writes the numbers itself.
 
 ```ts
 interface LightOptions {
-  /** Direction the light comes from on the ground plane, in degrees: 0 = from the right (+x), 90 = from the camera side (+y), 180 = from the left. */
+  /** Direction the light comes from on the ground plane, in degrees: 0 = from the right (+x), 90 = from the camera side (+y, the bottom of the screen), 180 = from the left, 270 = from behind (the top of the screen). `nw` is 225. */
   azimuth: number;
   /** Height of the light above the ground plane, in degrees (90 = straight down). */
   elevation: number;
   /** Light received by faces turned away from the light, 0..1. */
   ambient?: number;
+}
+```
+
+### `LightSource`
+
+What `cameraLightOf` needs of a style lock: a JSON import of `style.lock.json` fits it. A lock without a light has the light `nw`.
+
+```ts
+interface LightSource {
+  light?: { direction?: string | undefined; vector?: readonly number[] | undefined; elevation?: number | undefined; ambient?: number | undefined; };
 }
 ```
 
@@ -1511,13 +1598,16 @@ interface Section {
 
 ### `ShadeRamp`
 
-Three tones of one material: the theme's ramps (`RAMPS.wood`, ...) already have this shape.
+The tones of one material, dark to light: the theme's ramps (`RAMPS.wood`, ...) already have the three. A ramp of three tones
+shades in three steps; `steps` (3 to 5 colors, dark to light, usually `shadeRampOf` of a ramp of the style lock) gives it more.
 
 ```ts
 interface ShadeRamp {
   lit: string;
   base: string;
   dark: string;
+  /** 3 to 5 colors, dark to light, that the volume shades with in place of `dark`, `base` and `lit`; they stay the darkest, a middle and the lightest of it. */
+  steps?: readonly string[];
 }
 ```
 
@@ -1537,7 +1627,7 @@ interface VolumeStyle {
   texture?: Texture<unknown> | Texture<unknown>[];
   /** Details clipped to each visible face (faceted) or to the silhouette (round). */
   inside?: InsideCallback;
-  /** Cel bands of faceted solids: 3 (default) snaps each face to dark / base / lit; 0 blends smoothly. */
+  /** Cel bands of faceted solids: 3 (default) snaps each face to a step of the ramp (dark / base / lit, or the 3 to 5 of `ramp.steps`); 2 uses dark and base; 0 blends smoothly. */
   bands?: 0 | 2 | 3;
   /** Form shading of round volumes (see `FormShading`); fields left out use `FORM_DEFAULTS`. */
   form?: FormShading;

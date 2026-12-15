@@ -7,7 +7,7 @@
 
 import { tokensOf } from '@diorama/core';
 import { StrokeStyle, ShapeStyle, Stipple, alpha, lerpColor } from '@diorama/draw';
-import { Camera, type VolumeStyle } from '@diorama/volume';
+import { Camera, cameraLightOf, type VolumeStyle } from '@diorama/volume';
 import lock from '../style.lock.json' with { type: 'json' };
 
 /** Named colors, read from the project's style lock (style.lock.json): the values live there, and a name that is not in the lock is an error. */
@@ -145,7 +145,7 @@ export const SHAPE_STYLES = {
 
 /**
  * 2.5D view shared by every volume asset of the project (props, scenery, characters):
- * Hades-like 3/4 tilt, one light from the upper left. Place it per asset with `CAMERA.at(origin)`.
+ * Hades-like 3/4 tilt, one light, read from the style lock (`sw`). Place it per asset with `CAMERA.at(origin)`.
  */
 /**
  * Line hierarchy of every volume asset: one ink contour around each object (heavy, outside) and
@@ -154,7 +154,7 @@ export const SHAPE_STYLES = {
  */
 export const CONTOUR = { width: 1.25, color: PALETTES.ink };
 
-export const CAMERA = new Camera({ tilt: 48, heightBoost: 1.2, light: { azimuth: 140, elevation: 45, ambient: 0.35 }, contour: CONTOUR });
+export const CAMERA = new Camera({ tilt: 48, heightBoost: 1.2, light: cameraLightOf(lock), contour: CONTOUR });
 
 const edge = STROKES.detail.with({ color: alpha(PALETTES.ink, 0.45), width: 0.8 });
 

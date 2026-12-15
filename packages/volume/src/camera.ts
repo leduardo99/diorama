@@ -7,11 +7,18 @@
  */
 
 import type { Point } from '@diorama/draw';
+import { cameraLightOf } from './light.js';
 import { dot3, norm3, vec3, type Vec3 } from './vec3.js';
 
-/** The project's light: where it comes from, on the ground plane and above it. */
+/**
+ * The project's light: where it comes from, on the ground plane and above it. A project reads it from its style lock with
+ * `cameraLightOf(lock)` and never writes the numbers itself.
+ */
 export interface LightOptions {
-  /** Direction the light comes from on the ground plane, in degrees: 0 = from the right (+x), 90 = from the camera side (+y), 180 = from the left. */
+  /**
+   * Direction the light comes from on the ground plane, in degrees: 0 = from the right (+x), 90 = from the camera side (+y,
+   * the bottom of the screen), 180 = from the left, 270 = from behind (the top of the screen). `nw` is 225.
+   */
   azimuth: number;
   /** Height of the light above the ground plane, in degrees (90 = straight down). */
   elevation: number;
@@ -29,7 +36,7 @@ export interface CameraOptions {
    * Default 1.2.
    */
   heightBoost?: number;
-  /** The project's light. Default: from the upper left, slightly towards the camera. */
+  /** The project's light, from `cameraLightOf(lock)`. Default: that of a lock with no light, `nw` at 45 degrees with 0.35 ambient. */
   light?: LightOptions;
   /** Screen position of the world origin, in logical pixels. Default { x: 0, y: 0 }. */
   origin?: Point;
@@ -43,12 +50,6 @@ export interface CameraOptions {
    */
   contour?: { width: number; color: string } | false;
 }
-
-/**
- * From the upper left, towards the camera: tops are lit, faces towards the camera and the
- * left are base, faces turned right or away are dark (see `rampTone`).
- */
-const DEFAULT_LIGHT: Required<LightOptions> = { azimuth: 140, elevation: 45, ambient: 0.35 };
 
 /**
  * Tilted orthographic camera. World axes: x right, y towards the camera, z up.
@@ -70,7 +71,7 @@ export class Camera {
   constructor(options: CameraOptions = {}) {
     this.tilt = options.tilt ?? 48;
     this.heightBoost = options.heightBoost ?? 1.2;
-    this.light = { ...DEFAULT_LIGHT, ...(options.light ?? {}) };
+    this.light = { ...cameraLightOf(undefined), ...(options.light ?? {}) };
     this.origin = options.origin ?? { x: 0, y: 0 };
     this.scale = options.scale ?? 1;
     this.contour = options.contour;
@@ -122,13 +123,13 @@ export class Camera {
     return this.light.ambient + (1 - this.light.ambient) * lambert;
   }
 
-  /** Screen direction (unit, logical pixels) pointing towards the light, used to place cel highlights. */
+  /**
+   * Screen direction (unit, logical pixels) pointing towards the light, used to place cel highlights: the side of a form the light
+   * comes from, as the lock names it (`nw` is up and to the left). It is the compass of the picture, `(cos azimuth, sin azimuth)`,
+   * so the elevation never moves a highlight to the wrong side: it says how hard the light falls, in `shade`.
+   */
   get lightOnScreen(): Point {
-    const a = this.project(vec3(0, 0, 0));
-    const b = this.project(this.toLight);
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const l = Math.hypot(dx, dy) || 1;
-    return { x: dx / l, y: dy / l };
+    const az = (this.light.azimuth * Math.PI) / 180;
+    return { x: Math.cos(az), y: Math.sin(az) };
   }
 }

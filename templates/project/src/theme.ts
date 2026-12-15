@@ -9,7 +9,7 @@
 
 import { tokensOf } from '@diorama/core';
 import { ShapeStyle, StrokeStyle, alpha, lerpColor } from '@diorama/draw';
-import { Camera, type VolumeStyle } from '@diorama/volume';
+import { Camera, cameraLightOf, type VolumeStyle } from '@diorama/volume';
 import lock from '../style.lock.json' with { type: 'json' };
 
 /**
@@ -65,7 +65,7 @@ export const CONTOUR = { width: 1.25, color: PALETTES.ink };
  * tilt, height boost, light and contour make them all match. Place it per asset with
  * `CAMERA.at(origin)`; never create a camera inside an asset.
  */
-export const CAMERA = new Camera({ tilt: 48, heightBoost: 1.2, light: { azimuth: 140, elevation: 45, ambient: 0.35 }, contour: CONTOUR });
+export const CAMERA = new Camera({ tilt: 48, heightBoost: 1.2, light: cameraLightOf(lock), contour: CONTOUR });
 
 /** Line between parts: a darker shade of the material itself (selective outline), thinner than the contour. */
 const inner = (ramp: { dark: string }, width = 0.9) => STROKES.detail.with({ color: lerpColor(ramp.dark, PALETTES.ink, 0.6), width });

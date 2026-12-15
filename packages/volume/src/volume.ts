@@ -14,6 +14,9 @@ import {
   ShapeStyle,
   StrokeStyle,
   lerpColor,
+  MAX_STEPS,
+  rampStepFor,
+  stepOfAmount,
   type InsideCallback,
   type Point,
   type RibbonWidth,
@@ -102,30 +105,36 @@ function trace(ctx: CanvasRenderingContext2D, shape: Shape, reverse = false, dx 
 
 /**
  * Paints round parts as one mass, with canvas clipping only (polygon booleans are far too slow
- * for every part of every frame):
+ * for every part of every frame). Each part is shaded in the steps of its ramp (3 to 5, never a gradient), from the side the
+ * lock's light comes from:
  * 1. the outline, twice as wide, under the fills: its inner half is covered, so the line sits
  *    outside the form, the bands stay visible, and inside a blob the parts cover each other's lines;
- * 2. every part in the dark tone; 3. clipped to the union, each part shifted towards the light
- *    in the base tone (the core shadow is what stays dark);
- * 4. the highlight (and rim) of each part: the part minus itself shifted, filled even-odd, and
+ * 2. every part in the darkest step; 3. clipped to the union, each part shifted towards the light
+ *    in the next step, and again for each further step (the core shadow is what stays dark);
+ * 4. the highlight (and rim) of each part in the lightest step: the part minus itself shifted, filled even-odd, and
  *    kept out of the other parts so no lit seam shows in the middle of a mass.
  */
 function paintForm(ctx: CanvasRenderingContext2D, cam: Camera, parts: Shape[], style: VolumeStyle, union: () => Shape = () => parts[0]): void {
   const form = { ...FORM_DEFAULTS, ...style.form };
   const l = cam.lightOnScreen;
+  const steps = rampSteps(style.ramp);
   const stroke = strokeStyleOf(style.stroke);
   if (stroke) for (const p of parts) p.stroke(ctx, stroke.with({ width: (stroke.width ?? 1) * 2 }));
-  for (const p of parts) p.draw(ctx, { fill: style.ramp.dark, shadow: style.shadow });
+  for (const p of parts) p.draw(ctx, { fill: steps[0], shadow: style.shadow });
   ctx.save();
   ctx.beginPath();
   for (const p of parts) trace(ctx, p);
   ctx.clip('nonzero');
-  for (const p of parts) {
-    const d = formWidth(form.core, p, cam);
-    ctx.beginPath();
-    trace(ctx, p, false, l.x * d, l.y * d);
-    ctx.fillStyle = style.ramp.base;
-    ctx.fill('nonzero');
+  // Steps 1 to n-2: each is the part shifted a little further towards the light, so the one before it stays as a band on the far side.
+  for (let k = 1; k < steps.length - 1; k++) {
+    for (const p of parts) {
+      const core = formWidth(form.core, p, cam);
+      const d = core + (k - 1) * Math.max(0.8 * cam.scale, core * 0.7);
+      ctx.beginPath();
+      trace(ctx, p, false, l.x * d, l.y * d);
+      ctx.fillStyle = steps[k];
+      ctx.fill('nonzero');
+    }
   }
   const crescent = (i: number, d: number, color: string) => {
     const p = parts[i];
@@ -151,18 +160,50 @@ function paintForm(ctx: CanvasRenderingContext2D, cam: Camera, parts: Shape[], s
   const highlight = form.highlight;
   const rim = form.rim;
   parts.forEach((p, i) => {
-    if (highlight) crescent(i, -formWidth(highlight, p, cam), style.ramp.lit);
+    if (highlight) crescent(i, -formWidth(highlight, p, cam), steps[steps.length - 1]);
     if (rim) crescent(i, rim.width * cam.scale, rim.color);
   });
   ctx.restore();
   if (style.texture || style.inside) union().draw(ctx, { texture: style.texture, inside: style.inside });
 }
 
-/** Three tones of one material: the theme's ramps (`RAMPS.wood`, ...) already have this shape. */
+/**
+ * The tones of one material, dark to light: the theme's ramps (`RAMPS.wood`, ...) already have the three. A ramp of three tones
+ * shades in three steps; `steps` (3 to 5 colors, dark to light, usually `shadeRampOf` of a ramp of the style lock) gives it more.
+ */
 export interface ShadeRamp {
   lit: string;
   base: string;
   dark: string;
+  /** 3 to 5 colors, dark to light, that the volume shades with in place of `dark`, `base` and `lit`; they stay the darkest, a middle and the lightest of it. */
+  steps?: readonly string[];
+}
+
+/**
+ * The colors a ramp shades with, dark to light: its `steps` (sampled down to 5 evenly if there are more), or `dark`, `base` and `lit`.
+ * A form never shows more than 5 levels (D-40).
+ */
+export function rampSteps(ramp: ShadeRamp): readonly string[] {
+  const steps = ramp.steps;
+  if (!steps || steps.length < 2) return [ramp.dark, ramp.base, ramp.lit];
+  if (steps.length <= MAX_STEPS) return steps;
+  return Array.from({ length: MAX_STEPS }, (_, i) => steps[Math.round((i * (steps.length - 1)) / (MAX_STEPS - 1))]);
+}
+
+/**
+ * A `ShadeRamp` from the colors of one ramp of the style lock, dark to light (`rampOf(lock, 'wood')`): three to five colors are the
+ * steps, a longer ramp is sampled down to five, and a ramp of two colors gets the blend of them as its base.
+ */
+export function shadeRampOf(colors: readonly string[]): ShadeRamp {
+  if (colors.length === 0) throw new Error('shadeRampOf: a ramp needs at least one color');
+  const dark = colors[0];
+  const lit = colors[colors.length - 1];
+  if (colors.length < 3) {
+    const base = colors.length === 1 ? dark : lerpColor(dark, lit, 0.5);
+    return { dark, base, lit };
+  }
+  const steps = rampSteps({ dark, base: dark, lit, steps: colors });
+  return { dark: steps[0], base: steps[Math.floor((steps.length - 1) / 2)], lit: steps[steps.length - 1], steps };
 }
 
 /** How a volume is painted: a material ramp plus the `@diorama/draw` styling of its outline and surfaces. */
@@ -183,7 +224,7 @@ export interface VolumeStyle {
   texture?: Texture<unknown> | Texture<unknown>[];
   /** Details clipped to each visible face (faceted) or to the silhouette (round). */
   inside?: InsideCallback;
-  /** Cel bands of faceted solids: 3 (default) snaps each face to dark / base / lit; 0 blends smoothly. */
+  /** Cel bands of faceted solids: 3 (default) snaps each face to a step of the ramp (dark / base / lit, or the 3 to 5 of `ramp.steps`); 2 uses dark and base; 0 blends smoothly. */
   bands?: 0 | 2 | 3;
   /** Form shading of round volumes (see `FormShading`); fields left out use `FORM_DEFAULTS`. */
   form?: FormShading;
@@ -192,14 +233,16 @@ export interface VolumeStyle {
 }
 
 /**
- * Tone of a ramp for a light amount `t` in 0..1 (0 = in shadow, 1 = facing the light).
- * With 3 bands: below 0.22 dark, below 0.62 base, otherwise lit.
+ * Tone of a ramp for a light amount `t` in 0..1 (0 = in shadow, 1 = facing the light), one of its steps.
+ * With 3 bands (the default): the ramp's steps (three: below 0.22 dark, below 0.62 base, otherwise lit; a ramp with `steps` has up to five). 2 bands: dark and base.
+ * 0 blends smoothly between the three tones; a face of a solid never asks for it unless the style does.
  */
 export function rampTone(ramp: ShadeRamp, t: number, bands: 0 | 2 | 3 = 3): string {
   const k = Math.max(0, Math.min(1, t));
-  // Thresholds tuned so, with the default light, tops are lit, faces towards the camera and
-  // the light are base, and faces turned away from the light are dark.
-  if (bands === 3) return k < 0.22 ? ramp.dark : k < 0.62 ? ramp.base : ramp.lit;
+  if (bands === 3) {
+    const steps = rampSteps(ramp);
+    return steps[stepOfAmount(k, steps.length)];
+  }
   if (bands === 2) return k < 0.5 ? ramp.dark : ramp.base;
   return k < 0.5 ? lerpColor(ramp.dark, ramp.base, k * 2) : lerpColor(ramp.base, ramp.lit, (k - 0.5) * 2);
 }
@@ -234,8 +277,12 @@ function strokeStyleOf(s: StrokeStyle | StrokeOptions | undefined): StrokeStyle 
   return s instanceof StrokeStyle ? s : new StrokeStyle(s);
 }
 
-function lightAmount(cam: Camera, normal: Vec3): number {
-  return (cam.shade(normal) - cam.light.ambient) / (1 - cam.light.ambient);
+/** The tone of a face or a cap with this outward normal: one step of the ramp, picked from the normal against the camera's light (and its ambient). */
+function toneOf(cam: Camera, style: VolumeStyle, normal: Vec3): string {
+  const bands = style.bands ?? 3;
+  if (bands !== 3) return rampTone(style.ramp, (cam.shade(normal) - cam.light.ambient) / (1 - cam.light.ambient), bands);
+  const steps = rampSteps(style.ramp);
+  return steps[rampStepFor(normal, { dir: cam.lightDir, ambient: cam.light.ambient }, steps.length)];
 }
 
 function convexHull(points: Point[]): Point[] {
@@ -370,7 +417,6 @@ export class Solid implements Placed {
    * nothing across smooth curved surfaces.
    */
   pieces(cam: Camera, style: VolumeStyle): Piece[] {
-    const bands = style.bands ?? 3;
     // Edges are drawn face by face, so they use a uniform round-capped line: a calligraphic
     // brush would taper every short segment and fray the outline.
     const edge = strokeStyleOf(style.edge)?.with({ renderer: 'clean', join: 'round' });
@@ -383,7 +429,7 @@ export class Solid implements Placed {
         depth: cam.depth(centroid3(face.points)),
         draw: (ctx: CanvasRenderingContext2D) => {
           const shape = Polygon.fromPoints(pts);
-          const tone = rampTone(style.ramp, lightAmount(cam, face.normal), bands);
+          const tone = toneOf(cam, style, face.normal);
           // A hairline of the face's own tone seals the antialiasing seam between neighbouring faces.
           shape.stroke(ctx, { renderer: 'clean', width: 1, color: tone, join: 'round' });
           shape.draw(ctx, { fill: tone, texture: style.texture, inside: style.inside });
@@ -543,7 +589,7 @@ export class Round implements Placed {
     for (const cap of this.caps) {
       if (!cam.faces(cap.normal)) continue;
       const capShape = Polygon.fromPoints(convexHull(cap.points.map(p => cam.project(p)))).smooth(1);
-      capShape.draw(ctx, { fill: rampTone(style.ramp, lightAmount(cam, cap.normal), style.bands ?? 3) });
+      capShape.draw(ctx, { fill: toneOf(cam, style, cap.normal) });
       const edge = strokeStyleOf(style.edge);
       if (edge) capShape.stroke(ctx, edge);
     }

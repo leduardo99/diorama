@@ -15,6 +15,11 @@ Polygons and compound shapes, CSG booleans, offsets and rounded corners, deforma
   - [`brushes`](#brushes)
   - [`mirror`](#mirror)
   - [`revolve`](#revolve)
+  - [`rampStepFor`](#rampstepfor)
+  - [`stepOfAmount`](#stepofamount)
+  - [`AMBIENT_REF`](#ambient_ref)
+  - [`MAX_STEPS`](#max_steps)
+  - [`MIN_STEPS`](#min_steps)
   - [`attach`](#attach)
   - [`scatterAlong`](#scatteralong)
 - [Types & Interfaces](#types--interfaces)
@@ -27,6 +32,8 @@ Polygons and compound shapes, CSG booleans, offsets and rounded corners, deforma
   - [`ParamDescription`](#paramdescription)
   - [`MirrorOptions`](#mirroroptions)
   - [`RevolveOptions`](#revolveoptions)
+  - [`Direction3`](#direction3)
+  - [`StepLight`](#steplight)
   - [`AttachOptions`](#attachoptions)
   - [`Scatterable`](#scatterable)
   - [`ScatterAlongOptions`](#scatteralongoptions)
@@ -299,6 +306,60 @@ function revolve(profile: Path, options?: RevolveOptions): Shape
 
 ---
 
+### `rampStepFor`
+
+The step index, 0 (darkest) to `steps - 1`, of a surface with this outward normal under this light: the Lambert term plus
+the ambient light, cut into `steps` levels (2 to 5; more are clamped to 5). The cut points sit in brightness, tuned at the
+default ambient, so a higher ambient lifts every surface towards the lit steps and a lower one deepens the shadow, and at
+the default the steps are the ones the engine always had.
+
+```ts
+function rampStepFor(normal: Direction3, light: StepLight, steps: number): number
+```
+
+---
+
+### `stepOfAmount`
+
+The step (0 = darkest) of a surface that faces the light by `amount`, 0 to 1 (the Lambert term, with no ambient). Use it when
+the amount is already known; `rampStepFor` is the one that starts from a normal and a light.
+
+```ts
+function stepOfAmount(amount: number, steps: number): number
+```
+
+---
+
+### `AMBIENT_REF`
+
+The ambient light the cut points below were tuned at, and the default of the lock's `light.ambient`.
+
+```ts
+const AMBIENT_REF: 0.35
+```
+
+---
+
+### `MAX_STEPS`
+
+The most steps a ramp is shaded with. A longer ramp is sampled down to this many colors (D-40).
+
+```ts
+const MAX_STEPS: 5
+```
+
+---
+
+### `MIN_STEPS`
+
+The fewest steps a form is shaded with: dark, base and lit.
+
+```ts
+const MIN_STEPS: 3
+```
+
+---
+
 ### `attach`
 
 Moves `subject` so its `from` anchor lands on the target's `at` anchor.
@@ -437,6 +498,31 @@ interface RevolveOptions {
   at?: number;
   /** Optionally resample the profile to this many points before mirroring. */
   steps?: number;
+}
+```
+
+### `Direction3`
+
+A direction or a normal: x, y and z in the space of the scene. It need not be unit length.
+
+```ts
+interface Direction3 {
+  x: number;
+  y: number;
+  z: number;
+}
+```
+
+### `StepLight`
+
+The light a surface is judged against: the unit direction towards it and the light a face turned away from it still gets.
+
+```ts
+interface StepLight {
+  /** Direction from the surface towards the light; normalized here, so a lock's vector fits. */
+  dir: Direction3;
+  /** Light received in shadow, 0 to 1. Default {@link AMBIENT_REF}. */
+  ambient?: number;
 }
 ```
 

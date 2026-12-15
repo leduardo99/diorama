@@ -60,9 +60,20 @@ const outline = z.strictObject({
   token: str.optional(),
 });
 
+/**
+ * The two numbers a volume project's light has besides where it comes from (VOL-01, D-26): `elevation`, how high the light stands above the ground in
+ * degrees (0 on the horizon, 90 straight down; default 45) and `ambient`, the light a face turned away from it still receives (0 to 1; default 0.35).
+ * The defaults are what every project's camera had before the lock carried them, so a lock without the two fields renders as it did.
+ */
+const lightLevels = {
+  elevation: z.number().min(0).max(90).optional(),
+  ambient: z.number().min(0).max(1).optional(),
+};
+
+/** Where the light comes from: one of eight sides of the screen, or a vector (x right, y down the screen: its z is not read, `elevation` says how high). */
 const light = z.union([
-  z.strictObject({ direction: z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']) }),
-  z.strictObject({ vector: z.tuple([z.number(), z.number(), z.number()]) }),
+  z.strictObject({ direction: z.enum(['n', 'ne', 'e', 'se', 's', 'sw', 'w', 'nw']), ...lightLevels }),
+  z.strictObject({ vector: z.tuple([z.number(), z.number(), z.number()]), ...lightLevels }),
 ]);
 
 const camera = z.strictObject({ tilt: z.number(), heightBoost: z.number().optional() });
