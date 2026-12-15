@@ -3,7 +3,7 @@
  * written). Asset files compose these tokens; they never write raw hex colors or stroke settings.
  *
  * The values are a neutral start (muted materials, one warm accent, a 3/4 view from above lit from
- * the upper left). Make them the project's own (the diorama-style skill says how), keep the structure:
+ * the lower left). Make them the project's own (the diorama-style skill says how), keep the structure:
  * PALETTES -> RAMPS -> STROKES -> CONTOUR and CAMERA -> VOLUMES, and SHAPE_STYLES for flat marks.
  */
 

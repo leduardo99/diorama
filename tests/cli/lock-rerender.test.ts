@@ -77,7 +77,7 @@ const setToken = (project: { dir: string }, name: string, from: string, to: stri
   assert.equal(lockValueAt(lock, 'camera.tilt'), '48', 'a number reads as canonical JSON');
   assert.equal(lockValueAt(lock, 'outline'), '{"mode":"single","token":"ink"}', 'a section reads as canonical JSON');
   assert.equal(lockValueAt(lock, 'outline.mode'), 'single', 'a string reads as it is');
-  assert.equal(lockValueAt(lock, 'light'), '{"direction":"nw"}');
+  assert.equal(lockValueAt(lock, 'light'), '{"direction":"sw"}');
   assert.equal(lockValueAt(lock, 'facings'), '4');
   assert.equal(lockValueAt(lock, 'version'), '2');
   assert.equal(lockValueAt(lock, 'palette.tokens.no.such'), ABSENT, 'a token the lock lacks is ABSENT, never a color');
