@@ -12,7 +12,6 @@
 
 import Phaser from 'phaser';
 import { emissiveOverlay, enableSheetLighting, litSprite, loadSheets, manualClock, sleepOnStart, withDiorama } from '@diorama/phaser';
-import { LIT, LitScene } from '../../../packages/phaser/demo/lit';
 
 /** Where the test serves the exports of the lit fixture (and the two copies of the sphere's atlas that name a filter). */
 const ASSETS = '/assets-lit/';
@@ -57,21 +56,51 @@ const page: LitPage = {
 };
 window.lit = page;
 
-/** The ball scene: the bench's, told when it is ready. */
-class BallScene extends LitScene {
-  override create() {
-    super.create();
-    page.ball = {
-      setAngle: (degrees) => this.setAngle(degrees),
-      setIntensity: (intensity) => void this.orbit.setIntensity(intensity),
-      isolate: () => {
-        this.lamp.setVisible(false);
-        this.glow?.setVisible(false);
-        this.lampLight.setIntensity(0);
-      },
-      center: this.center,
-      scale: LIT.scale,
+/** What the ball scene is made of, in canvas px: the same numbers as the bench's lit scene (packages/phaser/demo/lit.ts), which a page cannot import from a package's path. */
+const LIT = { ball: { x: 470, y: 380 }, scale: 3, orbit: 230, height: 130, light: { radius: 900, intensity: 1.15 }, ambient: 0x2c2a38 } as const;
+
+/** The middle of the pixels a frame draws (alpha above 0), in the frame's own px from its top left. */
+function drawnCenter(frame: Phaser.Textures.Frame): { x: number; y: number } {
+  const canvas = document.createElement('canvas');
+  canvas.width = frame.cutWidth;
+  canvas.height = frame.cutHeight;
+  const context = canvas.getContext('2d', { willReadFrequently: true })!;
+  context.drawImage(frame.source.image as CanvasImageSource, frame.cutX, frame.cutY, frame.cutWidth, frame.cutHeight, 0, 0, frame.cutWidth, frame.cutHeight);
+  const { data, width, height } = context.getImageData(0, 0, canvas.width, canvas.height);
+  let [minX, minY, maxX, maxY] = [width, height, -1, -1];
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (data[(y * width + x) * 4 + 3] === 0) continue;
+      [minX, maxX, minY, maxY] = [Math.min(minX, x), Math.max(maxX, x), Math.min(minY, y), Math.max(maxY, y)];
+    }
+  }
+  return maxX < 0 ? { x: width / 2, y: height / 2 } : { x: (minX + maxX + 1) / 2, y: (minY + maxY + 1) / 2 };
+}
+
+/** The ball under one light held at an angle, as the bench's lit scene lights it (the lamp is left out: the test measures the ball). */
+class BallScene extends Phaser.Scene {
+  light!: Phaser.GameObjects.Light;
+
+  constructor() {
+    super('ball');
+  }
+
+  preload() {
+    loadSheets(this, 'props/sphere', { assets: ASSETS });
+  }
+
+  create() {
+    enableSheetLighting(this, { ambient: LIT.ambient });
+    const ball = litSprite(this, 0, 0, 'props/sphere', 'frame_0').setScale(LIT.scale);
+    const at = drawnCenter(ball.frame);
+    ball.setPosition(LIT.ball.x + (ball.originX * ball.frame.cutWidth - at.x) * LIT.scale, LIT.ball.y + (ball.originY * ball.frame.cutHeight - at.y) * LIT.scale);
+    this.light = this.lights.addLight(0, 0, LIT.light.radius, 0xffffff, LIT.light.intensity, LIT.height);
+    const set = (degrees: number) => {
+      const radians = (degrees * Math.PI) / 180;
+      this.light.setPosition(LIT.ball.x + Math.cos(radians) * LIT.orbit, LIT.ball.y - Math.sin(radians) * LIT.orbit);
     };
+    set(0);
+    page.ball = { setAngle: set, setIntensity: (intensity) => void this.light.setIntensity(intensity), isolate: () => {}, center: { ...LIT.ball }, scale: LIT.scale };
     page.ready = true;
   }
 }
@@ -190,7 +219,7 @@ class SynthScene extends Phaser.Scene {
 }
 
 const scenes: Record<string, Phaser.Types.Scenes.SceneType> = {
-  ball: new BallScene({ assets: ASSETS }),
+  ball: BallScene,
   turntable: TurntableScene,
   filters: FilterScene,
   synth: SynthScene,
