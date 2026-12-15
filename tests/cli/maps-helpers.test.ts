@@ -7,6 +7,7 @@
  * `npx tsx tests/cli/maps-helpers.test.ts`.
  */
 
+import { emissiveAlpha as fadedAlpha } from '../../apps/cli/render/emissive.js';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -107,12 +108,39 @@ const dir = resolve(LIT);
   const sheet = sheetOf(dir, 'characters/figure/bend');
   assert.equal(sheet.cells.length, 8, 'four facings of two frames');
   for (const [key, cell] of sheet.cells) {
-    const points = surfaces(sheet, cell);
+    // The rim and the ink line around it turn away from the viewer, so only the pixels more than 3 away from the picture's edge are judged.
+    const points = surfaces(sheet, cell).filter(({ x, y }) => {
+      for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) if (sheet.px(sheet.color, x + dx, y + dy)[3] === 0) return false;
+      return true;
+    });
     const lifted = points.filter((p) => p.n[2] < 0.12).length / points.length;
-    assert.ok(lifted < 0.06, `bend ${key}: the share of pixels at the lifted minimum z is only the rim (${(lifted * 100).toFixed(1)}%)`);
+    assert.ok(points.length > 300 && lifted < 0.06, `bend ${key}: the share of pixels at the lifted minimum z is only the rim (${(lifted * 100).toFixed(1)}% of ${points.length})`);
   }
   assert.deepEqual(edgeOnCells(sheet.normal.pixels, sheet.normal.width, sheet.normal.height, sheet.cells.map(([, c]) => c)), [], 'bend: no cell has an edge-on middle');
   console.log('✔ bent arms: every cell outside in');
+}
+
+// The ink line round a part has the surface's normal, not the neutral one: a ball's outermost pixels (the contour and the edge between ink and fill) turn away from the
+// viewer like the surface beside them, so no ring of light shows on the side that is turned from a light. A flat floor under a part stays neutral.
+{
+  const sphere = sheetOf(dir, 'props/sphere');
+  const [, cell] = sphere.cells[0];
+  let ring = 0;
+  let flat = 0;
+  for (let y = cell.y; y < cell.y + cell.height; y++) {
+    for (let x = cell.x; x < cell.x + cell.width; x++) {
+      if (sphere.px(sphere.color, x, y)[3] < 128) continue;
+      let edge = false;
+      for (let dy = -2; dy <= 2 && !edge; dy++) for (let dx = -2; dx <= 2; dx++) if (sphere.px(sphere.color, x + dx, y + dy)[3] === 0) { edge = true; break; }
+      if (!edge) continue;
+      ring++;
+      const n = sphere.px(sphere.normal, x, y);
+      if (n[0] === 128 && n[1] === 128 && n[2] === 255) flat++;
+    }
+  }
+  assert.ok(ring > 150, `the ball has an outer ring of ${ring} pixels`);
+  assert.ok(flat / ring < 0.02, `the outer ring of the ball is not flat: ${flat} of ${ring} pixels are the neutral normal`);
+  console.log(`✔ ink line: ${flat} of the ${ring} outermost pixels of the ball are neutral`);
 }
 
 // The scenery kit: a round prop turns, a floor is neutral (flat), a decal has the normal of the floor it lies on.
@@ -165,9 +193,12 @@ const dir = resolve(LIT);
   // Nothing of the color picture's tone (the floor's grey) leaks into the map: outside the pieces, the floor is neutral.
   let off = 0;
   for (let y = 0; y < yard.color.height; y++) for (let x = 0; x < yard.color.width; x++) {
-    if (yard.px(yard.color, x, y)[3] === 0) continue;
+    const alpha = yard.px(yard.color, x, y)[3];
+    if (alpha === 0) continue;
     const n = yard.px(yard.normal, x, y);
     if (n[0] === 128 && n[1] === 128 && n[2] === 255) continue;
+    // A pixel at the edge of a piece that the picture draws at half or more takes the normal of the surface beside it (the ink line has the piece's normal).
+    if (alpha >= 128 && alpha < 255) continue;
     if (!points.some((p) => p.x === x && p.y === y)) off++;
   }
   assert.equal(off, 0, 'yard: every covered pixel is a surface or neutral');
@@ -192,12 +223,14 @@ const dir = resolve(LIT);
   const cell = halo.cells[0][1];
   let same = 0;
   let different = 0;
+  let spread = 0;
   const neutralInHalo: number[] = [];
   for (let y = cell.y; y < cell.y + cell.height; y++) {
     for (let x = cell.x; x < cell.x + cell.width; x++) {
       const h = halo.px(halo.normal, x, y).join();
       const s = sphere.px(sphere.normal, x, y).join();
       if (h === s) same++;
+      else if (s === NEUTRAL.join() + ',255' && halo.px(halo.color, x, y)[3] >= 128) spread++; // the ink line under the glow, which the picture now draws at half or more: it takes the ball's normal
       else {
         different++;
         neutralInHalo.push(x, y);
@@ -209,8 +242,8 @@ const dir = resolve(LIT);
   for (let i = 0; i < neutralInHalo.length; i += 2) assert.deepEqual(halo.px(halo.normal, neutralInHalo[i], neutralInHalo[i + 1]).slice(0, 3), NEUTRAL, 'halo: where the opaque disc is, the map is flat (neutral)');
   console.log(`✔ translucent: ${same} pixels keep the ball's normals under the halo, the opaque disc hides ${different}`);
 
-  // The halo is a gradient of the emissive token, alpha 0.5 to 0: its emissive map follows it as it was drawn, with the picture's own alpha and no holes down to the
-  // alpha floor, and the opaque ball and disc are not in it.
+  // The halo is a gradient of the emissive token, alpha 0.5 to 0: its emissive map follows it as it was drawn, with no holes, an alpha that falls to 0 at the alpha floor (no disc with an edge) and
+  // an opaque pixel unchanged; the opaque ball and disc are not in it.
   const emissive = png(join(dir, 'assets', 'props', 'halo.emissive.png'));
   const color = halo.color;
   // The ball is the opaque part of the picture: its centroid and its reach tell the halo (outside it) from the ball's own soft edge.
@@ -232,15 +265,34 @@ const dir = resolve(LIT);
     const e = emissive.pixels[i * 4 + 3];
     if (e > 0) {
       lit++;
-      assert.equal(e, a, 'an emissive pixel has the color picture\'s alpha');
-      assert.ok(a >= 24 && a < 255, `only the soft part of the halo glows (alpha ${a})`);
+      assert.equal(e, fadedAlpha(a), 'an emissive pixel has the color picture\'s alpha faded to 0 at the floor');
+      assert.ok(a > 24 && a < 255, `only the soft part of the halo glows (alpha ${a})`);
     }
-    if (a >= 24 && a < 255 && Math.hypot((i % color.width) - cx, Math.floor(i / color.width) - cy) > reach) {
+    if (a > 24 && a < 255 && Math.hypot((i % color.width) - cx, Math.floor(i / color.width) - cy) > reach) {
       soft++;
       if (e === 0) holes++;
     }
   }
   assert.ok(lit > 2000, `the halo is in the emissive map (${lit} pixels)`);
+  // Going out from the glow's middle along its row of centroid, the emissive alpha never grows, and its last step to zero is a few levels at most.
+  {
+    const row = Math.round(cy);
+    let previous = -1;
+    let biggest = 0;
+    let outerStep = 0;
+    for (let x = Math.round(cx) + Math.round(reach); x < color.width; x++) {
+      const e = emissive.pixels[(row * color.width + x) * 4 + 3];
+      if (previous >= 0) {
+        assert.ok(e <= previous + 0, `the emissive alpha falls going out (x ${x}: ${previous} then ${e})`);
+        biggest = Math.max(biggest, previous - e);
+        if (e === 0 && previous > 0) outerStep = previous;
+      }
+      previous = e;
+    }
+    assert.ok(biggest <= 6, `no hard step in the glow: the biggest step on the row is ${biggest}`);
+    assert.ok(outerStep <= 4, `the outer edge of the glow ends from ${outerStep}, not from a disc`);
+  }
+  // An opaque pixel of the picture that matches keeps 255 (the lamp and the sphere of the same project show it in atlas-maps).
   assert.ok(soft > 1500 && holes / soft < 0.01, `the soft glow has no holes: ${holes} of its ${soft} pixels are missing`);
   console.log(`✔ soft glow: ${lit} emissive pixels, ${holes} of ${soft} soft pixels missing`);
 }

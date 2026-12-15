@@ -19,8 +19,9 @@ import { decodePng, encodePng, type Decoded } from '../png.js';
 import { DEFAULT_MAX_PAGE, pageFile, trimSheet, type Companion } from '../trim.js';
 import { basename } from 'node:path';
 import { buildAtlas, buildGroupAtlas, imageExtension, sheetBase, type TrimmedLayout } from './atlas.js';
+import { finishNormalMap } from '@diorama/core/measure';
 import { deriveEmissive } from './emissive.js';
-import { lockMapsOf } from './maps.js';
+import { lockMapsOf, normalSpreadReach } from './maps.js';
 import { SheetError, type BackendSession, type MapsWanted, type RenderGroupRequest, type RenderRequest } from './backend.js';
 import { groupTarget } from './write.js';
 import type { RenderCache, StoredSheet } from './cache.js';
@@ -244,6 +245,10 @@ async function drawSheet(session: BackendSession, request: RenderRequest, stamp:
       if (!output.normal) throw new SheetError(`${request.sheet}: the sheet carries a normal map and the renderer made none`);
       const normal = rgbaOf(decodePng(Buffer.from(output.normal)));
       same(normal, 'normal');
+      // What the pass left unanswered gets the nearest surface's normal within the contour's reach (a few pixels at the sheet's scale), or the neutral one; outside the picture's mask the map is neutral.
+      const mask = new Uint8Array(color.width * color.height);
+      for (let i = 0; i < mask.length; i++) mask[i] = color.pixels[i * 4 + 3];
+      normal.pixels = Buffer.from(finishNormalMap(normal.pixels, mask, { width: color.width, reach: normalSpreadReach(finalScale) }));
       mapKinds.push('normal');
       mapImages.push({ image: normal, fill: [128, 128, 255, 255] });
       // Always RGBA, opaque: a map is read by its size and its four channels, whatever the browser wrote.

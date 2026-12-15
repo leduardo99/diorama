@@ -4,6 +4,7 @@
  * (tests/fixtures/lit) is exported through the real command, and the runtime reads what came out. Run alone with `npx tsx tests/cli/atlas-maps.test.ts`.
  */
 
+import { emissiveAlpha as fadedAlpha } from '../../apps/cli/render/emissive.js';
 import assert from 'node:assert/strict';
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -61,8 +62,8 @@ assert.equal(CONTRACT, 3);
       continue;
     }
     lit++;
-    assert.ok(isEmissiveMatch([emissive.pixels[at], emissive.pixels[at + 1], emissive.pixels[at + 2]], rgb(glow), emissive.pixels[at + 3]), `an emissive pixel is the token's color (${glow})`);
-    assert.equal(emissive.pixels[at + 3], lamp.pixels[at + 3], 'with the color picture\'s alpha');
+    assert.ok(isEmissiveMatch([emissive.pixels[at], emissive.pixels[at + 1], emissive.pixels[at + 2]], rgb(glow), lamp.pixels[at + 3]), `an emissive pixel is the token's color (${glow})`);
+    assert.equal(emissive.pixels[at + 3], fadedAlpha(lamp.pixels[at + 3]), 'with the color picture\'s alpha, faded to 0 at the alpha floor (an opaque pixel unchanged)');
   }
   assert.ok(lit > 200, `the bulb is in the emissive map (${lit} pixels)`);
   const lampAtlas = atlasOf(dir, 'props/lamp');

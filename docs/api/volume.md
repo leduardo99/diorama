@@ -43,6 +43,8 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`idColorOf`](#idcolorof)
   - [`partOfIdColor`](#partofidcolor)
   - [`finishNormalMap`](#finishnormalmap)
+  - [`UNANSWERED_NORMAL`](#unanswered_normal)
+  - [`SPREAD_MIN_ALPHA`](#spread_min_alpha)
   - [`loftMesh`](#loftmesh)
   - [`vec3`](#vec3)
   - [`add3`](#add3)
@@ -132,6 +134,7 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`MeshTriangle`](#meshtriangle)
   - [`MeshVertex`](#meshvertex)
   - [`NormalConvention`](#normalconvention)
+  - [`NormalSpread`](#normalspread)
   - [`RenderPass`](#renderpass)
   - [`Vec3`](#vec3)
   - [`SpaceProfile`](#spaceprofile)
@@ -858,11 +861,38 @@ function partOfIdColor(r: number, g: number, b: number): number
 ### `finishNormalMap`
 
 Finishes a normal pass into the map that is written: the pixels outside the color picture's mask (`colorAlpha` of 0, one byte per pixel) become the neutral
-normal, and every pixel is opaque. A pixel the pass did not draw is already the neutral normal, which is how the ink line around a part reads (flat, facing
-the viewer). `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
+normal, and every pixel is opaque. `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
+
+What the pass did not draw (`UNANSWERED_NORMAL`) is the ink line around a part and the pixels at its edge, which the color picture draws and no surface covers. They
+would read flat and facing the viewer, a line of light along the side that turns away from a light, so with `spread` each takes, whole and never blended with another,
+the normal of the nearest pixel that something answered within `spread.reach` pixels (the surface, or a flat drawing that said neutral on purpose), the nearest by its
+distance and the first in reading order when two are as near. Only pixels the picture draws at half or more get one; a pixel with no answer in reach, a faint pixel of a
+soft drawing and, without `spread`, every unanswered pixel is the neutral normal. A pixel outside the mask never takes one: the contract keeps it neutral.
 
 ```ts
-function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>): Uint8Array<ArrayBufferLike>
+function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>, spread?: NormalSpread | undefined): Uint8Array<ArrayBufferLike>
+```
+
+---
+
+### `UNANSWERED_NORMAL`
+
+What a normal pass leaves where nothing answered: no surface, no flat drawing, not even a custom drawing that says "flat". It is not a normal (a surface the viewer sees
+never decodes to it), so `finishNormalMap` tells it from the neutral normal that a custom drawing writes on purpose, and gives it a normal of the nearest surface or the
+neutral one. A map that was not finished still reads as the neutral normal, off by one in z.
+
+```ts
+const UNANSWERED_NORMAL: readonly [number, number, number]
+```
+
+---
+
+### `SPREAD_MIN_ALPHA`
+
+The color picture's alpha from which a pixel is drawn enough to take a surface's normal into it (half): fainter pixels (a soft shadow, a halo's edge) stay neutral.
+
+```ts
+const SPREAD_MIN_ALPHA: 128
 ```
 
 ---
@@ -1902,6 +1932,19 @@ Which way a normal map's Y runs: `y-up` is OpenGL's (green high when the surface
 
 ```ts
 type NormalConvention = "y-up" | "y-down"
+```
+
+### `NormalSpread`
+
+How `finishNormalMap` spreads the normals of the surfaces over the pixels the picture draws and no surface answered.
+
+```ts
+interface NormalSpread {
+  /** The width of the maps in pixels (`normal` and `colorAlpha` are rows of it). */
+  width: number;
+  /** How many pixels at most a surface's normal travels: the width of the project's contour at the scale the sheet is exported at (a pixel farther from every surface stays neutral). */
+  reach: number;
+}
 ```
 
 ### `RenderPass`

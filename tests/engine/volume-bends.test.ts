@@ -40,7 +40,7 @@ function measure(data: Uint8ClampedArray) {
   for (let y = 0; y < px; y++) {
     for (let x = 0; x < px; x++) {
       const i = (y * px + x) * 4;
-      if (data[i] === 128 && data[i + 1] === 128 && data[i + 2] === 255) continue;
+      if (data[i] === 128 && data[i + 1] === 128 && data[i + 2] >= 254) continue; // neutral, or nothing answered
       const n = decodeNormal(data[i], data[i + 1], data[i + 2]) as [number, number, number];
       surface.push({ x, y, n });
       at.set(y * px + x, n);

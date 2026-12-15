@@ -8,7 +8,7 @@
  * They are drawn in software, in the pixels of the canvas and not with the canvas's path fills: a path fill antialiases, and a map must not blend two
  * normals (a blend of a face turned left and a face turned right is a normal that no surface has) nor two ids. Every pixel is the center-sample
  * of the shape that covers it, so an edge is hard and a normal is always one of the surface's. The picture's own soft edge is handled
- * where the map is finished (`finishNormalMap`), which takes the color picture's alpha as the mask.
+ * where the map is finished (`finishNormalMap`), which takes the color picture's alpha as the mask and gives the ink line round a part (which the pass leaves as `UNANSWERED_NORMAL`: no surface, and not the flat answer of a custom drawing) the normal of the nearest surface within the contour's reach.
  *
  * Normals are in camera space: x to the right of the screen, y up the screen (`convention: 'y-up'`, OpenGL's) or down it (`'y-down'`), z towards the viewer. They
  * are the faces' own normals, the same `Face.normal` the color render shades with against the lock's light, rotated into the camera's frame, so the map and
@@ -16,7 +16,7 @@
  */
 
 import type { RenderPass } from '@diorama/core';
-import type { NormalConvention } from '@diorama/core/measure';
+import { finishNormalMap, SPREAD_MIN_ALPHA, UNANSWERED_NORMAL, type NormalConvention, type NormalSpread } from '@diorama/core/measure';
 import type { Point, Shape } from '@diorama/draw';
 import type { Camera } from './camera.js';
 import { cross3, dot3, len3, norm3, sub3, vec3, type Vec3 } from './vec3.js';
@@ -108,22 +108,7 @@ const STRIDE_INVERSE = (() => {
   return ((x0 % ID_COUNT) + ID_COUNT) % ID_COUNT;
 })();
 
-/**
- * Finishes a normal pass into the map that is written: the pixels outside the color picture's mask (`colorAlpha` of 0, one byte per pixel) become the neutral
- * normal, and every pixel is opaque. A pixel the pass did not draw is already the neutral normal, which is how the ink line around a part reads (flat, facing
- * the viewer). `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
- */
-export function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>): Uint8Array {
-  const out = new Uint8Array(normal.length);
-  for (let i = 0; i < colorAlpha.length; i++) {
-    const inside = colorAlpha[i] > 0;
-    out[i * 4] = inside ? normal[i * 4] : NEUTRAL_NORMAL[0];
-    out[i * 4 + 1] = inside ? normal[i * 4 + 1] : NEUTRAL_NORMAL[1];
-    out[i * 4 + 2] = inside ? normal[i * 4 + 2] : NEUTRAL_NORMAL[2];
-    out[i * 4 + 3] = 255;
-  }
-  return out;
-}
+export { finishNormalMap, SPREAD_MIN_ALPHA, UNANSWERED_NORMAL, type NormalSpread };
 
 /** One corner of a mesh triangle: where it is on the screen (logical pixels), how far towards the camera, and its normal in camera space. */
 export interface MeshVertex {
@@ -227,7 +212,7 @@ export class MapTarget {
   /** The device pixels a map pass may write, `[x0, y0, x1, y1)` (a pixel is in when its centre is), or undefined for the whole canvas. */
   private area?: [number, number, number, number];
 
-  /** Reads the canvas of `ctx`. A normal pass starts from the neutral normal where the canvas is clear, so a map is never transparent. */
+  /** Reads the canvas of `ctx`. A normal pass starts from `UNANSWERED_NORMAL` where the canvas is clear, so a map is never transparent and `finishNormalMap` knows what nothing answered. */
   constructor(ctx: CanvasRenderingContext2D, pass: Exclude<RenderPass, 'color'>) {
     this.ctx = ctx;
     this.width = ctx.canvas.width;
@@ -238,9 +223,9 @@ export class MapTarget {
     if (pass === 'normal') {
       for (let i = 0; i < this.data.length; i += 4) {
         if (this.data[i + 3] === 0) {
-          this.data[i] = NEUTRAL_NORMAL[0];
-          this.data[i + 1] = NEUTRAL_NORMAL[1];
-          this.data[i + 2] = NEUTRAL_NORMAL[2];
+          this.data[i] = UNANSWERED_NORMAL[0];
+          this.data[i + 1] = UNANSWERED_NORMAL[1];
+          this.data[i + 2] = UNANSWERED_NORMAL[2];
           this.data[i + 3] = 255;
         }
       }

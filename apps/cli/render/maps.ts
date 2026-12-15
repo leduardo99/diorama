@@ -41,3 +41,12 @@ export function lockMapsOf(lock: unknown): LockMaps {
 
 /** The file name of a sheet's map page, next to its atlas: `props/sphere.ts` is `sphere.normal.png` for the first page and `sphere.normal.1.png` for the next. */
 export const mapFile = (sheetBase: string, kind: MapKind, page: number): string => pageFile(`${basename(sheetBase)}.${kind}`, page, 'png');
+
+/**
+ * How many pixels the normal of a surface travels over the ink line and the edge pixels around it (`finishNormalMap`): the width of a project's contour, at the scale a sheet is
+ * exported at. A contour is about 1.5 to 3 logical pixels wide (the camera's default is 1.7 times the widest line of a part), so 2.5 per logical pixel of scale, at least 2 and at most 8:
+ * enough to cover the line, and no more than that, so a pixel the picture draws far from every surface stays neutral.
+ */
+export function normalSpreadReach(scale: number): number {
+  return Math.min(8, Math.max(2, Math.ceil(2.5 * scale)));
+}

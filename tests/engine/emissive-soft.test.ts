@@ -7,7 +7,7 @@
 
 import assert from 'node:assert/strict';
 import { EMISSIVE_LIMITS, emissiveToleranceAt, isEmissiveMatch } from '@diorama/core/measure';
-import { deriveEmissive } from '../../apps/cli/render/emissive.js';
+import { deriveEmissive, emissiveAlpha as fadedAlpha } from '../../apps/cli/render/emissive.js';
 
 console.log('🧪 Checking the emissive map of a soft glow ...\n');
 
@@ -43,7 +43,7 @@ assert.ok(emissiveToleranceAt(EMISSIVE_LIMITS.minAlpha) <= 14, 'and is 14 at the
 assert.ok(!isEmissiveMatch([255, 200, 90], GLOW), 'an opaque pixel 3 steps off the token is not it (the exact match)');
 assert.ok(isEmissiveMatch([255, 200, 90], GLOW, 128), 'a half-transparent pixel 3 steps off is');
 
-// The glow: its alpha falls without holes, as drawn, down to the floor.
+// The glow: its alpha falls without holes, as drawn, and reaches zero continuously at the floor: no disc with an edge.
 {
   const size = 400;
   const drawn = gradient(GLOW, size);
@@ -52,14 +52,28 @@ assert.ok(isEmissiveMatch([255, 200, 90], GLOW, 128), 'a half-transparent pixel 
   let last = 0;
   for (let x = 0; x < size; x++) {
     const a = drawn[x * 4 + 3];
-    if (a >= EMISSIVE_LIMITS.minAlpha) {
-      if (alphas[x] !== a) holes++;
+    if (a > EMISSIVE_LIMITS.minAlpha) {
+      if (alphas[x] !== fadedAlpha(a)) holes++;
       last = x;
-    } else assert.equal(alphas[x], 0, `below the alpha floor a pixel is not emissive (x ${x}, alpha ${a})`);
+    } else assert.equal(alphas[x], 0, `at or below the alpha floor a pixel is not emissive (x ${x}, alpha ${a})`);
   }
-  assert.equal(holes, 0, 'every pixel of the glow at or above the alpha floor is in the emissive map with the glow\'s own alpha: no holes');
+  assert.equal(holes, 0, 'every pixel of the glow above the alpha floor is in the emissive map, with the faded alpha: no holes');
   assert.ok(last > size * 0.8, `the glow reaches out to alpha ${EMISSIVE_LIMITS.minAlpha} of 255 (x ${last} of ${size})`);
-  console.log(`✔ a glow of alpha 0.5 to 0: no holes, emissive down to alpha ${drawn[last * 4 + 3]}, nothing under ${EMISSIVE_LIMITS.minAlpha}`);
+  // The fall is monotonic from the middle out, and no step between neighbours is more than a few levels, the outer one included.
+  let biggest = 0;
+  for (let x = 1; x < size; x++) {
+    assert.ok(alphas[x] <= alphas[x - 1], `the emissive alpha never grows going out (x ${x}: ${alphas[x - 1]} then ${alphas[x]})`);
+    biggest = Math.max(biggest, alphas[x - 1] - alphas[x]);
+  }
+  assert.ok(biggest <= 3, `no step above 3 levels between neighbours, down to zero (the biggest is ${biggest})`);
+  const outer = alphas.slice(last - 3, last + 2);
+  assert.ok(outer[0] <= 4 && outer[outer.length - 1] === 0, `the outer edge ends in 0 from a few levels, not from a disc (${outer.join(', ')})`);
+  console.log(`✔ a glow of alpha 0.5 to 0: no holes, emissive alpha falls to 0 at the floor (outer edge ${outer.join(', ')}, biggest step ${biggest}), nothing at ${EMISSIVE_LIMITS.minAlpha} or under`);
+
+  // The ends of the curve: zero at the floor, an opaque pixel unchanged, monotonic between.
+  assert.equal(fadedAlpha(EMISSIVE_LIMITS.minAlpha), 0, 'zero at the floor');
+  assert.equal(fadedAlpha(255), 255, 'an opaque pixel is unchanged');
+  for (let a = EMISSIVE_LIMITS.minAlpha + 1; a <= 255; a++) assert.ok(fadedAlpha(a) >= fadedAlpha(a - 1) && fadedAlpha(a) - fadedAlpha(a - 1) <= 2, `the fall is monotonic and smooth (${a})`);
 
   // The same glow with the exact match only (what the derivation did before): the number of its holes, to show what the test is for.
   let before = 0;
@@ -97,7 +111,7 @@ assert.ok(isEmissiveMatch([255, 200, 90], GLOW, 128), 'a half-transparent pixel 
 {
   const near = new Uint8Array([255, 200, 90, 255, 255, 200, 89, 255, 250, 200, 87, 255]);
   const map = deriveEmissive(near, 3, 1, [HEX]);
-  assert.deepEqual([map[3], map[7], map[11]], [0, 255, 0], 'opaque: 3 off no, 2 off yes, 5 off no');
+  assert.deepEqual([map[3], map[7], map[11]], [0, 255, 0], 'opaque: 3 off no, 2 off yes (its alpha unchanged), 5 off no');
 }
 
 console.log('\n✨ soft glow emissive tests passed.\n');

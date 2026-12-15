@@ -176,3 +176,71 @@ export function edgeOnCells(normal: ArrayLike<number>, width: number, height: nu
   });
   return found;
 }
+
+/**
+ * What a normal pass leaves where nothing answered: no surface, no flat drawing, not even a custom drawing that says "flat". It is not a normal (a surface the viewer sees
+ * never decodes to it), so `finishNormalMap` tells it from the neutral normal that a custom drawing writes on purpose, and gives it a normal of the nearest surface or the
+ * neutral one. A map that was not finished still reads as the neutral normal, off by one in z.
+ */
+export const UNANSWERED_NORMAL: readonly [number, number, number] = [128, 128, 254];
+
+/** The color picture's alpha from which a pixel is drawn enough to take a surface's normal into it (half): fainter pixels (a soft shadow, a halo's edge) stay neutral. */
+export const SPREAD_MIN_ALPHA = 128;
+
+/** How `finishNormalMap` spreads the normals of the surfaces over the pixels the picture draws and no surface answered. */
+export interface NormalSpread {
+  /** The width of the maps in pixels (`normal` and `colorAlpha` are rows of it). */
+  width: number;
+  /** How many pixels at most a surface's normal travels: the width of the project's contour at the scale the sheet is exported at (a pixel farther from every surface stays neutral). */
+  reach: number;
+}
+
+/** The offsets `[dx, dy]` within `reach` pixels (a disc), nearest first, equal distances in reading order (top to bottom, left to right): the one fixed order every tie is broken by. */
+function reachOffsets(reach: number): [number, number][] {
+  const out: [number, number][] = [];
+  const r = Math.floor(reach);
+  for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if ((dx !== 0 || dy !== 0) && dx * dx + dy * dy <= reach * reach) out.push([dx, dy]);
+  return out.sort((a, b) => a[0] * a[0] + a[1] * a[1] - (b[0] * b[0] + b[1] * b[1]) || a[1] - b[1] || a[0] - b[0]);
+}
+
+/**
+ * Finishes a normal pass into the map that is written: the pixels outside the color picture's mask (`colorAlpha` of 0, one byte per pixel) become the neutral
+ * normal, and every pixel is opaque. `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
+ *
+ * What the pass did not draw (`UNANSWERED_NORMAL`) is the ink line around a part and the pixels at its edge, which the color picture draws and no surface covers. They
+ * would read flat and facing the viewer, a line of light along the side that turns away from a light, so with `spread` each takes, whole and never blended with another,
+ * the normal of the nearest pixel that something answered within `spread.reach` pixels (the surface, or a flat drawing that said neutral on purpose), the nearest by its
+ * distance and the first in reading order when two are as near. Only pixels the picture draws at half or more get one; a pixel with no answer in reach, a faint pixel of a
+ * soft drawing and, without `spread`, every unanswered pixel is the neutral normal. A pixel outside the mask never takes one: the contract keeps it neutral.
+ */
+export function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>, spread?: NormalSpread): Uint8Array {
+  const out = new Uint8Array(normal.length);
+  const count = colorAlpha.length;
+  const unanswered = (i: number) => normal[i * 4] === UNANSWERED_NORMAL[0] && normal[i * 4 + 1] === UNANSWERED_NORMAL[1] && normal[i * 4 + 2] === UNANSWERED_NORMAL[2];
+  const offsets = spread && spread.reach >= 1 ? reachOffsets(spread.reach) : [];
+  const width = spread?.width ?? 0;
+  const height = width > 0 ? Math.floor(count / width) : 0;
+  for (let i = 0; i < count; i++) {
+    let from = -1;
+    if (colorAlpha[i] > 0 && !unanswered(i)) from = i;
+    else if (colorAlpha[i] >= SPREAD_MIN_ALPHA && offsets.length > 0) {
+      const x = i % width;
+      const y = Math.floor(i / width);
+      for (const [dx, dy] of offsets) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+        const j = ny * width + nx;
+        if (colorAlpha[j] > 0 && !unanswered(j)) {
+          from = j;
+          break;
+        }
+      }
+    }
+    out[i * 4] = from >= 0 ? normal[from * 4] : NEUTRAL_NORMAL_BYTES[0];
+    out[i * 4 + 1] = from >= 0 ? normal[from * 4 + 1] : NEUTRAL_NORMAL_BYTES[1];
+    out[i * 4 + 2] = from >= 0 ? normal[from * 4 + 2] : NEUTRAL_NORMAL_BYTES[2];
+    out[i * 4 + 3] = 255;
+  }
+  return out;
+}

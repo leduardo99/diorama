@@ -10,7 +10,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path';
 import { decodeNormal, normalMapIssues, textureMemoryOf, alphaPlaneOf } from '@diorama/core/measure';
 import { rampStepFor } from '@diorama/draw';
-import { MAX_ID_PARTS, Camera, Frame3, NEUTRAL_NORMAL, Round, Solid, cameraNormal, encodeNormal, finishNormalMap, idColorOf, partOfIdColor, vec3 } from '@diorama/volume';
+import { MAX_ID_PARTS, Camera, Frame3, NEUTRAL_NORMAL, Round, Solid, cameraNormal, encodeNormal, finishNormalMap, UNANSWERED_NORMAL, idColorOf, partOfIdColor, vec3 } from '@diorama/volume';
 import { decodePng } from '../../apps/cli/png.js';
 import { run } from '../cli/helpers';
 
@@ -184,7 +184,15 @@ try {
 
   const exported = run(`npm run --silent export -- ${DIR} --no-cache`);
   assert.equal(exported.code, 0, `the sheets export:\n${exported.stdout}${exported.stderr}`);
-  const read = (name: string): Image => decodePng(readFileSync(join(DIR, 'assets', 'props', `${name}.png`)));
+  // A sheet that draws the normal pass as its picture exports what the pass left: what nothing answered is `UNANSWERED_NORMAL` (the neutral normal off by one in z); read it as the neutral one.
+  const read = (name: string): Image => {
+    const image = decodePng(readFileSync(join(DIR, 'assets', 'props', `${name}.png`)));
+    if (name.endsWith('-normal')) for (let i = 0; i < image.width * image.height; i++) {
+      const at = i * image.channels;
+      if (image.pixels[at] === UNANSWERED_NORMAL[0] && image.pixels[at + 1] === UNANSWERED_NORMAL[1] && image.pixels[at + 2] === UNANSWERED_NORMAL[2]) image.pixels[at + 2] = 255;
+    }
+    return image;
+  };
   const bytes = (name: string) => readFileSync(join(DIR, 'assets', 'props', `${name}.png`));
 
   // Test 5: asking for the color pass is drawing as before.
