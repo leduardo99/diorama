@@ -63,6 +63,17 @@ export async function writeRenderedSheet(
   const names = rendered.pages.map((_, page) => pageFile(basename(base), page, ext));
   for (const [page, bytes] of rendered.pages.entries()) await writeFile(resolve(dirname(base), names[page]), bytes);
   if (rendered.pagesOwned) await removeExtraPages(base, ext, rendered.pages.length);
+  // The maps (atlas contract 3) sit beside the pages, named `<sheet>.normal.png`, with the same page numbering; a sheet that no longer carries one loses the file an earlier export left.
+  for (const kind of ['normal', 'emissive'] as const) {
+    const mapBase = `${base}.${kind}`;
+    const kept = rendered.maps?.[kind] ?? [];
+    for (const [page, bytes] of kept.entries()) await writeFile(resolve(dirname(base), pageFile(basename(mapBase), page, 'png')), bytes);
+    // A sheet of that very name (`sphere.normal.ts`, with an atlas of its own) is not a stale map.
+    if (rendered.pagesOwned && !existsSync(`${mapBase}.json`)) {
+      if (kept.length === 0 && existsSync(`${mapBase}.png`)) await rm(`${mapBase}.png`);
+      await removeExtraPages(mapBase, 'png', Math.max(1, kept.length));
+    }
+  }
   if (atlasPath && text !== undefined) await writeFile(atlasPath, text, 'utf-8');
 
   return { imagePath: resolve(dirname(base), names[0]), ...(atlasPath ? { atlasPath } : {}), imageBytes: rendered.pages[0].length };

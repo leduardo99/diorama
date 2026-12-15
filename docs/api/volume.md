@@ -43,6 +43,8 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`idColorOf`](#idcolorof)
   - [`partOfIdColor`](#partofidcolor)
   - [`finishNormalMap`](#finishnormalmap)
+  - [`UNANSWERED_NORMAL`](#unanswered_normal)
+  - [`SPREAD_MIN_ALPHA`](#spread_min_alpha)
   - [`loftMesh`](#loftmesh)
   - [`vec3`](#vec3)
   - [`add3`](#add3)
@@ -132,6 +134,7 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`MeshTriangle`](#meshtriangle)
   - [`MeshVertex`](#meshvertex)
   - [`NormalConvention`](#normalconvention)
+  - [`NormalSpread`](#normalspread)
   - [`RenderPass`](#renderpass)
   - [`Vec3`](#vec3)
   - [`SpaceProfile`](#spaceprofile)
@@ -525,6 +528,8 @@ new StageObject(owner: Stage, camera: Camera, order: number, options?: ObjectOpt
   Adds a custom drawing (a flame, glow or smear drawn with `@diorama/draw`) sorted inside the object at the depth of a world point.
 - `.key(): number`
   Depth of where the object stands, used to sort it against other objects.
+- `.render(ctx: CanvasRenderingContext2D, options?: StageDrawOptions): void`
+  Draws this object alone in the pass of `options` (the color picture when there are none): a sheet's pieces that are cut or clipped apart (a floor tile, a wall run, the marks under a standing piece) are drawn object by object. A map pass writes the object's own values over what the canvas holds, hard-clipped to `options.clip`.
 - `.draw(ctx: CanvasRenderingContext2D): void`
   Draws the object's parts back to front.
 - `.drawMaps(target: MapTarget, pass: (part: number) => MapPass): void`
@@ -550,6 +555,8 @@ new MapTarget(ctx: CanvasRenderingContext2D, pass: "normal" | "id"): MapTarget
 
 **Instance Methods:**
 
+- `.clip(rect: readonly [number, number, number, number]): void`
+  Limits what the pass writes to a rectangle of logical pixels, as `ctx.clip()` limits the color render. Hard: a pixel is written when its centre is inside, so the maps of two tiles side by side meet on one pixel boundary and never blend. The canvas's transform must be a scale and a translation.
 - `.flush(): void`
   Writes what was drawn back to the canvas.
 - `.fillShape(shape: Shape, rgb: readonly [number, number, number]): void`
@@ -560,8 +567,8 @@ new MapTarget(ctx: CanvasRenderingContext2D, pass: "normal" | "id"): MapTarget
   Clears the depth the meshes that follow are tested against, inside `bounds` (logical pixels): the triangles of one form, or of the parts of one blob, hide each other by depth, and each form is drawn over what was there before it, in painter's order, like the color render.
 - `.mesh(triangles: MeshTriangle[], convention: NormalConvention): void`
   Draws the triangles of a mesh: each pixel takes the normal, interpolated and made unit again, of the triangle nearest the camera (after `beginDepth`).
-- `.fillDrawing(draw: Drawing, rgb: readonly [number, number, number]): void`
-  Fills with one color every pixel a 2D drawing covers (alpha of 128 or more), for a piece that has no geometry to derive a map from (a flame, a glow, a smear drawn with `@diorama/draw`): in the normal pass it is flat and faces the viewer, in the id pass it is its part's color.
+- `.fillDrawing(draw: Drawing, rgb: readonly [number, number, number], minAlpha?: number): void`
+  Fills with one color every pixel a 2D drawing covers, for a piece that has no geometry to derive a map from (a flame, a glow, a smear drawn with `@diorama/draw`): in the normal pass it is flat and faces the viewer, in the id pass it is its part's color. The id pass takes the pixels it covers at alpha 128 or more. The normal pass takes only the pixels it covers fully (alpha 255): a soft, translucent drawing (a contact shadow, a halo of light) lies over a surface and does not hide it, so it must not erase the normals of what it is drawn over, and where nothing is drawn the map is already neutral.
 
 ---
 
@@ -854,11 +861,38 @@ function partOfIdColor(r: number, g: number, b: number): number
 ### `finishNormalMap`
 
 Finishes a normal pass into the map that is written: the pixels outside the color picture's mask (`colorAlpha` of 0, one byte per pixel) become the neutral
-normal, and every pixel is opaque. A pixel the pass did not draw is already the neutral normal, which is how the ink line around a part reads (flat, facing
-the viewer). `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
+normal, and every pixel is opaque. `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
+
+What the pass did not draw (`UNANSWERED_NORMAL`) is the ink line around a part and the pixels at its edge, which the color picture draws and no surface covers. They
+would read flat and facing the viewer, a line of light along the side that turns away from a light, so with `spread` each takes, whole and never blended with another,
+the normal of the nearest pixel that something answered within `spread.reach` pixels (the surface, or a flat drawing that said neutral on purpose), the nearest by its
+distance and the first in reading order when two are as near. Only pixels the picture draws at half or more get one; a pixel with no answer in reach, a faint pixel of a
+soft drawing and, without `spread`, every unanswered pixel is the neutral normal. A pixel outside the mask never takes one: the contract keeps it neutral.
 
 ```ts
-function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>): Uint8Array<ArrayBufferLike>
+function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>, spread?: NormalSpread | undefined): Uint8Array<ArrayBufferLike>
+```
+
+---
+
+### `UNANSWERED_NORMAL`
+
+What a normal pass leaves where nothing answered: no surface, no flat drawing, not even a custom drawing that says "flat". It is not a normal (a surface the viewer sees
+never decodes to it), so `finishNormalMap` tells it from the neutral normal that a custom drawing writes on purpose, and gives it a normal of the nearest surface or the
+neutral one. A map that was not finished still reads as the neutral normal, off by one in z.
+
+```ts
+const UNANSWERED_NORMAL: readonly [number, number, number]
+```
+
+---
+
+### `SPREAD_MIN_ALPHA`
+
+The color picture's alpha from which a pixel is drawn enough to take a surface's normal into it (half): fainter pixels (a soft shadow, a halo's edge) stay neutral.
+
+```ts
+const SPREAD_MIN_ALPHA: 128
 ```
 
 ---
@@ -1150,7 +1184,7 @@ function validateEffects(catalog: EffectCatalog): string[]
 Draws one frame of an effect with `camera` on its origin: its floor marks, then its parts.
 
 ```ts
-function drawEffectFrame(c: CanvasRenderingContext2D, info: EffectInfo, catalog: EffectCatalog, camera: Camera, f: { frame: number; dir: number; options: Record<...>; materials: SceneMaterials; }): void
+function drawEffectFrame(c: CanvasRenderingContext2D, info: EffectInfo, catalog: EffectCatalog, camera: Camera, f: { frame: number; dir: number; options: Record<...>; materials: SceneMaterials; }, draw?: StageDrawOptions | undefined): void
 ```
 
 ---
@@ -1859,6 +1893,8 @@ interface StageDrawOptions {
   pass?: RenderPass;
   /** Which way the normal map's Y runs: `'y-up'` (default, OpenGL's) or `'y-down'`. */
   convention?: NormalConvention;
+  /** Only the pixels whose centre is inside this rectangle (logical px: `[left, top, right, bottom]`) are written in a map pass. The color render clips with the canvas's own `clip()`, which a map pass does not see: a hard, pixel-centre clip keeps the maps of two neighbours from blending at a tile's edge. */
+  clip?: [number, number, number, number];
 }
 ```
 
@@ -1896,6 +1932,19 @@ Which way a normal map's Y runs: `y-up` is OpenGL's (green high when the surface
 
 ```ts
 type NormalConvention = "y-up" | "y-down"
+```
+
+### `NormalSpread`
+
+How `finishNormalMap` spreads the normals of the surfaces over the pixels the picture draws and no surface answered.
+
+```ts
+interface NormalSpread {
+  /** The width of the maps in pixels (`normal` and `colorAlpha` are rows of it). */
+  width: number;
+  /** How many pixels at most a surface's normal travels: the width of the project's contour at the scale the sheet is exported at (a pixel farther from every surface stays neutral). */
+  reach: number;
+}
 ```
 
 ### `RenderPass`
@@ -2084,7 +2133,7 @@ interface EffectInfo {
   /** Plays round and round (a projectile in flight, an aura); else once. */
   loop?: boolean;
   /** Facings it is drawn in (projectiles: 8 or 16, so its heading reads). Default 1. */
-  directions?: 16 | 1 | 4 | 8;
+  directions?: 4 | 16 | 1 | 8;
   /** Radius it reaches in world units: sizes the exported cell. */
   size: number;
   /** Height of its origin above the floor (a projectile flies at about a hand's height). Default 0. */
@@ -2430,7 +2479,7 @@ interface ScenePieceInfo {
   /** Cells covered when facing the camera, [across, deep]; swapped when the prop faces east or west. Default [1, 1]. */
   footprint?: [number, number];
   /** Facings a prop can be placed in (1, 4 or 8). Default 1. */
-  directions?: 1 | 4 | 8;
+  directions?: 4 | 1 | 8;
   /** Floors: higher priority floors are drawn over lower ones at transitions. */
   priority?: number;
   /** Walls and fences: other piece ids they connect to besides themselves (a gate joins a fence). Either side declaring it is enough: two pieces connect when one of them lists the other. */
@@ -2603,6 +2652,8 @@ Options of `drawScene` and `SceneRenderer.draw`.
 interface DrawSceneOptions {
   /** Draw the scene's scale figures (default true; needs a space profile). */
   figures?: boolean;
+  /** The pass to draw (`stage.draw`'s options; a sheet's render context fits): with a map pass `drawScene` writes the scene's normal map, piece by piece in the order of the picture. Left out, it draws the picture. `createSceneRenderer` draws pictures only. */
+  draw?: StageDrawOptions;
 }
 ```
 

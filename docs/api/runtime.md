@@ -14,7 +14,10 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
   - [`dependenciesOf`](#dependenciesof)
   - [`imageSheet`](#imagesheet)
   - [`isAnimated`](#isanimated)
+  - [`isMapPath`](#ismappath)
   - [`manifestOf`](#manifestof)
+  - [`mapPath`](#mappath)
+  - [`mapsOf`](#mapsof)
   - [`readSheet`](#readsheet)
   - [`sheetNamed`](#sheetnamed)
   - [`DEFAULT_TILT`](#default_tilt)
@@ -81,6 +84,8 @@ Pure TypeScript with no DOM and no dependencies, shared by games and the viewer:
   - [`ClipGrips`](#clipgrips)
   - [`ClipMotion`](#clipmotion)
   - [`GripMeasure`](#gripmeasure)
+  - [`MapsInfo`](#mapsinfo)
+  - [`NormalConvention`](#normalconvention)
   - [`Rect`](#rect)
   - [`Vec2`](#vec2)
   - [`CharacterManifest`](#charactermanifest)
@@ -161,9 +166,10 @@ const EDGE: { readonly N: 1; readonly E: 2; readonly S: 4; readonly W: 8; }
 
 The version of the atlas contract this runtime reads. A sheet that says a newer one (`meta.data.contract`) is read with a warning.
 2 added `meta.lockHash`, `meta.filter`, `meta.displayScale` and `meta.padding`, all optional.
+3 added `meta.maps`, the normal and emissive maps of a sheet that opted in; the exporter stamps `meta.data.contract: 3` on those sheets only, so every other atlas is as it was.
 
 ```ts
-const CONTRACT: 2
+const CONTRACT: 3
 ```
 
 ---
@@ -202,12 +208,43 @@ function isAnimated(atlas: Atlas): boolean
 
 ---
 
+### `isMapPath`
+
+Whether a map's `image` stays inside the atlas's own folder (T-03-34): a relative path of plain names, with no `..`, no empty name, no drive or scheme and no backslash.
+A game joins it to the folder it fetched the atlas from, so this is what keeps an atlas from pointing it elsewhere.
+
+```ts
+function isMapPath(image: unknown): image is string
+```
+
+---
+
 ### `manifestOf`
 
 The manifest of a character sheet. A gear item names its wearer as plain text: that is not a manifest.
 
 ```ts
 function manifestOf(atlas: Atlas): CharacterManifest | undefined
+```
+
+---
+
+### `mapPath`
+
+A map's path as a sheet path: the folder of the sheet it belongs to and the file name the atlas gives it (`props/sphere` and `sphere.normal.png` are `props/sphere.normal.png`).
+
+```ts
+function mapPath(sheet: string, image: string): string
+```
+
+---
+
+### `mapsOf`
+
+The maps a sheet carries (contract 3), or null for a sheet with none. The paths are as the atlas names them, relative to the atlas's folder (`mapPath` joins them).
+
+```ts
+function mapsOf(atlas: Atlas): MapsInfo | null
 ```
 
 ---
@@ -1004,6 +1041,8 @@ interface AtlasMeta {
   displayScale?: number;
   /** Contract 2: transparent pixels around each cell. */
   padding?: number;
+  /** Contract 3: the normal and emissive maps of a sheet that opted in. Absent on every sheet without maps, which also says no `contract` in its `data`. */
+  maps?: MapsInfo;
 }
 ```
 
@@ -1065,6 +1104,28 @@ interface GripMeasure {
   failing: number;
   of: number;
 }
+```
+
+### `MapsInfo`
+
+Contract 3, `meta.maps`: the maps a sheet carries besides its color, each an image with the color sheet's size, cells, padding, trim rectangles and pivot. Each `image` is a file in
+the atlas's own folder, named like `meta.image`; a sheet packed in pages (`--trim`) has the maps' pages named like the color's (`<name>.normal.png`, `<name>.normal.1.png`).
+
+```ts
+interface MapsInfo {
+  /** A unit normal per pixel, `(n * 0.5 + 0.5) * 255` in red, green and blue, in camera space. Outside the picture's mask it is the neutral normal (128, 128, 255). */
+  normal?: { image: string; convention: NormalConvention; encoding: "rgb8"; };
+  /** The sheet's glowing pixels in their own color, with the color sheet's alpha; transparent everywhere else. A player draws it unlit, over the color, additively. */
+  emissive?: { image: string; };
+}
+```
+
+### `NormalConvention`
+
+Contract 3: which way a normal map's Y runs. `y-up` is OpenGL's (green high where the surface faces the top of the screen), `y-down` is DirectX's.
+
+```ts
+type NormalConvention = "y-up" | "y-down"
 ```
 
 ### `Rect`

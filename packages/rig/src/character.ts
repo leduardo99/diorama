@@ -13,7 +13,7 @@
 import { defineAsset, type AssetDefinition } from '@diorama/core';
 import { Camera } from '@diorama/volume';
 import { Frame3, directionName, facingYaw } from '@diorama/volume';
-import { Stage, type ObjectOptions, type StageObject } from '@diorama/volume';
+import { Stage, type ObjectOptions, type StageDrawOptions, type StageObject } from '@diorama/volume';
 import { Polygon } from '@diorama/draw';
 import { Blob, Round, Tube, type Section, type VolumeStyle } from '@diorama/volume';
 import { len3, lerp3, norm3, sub3, vec3, type Vec3 } from '@diorama/volume';
@@ -251,9 +251,10 @@ function shadowFor(o: CharacterView) {
  * Draws one frame of a character into a canvas context, exactly as its exported sheet does: the
  * pose at normalized time `t` and facing `facing` (radians; π/2 faces the camera), the contact
  * shadow and the skin, with the world origin at `o.pivot`. Editors and previews (the viewer's
- * customizer) call it to show a character live without exporting it.
+ * customizer) call it to show a character live without exporting it. `draw` is the pass to draw (`stage.draw`'s options: a render context fits): with a map pass the
+ * same pose gives the character's normal map, the contact shadow being soft and flat, so it hides no normals.
  */
-export function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterView, t: number, facing = Math.PI / 2, shadowOf = shadowFor(o)): void {
+export function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterView, t: number, facing = Math.PI / 2, shadowOf = shadowFor(o), draw?: StageDrawOptions): void {
   const cam = o.camera.at(o.pivot);
   const frame = Frame3.facing(vec3(0, 0, 0), facing);
   const poseAt = (u: number) => solvePose(o.skeleton, frame, o.clip.drive(((u % 1) + 1) % 1));
@@ -269,7 +270,7 @@ export function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterVi
   }
   const body = stage.object({ contour: o.contour });
   o.skin(body, pose, { camera: cam, skeleton: o.skeleton, clip: o.clip, t, poseAt });
-  stage.draw(ctx);
+  stage.draw(ctx, draw);
 }
 
 /** Defines an exportable sheet of one clip: directions × frames, with the clip's data in the atlas JSON. */
@@ -310,8 +311,9 @@ export function defineCharacterAsset(o: CharacterAssetOptions): AssetDefinition 
       sockets: socketTable(o, directions),
       ...(o.character ? { character: o.character } : {}),
     },
-    render({ ctx, frameIndex = 0, facing = Math.PI / 2 }) {
-      drawCharacterFrame(ctx, o, frameIndex / o.frames, facing, shadowOf);
+    render(context) {
+      const { ctx, frameIndex = 0, facing = Math.PI / 2 } = context;
+      drawCharacterFrame(ctx, o, frameIndex / o.frames, facing, shadowOf, context);
     },
   });
 }

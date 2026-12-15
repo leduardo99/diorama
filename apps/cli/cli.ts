@@ -388,12 +388,14 @@ ${animLines}${dirLine}  pivot: { x: ${px}, y: ${py} },
   // What this is to players and the viewer: ${VOLUME_ROLES.map((role) => `'${role}'`).join(', ')}. Characters and gear say
   // their own role, from the rig.
   data: { role: 'prop' },
-  render({ ${args} }) {
+  render(context) {
+    const { ${args} } = context;
     const cam = CAMERA.at({ x: ${px}, y: ${py} });
     const stage = new Stage(cam);
     const frame = Frame3.facing(vec3(0, 0, 0), facing);
     // Block out the big volumes in \`frame\` first, then attach details with { on: part }.
-${blockOut}    stage.draw(ctx);
+${blockOut}    // The pass of this render (the color picture, or its normal map when the project asks for maps) goes to the stage.
+    stage.draw(ctx, context);
   },
 });
 `;

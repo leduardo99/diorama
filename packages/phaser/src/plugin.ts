@@ -252,8 +252,9 @@ export class DioramaPlugin extends Phaser.Plugins.ScenePlugin {
 export const DIORAMA_PLUGIN: Phaser.Types.Core.PluginObjectItem = { key: 'DioramaPlugin', plugin: DioramaPlugin, mapping: 'diorama' };
 
 /**
- * A game config with the plugin in every scene (`this.diorama`) and `pixelArt` on, so frames are never smoothed. With the
- * canvas renderer the plugin also turns the cameras' `roundPixels` off, which `pixelArt` forces on (see `created`).
+ * A game config with the plugin in every scene (`this.diorama`) and `pixelArt` on, so positions are whole pixels. How a texture is sampled is each sheet's own: the loader
+ * sets every texture's filter from the atlas's `meta.filter`, smooth when it has none (D-42), whatever `pixelArt` says (WebGL; the canvas renderer follows `pixelArt`).
+ * With the canvas renderer the plugin also turns the cameras' `roundPixels` off, which `pixelArt` forces on (see `created`).
  */
 export function withDiorama(config: Phaser.Types.Core.GameConfig): Phaser.Types.Core.GameConfig {
   const plugins = config.plugins;

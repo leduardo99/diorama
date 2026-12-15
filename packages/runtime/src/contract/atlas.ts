@@ -220,6 +220,22 @@ export interface AtlasMeta {
   displayScale?: number;
   /** Contract 2: transparent pixels around each cell. */
   padding?: number;
+  /** Contract 3: the normal and emissive maps of a sheet that opted in. Absent on every sheet without maps, which also says no `contract` in its `data`. */
+  maps?: MapsInfo;
+}
+
+/** Contract 3: which way a normal map's Y runs. `y-up` is OpenGL's (green high where the surface faces the top of the screen), `y-down` is DirectX's. */
+export type NormalConvention = 'y-up' | 'y-down';
+
+/**
+ * Contract 3, `meta.maps`: the maps a sheet carries besides its color, each an image with the color sheet's size, cells, padding, trim rectangles and pivot. Each `image` is a file in
+ * the atlas's own folder, named like `meta.image`; a sheet packed in pages (`--trim`) has the maps' pages named like the color's (`<name>.normal.png`, `<name>.normal.1.png`).
+ */
+export interface MapsInfo {
+  /** A unit normal per pixel, `(n * 0.5 + 0.5) * 255` in red, green and blue, in camera space. Outside the picture's mask it is the neutral normal (128, 128, 255). */
+  normal?: { image: string; convention: NormalConvention; encoding: 'rgb8' };
+  /** The sheet's glowing pixels in their own color, with the color sheet's alpha; transparent everywhere else. A player draws it unlit, over the color, additively. */
+  emissive?: { image: string };
 }
 
 /** An exported atlas JSON. */

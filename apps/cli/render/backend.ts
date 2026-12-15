@@ -37,6 +37,19 @@ export interface SheetMeta {
   directionFacings?: number[];
   pivot?: { x: number; y: number } | null;
   data?: Record<string, unknown> | null;
+  /** The maps this sheet carries (VOL-02): its own `maps` field where it has one, else the project's default the request gave. Absent for a sheet with none. */
+  maps?: MapsWanted | null;
+}
+
+/** Which maps a sheet or a project asks for: the normal map is drawn as a second pass of the sheet, the emissive map is derived from the color. */
+export interface MapsWanted {
+  normal: boolean;
+  emissive: boolean;
+}
+
+/** What a session is told besides the request itself: the maps the project's style lock asks every sheet for (the sheet's own `maps` field overrides it). */
+export interface RenderContext {
+  maps?: MapsWanted;
 }
 
 /** What a backend reports about a group sheet (`--grid`, `--compact`): where each member went. */
@@ -57,6 +70,8 @@ export interface BackendOutput<Meta = SheetMeta> {
   /** The device scale the image was drawn at: the request's, else the sheet's own. */
   scale: number;
   meta: Meta;
+  /** The normal map of the sheet as a PNG with the color image's size, drawn as a second pass of the same sheet; absent unless the sheet carries one. */
+  normal?: Uint8Array;
   /**
    * Tokens and fields the render read of the style lock, by name; `{}` for a Chromium sheet, which the pipeline stamps with the whole
    * lock (`'*'`). A backend that reads exact tokens reports them here, and the atlas's `lockHash` is of those.
@@ -72,7 +87,7 @@ export interface BackendProject {
 
 /** One lane's view of a backend. Renders one sheet at a time; `close` frees what the lane kept open. */
 export interface BackendSession {
-  render(request: RenderRequest): Promise<BackendOutput>;
+  render(request: RenderRequest, context?: RenderContext): Promise<BackendOutput>;
   /** Draws the sheets of a request into one image (`--grid`, `--compact`); a backend that cannot leaves it out. */
   renderGroup?(request: RenderGroupRequest): Promise<BackendOutput<GroupMeta>>;
   close(): Promise<void>;

@@ -27,7 +27,7 @@ import {
 } from '@diorama/draw';
 import type { Camera } from './camera.js';
 import { Frame3 } from './frame.js';
-import { cameraNormal, encodeNormal, idColorOf, loftMesh, NEUTRAL_NORMAL, type MapPass, type MapTarget, type MeshTriangle } from './maps.js';
+import { cameraNormal, encodeNormal, idColorOf, loftMesh, UNANSWERED_NORMAL, type MapPass, type MapTarget, type MeshTriangle } from './maps.js';
 import { add3, cross3, dot3, len3, lerp3, mix3, norm3, scale3, sub3, UP, vec3, type Vec3 } from './vec3.js';
 
 /** A width that follows a part's thickness: `ratio` of it, kept within [min, max] world units. */
@@ -632,7 +632,7 @@ export class Round implements Placed {
       return;
     }
     // The silhouette first, flat, so the form covers what is behind it right out to its edge; then the surface's own normals over it.
-    target.fillShape(silhouette, NEUTRAL_NORMAL);
+    target.fillShape(silhouette, UNANSWERED_NORMAL);
     target.beginDepth(silhouette.bounds);
     target.mesh(this.mesh(cam), pass.convention);
     for (const cap of caps) target.fillShape(capShapeOf(cam, cap), flatValue(cam, pass, cap.normal));
@@ -738,7 +738,7 @@ export class Tube implements Placed {
       target.fillShape(silhouette, idColorOf(pass.part));
       return;
     }
-    target.fillShape(silhouette, NEUTRAL_NORMAL);
+    target.fillShape(silhouette, UNANSWERED_NORMAL);
     target.beginDepth(silhouette.bounds);
     target.mesh(this.mesh(cam), pass.convention);
   }
@@ -788,7 +788,7 @@ export class Blob implements Placed {
       for (const s of silhouettes) target.fillShape(s, idColorOf(pass.part));
       return;
     }
-    for (const s of silhouettes) target.fillShape(s, NEUTRAL_NORMAL);
+    for (const s of silhouettes) target.fillShape(s, UNANSWERED_NORMAL);
     // The parts of a mass hide each other by depth, in one depth buffer: a rump and a ribcage meet in a seam of normals, with no line between.
     const bounds = silhouettes.map(s => s.bounds);
     const x0 = Math.min(...bounds.map(b => b.x));

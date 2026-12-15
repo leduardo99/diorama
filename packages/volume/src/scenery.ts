@@ -22,7 +22,7 @@ import { Frame3, facingYaw } from './frame.js';
 import { CORNER, EDGE, cornerMask, edgeMask, type Grid } from './grid.js';
 import { sceneNavigation } from './navigation.js';
 import { heightOf, scaleFigure, screenHeight, spaceData, type SpaceHeight, type SpaceProfile, type WallPlacement } from './space.js';
-import { Stage, type StageObject } from './stage.js';
+import { Stage, type StageDrawOptions, type StageObject } from './stage.js';
 import { vec3, type Vec3 } from './vec3.js';
 import type { VolumeStyle } from './volume.js';
 
@@ -709,10 +709,19 @@ interface FrameSpec {
  * (on the border towards connected east and west edges, at the run's top towards a connected
  * north edge), so a run reads as one thing. Shared by sheets, `drawScene` and the renderer.
  */
-function drawFrame(c: CanvasRenderingContext2D, info: ScenePieceInfo, catalog: SceneryCatalog, camera: Camera, f: FrameSpec, materials: SceneMaterials): void {
+function drawFrame(c: CanvasRenderingContext2D, info: ScenePieceInfo, catalog: SceneryCatalog, camera: Camera, f: FrameSpec, materials: SceneMaterials, draw?: StageDrawOptions): void {
   const frame = buildFrame(info, catalog, camera, f, materials);
-  frame.ground(c);
-  frame.parts(c);
+  frame.ground(c, draw);
+  frame.parts(c, draw);
+}
+
+/** Whether `draw` asks for a map (the normal or the id pass) and not the picture. */
+const isMapPass = (draw: StageDrawOptions | undefined): draw is StageDrawOptions => (draw?.pass ?? 'color') !== 'color';
+
+/** The rectangle both clips leave (each `[left, top, right, bottom]`, one may be absent). */
+function overlap(a: [number, number, number, number] | undefined, b: [number, number, number, number] | undefined): [number, number, number, number] | undefined {
+  if (!a || !b) return a ?? b;
+  return [Math.max(a[0], b[0]), Math.max(a[1], b[1]), Math.min(a[2], b[2]), Math.min(a[3], b[3])];
 }
 
 /**
@@ -721,7 +730,7 @@ function drawFrame(c: CanvasRenderingContext2D, info: ScenePieceInfo, catalog: S
  * marks of a standing piece clipped to its floor, so a wall on the scene's edge casts no shadow onto
  * nothing, and the parts right after.
  */
-function buildFrame(info: ScenePieceInfo, catalog: SceneryCatalog, camera: Camera, f: FrameSpec, materials: SceneMaterials): { ground(c: CanvasRenderingContext2D): void; parts(c: CanvasRenderingContext2D): void } {
+function buildFrame(info: ScenePieceInfo, catalog: SceneryCatalog, camera: Camera, f: FrameSpec, materials: SceneMaterials): { ground(c: CanvasRenderingContext2D, draw?: StageDrawOptions): void; parts(c: CanvasRenderingContext2D, draw?: StageDrawOptions): void } {
   const stage = new Stage(camera);
   const flat = info.group === 'floor' || info.group === 'decal';
   const ground = flat ? undefined : stage.object({ layer: 0, at: vec3(0, 0, 0) });
@@ -759,7 +768,9 @@ function buildFrame(info: ScenePieceInfo, catalog: SceneryCatalog, camera: Camer
     const north = f.mask & EDGE.N && top !== undefined ? camera.project(vec3(0, -catalog.grid.cell.y / 2, top)).y : centre.y - far;
     box = [f.mask & EDGE.W ? centre.x - w / 2 : centre.x - far, north, f.mask & EDGE.E ? centre.x + w / 2 : centre.x + far, centre.y + far];
   }
-  const cut = (c: CanvasRenderingContext2D, o: StageObject) => {
+  // A map pass does not see the canvas's clip: it is told the rectangle, and writes the pixels whose centre is inside it.
+  const cut = (c: CanvasRenderingContext2D, o: StageObject, draw?: StageDrawOptions) => {
+    if (isMapPass(draw)) return o.render(c, { ...draw, clip: overlap(draw.clip, box) });
     if (!box) return o.draw(c);
     c.save();
     c.beginPath();
@@ -768,7 +779,7 @@ function buildFrame(info: ScenePieceInfo, catalog: SceneryCatalog, camera: Camer
     o.draw(c);
     c.restore();
   };
-  return { ground: c => void (ground && cut(c, ground)), parts: c => cut(c, object) };
+  return { ground: (c, draw) => void (ground && cut(c, ground, draw)), parts: (c, draw) => cut(c, object, draw) };
 }
 
 /** The state and animation frame a piece is drawn in. */
@@ -804,22 +815,32 @@ export function drawScene(ctx: CanvasRenderingContext2D, scene: SceneData, catal
   const items = layoutScene(scene, catalog);
   const base = catalog.camera.at(origin);
   const materials = sceneMaterials(catalog, scene.materials);
-  const draw = (it: SceneItem) => drawFrame(ctx, find(catalog, it.piece)!, catalog, catalog.camera.at(base.project(it.at)), it, materials);
+  // In a map pass each piece writes its own values over what the pieces before it left, back to front, so a piece in front hides the normals behind it, and the
+  // scene's floor is a hard rectangle (`clip`) where the color render uses the canvas's clip.
+  const { w, h } = catalog.grid.screen;
+  const floor: [number, number, number, number] = [origin.x - w / 2, origin.y - h / 2, origin.x - w / 2 + scene.cols * w, origin.y - h / 2 + scene.rows * h];
+  const inFloorMap = o.draw && isMapPass(o.draw) ? { ...o.draw, clip: overlap(o.draw.clip, floor) } : o.draw;
+  const draw = (it: SceneItem, d?: StageDrawOptions) => drawFrame(ctx, find(catalog, it.piece)!, catalog, catalog.camera.at(base.project(it.at)), it, materials, d);
   // A standing piece's floor marks are clipped to the scene's floor, and drawn right before its parts.
   const stand = (it: SceneItem) => {
     const frame = buildFrame(find(catalog, it.piece)!, catalog, catalog.camera.at(base.project(it.at)), it, materials);
-    inSceneFloor(ctx, scene, catalog, origin, () => frame.ground(ctx));
-    frame.parts(ctx);
+    inSceneFloor(ctx, scene, catalog, origin, () => frame.ground(ctx, inFloorMap));
+    frame.parts(ctx, o.draw);
   };
-  inSceneFloor(ctx, scene, catalog, origin, () => items.filter(it => it.pass === 'floor').forEach(draw));
-  items.filter(it => it.pass === 'decal').forEach(draw);
-  standingOrder(items, o.figures === false ? [] : figuresOf(scene, catalog), catalog).forEach(e => (e.item ? stand(e.item) : drawFigure(ctx, catalog, catalog.camera.at(base.project(e.at)))));
+  inSceneFloor(ctx, scene, catalog, origin, () => items.filter(it => it.pass === 'floor').forEach(it => draw(it, inFloorMap)));
+  items.filter(it => it.pass === 'decal').forEach(it => draw(it, o.draw));
+  standingOrder(items, o.figures === false ? [] : figuresOf(scene, catalog), catalog).forEach(e => (e.item ? stand(e.item) : drawFigure(ctx, catalog, catalog.camera.at(base.project(e.at)), o.draw)));
 }
 
 /** Options of `drawScene` and `SceneRenderer.draw`. */
 export interface DrawSceneOptions {
   /** Draw the scene's scale figures (default true; needs a space profile). */
   figures?: boolean;
+  /**
+   * The pass to draw (`stage.draw`'s options; a sheet's render context fits): with a map pass `drawScene` writes the scene's normal map, piece by piece in the order of
+   * the picture. Left out, it draws the picture. `createSceneRenderer` draws pictures only.
+   */
+  draw?: StageDrawOptions;
 }
 
 /** The scene's scale figures as floor points (none without a space profile, which knows the character's height). */
@@ -843,10 +864,10 @@ function standingOrder(items: SceneItem[], figures: Vec3[], catalog: SceneryCata
 }
 
 /** One scale figure, with `camera` on the cell it stands in. */
-function drawFigure(ctx: CanvasRenderingContext2D, catalog: SceneryCatalog, camera: Camera): void {
+function drawFigure(ctx: CanvasRenderingContext2D, catalog: SceneryCatalog, camera: Camera, draw?: StageDrawOptions): void {
   const stage = new Stage(camera);
   scaleFigure(stage.object({ at: vec3(0, 0, 0) }), vec3(0, 0, 0), catalog.space!.scale.character);
-  stage.draw(ctx);
+  stage.draw(ctx, draw);
 }
 
 /** An offscreen canvas: an `OffscreenCanvas` or a DOM canvas. */
@@ -1098,10 +1119,11 @@ export function defineTileSet(o: TileSetOptions): AssetDefinition {
       layer: info.group === 'floor' || info.group === 'decal' ? 0 : 1,
       tiles,
     },
-    render({ ctx, frameIndex = 0, direction = 0 }) {
+    render(context) {
+      const { ctx, frameIndex = 0, direction = 0 } = context;
       const t = tiles[frameIndex];
       const level = heights.length ? heights[Math.min(direction, heights.length - 1)] : undefined;
-      drawFrame(ctx, info, o.catalog, o.catalog.camera.at(cell.pivot), { mask: t.mask, variant: t.variant, dir: tiled(info) ? 0 : direction, height: level, state: o.state, options }, materials);
+      drawFrame(ctx, info, o.catalog, o.catalog.camera.at(cell.pivot), { mask: t.mask, variant: t.variant, dir: tiled(info) ? 0 : direction, height: level, state: o.state, options }, materials, context);
     },
   });
 }
@@ -1155,9 +1177,10 @@ function clipSheet(o: TileSetOptions, info: ScenePieceInfo, clip: PieceClip): As
       clip: { name, frames: clip.frames, fps: clip.fps ?? 10, loop: !!clip.loop, ...(clip.from ? { from: clip.from } : {}), ...(clip.to ? { to: clip.to } : {}), events: clip.events ?? [] },
       layer: info.group === 'decal' ? 0 : 1,
     },
-    render({ ctx, frameIndex = 0, direction = 0 }) {
+    render(context) {
+      const { ctx, frameIndex = 0, direction = 0 } = context;
       const r = rows[Math.min(direction, rows.length - 1)];
-      drawFrame(ctx, info, o.catalog, o.catalog.camera.at(cell.pivot), { mask: 0, variant: r.variant, dir: r.dir, clip: { name, frame: frameIndex }, options }, materials);
+      drawFrame(ctx, info, o.catalog, o.catalog.camera.at(cell.pivot), { mask: 0, variant: r.variant, dir: r.dir, clip: { name, frame: frameIndex }, options }, materials, context);
     },
   });
 }
@@ -1201,8 +1224,8 @@ export function defineSceneAsset(o: SceneAssetOptions): AssetDefinition {
     height,
     scale: o.scale ?? 2,
     data: { role: 'scene', cols: o.scene.cols, rows: o.scene.rows, grid: { screen: o.catalog.grid.screen, cell: o.catalog.grid.cell }, walls: wallPlacement(o.catalog), origin, ...(o.catalog.space ? { space: spaceData(o.catalog.space) } : {}), ...(o.scene.materials ? { materials: o.scene.materials } : {}), layout, navigation: sceneNavigation(o.scene, o.catalog) },
-    render({ ctx }) {
-      drawScene(ctx, o.scene, o.catalog, origin, { figures: o.figures ?? false });
+    render(context) {
+      drawScene(context.ctx, o.scene, o.catalog, origin, { figures: o.figures ?? false, draw: context });
     },
   });
 }
