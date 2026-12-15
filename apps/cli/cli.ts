@@ -1137,7 +1137,8 @@ async function inspect(positionals: string[], flags: Record<string, string | tru
     distinctOpaqueColors: colors.size,
     ...(cells ? { cells } : {}),
     ...(quality ? { quality } : {}),
-    textureMemory: { ...maps.textureMemory, ...(maps.project ? { project: maps.project } : {}) },
+    // The project's total is a line of the text only: it depends on what the project has exported, not on this sheet, and the report is a function of the sheet.
+    textureMemory: maps.textureMemory,
     ...(maps.normal ? { normalMap: maps.normal } : {}),
     ...(maps.emissive ? { emissiveMap: maps.emissive } : {}),
     ...(motion
