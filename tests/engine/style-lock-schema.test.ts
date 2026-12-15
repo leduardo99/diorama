@@ -93,6 +93,11 @@ assert.ok(withBlock[0].hint.includes('Allowed keys'), withBlock[0].hint);
 // The light is a direction of eight or a vector.
 assert.equal(read({ ...lock(), light: { vector: [-0.4, -0.6, 0.7] } }).ok, true);
 assert.equal(failed({ ...lock(), light: { direction: 'up' } })[0].code, 'schema.invalid-value');
+// The light's height and ambient are optional, in range, and on either form (VOL-01, D-26).
+assert.equal(read({ ...lock(), light: { direction: 'nw', elevation: 45, ambient: 0.35 } }).ok, true);
+assert.equal(read({ ...lock(), light: { vector: [-0.4, -0.6, 0.7], elevation: 90, ambient: 0 } }).ok, true);
+assert.equal(failed({ ...lock(), light: { direction: 'nw', elevation: 120 } })[0].path.join('.'), 'light.elevation');
+assert.equal(failed({ ...lock(), light: { direction: 'nw', ambient: 1.5 } })[0].path.join('.'), 'light.ambient');
 
 // Test 2 (adjacency): equal values stay two tokens, a token may sit in two ramps, a ramp may not list one token twice.
 const twins = lock();

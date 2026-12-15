@@ -31,7 +31,7 @@ This skill covers how to plan, build and check volume assets. It does not repeat
 
 ## Before the first volume asset of a project
 
-1. The theme must declare `CAMERA` (one `Camera` for the whole project, with its `contour`) and the `VOLUMES` material tokens (ramp, inner line, crease edge, optional `form`). New projects get both from the template; add them to older themes. The look is the owner's choice (`diorama-style`); the floor of the [quality bar](../diorama-review/references/quality-bar.md) is not.
+1. The theme must declare `CAMERA` (one `Camera` for the whole project, with its `contour` and `light: cameraLightOf(lock)`: the light is in the style lock, never an azimuth in a file) and the `VOLUMES` material tokens (ramp, inner line, crease edge, optional `form`). New projects get both from the template; add them to older themes. The look is the owner's choice (`diorama-style`); the floor of the [quality bar](../diorama-review/references/quality-bar.md) is not.
 2. `STYLE.md` must hold the reference sizes (character height, door height, grid size) under a "Reference sizes" heading, so every asset uses the same world scale. If it has none yet, measure the existing volume assets (their sheets, not their code) and write the sizes down before building. For the first asset of a project there is nothing to measure: choose them (guide 03 §1 gives two starting points; `new-project --genre <preset> --character <height>` writes them as a space profile in `src/space.ts`) and write them in the table before building. If the project has no `STYLE.md`, copy `templates/optional/STYLE.md` (replace `[Project Name]`); `new-project --style` cannot be run on an existing project.
 
 ## Workflow per asset
@@ -54,6 +54,7 @@ Different assets start differently:
 Reject or rewrite volume code that:
 
 - Creates a `Camera` inside an asset, or changes tilt, height boost or light per asset. Use the theme's `CAMERA.at(origin)`.
+- Shades a form with a gradient, or with more than 5 levels. A form is a few steps of its ramp (3 to 5, from the lock's light): give a material a ramp of 3 to 5 tones (`shadeRampOf(rampOf(lock, 'wood'))` for the steps of a lock ramp) and let the light pick.
 - Projects or sorts by hand (`ctx` calls in world space, manual depth arrays, drawing parts in a fixed order). Everything goes through the `Stage`.
 - Builds in world coordinates instead of a `Frame3`, or rotates points by hand to make facings.
 - Uses `bias` to keep an attachment on top of its host. Use `on`.

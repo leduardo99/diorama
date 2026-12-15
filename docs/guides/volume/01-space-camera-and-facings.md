@@ -20,17 +20,17 @@ Declare the camera once in `src/theme.ts` (`CAMERA`) and place it per asset with
 | :--- | :--- | :--- |
 | `tilt` | 48° | The game's camera is steeper (top-down, ~60–70°) or flatter (~30–35°). Change it for the whole project, never per asset. |
 | `heightBoost` | 1.2 | Leave it. The tilt shortens heights to cos(tilt) ≈ 0.67; 1.2 restores natural proportions. Do not also stretch legs or walls by hand. |
-| `light` | from the upper left, slightly towards the camera | The project's art direction puts the key light elsewhere. One light for the whole project. |
+| `light` | the style lock's `light`: a side of the picture (`nw`, the upper left) plus optional `elevation` (default 45) and `ambient` (default 0.35) | The project's art direction puts the key light elsewhere: change the lock, never the camera line. `light: cameraLightOf(lock)` in the theme is the only place the camera reads it. One light for the whole project. |
 
-The light decides which faces are lit: faces pick `lit`, `base` or `dark` from their ramp. A different light per asset is the fastest way to make a set of assets look unrelated.
+The light decides which faces are lit: each face takes one step of its ramp (`lit`, `base` or `dark`, or the 3 to 5 steps of a ramp with `steps`) from its normal against the lock's light, and a round part gets the same steps as bands, with its highlight on the side the lock names. Nothing is a gradient across a form. A different light per asset is the fastest way to make a set of assets look unrelated.
 
-With the default light (azimuth 140°, elevation 45°):
+With the default light (`nw`, elevation 45°, ambient 0.35):
 
 | Face turned | Tone | Consequence |
 | :--- | :--- | :--- |
 | Up (tops, lids, floors) | lit | The top reads first; keep identifying detail there or on the front. |
-| Towards the camera, or to the left | base | Front faces are mid-tone: carvings and decals on them need a ramp `dark` or `lit` to show. |
-| To the right, or away from the light | dark | Do not put the only identifying detail on the right-hand side. |
+| To the left (the side the light names) | base | The left face is mid-tone: carvings and decals on it need a ramp `dark` or `lit` to show. |
+| Towards the camera, to the right, or away from the light | dark | A light from the upper left leaves the front in shade: do not put the only identifying detail there or on the right. A light from the `w` or the `sw` lights the front. |
 
 ## 3. Facings and the export layout
 

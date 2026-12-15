@@ -39,6 +39,7 @@
   "tests/engine/rig.test.ts": 0.6,
   "tests/engine/schema.test.ts": 0.3,
   "tests/engine/style-lock-schema.test.ts": 0.3,
+  "tests/engine/volume-light.test.ts": 2.0,
   "tests/engine/volume.test.ts": 0.4,
   "tests/phaser/lifecycle.test.ts": 3.7,
   "tests/phaser/loader.test.ts": 0.1,
