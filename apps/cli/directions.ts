@@ -31,8 +31,8 @@ export function directionOf(project: { dir: string }): ArtDirection {
 export type DirectionBackend = RenderBackend & { readonly timings: { server: number; browser: number } };
 
 /**
- * The backend that draws a direction's sheets: Chromium, the only one. `serverUrl` is its dev server (`--server`). It is made
- * at once and loads its code on the first call that needs it; `timings` reads the real backend's, once there is one.
+ * The backend that draws a direction's sheets: Chromium, the only one. `serverUrl` is ignored (`--server`): the export has no dev
+ * server. It is made at once and loads its code on the first call that needs it; `timings` reads the real backend's, once there is one.
  */
 export function backendFor(_direction: ArtDirection, options: { rootDir: string; serverUrl?: string }): DirectionBackend {
   let loaded: Promise<ChromiumBackend> | undefined;

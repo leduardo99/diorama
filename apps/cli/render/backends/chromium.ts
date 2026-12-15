@@ -4,19 +4,23 @@
  * JPEG) bytes, which come back to the pipeline instead of going to a file. Group sheets (`--grid`, `--compact`) and
  * review renders (`--mockup`) are options of the same backend (D-40).
  *
- * Vite and Chromium start on the first `open` and not before, so a run that finds nothing to render (no sheets, or none
- * out of date) never pays for them, and a backend that needs no browser can sit beside this one. One server and one
+ * No server runs (REND-03, D-28). The pages open at `http://diorama.render/`, a name that never resolves, and every request
+ * of a page is answered by Playwright's request routing: the runner pages and the sheets come from apps/cli/render/bundle.ts
+ * (esbuild bundles made in memory), a project's resources come from the repository's files, and anything else is refused.
+ *
+ * The bundler and Chromium start on the first `open` and not before, so a run that finds nothing to render (no sheets, or none
+ * out of date) never pays for them, and a backend that needs no browser can sit beside this one. One bundler and one
  * browser are shared by every session; each session (an export lane) keeps its own pages.
  */
 
-import type { Browser, BrowserContext, Page } from 'playwright';
-import type { ViteDevServer } from 'vite';
+import type { Browser, BrowserContext, Page, Route } from 'playwright';
 import { existsSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { readFile, realpath } from 'node:fs/promises';
+import { extname, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pc from 'picocolors';
-import { serverOn } from '../../dev-server.js';
 import { launchBrowser } from '../browser.js';
+import type { Bundler } from '../bundle.js';
 import { PLAYWRIGHT_MANIFEST, chromiumRevisionOf, platformOf } from '../versions.js';
 import {
   SheetError,
@@ -25,18 +29,18 @@ import {
 } from '../backend.js';
 
 export interface ChromiumOptions {
-  /** The repository root: Vite serves it, and a sheet's `dir` is relative to it. Default: the current folder. */
+  /** The repository root: the sheets are bundled and the resources read from it, and a sheet's `dir` is relative to it. Default: the current folder. */
   rootDir?: string;
-  /** Use this running dev server instead of the viewer's or one of our own (`--server`). */
+  /** Ignored: the export has no dev server any more (`--server` is still read and says so). */
   serverUrl?: string;
 }
 
 /** The backend, with what the exporter prints about its start. */
 export interface ChromiumBackend extends RenderBackend {
   readonly id: 'chromium';
-  /** Whether Vite and Chromium have been started (false until the first `open`). */
+  /** Whether the bundler and Chromium have been started (false until the first `open`). */
   readonly started: boolean;
-  /** How long each took to start, in ms; 0 until the first `open`. They start side by side. */
+  /** How long each took to start, in ms; 0 until the first `open`. `server` is the bundler's (esbuild loaded, the runner pages bundled). They start side by side. */
   readonly timings: { server: number; browser: number };
 }
 
@@ -55,8 +59,7 @@ const RENDER_TIMEOUT_MS = 45_000;
 class HungPageError extends Error {}
 
 /**
- * The page went away under a call (Playwright's errors): closed, crashed, or reloaded, which Vite does when it
- * re-optimizes its dependencies. The sheet gets one more try in a fresh page.
+ * The page went away under a call (Playwright's errors): closed, crashed or reloaded. The sheet gets one more try in a fresh page.
  */
 const isBrokenPage = (err: unknown) =>
   !(err instanceof SheetError) && !(err instanceof HungPageError) &&
@@ -77,44 +80,86 @@ async function withTimeout<T>(promise: Promise<T>, ms: number, what: string): Pr
   }
 }
 
-async function ensureServer(rootDir: string, preferredUrl?: string): Promise<{ origin: string; stop: () => Promise<void> }> {
-  if (preferredUrl) {
-    return { origin: preferredUrl.replace(/\/$/, ''), stop: async () => {} };
+/** The name the pages open at: it never resolves, so a request that reaches the network cannot be answered. */
+const ORIGIN = 'http://diorama.render';
+/** The runner pages and where each one's bundled script is served from. */
+const RUNNER_PAGES: Record<string, string> = {
+  '/apps/cli/runner.html': '/__diorama/runner.js',
+  '/apps/cli/sheet-runner.html': '/__diorama/sheet-runner.js',
+};
+const CODE = /\.[cm]?[jt]sx?$/;
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.css': 'text/css; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp',
+  '.gif': 'image/gif', '.woff': 'font/woff', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.otf': 'font/otf',
+};
+
+/** A URL path as a list of plain names from the repository root, or null when it could leave it (or reach a hidden folder or `node_modules`). */
+function plainPath(pathname: string): string[] | null {
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    return null;
   }
+  if (decoded.includes('\\') || decoded.includes('\0')) return null;
+  const names = decoded.split('/').slice(1);
+  if (names.length === 0 || names.some((name) => name === '' || name.startsWith('.') || name === 'node_modules')) return null;
+  return names;
+}
 
-  // Reuse the viewer's dev server only when it is this checkout's: whatever else answers on its port (another program,
-  // or the viewer of another clone or an older tool) would render other code.
-  const viewer = await serverOn(5173, rootDir);
-  if (viewer.kind === 'ours') return { origin: 'http://127.0.0.1:5173', stop: async () => {} };
-  if (viewer.kind !== 'none') {
-    const who = viewer.kind === 'diorama' ? `the viewer of another checkout (${viewer.root})` : 'another program';
-    console.error(pc.dim(`  Port 5173 is ${who}: exporting with a server of its own.`));
-  }
+/**
+ * Answers every request of a page of project `projectDir` (T-03-24): the runner pages and their scripts, the project's
+ * sheets as bundles, and the files under the repository root. A path that leaves the root, or any other host, gets nothing.
+ */
+function router(rootDir: string, bundler: Bundler, projectDir: string): (route: Route) => Promise<void> {
+  const root = resolve(rootDir);
+  const realRoot = realpath(root);
+  const script = (code: string) => ({ status: 200, contentType: TYPES['.js'], body: code });
+  const gone = { status: 404, contentType: TYPES['.txt'], body: 'Not found' };
 
-  // Loaded here and not at the top of the file: a command that never renders never loads Vite (REND-07).
-  const { createServer } = await import('vite');
-  const server: ViteDevServer = await createServer({
-    root: rootDir,
-    // The exporter's own server has no API and no token: the runner pages never call it (vite.config.ts, mode 'export').
-    mode: 'export',
-    server: {
-      port: 5199,
-      host: '127.0.0.1',
-      strictPort: false,
-    },
-    logLevel: 'silent',
-  });
+  return async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    try {
+      if (url.origin !== ORIGIN || request.method() !== 'GET') return await route.abort('blockedbyclient');
+      const names = plainPath(url.pathname);
+      if (!names) return await route.fulfill(gone);
+      const rel = names.join('/');
 
-  await server.listen();
-  const address = server.httpServer?.address();
-  const port = typeof address === 'object' && address ? address.port : 5199;
-  const origin = `http://127.0.0.1:${port}`;
+      const page = RUNNER_PAGES[`/${rel}`];
+      if (page) {
+        const { html } = await bundler.bundleRunnerPage(rel, page);
+        return await route.fulfill({ status: 200, contentType: TYPES['.html'], body: html });
+      }
+      const runnerScript = Object.entries(RUNNER_PAGES).find(([, scriptUrl]) => scriptUrl === `/${rel}`);
+      if (runnerScript) return await route.fulfill(script((await bundler.bundleRunnerPage(runnerScript[0].slice(1), runnerScript[1])).script));
 
-  return {
-    origin,
-    stop: async () => {
-      await server.close();
-    },
+      if (`/${rel}`.startsWith(bundler.vendorUrl)) {
+        const code = await bundler.vendorFile(rel.slice(bundler.vendorUrl.length - 1));
+        return await route.fulfill(code === null ? gone : script(code));
+      }
+
+      if (CODE.test(rel)) {
+        // Only the project's own sheets are code a page may ask for: everything they import is already inside their bundle.
+        if (!rel.startsWith(`${projectDir}/sheets/`)) return await route.fulfill(gone);
+        try {
+          return await route.fulfill(script((await bundler.bundleSheet(projectDir, rel)).code));
+        } catch (error) {
+          // The page's `import()` rejects with the build's own message, as it did when Vite could not compile a sheet.
+          return await route.fulfill(script(`throw new Error(${JSON.stringify(String((error as Error)?.message ?? error))});`));
+        }
+      }
+
+      const file = resolve(root, ...names);
+      const real = await realpath(file).catch(() => null);
+      const inside = (path: string, base: string) => path === base || path.startsWith(base + sep);
+      if (!real || !inside(file, root) || !inside(real, await realRoot)) return await route.fulfill(gone);
+      return await route.fulfill({ status: 200, contentType: TYPES[extname(real).toLowerCase()] ?? 'application/octet-stream', body: await readFile(real) });
+    } catch {
+      // The page was closed under the request, or the file is gone: nothing to answer to, or a 404.
+      await route.fulfill(gone).catch(() => {});
+    }
   };
 }
 
@@ -135,7 +180,7 @@ class RunnerLane {
   /** The scale of the last sheet: the page its next sheet is imported in first (a folder's sheets share one). */
   lastScale: number;
 
-  constructor(private browser: Browser, private runnerUrl: string, defaultScale: number) {
+  constructor(private browser: Browser, private runnerUrl: string, private answer: (route: Route) => Promise<void>, defaultScale: number) {
     this.lastScale = defaultScale;
   }
 
@@ -155,6 +200,7 @@ class RunnerLane {
   private async open(scale: number): Promise<RunnerPage> {
     const context = await this.browser.newContext({ deviceScaleFactor: scale, viewport: DEFAULT_VIEWPORT });
     try {
+      await context.route('**/*', this.answer);
       const page = await context.newPage();
       await page.goto(this.runnerUrl, { waitUntil: 'load' });
       await page.waitForFunction(() => window.__ASSET_RUNNER__ !== undefined, null, { timeout: DECLARE_TIMEOUT_MS });
@@ -172,21 +218,25 @@ class RunnerLane {
   }
 }
 
-/** The server and the browser every session of a backend shares. */
+/** The bundler and the browser every session of a backend shares. */
 interface Started {
   browser: Browser;
-  origin: string;
-  stop: () => Promise<void>;
+  bundler: Bundler;
+  rootDir: string;
 }
 
 class ChromiumSession implements BackendSession {
   private lane: RunnerLane | undefined;
 
-  constructor(private shared: Started, private project: BackendProject) {}
+  private answer: (route: Route) => Promise<void>;
+
+  constructor(private shared: Started, private project: BackendProject) {
+    this.answer = router(shared.rootDir, shared.bundler, project.dir);
+  }
 
   /**
    * Renders one sheet. Any failure closes the lane's pages, since a failed render may leave the engine's state half-way:
-   * the next sheet opens fresh ones. A page that broke under the sheet (closed, crashed, reloaded by Vite) gets it one
+   * the next sheet opens fresh ones. A page that broke under the sheet (closed, crashed) gets it one
    * more try.
    */
   async render(request: RenderRequest): Promise<BackendOutput> {
@@ -210,7 +260,7 @@ class ChromiumSession implements BackendSession {
     const options = request.options;
     const defaultScale = options.scale || 1;
     const sheet = { dir: this.project.dir, file: request.sheet };
-    const lane = (this.lane ??= new RunnerLane(this.shared.browser, `${this.shared.origin}/apps/cli/runner.html`, defaultScale));
+    const lane = (this.lane ??= new RunnerLane(this.shared.browser, `${ORIGIN}/apps/cli/runner.html`, this.answer, defaultScale));
 
     // 1. What the sheet declares (its scale and size), read in the page of the last sheet's scale.
     let runner = await lane.page(lane.lastScale);
@@ -268,7 +318,7 @@ class ChromiumSession implements BackendSession {
     const mockupParam = request.mockup ? '&preview=true' : '';
     const colsParam = request.cols ? `&cols=${encodeURIComponent(String(request.cols))}` : '';
     const scaleParam = `&scale=${encodeURIComponent(String(scale))}`;
-    const runnerUrl = `${this.shared.origin}/apps/cli/sheet-runner.html?project=${encodeURIComponent(
+    const runnerUrl = `${ORIGIN}/apps/cli/sheet-runner.html?project=${encodeURIComponent(
       request.project
     )}&dir=${encodeURIComponent(this.project.dir)}&mode=${encodeURIComponent(request.layout)}&gap=${encodeURIComponent(String(gap))}${colsParam}&files=${encodeURIComponent(
       JSON.stringify(request.sheets)
@@ -279,9 +329,9 @@ class ChromiumSession implements BackendSession {
       viewport: { width: 1200, height: 1200 },
     });
 
-    const page = await context.newPage();
-
     try {
+      await context.route('**/*', this.answer);
+      const page = await context.newPage();
       await page.goto(runnerUrl, { waitUntil: 'networkidle' });
 
       await page.waitForFunction(
@@ -313,7 +363,6 @@ class ChromiumSession implements BackendSession {
 
       return { image, format, scale, meta, reads: {} };
     } finally {
-      await page.close().catch(() => {});
       await context.close().catch(() => {});
     }
   }
@@ -345,23 +394,31 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
   let launched: Browser | undefined;
   const timings = { server: 0, browser: 0 };
 
-  /** The server and the browser start side by side: neither needs the other to start, only to render. */
+  /** The bundler and the browser start side by side: neither needs the other to start, only to render. */
   const start = async (): Promise<Started> => {
-    const serverStart = Date.now();
+    if (options.serverUrl) console.error(pc.dim('  The export runs no dev server any more: the server given is not used.'));
+    const bundlerStart = Date.now();
     const browserStart = Date.now();
-    const server = ensureServer(rootDir, options.serverUrl).then((s) => { timings.server = Date.now() - serverStart; return s; });
-    // Playwright is loaded here too, and the browser is fetched first when it is not installed (apps/cli/render/browser.ts).
+    const bundler = (async () => {
+      const { createBundler } = await import('../bundle.js');
+      const made = createBundler(rootDir);
+      // The runner pages are what every page asks for first: built now, they are ready when the browser is.
+      await made.ready();
+      await Promise.all(Object.entries(RUNNER_PAGES).map(([page, script]) => made.bundleRunnerPage(page.slice(1), script)));
+      timings.server = Date.now() - bundlerStart;
+      return made;
+    })();
+    // Playwright is loaded here, and the browser is fetched first when it is not installed (apps/cli/render/browser.ts).
     const browser = import('playwright').then(({ chromium }) => launchBrowser(
       () => chromium.launch({ headless: true, args: ['--enable-webgl', '--font-render-hinting=medium'] }),
       () => chromium.executablePath(),
     )).then((b) => { launched = b; timings.browser = Date.now() - browserStart; return b; });
-    const [serverResult, browserResult] = await Promise.allSettled([server, browser]);
-    if (serverResult.status === 'rejected' || browserResult.status === 'rejected') {
+    const [bundlerResult, browserResult] = await Promise.allSettled([bundler, browser]);
+    if (bundlerResult.status === 'rejected' || browserResult.status === 'rejected') {
       if (browserResult.status === 'fulfilled') await browserResult.value.close().catch(() => {});
-      if (serverResult.status === 'fulfilled') await serverResult.value.stop().catch(() => {});
-      throw serverResult.status === 'rejected' ? serverResult.reason : (browserResult as PromiseRejectedResult).reason;
+      throw bundlerResult.status === 'rejected' ? bundlerResult.reason : (browserResult as PromiseRejectedResult).reason;
     }
-    return { browser: browserResult.value, origin: serverResult.value.origin, stop: serverResult.value.stop };
+    return { browser: browserResult.value, bundler: bundlerResult.value, rootDir };
   };
 
   return {
@@ -388,7 +445,6 @@ export function chromiumBackend(options: ChromiumOptions = {}): ChromiumBackend 
       if (!pending) return;
       const shared = await pending.catch(() => undefined);
       await (shared?.browser ?? launched)?.close().catch(() => {});
-      await shared?.stop().catch(() => {});
     },
   };
 }
