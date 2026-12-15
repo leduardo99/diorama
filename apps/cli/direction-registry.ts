@@ -11,10 +11,14 @@
 
 import type { ArtDirection, ArtDirectionId } from '@diorama/core/direction';
 import { heuristicChecks } from '@diorama/core/heuristics';
+import { volumeChecks } from '@diorama/volume/checks';
 import { isRemovedDirection, removedDirectionHint } from '@diorama/schema';
 
-/** The checks of volume sheets: the heuristic (A2) ones, which warn until a rule is promoted for the direction (D-08). */
-const volume: ArtDirection = { id: 'volume', backend: 'chromium', checks: [...heuristicChecks], ruleTags: [] };
+/**
+ * The checks of volume sheets: the heuristic (A2) ones, which warn until a rule is promoted for the direction (D-08), and the exact (A1) ones of its maps and its lock
+ * (LT-05, LT-06).
+ */
+const volume: ArtDirection = { id: 'volume', backend: 'chromium', checks: [...heuristicChecks, ...volumeChecks], ruleTags: [] };
 
 /** Every art direction, by the id a style lock names. */
 export const directions: Readonly<Record<ArtDirectionId, ArtDirection>> = { volume };

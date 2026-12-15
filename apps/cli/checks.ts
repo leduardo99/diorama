@@ -204,28 +204,43 @@ export const MAX_IMAGE_BYTES = 64 * 1024 * 1024;
 /** Why an image or its atlas cannot be judged: a message for the person who gave it, never a stack. */
 export class ImageCheckError extends Error {}
 
-/**
- * Judges a PNG made outside Diorama against a project's lock (`check --image`, CHK-02): the checks of the direction run on it exactly
- * as on a sheet the exporter wrote, with the image's file name as the sheet. With `atlasPath` its cells and scale are the atlas's;
- * without one it is a single cell at scale 1. A file that is not a PNG, is too large or cannot be decoded
- * is an `ImageCheckError`, never a crash: the input is as untrusted as a swatch file.
- */
-export function judgeImageFile(direction: ArtDirection, imagePath: string, atlasPath: string | undefined, lock: unknown): { sheet: string; findings: Finding[]; deviations: Finding[] } {
-  const sheet = basename(imagePath);
+/** The bytes of a PNG file made outside Diorama, refused with a message when it is too large, is not a PNG, or declares more pixels than may be read: judged from the header before anything is inflated. */
+function readOutsidePng(path: string, label: string): { bytes: Buffer; width: number; height: number } {
   let size: number;
   try {
-    const info = statSync(imagePath);
-    if (!info.isFile()) throw new ImageCheckError(`${imagePath} is not a file.`);
+    const info = statSync(path);
+    if (!info.isFile()) throw new ImageCheckError(`${path} is not a file.`);
     size = info.size;
   } catch (err) {
     if (err instanceof ImageCheckError) throw err;
-    throw new ImageCheckError(`${imagePath} cannot be read: ${(err as NodeJS.ErrnoException).code === 'ENOENT' ? 'no such file' : (err as Error).message}.`);
+    throw new ImageCheckError(`${path} cannot be read: ${(err as NodeJS.ErrnoException).code === 'ENOENT' ? 'no such file' : (err as Error).message}.`);
   }
-  if (size > MAX_IMAGE_BYTES) throw new ImageCheckError(`${sheet} is ${size} bytes: images of more than ${MAX_IMAGE_BYTES} bytes are not read.`);
-  const bytes = readFileSync(imagePath);
+  if (size > MAX_IMAGE_BYTES) throw new ImageCheckError(`${label} is ${size} bytes: images of more than ${MAX_IMAGE_BYTES} bytes are not read.`);
+  const bytes = readFileSync(path);
   const declared = declaredPngSize(bytes);
-  if (declared === null || bytes.toString('hex', 0, 8) !== '89504e470d0a1a0a') throw new ImageCheckError(`${sheet} is not a PNG file.`);
-  if (declared.width * declared.height > MAX_IMAGE_PIXELS) throw new ImageCheckError(`${sheet} is ${declared.width}x${declared.height}: images of more than ${MAX_IMAGE_PIXELS} pixels are not read.`);
+  if (declared === null || bytes.toString('hex', 0, 8) !== '89504e470d0a1a0a') throw new ImageCheckError(`${label} is not a PNG file.`);
+  if (declared.width * declared.height > MAX_IMAGE_PIXELS) throw new ImageCheckError(`${label} is ${declared.width}x${declared.height}: images of more than ${MAX_IMAGE_PIXELS} pixels are not read.`);
+  return { bytes, width: declared.width, height: declared.height };
+}
+
+/**
+ * Judges a PNG made outside Diorama against a project's lock (`check --image`, CHK-02): the checks of the direction run on it exactly
+ * as on a sheet the exporter wrote, with the image's file name as the sheet. With `atlasPath` its cells and scale are the atlas's;
+ * without one it is a single cell at scale 1. With `normalPath` the normal map made for it is judged too (LT-06): it is read like the image
+ * (header first, the same limits), must have the image's size, and is read as `y-up`, the one convention Diorama writes. A file that is not a PNG,
+ * is too large or cannot be decoded is an `ImageCheckError`, never a crash: the input is as untrusted as a swatch file.
+ */
+export function judgeImageFile(direction: ArtDirection, imagePath: string, atlasPath: string | undefined, lock: unknown, normalPath?: string): { sheet: string; findings: Finding[]; deviations: Finding[] } {
+  const sheet = basename(imagePath);
+  const image = readOutsidePng(imagePath, sheet);
+  let normal: { bytes: Buffer; width: number; height: number } | undefined;
+  if (normalPath !== undefined) {
+    const name = basename(normalPath);
+    normal = readOutsidePng(normalPath, name);
+    if (normal.width !== image.width || normal.height !== image.height) {
+      throw new ImageCheckError(`${name} is ${normal.width}x${normal.height} but ${sheet} is ${image.width}x${image.height}: a normal map has the size of its sheet.`);
+    }
+  }
   let atlas: AtlasDocument | null = null;
   if (atlasPath !== undefined) {
     const read = readAtlasFile(atlasPath);
@@ -234,9 +249,16 @@ export function judgeImageFile(direction: ArtDirection, imagePath: string, atlas
   }
   let input: CheckInput;
   try {
-    input = checkInputOf(sheet, bytes, atlas, lock);
+    input = checkInputOf(sheet, image.bytes, atlas, lock);
   } catch (err) {
     throw new ImageCheckError(`${sheet}: the image cannot be read as a PNG: ${(err as Error).message}`);
+  }
+  if (normal !== undefined) {
+    try {
+      input.maps = { normal: { pixels: rgbaOf(decodePng(normal.bytes)), convention: 'y-up' } };
+    } catch (err) {
+      throw new ImageCheckError(`${basename(normalPath!)}: the normal map cannot be read as a PNG: ${(err as Error).message}`);
+    }
   }
   const split = matchOverrides(sheetChecksOf(direction).flatMap(check => check.run(input)), lock);
   return { sheet, findings: split.open, deviations: split.deviations };

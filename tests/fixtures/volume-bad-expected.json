@@ -1,6 +1,18 @@
 {
   "project": "volume-bad",
   "findings": [
-    { "rule": "LT-02", "sheet": "props/pillow", "cell": 0 }
+    { "rule": "LT-02", "sheet": "props/pillow", "cell": 0 },
+    { "rule": "LT-05", "sheet": "style.lock.json", "cell": 0 }
+  ],
+  "images": [
+    {
+      "image": "tests/fixtures/volume-bad-images/bent-normals.color.png",
+      "normal": "tests/fixtures/volume-bad-images/bent-normals.png",
+      "against": "tests/fixtures/volume-bad",
+      "findings": [
+        { "rule": "LT-06", "sheet": "bent-normals.color.png", "cell": 0 },
+        { "rule": "LT-06", "sheet": "bent-normals.color.png", "cell": 0 }
+      ]
+    }
   ]
 }

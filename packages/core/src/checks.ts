@@ -52,6 +52,20 @@ export interface CheckCell {
   height: number;
 }
 
+/**
+ * A map written beside a sheet (`<sheet>.normal.png`, VOL-02): RGBA bytes of the sheet's own size, one pixel to a pixel of its color picture. `convention` is the flag
+ * the map carries (`y-up` or `y-down`); the exporter's atlas says it, and a map made outside Diorama is read as `y-up`, the one convention Diorama writes.
+ */
+export interface CheckMap {
+  pixels: Uint8Array;
+  convention?: string;
+}
+
+/** The maps of a sheet a check may judge; a map the sheet does not have is absent. */
+export interface CheckMaps {
+  normal?: CheckMap;
+}
+
 /** What a check is given: a sheet as the exporter wrote it. */
 export interface CheckInput {
   /** The sheet without its extension: `props/crate`. */
@@ -68,6 +82,8 @@ export interface CheckInput {
   atlas: unknown;
   /** The project's style lock as read from the file. */
   lock: unknown;
+  /** The maps written beside the sheet, when it has any. Absent for a sheet with none: a check of a map has nothing to judge then. */
+  maps?: CheckMaps;
 }
 
 /**

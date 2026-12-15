@@ -1,0 +1,51 @@
+{
+  "id": "LT-06",
+  "title": "A normal map is made of unit normals that face the viewer",
+  "statement": "Inside the picture every pixel of a normal map is a unit vector that faces the viewer; outside it every pixel is the neutral normal.",
+  "why": "A normal map tells a lit game which way each pixel of a sprite faces, so a light can shade it. A pixel only means a direction when it is a vector of length one, and a surface the viewer sees faces the viewer, so its z is above zero. The glTF specification, for tangent-space maps on 3D models, stores a normal as red, green and blue bytes, maps blue above one half to z above zero, says a normal map should hold no blue at or under one half, and requires the engine to normalize each normal before it lights with it, which hides a map that is not unit length from its author and leaves the shading wrong. Diorama stores a sprite's map with the same encoding. A pixel outside the picture is no surface, so it holds the neutral normal that faces the viewer, 128,128,255, and the light does not bend at the sprite's edge. The map also has to say which way its Y runs: the Godot documentation says the engine expects X+, Y+ and Z+ and points to a comparison of what popular engines expect, so engines differ, and a map with no flag lights from the wrong side in one of them. The check judges each sheet that has a normal map: one finding for each kind of fault, at the first pixel that has it, with the number of pixels. Diorama's own normal pass writes maps that pass; the check is for maps made by hand or by another tool, and it keeps a bad map from reaching the atlas contract. The ideas come from the sources; the length tolerance of 0.02 (8-bit rounding never takes a unit vector further than about 0.008 from one), the tolerance of one step of a byte on the neutral normal, the neutral normal itself for a pixel outside the picture and z strictly above zero are Diorama's own conventions.",
+  "tier": "A1",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "normal",
+      "map",
+      "normals",
+      "light",
+      "lighting",
+      "lit",
+      "dynamic",
+      "texture",
+      "convention",
+      "unit",
+      "neutral",
+      "engine"
+    ]
+  },
+  "check": "normal-map-valid",
+  "threshold": "inside the picture a decoded normal has length 1 within 0.02 and z above 0; outside it the pixel is 128,128,255 within 1 per channel; the map says y-up or y-down and has the sheet's size",
+  "fix": "Write the map with the normal pass of the sheet's own volume instead of drawing or editing it; if a map comes from another tool, renormalize every pixel, keep z above zero, fill outside the picture with 128,128,255 and record the convention.",
+  "sources": [
+    {
+      "title": "CanvasTexture (Godot Engine documentation)",
+      "author": "Juan Linietsky, Ariel Manzur and the Godot community",
+      "url": "https://docs.godotengine.org/en/stable/classes/class_canvastexture.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY 3.0"
+    },
+    {
+      "title": "glTF 2.0 Specification, section 3.9.3 Additional Textures (normal and emissive)",
+      "author": "The Khronos Group",
+      "url": "https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright 2013-2021 The Khronos Group Inc.; reproduction restricted"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}

@@ -73,8 +73,8 @@ console.log('🧪 Checking the art direction registry ...\n');
 interface ExpectedBad {
   findings: { rule: string; sheet: string; cell: number }[];
   locks?: { lock: string; findings: { rule: string; sheet: string; cell: number }[] }[];
-  images?: { image: string; atlas?: string; against: string; findings: { rule: string; sheet: string; cell: number }[] }[];
-  clean?: { image: string; atlas?: string; against: string }[];
+  images?: { image: string; atlas?: string; normal?: string; against: string; findings: { rule: string; sheet: string; cell: number }[] }[];
+  clean?: { image: string; atlas?: string; normal?: string; against: string }[];
 }
 
 // The checks of every direction (CHK-01, CHK-02, D-25): every good fixture of a direction has no open A1 finding, and each `<name>-bad` fixture
@@ -131,8 +131,8 @@ interface ExpectedBad {
       // bad image is bad for its one defect. They are the good case of every rule that only an outside image can break.
       for (const entry of expected.clean ?? []) {
         const against = findProject(entry.against, ROOT)!;
-        assert.deepEqual(judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir)).findings, [], `${entry.image} is clean`);
-        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+        assert.deepEqual(judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir), entry.normal).findings, [], `${entry.image} is clean`);
+        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : []), ...(entry.normal ? ['--normal', entry.normal] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
         assert.equal(cli.status, 0, `check --image exits 0 on ${entry.image}:\n${cli.stdout}${cli.stderr}`);
         judged++;
       }
@@ -142,10 +142,10 @@ interface ExpectedBad {
       for (const entry of expected.images ?? []) {
         const against = findProject(entry.against, ROOT)!;
         assert.equal(directionOf(against).id, direction.id, `${entry.image} is held to the lock of a ${direction.id} project`);
-        const judgedImage = judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir));
+        const judgedImage = judgeImageFile(direction, entry.image, entry.atlas, readLockFile(against.dir), entry.normal);
         assert.deepEqual(judgedImage.findings.map(line).sort(), entry.findings.map(line).sort(), `${entry.image} produces exactly the findings of ${name}-expected.json`);
         for (const finding of judgedImage.findings) raised.add(finding.rule);
-        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
+        const cli = spawnSync(process.execPath, ['--import', 'tsx', 'apps/cli/cli.ts', 'check', entry.against, '--image', entry.image, ...(entry.atlas ? ['--atlas', entry.atlas] : []), ...(entry.normal ? ['--normal', entry.normal] : [])], { cwd: ROOT, encoding: 'utf8', env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: '0' } });
         const output = `${cli.stdout}${cli.stderr}`.replace(/\u001b\[[0-9;]*m/g, '');
         assert.equal(cli.status, 1, `check --image exits 1 on ${entry.image}:\n${output}`);
         for (const finding of entry.findings) assert.ok(output.includes(`${finding.rule} A1 ${finding.sheet} cell ${finding.cell}`), `check --image names ${finding.rule} on ${finding.sheet}:\n${output}`);
@@ -197,8 +197,8 @@ interface ExpectedBad {
   }
   // Volume has heuristic checks, so a volume project is rendered and judged: the good fixture has nothing open, and the bad one is judged exactly above.
   assert.deepEqual(await runChecks(findProject('tests/fixtures/primitives', ROOT)!, ROOT), { findings: [], deviations: [], errors: [] }, 'a good volume project is judged and has no finding');
-  // A direction's registry entry lists the heuristic checks of `@diorama/core/heuristics`, the way every later A2 check is added.
-  assert.deepEqual(directions.volume.checks.map((check) => check.id), ['pillow-shading'], 'the volume entry lists the heuristic checks');
+  // A direction's registry entry lists the heuristic checks of `@diorama/core/heuristics` and the exact checks of `@diorama/volume/checks`, the way every later check is added.
+  assert.deepEqual(directions.volume.checks.map((check) => check.id), ['pillow-shading', 'emissive-in-ramp', 'normal-map-valid'], 'the volume entry lists the heuristic and the map checks');
 }
 
 console.log('✅ art direction registry checks passed\n');

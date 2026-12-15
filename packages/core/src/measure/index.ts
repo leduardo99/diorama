@@ -7,3 +7,4 @@
 export * from './mask.js';
 export * from './fit.js';
 export * from './normal-map.js';
+export * from './emissive.js';

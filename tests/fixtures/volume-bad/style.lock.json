@@ -22,7 +22,10 @@
       "metalDark": "#3f434d",
       "accentLit": "#ffd889",
       "accent": "#eaa13a",
-      "accentDark": "#94601c"
+      "accentDark": "#94601c",
+      "glowLit": "#fff2c4",
+      "glow": "#ffc857",
+      "glowDark": "#b36a1f"
     },
     "ramps": {
       "cloth": ["clothDark", "cloth", "clothLit"],
@@ -30,8 +33,10 @@
       "wood": ["woodDark", "wood", "woodLit"],
       "stone": ["stoneDark", "stone", "stoneLit"],
       "metal": ["metalDark", "metal", "metalLit"],
-      "accent": ["accentDark", "accent", "accentLit"]
-    }
+      "accent": ["accentDark", "accent", "accentLit"],
+      "lamp": ["glowDark", "glow", "glowLit"]
+    },
+    "emissive": ["glow"]
   },
   "outline": {
     "mode": "single",

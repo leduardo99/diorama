@@ -60,6 +60,12 @@
         "sprites/outlined": {"pixels":"502b2f53ec19d951e7d1f3168c41fcc3bc6a66ca8e0523515291b47bace84378","atlas":"b1d60ebc6971a591f063ffb94252ad2cccc4348d6ae465e3b8100b4a2cb15852","size":"128x128"},
         "tiles/floor": {"pixels":"a3db46954daba8a8a910ed8128a6d646b9f62c0576979e7d1c8dd47c2bef1c81","atlas":"b52ac73c46fe65b1e7a6809210ce1e44e1161e568cf4b6d51db2d976edf9a0c0","size":"2880x72"}
       }
+    },
+    "volume-bad": {
+      "sheets": {
+        "props/lantern": {"pixels":"227682392e131d51fba49f65a7b7142b24d17d930d23f7a92eee189d04b21ae6","atlas":"8522a411fac99bbd58b39923db0f561d5978ab76f2db538d2c96df2d58a37e65","size":"192x192"},
+        "props/pillow": {"pixels":"435257d99ff17de647c0b2d29ce1bbe35960b0107bd17cb10ad7db813c7a98e5","atlas":"ae702c2b3e3a8ed61f9989df8eebe8484f246ca863d89ae3c72baebe6d01482c","size":"192x192"}
+      }
     }
   }
 }
