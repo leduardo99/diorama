@@ -1,6 +1,7 @@
 {
   "tests/cli/atlas-lock-hash.test.ts": 0.3,
   "tests/cli/atlas-schema.test.ts": 21.6,
+  "tests/cli/chromium-bundle.test.ts": 15.0,
   "tests/cli/cli-contact.test.ts": 70.9,
   "tests/cli/cli-example.test.ts": 67.3,
   "tests/cli/cli-export.test.ts": 59.9,

@@ -294,7 +294,7 @@ ${pc.bold('Options:')}
   --no-json            Disable generating the companion atlas metadata JSON file
   --scale=<num>        Override device scale factor (e.g. 2 for 2x retina)
   --format=<png|jpeg>  Override target output format
-  --server=<url>       Use this running dev server (default: this checkout's viewer on 5173 if it runs, else a server of its own)
+  --server=<url>       Ignored: the export runs no dev server. Accepted so scripts that pass it keep working
   --mockup             Review render (context.preview = true) into <project>/review/mockups/ (never touches assets/ or outDir)
   --json               Print a JSON summary on stdout (human logs go to stderr)
   --force              No longer needed: the export runs no type check. Accepted so scripts that pass it keep working

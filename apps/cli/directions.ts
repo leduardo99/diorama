@@ -28,7 +28,7 @@ export function directionOf(project: { dir: string }): ArtDirection {
 /** A backend and the start timings the exporter prints (0 for one that starts nothing). */
 export type DirectionBackend = RenderBackend & { readonly timings: { server: number; browser: number } };
 
-/** The backend that draws a direction's sheets: Chromium, the only one. `serverUrl` is its dev server (`--server`). */
+/** The backend that draws a direction's sheets: Chromium, the only one. `serverUrl` is ignored (`--server`): the export has no dev server. */
 export function backendFor(_direction: ArtDirection, options: { rootDir: string; serverUrl?: string }): DirectionBackend {
   return chromiumBackend(options);
 }
