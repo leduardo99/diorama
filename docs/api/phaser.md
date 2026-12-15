@@ -298,11 +298,16 @@ function maxTextureSizeOf(game: Game): number
 ### `emissiveOverlay`
 
 The glow of a sprite: an image of the sheet's emissive map at the sprite's frame, drawn additively and never lit, so what the sheet says glows stays as bright as it was
-drawn whatever the lights do. It follows the sprite (position, origin, scale, rotation, flip, alpha, depth, visibility and frame, just before each render) and goes
-when the sprite does. Null when the sprite's sheet has no emissive map.
+drawn whatever the lights do. It follows the sprite (position, origin, scale, rotation, flip, alpha, depth, visibility, sheet and frame, just before each render) and goes
+when the sprite does.
+
+A character changes sheet with every clip, and a frame name such as `E_3` exists in every sheet, so the overlay reads the sprite's texture each time: when the sheet or the
+frame changed it takes the new sheet's emissive map and the frame together, and when the new sheet has no emissive map it is hidden. For the same reason it is made for
+every sprite, also one whose sheet has no emissive map (it is hidden, and shows when the sprite gets a sheet that has one): a sprite that later changes sheet cannot be
+given an overlay afterwards without the caller knowing which clip has a glow.
 
 ```ts
-function emissiveOverlay(sprite: Sprite): Image | null
+function emissiveOverlay(sprite: Sprite): Image
 ```
 
 ---

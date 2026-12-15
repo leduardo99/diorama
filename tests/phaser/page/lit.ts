@@ -39,6 +39,13 @@ export interface LitPage {
     colors: { emissive: [number, number, number]; flat: [number, number, number]; ambient: [number, number, number] };
     overlayLighting: () => boolean;
     overlayAdditive: () => boolean;
+    /** A character changes sheet with each clip: the sprite takes another texture (and frame), and its overlay must follow. */
+    setTexture: (key: string, frame: string) => void;
+    overlay: () => { key: string; frame: string; visible: boolean };
+    /** A second sprite that starts on a sheet with no emissive map, and gets one later. */
+    late: { setTexture: (key: string, frame: string) => void; overlay: () => { key: string; frame: string; visible: boolean }; at: { x: number; y: number } };
+    /** Where `synth2`'s glow is, in canvas px, per frame (the sprite at 100, 100), and its color. */
+    glow2: { blocks: Record<string, { x: number; y: number }>; color: [number, number, number] };
   };
 }
 
@@ -154,7 +161,7 @@ class FilterScene extends Phaser.Scene {
 }
 
 /** Colors the test knows: the glow, a flat piece's color, and the ambient light. */
-const COLORS = { emissive: [255, 128, 0], flat: [200, 120, 60], ambient: [0x80, 0x80, 0x40] } as const;
+const COLORS = { emissive: [255, 128, 0], emissive2: [0, 200, 255], flat: [200, 120, 60], ambient: [0x80, 0x80, 0x40] } as const;
 
 /** A canvas texture of `cells` (frame name to a rectangle), each filled with a color. */
 function canvasOf(size: number, fills: { x: number; y: number; w: number; h: number; rgb: readonly number[] }[]): HTMLCanvasElement {
@@ -191,12 +198,27 @@ class SynthScene extends Phaser.Scene {
     const emissive = this.textures.addCanvas('synth:emissive', glow)!;
     emissive.add('a', 0, 0, 0, 64, 32);
     emissive.add('b', 0, 0, 32, 64, 32);
+    // A second sheet with the same frame names and a glow of another color and place, and a third with no emissive map: what a character's clips are (idle, run, a sheet with no glow).
+    const color2 = canvasOf(64, [{ x: 0, y: 4, w: 24, h: 24, rgb: gray }, { x: 0, y: 36, w: 24, h: 24, rgb: gray }]);
+    const glow2 = canvasOf(64, [{ x: 40, y: 18, w: 16, h: 8, rgb: COLORS.emissive2 }, { x: 40, y: 50, w: 16, h: 8, rgb: COLORS.emissive2 }]);
+    for (const key of ['synth2', 'bare']) {
+      const texture2 = this.textures.addCanvas(key, color2)!;
+      texture2.setDataSource(neutral);
+      texture2.add('a', 0, 0, 0, 64, 32);
+      texture2.add('b', 0, 0, 32, 64, 32);
+    }
+    const emissive2 = this.textures.addCanvas('synth2:emissive', glow2)!;
+    emissive2.add('a', 0, 0, 0, 64, 32);
+    emissive2.add('b', 0, 0, 32, 64, 32);
     this.textures.addCanvas('flat', canvasOf(32, [{ x: 0, y: 0, w: 32, h: 32, rgb: COLORS.flat }]));
 
     enableSheetLighting(this, { ambient: (COLORS.ambient[0] << 16) | (COLORS.ambient[1] << 8) | COLORS.ambient[2] });
     const light = this.lights.addLight(160, 120, 400, 0xffffff, 1.5, 60);
     let sprite: Phaser.GameObjects.Image | null = litSprite(this, 100, 100, 'synth', 'a').setOrigin(0, 0);
     const overlay = emissiveOverlay(sprite)!;
+    const late = litSprite(this, 180, 150, 'bare', 'a').setOrigin(0, 0);
+    const lateOverlay = emissiveOverlay(late)!;
+    const describe = (o: Phaser.GameObjects.Image) => ({ key: o.texture.key, frame: o.frame.name, visible: o.visible });
     // The flat sprite is by itself: a light on it moves nothing.
     litSprite(this, 200, 60, 'flat').setOrigin(0, 0);
 
@@ -213,6 +235,10 @@ class SynthScene extends Phaser.Scene {
       colors: { emissive: [...COLORS.emissive], flat: [...COLORS.flat], ambient: [...COLORS.ambient] },
       overlayLighting: () => overlay.lighting,
       overlayAdditive: () => overlay.blendMode === Phaser.BlendModes.ADD,
+      setTexture: (key, frame) => void sprite?.setTexture(key, frame),
+      overlay: () => describe(overlay),
+      late: { setTexture: (key, frame) => void late.setTexture(key, frame), overlay: () => describe(lateOverlay), at: { x: 180, y: 150 } },
+      glow2: { blocks: { a: { x: 100 + 40, y: 100 + 18 }, b: { x: 100 + 40, y: 100 + 18 } }, color: [...COLORS.emissive2] },
     };
     page.ready = true;
   }

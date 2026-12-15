@@ -62,17 +62,23 @@ export function litSprite(scene: Phaser.Scene, x: number, y: number, key: string
 
 /**
  * The glow of a sprite: an image of the sheet's emissive map at the sprite's frame, drawn additively and never lit, so what the sheet says glows stays as bright as it was
- * drawn whatever the lights do. It follows the sprite (position, origin, scale, rotation, flip, alpha, depth, visibility and frame, just before each render) and goes
- * when the sprite does. Null when the sprite's sheet has no emissive map.
+ * drawn whatever the lights do. It follows the sprite (position, origin, scale, rotation, flip, alpha, depth, visibility, sheet and frame, just before each render) and goes
+ * when the sprite does.
+ *
+ * A character changes sheet with every clip, and a frame name such as `E_3` exists in every sheet, so the overlay reads the sprite's texture each time: when the sheet or the
+ * frame changed it takes the new sheet's emissive map and the frame together, and when the new sheet has no emissive map it is hidden. For the same reason it is made for
+ * every sprite, also one whose sheet has no emissive map (it is hidden, and shows when the sprite gets a sheet that has one): a sprite that later changes sheet cannot be
+ * given an overlay afterwards without the caller knowing which clip has a glow.
  */
-export function emissiveOverlay(sprite: Sprite): Phaser.GameObjects.Image | null {
+export function emissiveOverlay(sprite: Sprite): Phaser.GameObjects.Image {
   const scene = sprite.scene;
-  const key = emissiveKeyOf(sprite.texture.key);
-  if (!scene.textures.exists(key)) return null;
-  const overlay = scene.add.image(sprite.x, sprite.y, key, sprite.frame.name).setBlendMode(Phaser.BlendModes.ADD).setLighting(false);
+  const first = emissiveKeyOf(sprite.texture.key);
+  const overlay = scene.add.image(sprite.x, sprite.y, scene.textures.exists(first) ? first : '__DEFAULT', scene.textures.exists(first) ? sprite.frame.name : undefined).setBlendMode(Phaser.BlendModes.ADD).setLighting(false);
   const follow = () => {
     if (!sprite.active) return;
-    if (overlay.frame.name !== sprite.frame.name) overlay.setFrame(sprite.frame.name);
+    const key = emissiveKeyOf(sprite.texture.key);
+    const glows = scene.textures.exists(key) && scene.textures.get(key).has(String(sprite.frame.name));
+    if (glows && (overlay.texture.key !== key || overlay.frame.name !== sprite.frame.name)) overlay.setTexture(key, sprite.frame.name);
     overlay
       .setPosition(sprite.x, sprite.y)
       .setOrigin(sprite.originX, sprite.originY)
@@ -82,7 +88,7 @@ export function emissiveOverlay(sprite: Sprite): Phaser.GameObjects.Image | null
       .setAlpha(sprite.alpha)
       .setDepth(sprite.depth)
       .setScrollFactor(sprite.scrollFactorX, sprite.scrollFactorY)
-      .setVisible(sprite.visible);
+      .setVisible(glows && sprite.visible);
   };
   follow();
   scene.sys.events.on(Phaser.Scenes.Events.PRE_RENDER, follow);

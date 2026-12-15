@@ -69,7 +69,7 @@ async function open({ base, browser }: Served, scene: string, query = ''): Promi
   const problems: string[] = [];
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.stack ?? error.message}`));
   page.on('console', (message) => {
-    if ((message.type() === 'error' || message.type() === 'warning') && !/GPU stall|GL Driver Message|SwiftShader/i.test(message.text())) problems.push(`${message.type()}: ${message.text()}`);
+    if ((message.type() === 'error' || message.type() === 'warning') && !/GPU stall|GL Driver Message|SwiftShader|willReadFrequently/i.test(message.text())) problems.push(`${message.type()}: ${message.text()}`);
   });
   await page.goto(`${base}/lit-page?scene=${scene}${query}`);
   await page.waitForFunction(() => window.lit?.ready === true, null, { timeout: 60_000, polling: 100 }).catch((error: Error) => {
@@ -190,6 +190,28 @@ async function glow(served: Served) {
   assert.equal(await page.evaluate(() => window.lit!.synth!.overlayFrame()), 'b', 'the overlay is on the sprite\'s frame');
   near(await at(info.blocks.glow.b), info.colors.emissive, 'frame b glows where its emissive map says');
   assert.deepEqual(await at(info.blocks.glow.a), [0, 0, 0], 'and the place frame a glowed is dark');
+  // A character changes sheet with each clip, and its frames have the same names in every sheet: the overlay takes the new sheet's emissive map, in the new frame, and
+  // is hidden when the new sheet has none.
+  const two = await page.evaluate(() => window.lit!.synth!.glow2);
+  await page.evaluate(() => window.lit!.synth!.setTexture('synth2', 'a'));
+  await step(page);
+  assert.deepEqual(await page.evaluate(() => window.lit!.synth!.overlay()), { key: 'synth2:emissive', frame: 'a', visible: true }, 'after a change of sheet the overlay is the new sheet\'s emissive map');
+  near(await at(two.blocks.a), two.color, 'the new sheet glows with its own map');
+  assert.deepEqual(await at(info.blocks.glow.a), [0, 0, 0], 'and the old sheet\'s glow is gone');
+  await page.evaluate(() => window.lit!.synth!.setTexture('bare', 'b'));
+  await step(page);
+  assert.equal((await page.evaluate(() => window.lit!.synth!.overlay())).visible, false, 'a sheet with no emissive map hides the overlay');
+  assert.deepEqual(await at(two.blocks.b), [0, 0, 0], 'and nothing glows');
+  await page.evaluate(() => window.lit!.synth!.setTexture('synth', 'b'));
+  await step(page);
+  assert.deepEqual(await page.evaluate(() => window.lit!.synth!.overlay()), { key: 'synth:emissive', frame: 'b', visible: true }, 'back on a sheet with a map the overlay is shown again, on its frame');
+  near(await at(info.blocks.glow.b), info.colors.emissive, 'and glows');
+  // A sprite that starts on a sheet with no map and gets one later still glows.
+  const late = await page.evaluate(() => window.lit!.synth!.late);
+  assert.equal((await page.evaluate(() => window.lit!.synth!.late.overlay())).visible, false, 'a sprite on a sheet with no emissive map has a hidden overlay');
+  await page.evaluate(() => window.lit!.synth!.late.setTexture('synth', 'a'));
+  await step(page);
+  near((await pixels(page, late.at.x + 40 + 4, late.at.y + 4 + 4, 1, 1)).slice(0, 3), info.colors.emissive, 'a sprite that gets a sheet with a map later glows');
   // It goes with the sprite.
   await page.evaluate(() => window.lit!.synth!.destroySprite());
   await step(page);
