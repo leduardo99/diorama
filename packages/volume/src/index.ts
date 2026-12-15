@@ -47,11 +47,14 @@ export {
   idColorOf,
   partOfIdColor,
   finishNormalMap,
+  UNANSWERED_NORMAL,
+  SPREAD_MIN_ALPHA,
   loftMesh,
   type MapPass,
   type MeshTriangle,
   type MeshVertex,
   type NormalConvention,
+  type NormalSpread,
   type RenderPass,
 } from './maps.js';
 export { vec3, add3, sub3, scale3, dot3, cross3, len3, norm3, lerp3, mix3, UP, type Vec3 } from './vec3.js';

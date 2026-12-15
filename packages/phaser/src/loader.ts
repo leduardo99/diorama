@@ -12,8 +12,17 @@
  */
 
 import Phaser from 'phaser';
-import { buildLibrary, dependenciesOf, readSheet, type Library, type Sheet, type SheetPath } from '@diorama/runtime';
+import { buildLibrary, dependenciesOf, mapPath, mapsOf, readSheet, type Library, type Sheet, type SheetPath } from '@diorama/runtime';
 import { atlasURL, imageURL, planTexture, type TexturePlan } from './sheets.js';
+
+/** The kinds of map a sheet carries beyond its color (atlas contract 3). */
+export type MapKind = 'normal' | 'emissive';
+
+/** The suffix of the key of a sheet's emissive texture: `props/lamp` has its emissive map as the texture `props/lamp:emissive`, with the frames of the sheet's own names. */
+export const EMISSIVE_SUFFIX = ':emissive';
+
+/** The key of the texture that holds a sheet's emissive map. */
+export const emissiveKeyOf = (key: string): string => `${key}${EMISSIVE_SUFFIX}`;
 
 /** Where a load finds the sheets, and how large a texture may be. */
 export interface LoadOptions {
@@ -72,18 +81,32 @@ function bandCanvas(image: HTMLImageElement, band: { x: number; y: number; width
   return canvas;
 }
 
-/** Makes a sheet's texture from its picture and plan: the picture itself, or its bands as the texture's sources, then the frames. */
-export function addSheetTexture(textures: Phaser.Textures.TextureManager, key: string, image: HTMLImageElement, plan: TexturePlan): Phaser.Textures.Texture | null {
+/** What a sheet's texture is made with besides its picture. */
+export interface SheetTextureOptions {
+  /** The sheet's normal map, the texture's data source (cut into the same bands as the picture): the sprites that opt in to lighting read it. */
+  normal?: HTMLImageElement;
+  /** How the picture is sampled when it is drawn scaled: the atlas's `meta.filter`. Default `linear` (smooth), even in a game with `pixelArt`, whose default is nearest. */
+  filter?: 'nearest' | 'linear';
+}
+
+/**
+ * Makes a sheet's texture from its picture and plan: the picture itself, or its bands as the texture's sources, then the frames. A normal map becomes the texture's
+ * data source, in the same bands, so lighting samples the rows the picture does. Every source of the texture is set to the sheet's filter (D-42): smooth unless the atlas says `nearest`.
+ */
+export function addSheetTexture(textures: Phaser.Textures.TextureManager, key: string, image: HTMLImageElement, plan: TexturePlan, options: SheetTextureOptions = {}): Phaser.Textures.Texture | null {
   const [first] = plan.bands;
   const whole = plan.bands.length === 1 && first.x === 0 && first.y === 0 && first.width === image.naturalWidth && first.height === image.naturalHeight;
+  const { normal } = options;
   let texture: Phaser.Textures.Texture | null;
   if (whole) {
-    texture = textures.addImage(key, image);
+    texture = textures.addImage(key, image, normal);
   } else {
     texture = textures.create(key, plan.bands.map((band) => bandCanvas(image, band)));
     texture?.add('__BASE', 0, 0, 0, first.width, first.height);
+    if (texture && normal) texture.setDataSource(plan.bands.map((band) => bandCanvas(normal, band)));
   }
   if (!texture) return null;
+  texture.setFilter(options.filter === 'nearest' ? Phaser.Textures.FilterMode.NEAREST : Phaser.Textures.FilterMode.LINEAR);
   for (const cell of plan.frames) {
     const frame = texture.add(cell.name, cell.band, cell.x, cell.y, cell.width, cell.height);
     if (!frame) continue;
@@ -114,6 +137,10 @@ class SheetAtlasFile extends Phaser.Loader.FileTypes.JSONFile {
     readonly where: Where,
   ) {
     super(batch.loader, `diorama:${path}`, atlasURL(where.assets, path));
+  }
+
+  get slot(): string {
+    return this.path;
   }
 
   override hasCacheConflict() {
@@ -149,6 +176,10 @@ class SheetImageFile extends Phaser.Loader.FileTypes.ImageFile {
     return this.sheet.asset.path;
   }
 
+  get slot(): string {
+    return this.path;
+  }
+
   /** A texture of its name is either this sheet's, made by another load (`pictureCame` keeps it), or not: a warning, not a silent skip. */
   override hasCacheConflict() {
     return false;
@@ -166,7 +197,54 @@ class SheetImageFile extends Phaser.Loader.FileTypes.ImageFile {
   }
 }
 
-type SheetFile = SheetAtlasFile | SheetImageFile;
+/**
+ * A map of a sheet (atlas contract 3): its picture, loaded like any image and handed to the batch, which makes the sheet's texture once the color and every map has come.
+ * A map that cannot be had is a warning, never the loss of the sheet: it is drawn without it.
+ */
+class SheetMapFile extends Phaser.Loader.FileTypes.ImageFile {
+  constructor(
+    readonly batch: Batch,
+    readonly sheet: Sheet,
+    readonly kind: MapKind,
+    readonly where: Where,
+    image: string,
+  ) {
+    super(batch.loader, `${sheet.asset.path}:${kind}`, `${where.assets}${mapPath(sheet.asset.path, image)}`);
+  }
+
+  get path(): SheetPath {
+    return this.sheet.asset.path;
+  }
+
+  get slot(): string {
+    return `${this.path}:${this.kind}`;
+  }
+
+  override hasCacheConflict() {
+    return false;
+  }
+
+  override onProcessError() {
+    this.state = Phaser.Loader.FILE_ERRORED;
+    this.batch.mapFailed(this, 'is not an image');
+    this.loader.fileProcessComplete(this);
+  }
+
+  override addToCache() {
+    this.batch.mapCame(this, this.data as HTMLImageElement);
+  }
+}
+
+type SheetFile = SheetAtlasFile | SheetImageFile | SheetMapFile;
+
+/** The pictures of a sheet, which become its texture when they are all in: the color, and each map its atlas lists (a map that failed is null). */
+interface Assembly {
+  sheet: Sheet;
+  where: Where;
+  color?: HTMLImageElement;
+  maps: Partial<Record<MapKind, HTMLImageElement | null>>;
+  want: MapKind[];
+}
 
 /** The load each scene's loader is running, until it completes or its scene stops it. */
 const batches = new WeakMap<Phaser.Loader.LoaderPlugin, Batch>();
@@ -181,8 +259,10 @@ class Batch {
   live = true;
   /** The sheets it has looked at, each once. */
   private readonly seen = new Set<SheetPath>();
-  /** The files it is fetching and has not had yet, by sheet path (an atlas, then its picture). */
-  private readonly open = new Map<SheetPath, SheetFile>();
+  /** The files it is fetching and has not had yet, by their key (a sheet's path for its atlas, then its picture; `<path>:normal` for a map). */
+  private readonly open = new Map<string, SheetFile>();
+  /** The sheets whose picture and maps are on their way, until the texture is made. */
+  private readonly assembling = new Map<SheetPath, Assembly>();
 
   constructor(
     readonly loader: Phaser.Loader.LoaderPlugin,
@@ -211,12 +291,20 @@ class Batch {
   }
 
   private needs(sheet: Sheet, where: Where) {
-    if (!this.registry.ready.has(sheet.asset.path)) this.fetch(new SheetImageFile(this, sheet, where));
+    if (!this.registry.ready.has(sheet.asset.path)) {
+      const maps = sheet.atlas ? mapsOf(sheet.atlas) : null;
+      const files: [MapKind, string][] = [];
+      if (maps?.normal) files.push(['normal', maps.normal.image]);
+      if (maps?.emissive) files.push(['emissive', maps.emissive.image]);
+      this.assembling.set(sheet.asset.path, { sheet, where, maps: {}, want: files.map(([kind]) => kind) });
+      this.fetch(new SheetImageFile(this, sheet, where));
+      for (const [kind, image] of files) this.fetch(new SheetMapFile(this, sheet, kind, where, image));
+    }
     for (const next of dependenciesOf(sheet)) this.need(next, where);
   }
 
   private fetch(file: SheetFile) {
-    this.open.set(file.path, file);
+    this.open.set(file.slot, file);
     this.loader.addFile(file);
   }
 
@@ -234,14 +322,15 @@ class Batch {
   fail(path: SheetPath, message: string) {
     if (!this.live) return;
     this.open.delete(path);
+    this.assembling.delete(path);
     if (this.registry.failed.has(path)) return;
     this.registry.failed.set(path, message);
     this.warn(message);
   }
 
   atlasCame(file: SheetAtlasFile) {
-    if (!this.live || this.open.get(file.path) !== file) return;
-    this.open.delete(file.path);
+    if (!this.live || this.open.get(file.slot) !== file) return;
+    this.open.delete(file.slot);
     const { path } = file;
     // Another scene's load may have read it in the meantime: the game keeps one sheet per path.
     let sheet = this.registry.sheets.get(path);
@@ -260,13 +349,57 @@ class Batch {
   }
 
   pictureCame(file: SheetImageFile, image: HTMLImageElement) {
-    if (!this.live || this.open.get(file.path) !== file) return;
-    this.open.delete(file.path);
-    const { path, sheet } = file;
+    if (!this.live || this.open.get(file.slot) !== file) return;
+    this.open.delete(file.slot);
+    const assembly = this.assembling.get(file.path);
+    if (!assembly) return;
+    assembly.color = image;
+    this.build(file.path);
+  }
+
+  mapCame(file: SheetMapFile, image: HTMLImageElement) {
+    if (!this.live || this.open.get(file.slot) !== file) return;
+    this.open.delete(file.slot);
+    const assembly = this.assembling.get(file.path);
+    if (!assembly) return;
+    assembly.maps[file.kind] = image;
+    this.build(file.path);
+  }
+
+  /** A map that cannot be had: a warning, and the sheet is drawn without it (a sprite with no normal map is not lit, one with no emissive map does not glow). */
+  mapFailed(file: SheetMapFile, why: string) {
+    if (!this.live) return;
+    this.open.delete(file.slot);
+    this.warn(`${file.path}: its ${file.kind} map ${file.src || file.url} ${why}: the sheet is drawn without it`);
+    const assembly = this.assembling.get(file.path);
+    if (!assembly) return;
+    assembly.maps[file.kind] = null;
+    this.build(file.path);
+  }
+
+  /** Makes a sheet's texture once its color and every map its atlas lists are in. */
+  private build(path: SheetPath) {
+    const assembly = this.assembling.get(path);
+    if (!assembly?.color || assembly.want.some((kind) => assembly.maps[kind] === undefined)) return;
+    this.assembling.delete(path);
     if (this.registry.ready.has(path)) return;
+    const { sheet, where, color } = assembly;
     try {
-      const plan = planTexture(sheet, { width: image.naturalWidth, height: image.naturalHeight }, file.where.maxTextureSize);
-      if (!addSheetTexture(this.loader.textureManager, path, image, plan)) return this.fail(path, `${path}: a texture of that name already exists`);
+      const plan = planTexture(sheet, { width: color.naturalWidth, height: color.naturalHeight }, where.maxTextureSize);
+      // A map is the sheet's own size, or it is not its map: the lighting would sample the wrong rows.
+      const usable = (kind: MapKind): HTMLImageElement | undefined => {
+        const image = assembly.maps[kind];
+        if (!image) return undefined;
+        if (image.naturalWidth === color.naturalWidth && image.naturalHeight === color.naturalHeight) return image;
+        this.warn(`${path}: its ${kind} map is ${image.naturalWidth}x${image.naturalHeight} and the picture ${color.naturalWidth}x${color.naturalHeight}: a map has the size of its sheet, so the sheet is drawn without it`);
+        return undefined;
+      };
+      const normal = usable('normal');
+      const emissive = usable('emissive');
+      const filter = sheet.atlas?.meta.filter;
+      if (!addSheetTexture(this.loader.textureManager, path, color, plan, { normal, filter })) return this.fail(path, `${path}: a texture of that name already exists`);
+      // The emissive map is a texture of its own, with the frames of the sheet, that `emissiveOverlay` draws unlit over the sprite.
+      if (emissive && !addSheetTexture(this.loader.textureManager, emissiveKeyOf(path), emissive, plan, { filter })) this.warn(`${path}: a texture of the name ${emissiveKeyOf(path)} already exists, so the sheet does not glow`);
     } catch (error) {
       return this.fail(path, error instanceof Error ? error.message : String(error));
     }
@@ -275,7 +408,8 @@ class Batch {
   }
 
   private fetchFailed(file: Phaser.Loader.File) {
-    if ((file instanceof SheetAtlasFile || file instanceof SheetImageFile) && file.batch === this && this.open.get(file.path) === file) {
+    if (file instanceof SheetMapFile && file.batch === this && this.open.get(file.slot) === file) this.mapFailed(file, 'could not be fetched');
+    else if ((file instanceof SheetAtlasFile || file instanceof SheetImageFile) && file.batch === this && this.open.get(file.slot) === file) {
       this.fail(file.path, file instanceof SheetImageFile ? `${file.path}: its picture ${file.src} could not be fetched` : `${file.path}: ${file.src} could not be fetched`);
     }
     this.pump();
@@ -283,7 +417,10 @@ class Batch {
 
   /** The loader completed: every file came or failed. One it never had (a file of the same key was queued already) fails too. */
   private complete() {
-    for (const [path, file] of this.open) this.fail(path, `${path}: the load ended without ${file.src || file.url}`);
+    for (const file of [...this.open.values()]) {
+      if (file instanceof SheetMapFile) this.mapFailed(file, 'did not come');
+      else this.fail(file.path, `${file.path}: the load ended without ${file.src || file.url}`);
+    }
     this.end();
   }
 
@@ -291,6 +428,7 @@ class Batch {
   private end() {
     this.live = false;
     this.open.clear();
+    this.assembling.clear();
     this.loader.off(Phaser.Loader.Events.FILE_LOAD, this.pump, this);
     this.loader.off(Phaser.Loader.Events.FILE_LOAD_ERROR, this.fetchFailed, this);
     this.loader.off(Phaser.Loader.Events.COMPLETE, this.complete, this);

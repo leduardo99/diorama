@@ -3,7 +3,7 @@
  * which other sheets it needs. A host fetches the JSON, calls `readSheet`, and fetches `dependenciesOf` next.
  */
 
-import type { Atlas, AtlasData } from './contract/atlas.js';
+import type { Atlas, AtlasData, MapsInfo } from './contract/atlas.js';
 import type { CharacterManifest } from './contract/character.js';
 import { CONTRACT } from './contract/version.js';
 
@@ -100,7 +100,7 @@ const META_KINDS: Record<string, Kind> = {
   project: 'string', mode: 'string', frameCount: 'number', directions: 'array', directionFacings: 'array', directionOrder: 'string', pivot: 'object', data: 'object',
   frameWidth: 'number', frameHeight: 'number', fps: 'number', width: 'number', height: 'number', scale: 'number', format: 'string', image: 'string', animations: 'object',
   trimmed: 'boolean', pages: 'array', itemCount: 'number', gap: 'number', cols: 'number', rows: 'number',
-  lockHash: 'string', filter: 'string', displayScale: 'number', padding: 'number',
+  lockHash: 'string', filter: 'string', displayScale: 'number', padding: 'number', maps: 'object',
 };
 
 const kindOfValue = (value: unknown): string => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
@@ -129,6 +129,40 @@ function checkAtlas(path: SheetPath, json: object, meta: object): void {
 }
 
 /**
+ * Whether a map's `image` stays inside the atlas's own folder (T-03-34): a relative path of plain names, with no `..`, no empty name, no drive or scheme and no backslash.
+ * A game joins it to the folder it fetched the atlas from, so this is what keeps an atlas from pointing it elsewhere.
+ */
+export const isMapPath = (image: unknown): image is string =>
+  typeof image === 'string' && image !== '' && !/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(image) && !image.includes('\\') && !image.includes('\0') && image.split('/').every((name) => name !== '' && name !== '.' && name !== '..');
+
+/** `meta.maps` read for what a player needs: each map's file and, for the normal map, the way its Y runs. A map with a path that leaves the atlas's folder is a `ContractError`. */
+function checkMaps(path: SheetPath, meta: object): void {
+  const maps = (meta as { maps?: unknown }).maps;
+  if (maps === undefined) return;
+  const bad = (hint: string, code: ContractCode = 'schema.invalid-value'): never => {
+    throw new ContractError(path, `meta.maps: ${hint}`, code, hint);
+  };
+  if (maps === null || typeof maps !== 'object' || Array.isArray(maps)) return bad(`expected an object, got ${article(kindOfValue(maps))}`, 'schema.wrong-type');
+  for (const [name, map] of Object.entries(maps)) {
+    if (name !== 'normal' && name !== 'emissive') return bad(`unknown key "${name}". Allowed keys: normal, emissive`, 'schema.unknown-key');
+    if (map === null || typeof map !== 'object' || Array.isArray(map)) return bad(`${name}: expected an object, got ${article(kindOfValue(map))}`, 'schema.wrong-type');
+    const image = (map as { image?: unknown }).image;
+    if (image === undefined) return bad(`${name}.image is missing`, 'schema.missing');
+    if (!isMapPath(image)) return bad(`${name}.image "${String(image)}" is not a file in the atlas's own folder: a relative path with no "..", no drive or scheme and no backslash`);
+    if (name === 'normal') {
+      const convention = (map as { convention?: unknown }).convention;
+      if (convention !== 'y-up' && convention !== 'y-down') return bad(`normal.convention is ${convention === undefined ? 'missing' : `"${String(convention)}"`}: a normal map says "y-up" or "y-down"`, convention === undefined ? 'schema.missing' : 'schema.invalid-value');
+    }
+  }
+}
+
+/** The maps a sheet carries (contract 3), or null for a sheet with none. The paths are as the atlas names them, relative to the atlas's folder (`mapPath` joins them). */
+export const mapsOf = (atlas: Atlas): MapsInfo | null => atlas.meta.maps ?? null;
+
+/** A map's path as a sheet path: the folder of the sheet it belongs to and the file name the atlas gives it (`props/sphere` and `sphere.normal.png` are `props/sphere.normal.png`). */
+export const mapPath = (sheet: SheetPath, image: string): string => [dirnameOf(sheet), image].filter(Boolean).join('/');
+
+/**
  * Reads an exported atlas JSON. Throws a `ContractError` naming the path when it is not an atlas (not an object, or no
  * `meta` object). Cells that are not listed by name (no `frames`, or `frames` in another shape, such as the array of
  * other packers) are taken from the grid of `frameWidth` × `frameHeight`, with a warning when `frames` was there.
@@ -147,6 +181,7 @@ export function readSheet<A extends SheetRef = SheetRef>(ref: A | SheetPath, jso
   if (typeof contract === 'number' && contract > CONTRACT) warnings.push(`${asset.path}: written for contract ${contract}, read as contract ${CONTRACT}`);
   // An atlas written for a newer contract may carry keys this runtime does not know: it is read, with the warning above.
   else checkAtlas(asset.path, json, meta);
+  checkMaps(asset.path, meta);
   return { asset, atlas, kind: kindOf(atlas), size: { width: atlas.meta.width ?? 0, height: atlas.meta.height ?? 0 }, warnings };
 }
 

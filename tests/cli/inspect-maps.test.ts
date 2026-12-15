@@ -106,6 +106,23 @@ try {
     assert.deepEqual(JSON.parse(json.stdout).normalMap.issues.map((i: { code: string }) => i.code).sort(), ['not-neutral', 'not-unit', 'z-not-positive']);
   }
 
+  // A part turned inside out is a valid map that is edge-on in its middle: a warning that names the cell, not a failure. A clean sphere says nothing.
+  {
+    assert.doesNotMatch(inspect(project().png).stdout, /edge-on/, 'a clean map has no edge-on warning');
+    const { png } = project({
+      edit: (map) => {
+        // A block in the middle of the disc whose normals lie in the picture's plane: the encoded normal (0.99, 0.1, 0.05).
+        for (let y = 13; y <= 18; y++) for (let x = 13; x <= 18; x++) map.set([254, 140, 134, 255], (y * SIZE + x) * 4);
+      },
+    });
+    const result = inspect(png);
+    assert.equal(result.code, 0, 'an edge-on middle is a warning, the map is still a valid map');
+    assert.match(result.stdout, /⚠ normal map sphere\.normal\.png: 1 cell \(worst sheet: \d+\.\d%\) with more than 2\.5% of the surface edge-on away from the outline/);
+    const json = JSON.parse(inspect(png, '--json').stdout);
+    assert.equal(json.normalMap.edgeOn[0].cell, 'sheet');
+    assert.ok(json.normalMap.edgeOn[0].share > 0.025);
+  }
+
   // A sheet over the budget warns and still succeeds; the budget is the lock's.
   {
     const { png } = project({ budgetMb: 0.005 });

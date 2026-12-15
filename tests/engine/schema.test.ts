@@ -136,8 +136,8 @@ assert.equal(refusal(withMeta({ extra: 1 })).code, 'schema.unknown-key');
 assert.equal(refusal(withMeta({ frameCount: '3' })).code, 'schema.wrong-type');
 assert.ok(refusal(withMeta({ extra: 1 })).hint.includes('extra') && refusal(withMeta({ extra: 1 })).message.startsWith('vfx/soul-burst: '));
 assert.deepEqual(readSheet('vfx/soul-burst', burst).warnings, []);
-const newer = readSheet('vfx/soul-burst', { ...withMeta({ extra: 1, data: { ...burst.meta.data, contract: 3 } }), top: 1 });
-assert.match(newer.warnings[0], /written for contract 3, read as contract 2/, 'an atlas for a newer contract is read with a warning, not refused');
+const newer = readSheet('vfx/soul-burst', { ...withMeta({ extra: 1, data: { ...burst.meta.data, contract: 4 } }), top: 1 });
+assert.match(newer.warnings[0], /written for contract 4, read as contract 3/, 'an atlas for a newer contract is read with a warning, not refused');
 
 // --- The other files Diorama reads ---------------------------------------------------------------------------------------
 

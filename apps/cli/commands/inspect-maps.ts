@@ -11,7 +11,7 @@
 
 import { closeSync, existsSync, openSync, readFileSync, readSync, readdirSync, statSync } from 'node:fs';
 import { join, sep } from 'node:path';
-import { alphaPlaneOf, normalMapIssues, textureMemoryOf, type NormalMapIssue } from '@diorama/core/measure';
+import { alphaPlaneOf, edgeOnCells, normalMapIssues, textureMemoryOf, NORMAL_LIMITS, type EdgeOnCell, type NormalMapIssue } from '@diorama/core/measure';
 import { parseStyleLock } from '@diorama/schema';
 import { MAX_IMAGE_BYTES, MAX_IMAGE_PIXELS } from '../checks.js';
 import { decodePng, declaredPngSize, type Decoded } from '../png.js';
@@ -36,7 +36,7 @@ export interface MapsReport {
     overBudget: boolean;
   };
   /** The sheet's normal map, when it has one. */
-  normal?: { file: string; issues: NormalMapIssue[]; unreadable?: string };
+  normal?: { file: string; issues: NormalMapIssue[]; unreadable?: string; /** The cells whose surface is edge-on away from the outline (a warning, the map is still valid). */ edgeOn?: { cell: string; share: number }[] };
   /** The emissive map is not judged here; a size that is not the sheet's is said. */
   emissive?: { file: string; unreadable?: string; sizeMismatch?: boolean };
   /** The project's sheets and their texture memory in total, when the sheet is in a project's `assets/`. */
@@ -78,6 +78,24 @@ function rgbaOf(image: Decoded): Uint8Array {
     out[i * 4 + 3] = 255;
   }
   return out;
+}
+
+/** The cells of a sheet, from its atlas when it has one that says them (a number of each), else the whole sheet as one. */
+function cellsOf(base: string, width: number, height: number): { name: string; cell: EdgeOnCell }[] {
+  try {
+    const atlas = JSON.parse(readFileSync(`${base}.json`, 'utf8')) as { frames?: Record<string, Partial<EdgeOnCell>> };
+    const cells = Object.entries(atlas.frames ?? {}).flatMap(([name, f]) => (f && [f.x, f.y, f.width, f.height].every(v => Number.isInteger(v)) ? [{ name, cell: f as EdgeOnCell }] : []));
+    if (cells.length > 0) return cells;
+  } catch {
+    // no atlas beside the sheet: it is one cell
+  }
+  return [{ name: 'sheet', cell: { x: 0, y: 0, width, height } }];
+}
+
+/** The cells of a normal map that are edge-on away from their outline. */
+function edgeOnFindings(base: string, normal: Decoded): { cell: string; share: number }[] {
+  const cells = cellsOf(base, normal.width, normal.height);
+  return edgeOnCells(rgbaOf(normal), normal.width, normal.height, cells.map(c => c.cell)).map(f => ({ cell: cells[f.cell].name, share: f.share }));
 }
 
 /** The sheets under a project's `assets/` (every PNG that is not a map) and the maps each has beside it. */
@@ -143,6 +161,12 @@ export function inspectMaps(file: string, color: Decoded, convention: string | u
         const issues = normalMapIssues(rgbaOf(normal), alphaPlaneOf(color.pixels, color.channels), color.width, color.height, convention);
         report.normal = { file: name, issues };
         if (issues.length === 0) lines.push(`  normal map: valid (${name}, convention ${convention})`);
+        const edgeOn = edgeOnFindings(base, normal);
+        if (edgeOn.length > 0) {
+          report.normal.edgeOn = edgeOn;
+          const worst = edgeOn.reduce((a, b) => (b.share > a.share ? b : a));
+          lines.push(`  ⚠ normal map ${name}: ${edgeOn.length} cell${edgeOn.length === 1 ? '' : 's'} (worst ${worst.cell}: ${(worst.share * 100).toFixed(1)}%) with more than ${(NORMAL_LIMITS.edgeOn.share * 100).toFixed(1)}% of the surface edge-on away from the outline: a part's normals probably point into it (a bent tube or loft built inside out); look at the normal map of that cell`);
+        }
         for (const issue of issues) {
           lines.push(`  ✖ normal map ${name}: ${issue.message}${issue.count > 1 ? ` (${issue.count} pixels have this problem)` : ''} [${issue.code}]`);
           failed = true;

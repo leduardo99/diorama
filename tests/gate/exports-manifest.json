@@ -2,6 +2,34 @@
   "version": 2,
   "platform": "linux-x64",
   "sets": {
+    "lit": {
+      "sheets": {
+        "characters/figure/bend": {"pixels":"a015e482241a96f74f57fed33802124ce215fb4c6025140547810b786a4e7cae","atlas":"7d9c78875eb9c7a8548dd101ce659d6e4f0e03ae991e4142a82c1c4e07a63ef6","size":"256x640"},
+        "characters/figure/bend.normal": {"pixels":"ee9e6f45a7761a3e1f919a902b4f514643fb8f2d97ece738890b25dd03d48854","atlas":null,"size":"256x640"},
+        "characters/figure/idle": {"pixels":"62aa03575170c6b30d61fa0c5c911ceff7fbaec253a780db35780f49b8ea862c","atlas":"3c6cfa646057fdd1e405b166ec61687f74d4c29a26b63c5e53787234ac7d739a","size":"256x640"},
+        "characters/figure/idle.normal": {"pixels":"8fbcaf039c7cafc969becf94920ea37cb18a9dc2e42f1361dfa3453e3f0895d7","atlas":null,"size":"256x640"},
+        "fx/pulse": {"pixels":"dbbfe2adbce975471c8e7a16b98f21c737ea737ce31d020237f130888f7af85c","atlas":"82300ac5726eb339ebd9909597e36d679f4917ea6683f27d725b56415bf37bdc","size":"120x60"},
+        "fx/pulse.normal": {"pixels":"ec30aef79949b5b937d29d4b3e9968a16f46d813ad2b2848807fdf95f6112c52","atlas":null,"size":"120x60"},
+        "pieces/boulder": {"pixels":"2e33190e36c73533191b3d589c7a60a2c9151a8da9d1fae0dbf1e8e351a0958e","atlas":"02ecadad62ed87ddd444f72b650708968524561f644f3b52d14981b05a236caf","size":"60x124"},
+        "pieces/boulder.normal": {"pixels":"a393c4623f5d70c5650683cc42cc5a8954503f84d98cf54ece131fc8a5b72a8d","atlas":null,"size":"60x124"},
+        "pieces/disc": {"pixels":"374663a9790f620faa06751fc79b68032dbe5334f2498fb435bb9cadae4ffc85","atlas":"01f80889e2ed2624101de9d0d354928098778d735ce7bb84d585ac465d9de47d","size":"40x28"},
+        "pieces/disc.normal": {"pixels":"a924228abb817b3c32e6802a9b9b10381e3c8e9c9d9f256909b178405cd215ad","atlas":null,"size":"40x28"},
+        "pieces/slab": {"pixels":"0c629d9198f89abef86a1baf7214d3c52085c5d0f71fae138d751a9ef4ea0b91","atlas":"8419f6761f947fdad0b4f1498f2d730d03d402014519bd0fc62c3ededd880ad0","size":"600x28"},
+        "pieces/slab.normal": {"pixels":"3631b7761406416fe3c6ac2ed3a0a549138c07ce6b55fab323f1645353bfa28d","atlas":null,"size":"600x28"},
+        "props/halo": {"pixels":"3e6541c9ae329e0ac96ded9b65217073f3f60167e6fc64cca57805a9eba6f38b","atlas":"57a53efeb9ee6313c13780c488e57974cf5e39de8e89ee4a6857dd5ce6e3b6fd","size":"192x192"},
+        "props/halo.emissive": {"pixels":"ccd474df7ec8580383feee5da442460a29a433b24a4279a5d10ab3f52c372fe1","atlas":null,"size":"192x192"},
+        "props/halo.normal": {"pixels":"be7c69ae821edd44ad1f7c024074156fff6a3a9bf4a9e99580345170bf98ef22","atlas":null,"size":"192x192"},
+        "props/lamp": {"pixels":"f69e43825537013cf054329c7eca7a5b2a4cd1d49c9f8ee4ec9b55f3b1495c5b","atlas":"23c4d20aa33c59c0105f0ff53de7ace271e6bb4f5dd528265d80a53491af9a3b","size":"192x256"},
+        "props/lamp.emissive": {"pixels":"10781f017eddf3c137144e3748eefb0352fae31eae664d380ebfbae0569132e7","atlas":null,"size":"192x256"},
+        "props/lamp.normal": {"pixels":"f25d94e679fcffc9bd09af5eef81c2ac47aa27557fb8e6f2f2f93f51eeb20579","atlas":null,"size":"192x256"},
+        "props/sphere": {"pixels":"e3283a5cdd35bd18f350824d9ea25b554cbc4d2cfdf273d20fefb8cb030e5660","atlas":"a83de6595080157495bbcc877a3406381f63343aaf711f4cc7a73489a2828883","size":"192x192"},
+        "props/sphere.normal": {"pixels":"0a9294d42950b63ebf9f7baa2dd6fa11f69219e1b9480ef79bcf9df56433e7b9","atlas":null,"size":"192x192"},
+        "props/turntable": {"pixels":"2fe84f46841c3b5ec096c66e638cc496208c4d101b28a39c46d75c657e822cf2","atlas":"c95c60d13d20f8ee30de6344e687274802a207ffbf89614eb03147974fa59241","size":"384x768"},
+        "props/turntable.normal": {"pixels":"837ffa4245eb2fde44dd6fd85783923a32880903508cab93d903121c2cd3e24c","atlas":null,"size":"384x768"},
+        "scenes/yard": {"pixels":"c083d1fd8e2b702827de3324a75245a609eec16e7be99b31dee711978fd072fe","atlas":"0af8f5f0434071d8b6682abbc62da81530082ea039da62832a6df457e5b89933","size":"144x136"},
+        "scenes/yard.normal": {"pixels":"7995325cb6d8ef32531dee5638eb88b18a77b3509cd1135e1115c89053f7aebc","atlas":null,"size":"144x136"}
+      }
+    },
     "sample": {
       "sheets": {
         "characters/guard/idle": {"pixels":"5aa1d600155964329514966bd0dd8a28868e41d8a6214e6e20fb5940836ab38c","atlas":"d8274016ff027ac599345b8df871616fc64582c4e14a542ae67fe8f8c2e67de2","size":"3456x2592"},

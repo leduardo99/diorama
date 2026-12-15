@@ -1,0 +1,52 @@
+{
+  "version": 2,
+  "direction": "volume",
+  "palette": {
+    "tokens": {
+      "ink": "#15131a",
+      "white": "#f4f1ea",
+      "clayLit": "#d0cabe",
+      "clay": "#b4aea2",
+      "clayDark": "#9a9488",
+      "woodLit": "#a27c5a",
+      "wood": "#6c4f38",
+      "woodDark": "#3a2a20",
+      "glow": "#ffc857"
+    },
+    "ramps": {
+      "clay": [
+        "clayDark",
+        "clay",
+        "clayLit"
+      ],
+      "wood": [
+        "woodDark",
+        "wood",
+        "woodLit"
+      ]
+    },
+    "emissive": [
+      "glow"
+    ]
+  },
+  "outline": {
+    "mode": "single",
+    "token": "ink"
+  },
+  "light": {
+    "direction": "sw"
+  },
+  "camera": {
+    "tilt": 48,
+    "heightBoost": 1.2
+  },
+  "scale": {
+    "character": 80
+  },
+  "facings": 4,
+  "maps": {
+    "normal": true,
+    "emissive": true
+  },
+  "overrides": []
+}

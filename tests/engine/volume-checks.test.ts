@@ -203,7 +203,7 @@ function sheetOf(cells: number, size: number, scale: number, edit: (normal: Uint
   assert.deepEqual([...out.subarray(0, 4)], [255, 216, 137, 255], 'the token itself is kept');
   assert.deepEqual([...out.subarray(4, 8)], [255, 216 + tolerance, 137, 255], `${tolerance} per channel off is kept, with its own color`);
   assert.deepEqual([...out.subarray(8, 12)], [0, 0, 0, 0], `${tolerance + 1} per channel off is dropped: an antialiased edge is not a glow`);
-  assert.deepEqual([...out.subarray(12, 16)], [255, 216, 137, 128], 'a half-covered pixel of the token keeps its alpha');
+  assert.deepEqual([...out.subarray(12, 16)], [255, 216, 137, 115], 'a half-covered pixel of the token keeps its color and its alpha faded to 0 at the floor (128 of 255 is 115)');
   assert.deepEqual([...out.subarray(16, 20)], [0, 0, 0, 0], 'a pixel that is not drawn emits nothing');
   assert.deepEqual([...deriveEmissive(rgba, 5, 1, [])].filter(value => value !== 0), [], 'no emissive token, no emissive pixel');
   assert.deepEqual([...deriveEmissive(rgba, 5, 1, ['#ffd889'])], [...deriveEmissive(rgba, 5, 1, ['#ffd889'])], 'the same picture gives the same map');

@@ -15,7 +15,7 @@ import { atlasModeSchema, parseJson, parseStyleLock, projectConfigSchema } from 
 import { ALLOWED_CONFIG_KEYS, GENERATED_SHEETS, LAYOUT, OS_METADATA, isSheetFile, walkFiles, type GeneratedFolder } from './project.js';
 import { codeReferences, cssReferences, htmlReferences, type Reference } from './references.js';
 import { ENGINE_SPECIFIERS } from './codemod.js';
-import { isExtraPage } from './trim.js';
+import { isExtraPage, isMapImage } from './trim.js';
 
 export { ALLOWED_CONFIG_KEYS };
 
@@ -425,6 +425,8 @@ export function checkLayout(projectDir: string, name: string, repo = resolve(pro
     if (groupSheets.has(stem) || sheetSet.has(stem)) continue;
     // A trimmed sheet's extra page (`idle.1.png` next to `idle.json`) is part of that sheet's export.
     if (isExtraPage(rel, (other) => assetSet.has(other))) continue;
+    // A volume sheet's normal and emissive maps (`idle.normal.png` next to `idle.json`, atlas contract 3) are part of that sheet's export too.
+    if (isMapImage(rel, (other) => assetSet.has(other))) continue;
     warn('orphan', path, `${path} has no sheet (sheets/${stem}.ts does not exist, rule 5): delete it, or export the sheet that now writes it.`);
   }
   for (const stem of sheets) {

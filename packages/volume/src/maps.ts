@@ -8,7 +8,7 @@
  * They are drawn in software, in the pixels of the canvas and not with the canvas's path fills: a path fill antialiases, and a map must not blend two
  * normals (a blend of a face turned left and a face turned right is a normal that no surface has) nor two ids. Every pixel is the center-sample
  * of the shape that covers it, so an edge is hard and a normal is always one of the surface's. The picture's own soft edge is handled
- * where the map is finished (`finishNormalMap`), which takes the color picture's alpha as the mask.
+ * where the map is finished (`finishNormalMap`), which takes the color picture's alpha as the mask and gives the ink line round a part (which the pass leaves as `UNANSWERED_NORMAL`: no surface, and not the flat answer of a custom drawing) the normal of the nearest surface within the contour's reach.
  *
  * Normals are in camera space: x to the right of the screen, y up the screen (`convention: 'y-up'`, OpenGL's) or down it (`'y-down'`), z towards the viewer. They
  * are the faces' own normals, the same `Face.normal` the color render shades with against the lock's light, rotated into the camera's frame, so the map and
@@ -16,7 +16,7 @@
  */
 
 import type { RenderPass } from '@diorama/core';
-import type { NormalConvention } from '@diorama/core/measure';
+import { finishNormalMap, SPREAD_MIN_ALPHA, UNANSWERED_NORMAL, type NormalConvention, type NormalSpread } from '@diorama/core/measure';
 import type { Point, Shape } from '@diorama/draw';
 import type { Camera } from './camera.js';
 import { cross3, dot3, len3, norm3, sub3, vec3, type Vec3 } from './vec3.js';
@@ -108,22 +108,7 @@ const STRIDE_INVERSE = (() => {
   return ((x0 % ID_COUNT) + ID_COUNT) % ID_COUNT;
 })();
 
-/**
- * Finishes a normal pass into the map that is written: the pixels outside the color picture's mask (`colorAlpha` of 0, one byte per pixel) become the neutral
- * normal, and every pixel is opaque. A pixel the pass did not draw is already the neutral normal, which is how the ink line around a part reads (flat, facing
- * the viewer). `normal` is the RGBA bytes of the canvas the pass drew; the result is a new array.
- */
-export function finishNormalMap(normal: ArrayLike<number>, colorAlpha: ArrayLike<number>): Uint8Array {
-  const out = new Uint8Array(normal.length);
-  for (let i = 0; i < colorAlpha.length; i++) {
-    const inside = colorAlpha[i] > 0;
-    out[i * 4] = inside ? normal[i * 4] : NEUTRAL_NORMAL[0];
-    out[i * 4 + 1] = inside ? normal[i * 4 + 1] : NEUTRAL_NORMAL[1];
-    out[i * 4 + 2] = inside ? normal[i * 4 + 2] : NEUTRAL_NORMAL[2];
-    out[i * 4 + 3] = 255;
-  }
-  return out;
-}
+export { finishNormalMap, SPREAD_MIN_ALPHA, UNANSWERED_NORMAL, type NormalSpread };
 
 /** One corner of a mesh triangle: where it is on the screen (logical pixels), how far towards the camera, and its normal in camera space. */
 export interface MeshVertex {
@@ -154,27 +139,48 @@ export function loftMesh(cam: Camera, rings: Vec3[][]): MeshTriangle[] {
     }
     return vec3(x / ring.length, y / ring.length, z / ring.length);
   };
+  /** How far a ring's points are from its center. */
+  const spread = (ring: Vec3[]) => {
+    const c = centerOf(ring);
+    return Math.max(...ring.map(p => len3(sub3(p, c))));
+  };
+  /** Whether ring `k` is the first or the last of the surface and so small, next to the ring beside it, that it is a point. */
+  const tip = (k: number) => (k === 0 || k === rows - 1) && spread(rings[k]) <= 0.02 * spread(rings[k === 0 ? 1 : rows - 2]);
   const raw = (k: number, i: number): Vec3 => {
     const around = sub3(rings[k][(i + 1) % m], rings[k][(i + m - 1) % m]);
     const along = sub3(rings[Math.min(rows - 1, k + 1)][i], rings[Math.max(0, k - 1)][i]);
     return cross3(around, along);
   };
-  // One sign for the whole surface, from a ring in its middle: out is away from the ring's own center.
-  const mid = Math.floor((rows - 1) / 2);
-  let sign = 1;
-  for (let i = 0; i < m; i++) {
-    const s = dot3(raw(mid, i), sub3(rings[mid][i], centerOf(rings[mid])));
-    if (Math.abs(s) > 1e-12) {
-      sign = s > 0 ? 1 : -1;
-      break;
-    }
-  }
+  // One sign for the whole surface: out is away from each ring's own center, and every point of every ring votes. One point cannot decide it: on a bent tube the
+  // points on the inside of the elbow have a tangent along the surface that runs backwards, and a ring in the middle of the bend voted the whole surface inside out.
+  let vote = 0;
+  rings.forEach((ring, k) => {
+    const c = centerOf(ring);
+    ring.forEach((point, i) => {
+      const n = norm3(raw(k, i));
+      const out = norm3(sub3(point, c));
+      vote += dot3(n, out);
+    });
+  });
+  const sign = vote < 0 ? -1 : 1;
   const vertices = rings.map((ring, k) => {
     const c = centerOf(ring);
     return ring.map((point, i) => {
       let n = norm3(raw(k, i));
-      if (len3(n) === 0) n = norm3(sub3(point, c));
-      else if (sign < 0) n = vec3(-n.x, -n.y, -n.z);
+      if (tip(k) || len3(n) === 0) {
+        // The tip of a surface (the pole of an ellipsoid, the end of a cone) is a ring so small it is a point: the tangent round it is noise, and taken from the one
+        // ring next to it the normal leans out along each point's own azimuth, which fans the map out of the pole as a pinch. The normal at a tip is the way the surface
+        // runs out of it: away from the ring next to it. (A ring with no tangent at all would otherwise be a zero normal, interpolated into every triangle round it.)
+        const next = k === 0 ? 1 : k === rows - 1 ? rows - 2 : -1;
+        const away = next < 0 ? vec3(0, 0, 0) : sub3(c, centerOf(rings[next]));
+        n = len3(away) > 1e-9 ? norm3(away) : norm3(sub3(point, c));
+      } else {
+        if (sign < 0) n = vec3(-n.x, -n.y, -n.z);
+        // A surface of rings never turns its normal against the way out of its ring: where it does (the inside of a tight bend, where the neighbouring rings
+        // cross and the tangent along the tube runs backwards) the normal is the wrong way round, so it is turned back. A normal square to the way out is left.
+        const out = sub3(point, c);
+        if (len3(out) > 1e-9 && dot3(n, norm3(out)) < -0.3) n = vec3(-n.x, -n.y, -n.z);
+      }
       return { p: cam.project(point), depth: cam.depth(point), n: cameraNormal(cam, n) } satisfies MeshVertex;
     });
   });
@@ -203,8 +209,10 @@ export class MapTarget {
   private readonly image: ImageData;
   private readonly m: DOMMatrix;
   private depthBuffer?: Float32Array;
+  /** The device pixels a map pass may write, `[x0, y0, x1, y1)` (a pixel is in when its centre is), or undefined for the whole canvas. */
+  private area?: [number, number, number, number];
 
-  /** Reads the canvas of `ctx`. A normal pass starts from the neutral normal where the canvas is clear, so a map is never transparent. */
+  /** Reads the canvas of `ctx`. A normal pass starts from `UNANSWERED_NORMAL` where the canvas is clear, so a map is never transparent and `finishNormalMap` knows what nothing answered. */
   constructor(ctx: CanvasRenderingContext2D, pass: Exclude<RenderPass, 'color'>) {
     this.ctx = ctx;
     this.width = ctx.canvas.width;
@@ -215,13 +223,23 @@ export class MapTarget {
     if (pass === 'normal') {
       for (let i = 0; i < this.data.length; i += 4) {
         if (this.data[i + 3] === 0) {
-          this.data[i] = NEUTRAL_NORMAL[0];
-          this.data[i + 1] = NEUTRAL_NORMAL[1];
-          this.data[i + 2] = NEUTRAL_NORMAL[2];
+          this.data[i] = UNANSWERED_NORMAL[0];
+          this.data[i + 1] = UNANSWERED_NORMAL[1];
+          this.data[i + 2] = UNANSWERED_NORMAL[2];
           this.data[i + 3] = 255;
         }
       }
     }
+  }
+
+  /**
+   * Limits what the pass writes to a rectangle of logical pixels, as `ctx.clip()` limits the color render. Hard: a pixel is written when its centre is inside, so
+   * the maps of two tiles side by side meet on one pixel boundary and never blend. The canvas's transform must be a scale and a translation.
+   */
+  clip(rect: readonly [number, number, number, number]): void {
+    const a = this.device({ x: rect[0], y: rect[1] });
+    const b = this.device({ x: rect[2], y: rect[3] });
+    this.area = [Math.min(a.x, b.x), Math.min(a.y, b.y), Math.max(a.x, b.x), Math.max(a.y, b.y)];
   }
 
   /** Writes what was drawn back to the canvas. */
@@ -234,6 +252,8 @@ export class MapTarget {
   }
 
   private put(x: number, y: number, rgb: readonly [number, number, number]): void {
+    const area = this.area;
+    if (area && (x + 0.5 < area[0] || x + 0.5 >= area[2] || y + 0.5 < area[1] || y + 0.5 >= area[3])) return;
     const i = (y * this.width + x) * 4;
     this.data[i] = rgb[0];
     this.data[i + 1] = rgb[1];
@@ -289,12 +309,19 @@ export class MapTarget {
    */
   beginDepth(bounds: { x: number; y: number; width: number; height: number }): void {
     this.depthBuffer ??= new Float32Array(this.width * this.height);
-    const a = this.device({ x: bounds.x, y: bounds.y });
-    const b = this.device({ x: bounds.x + bounds.width, y: bounds.y + bounds.height });
-    const x0 = Math.max(0, Math.floor(Math.min(a.x, b.x)) - 1);
-    const x1 = Math.min(this.width - 1, Math.ceil(Math.max(a.x, b.x)) + 1);
-    const y0 = Math.max(0, Math.floor(Math.min(a.y, b.y)) - 1);
-    const y1 = Math.min(this.height - 1, Math.ceil(Math.max(a.y, b.y)) + 1);
+    // All four corners: a turned canvas (an icon's spin) makes the box's other two the extremes.
+    const corners = [
+      this.device({ x: bounds.x, y: bounds.y }),
+      this.device({ x: bounds.x + bounds.width, y: bounds.y }),
+      this.device({ x: bounds.x, y: bounds.y + bounds.height }),
+      this.device({ x: bounds.x + bounds.width, y: bounds.y + bounds.height }),
+    ];
+    const xs = corners.map(p => p.x);
+    const ys = corners.map(p => p.y);
+    const x0 = Math.max(0, Math.floor(Math.min(...xs)) - 1);
+    const x1 = Math.min(this.width - 1, Math.ceil(Math.max(...xs)) + 1);
+    const y0 = Math.max(0, Math.floor(Math.min(...ys)) - 1);
+    const y1 = Math.min(this.height - 1, Math.ceil(Math.max(...ys)) + 1);
     for (let y = y0; y <= y1; y++) this.depthBuffer.fill(-Infinity, y * this.width + x0, y * this.width + x1 + 1);
   }
 
@@ -331,10 +358,12 @@ export class MapTarget {
   }
 
   /**
-   * Fills with one color every pixel a 2D drawing covers (alpha of 128 or more), for a piece that has no geometry to derive a map from (a flame, a glow, a
-   * smear drawn with `@diorama/draw`): in the normal pass it is flat and faces the viewer, in the id pass it is its part's color.
+   * Fills with one color every pixel a 2D drawing covers, for a piece that has no geometry to derive a map from (a flame, a glow, a smear drawn with
+   * `@diorama/draw`): in the normal pass it is flat and faces the viewer, in the id pass it is its part's color. The id pass takes the pixels it covers at
+   * alpha 128 or more. The normal pass takes only the pixels it covers fully (alpha 255): a soft, translucent drawing (a contact shadow, a halo of light) lies over
+   * a surface and does not hide it, so it must not erase the normals of what it is drawn over, and where nothing is drawn the map is already neutral.
    */
-  fillDrawing(draw: Drawing, rgb: readonly [number, number, number]): void {
+  fillDrawing(draw: Drawing, rgb: readonly [number, number, number], minAlpha = 128): void {
     const scratch = typeof OffscreenCanvas === 'function' ? new OffscreenCanvas(this.width, this.height) : this.ctx.canvas.ownerDocument.createElement('canvas');
     scratch.width = this.width;
     scratch.height = this.height;
@@ -343,6 +372,6 @@ export class MapTarget {
     sctx.setTransform(this.m);
     draw(sctx as CanvasRenderingContext2D);
     const covered = sctx.getImageData(0, 0, this.width, this.height).data;
-    for (let i = 0; i < this.width * this.height; i++) if (covered[i * 4 + 3] >= 128) this.put(i % this.width, Math.floor(i / this.width), rgb);
+    for (let i = 0; i < this.width * this.height; i++) if (covered[i * 4 + 3] >= minAlpha) this.put(i % this.width, Math.floor(i / this.width), rgb);
   }
 }

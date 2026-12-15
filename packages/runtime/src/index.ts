@@ -8,7 +8,7 @@
  * the screen. The contract is docs/guides/rig/04-atlas-contract.md.
  */
 
-export type { Atlas, AtlasData, AtlasEvent, AtlasFrame, AtlasMeta, AtlasSockets, ClipGrips, ClipMotion, GripMeasure, Rect, Vec2 } from './contract/atlas.js';
+export type { Atlas, AtlasData, AtlasEvent, AtlasFrame, AtlasMeta, AtlasSockets, ClipGrips, ClipMotion, GripMeasure, MapsInfo, NormalConvention, Rect, Vec2 } from './contract/atlas.js';
 export type { CharacterManifest, EffectCue, ManifestClip, WieldHand } from './contract/character.js';
 export type { EffectMeta } from './contract/effect.js';
 export type { ItemMeta } from './contract/item.js';
@@ -17,7 +17,7 @@ export { EDGE, type Grid, type NavCell, type SceneLayoutItem, type SceneNavigati
 export type { FontMeta, Insets, UiBox } from './contract/ui.js';
 export { CONTRACT } from './contract/version.js';
 
-export { ContractError, dependenciesOf, imageSheet, isAnimated, manifestOf, readSheet, sheetNamed, type ContractCode, type Sheet, type SheetKind, type SheetPath, type SheetRef } from './read.js';
+export { ContractError, dependenciesOf, imageSheet, isAnimated, isMapPath, manifestOf, mapPath, mapsOf, readSheet, sheetNamed, type ContractCode, type Sheet, type SheetKind, type SheetPath, type SheetRef } from './read.js';
 export { DEFAULT_TILT, buildLibrary, effectSheetOf, type Character, type Clip, type ClipCategory, type EffectSheet, type IconSheet, type Library, type UiSheet } from './library.js';
 export { clipFrames, clipNames, eventsByFrame, eventsOf, facingOf, frameIndex, framesOf, rowFor, type Frame } from './frames.js';
 export { projectionOf, toFloor, toScreen, type Projection } from './projection.js';

@@ -698,10 +698,11 @@ function defineCharacterAsset(o: CharacterAssetOptions): AssetDefinition
 Draws one frame of a character into a canvas context, exactly as its exported sheet does: the
 pose at normalized time `t` and facing `facing` (radians; π/2 faces the camera), the contact
 shadow and the skin, with the world origin at `o.pivot`. Editors and previews (the viewer's
-customizer) call it to show a character live without exporting it.
+customizer) call it to show a character live without exporting it. `draw` is the pass to draw (`stage.draw`'s options: a render context fits): with a map pass the
+same pose gives the character's normal map, the contact shadow being soft and flat, so it hides no normals.
 
 ```ts
-function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterView, t: number, facing?: number, shadowOf?: (pose: Pose) => { rx: number; ry: number; cx: number; cy: number; }): void
+function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterView, t: number, facing?: number, shadowOf?: (pose: Pose) => { rx: number; ry: number; cx: number; cy: number; }, draw?: StageDrawOptions | undefined): void
 ```
 
 ---

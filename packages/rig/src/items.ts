@@ -9,9 +9,9 @@
  * Guide 06 of `@diorama/volume`.
  */
 
-import { defineAsset, type AssetDefinition } from '@diorama/core';
+import { defineAsset, markPassAnswered, type AssetDefinition } from '@diorama/core';
 import { createRng } from '@diorama/core';
-import { Frame3, Stage, vec3, type Camera, type PieceOption, type SceneMaterials, type StageObject, type VolumeStyle } from '@diorama/volume';
+import { Frame3, Stage, vec3, type Camera, type PieceOption, type SceneMaterials, type StageDrawOptions, type StageObject, type VolumeStyle } from '@diorama/volume';
 import { drawCharacterFrame } from './character.js';
 import { idle as idleClip } from './clips.js';
 import { outfitFromData, partRequires, type GearCatalog, type OutfitCharacterInfo, type OutfitData } from './gear.js';
@@ -151,17 +151,17 @@ export function validateItems(catalog: ItemCatalog): string[] {
 }
 
 /** Draws an item with `camera` (origin and scale) into `c`: its own piece, or a gear part as worn with the body hidden; turned by `spin` round the camera's origin. */
-function drawItem(c: CanvasRenderingContext2D, catalog: ItemCatalog, item: ItemInfo, camera: Camera): void {
-  if (!item.spin) return drawUnspun(c, catalog, item, camera);
+function drawItem(c: CanvasRenderingContext2D, catalog: ItemCatalog, item: ItemInfo, camera: Camera, draw?: StageDrawOptions): void {
+  if (!item.spin) return drawUnspun(c, catalog, item, camera, draw);
   c.save();
   c.translate(camera.origin.x, camera.origin.y);
   c.rotate((item.spin * Math.PI) / 180);
   c.translate(-camera.origin.x, -camera.origin.y);
-  drawUnspun(c, catalog, item, camera);
+  drawUnspun(c, catalog, item, camera, draw);
   c.restore();
 }
 
-function drawUnspun(c: CanvasRenderingContext2D, catalog: ItemCatalog, item: ItemInfo, camera: Camera): void {
+function drawUnspun(c: CanvasRenderingContext2D, catalog: ItemCatalog, item: ItemInfo, camera: Camera, draw?: StageDrawOptions): void {
   const facing = item.facing ?? (3 * Math.PI) / 4;
   if (item.gear && !item.piece) {
     const gear = catalog.gear!;
@@ -181,7 +181,7 @@ function drawUnspun(c: CanvasRenderingContext2D, catalog: ItemCatalog, item: Ite
     const entry = character.clips['idle'] ?? Object.values(character.clips)[0];
     const clip = entry ? ('drive' in entry ? entry : entry.clip) : idleClip(character.skeleton);
     // The camera is already placed on the icon's origin: the character's pivot goes there.
-    drawCharacterFrame(c, { skeleton: character.skeleton, clip, skin, camera, pivot: camera.origin }, 0, facing + ((item.pose?.turn ?? 0) * Math.PI) / 180);
+    drawCharacterFrame(c, { skeleton: character.skeleton, clip, skin, camera, pivot: camera.origin }, 0, facing + ((item.pose?.turn ?? 0) * Math.PI) / 180, undefined, draw);
     return;
   }
   const stage = new Stage(camera);
@@ -196,7 +196,7 @@ function drawUnspun(c: CanvasRenderingContext2D, catalog: ItemCatalog, item: Ite
   for (const ch of item.id) seed = Math.imul(seed ^ ch.charCodeAt(0), 16777619);
   const options = { ...Object.fromEntries((item.options ?? []).map(o => [o.key, o.default])) };
   item.piece!({ object, camera, frame, seed: seed >>> 0, materials }, options);
-  stage.draw(c);
+  stage.draw(c, draw);
 }
 
 /** A canvas to measure on: the page's, or an offscreen one. */
@@ -268,18 +268,22 @@ export function defineItemIcon(o: ItemIconOptions): AssetDefinition {
       role: 'icon',
       item: data,
     },
-    render({ ctx }) {
+    render(context) {
+      const { ctx } = context;
       const box: IconBox = { x: 0, y: 0, w: size, h: size };
-      o.items.background?.(ctx, box, rarity, item);
+      // The card behind the item and the frame over it are flat 2D art with no volume: a map holds the item's normals alone, neutral under them.
+      const color = (context.pass ?? 'color') === 'color';
+      if (color) o.items.background?.(ctx, box, rarity, item);
       const m = measure(o.items, item);
       if (m) {
         // Fit the drawn pixels into the padded square, centred, and draw again at that scale.
         const k = Math.min((size - pad * 2) / (m.x1 - m.x0), (size - pad * 2) / (m.y1 - m.y0));
         const cx = (m.x0 + m.x1) / 2 - m.size / 2;
         const cy = (m.y0 + m.y1) / 2 - m.size / 2;
-        drawItem(ctx, o.items, item, o.items.camera.at({ x: size / 2 - cx * k, y: size / 2 - cy * k }, k));
+        drawItem(ctx, o.items, item, o.items.camera.at({ x: size / 2 - cx * k, y: size / 2 - cy * k }, k), context);
       }
-      o.items.frame?.(ctx, box, rarity, item);
+      else markPassAnswered();
+      if (color) o.items.frame?.(ctx, box, rarity, item);
     },
   });
 }

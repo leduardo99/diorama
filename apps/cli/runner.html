@@ -110,6 +110,17 @@
       }
 
       /**
+       * The maps a sheet carries: its own `maps` field (true, false, or each by name) over the project's default (`lockMaps`, from the style lock), or null for none.
+       * The emissive map is derived from the color picture, so it is only a flag here; the normal map is a second render of the sheet.
+       */
+      function mapsOf(own, lockMaps) {
+        const base = { normal: lockMaps?.normal === true, emissive: lockMaps?.emissive === true };
+        const pick = (kind) => (own === undefined || own === null ? base[kind] : typeof own === 'boolean' ? own : own[kind] === undefined ? base[kind] : own[kind] === true);
+        const maps = { normal: pick('normal'), emissive: pick('emissive') };
+        return maps.normal || maps.emissive ? maps : null;
+      }
+
+      /**
        * What the asset declares: its cell, frames, directions and scale, and the size of the whole sheet. A `frames` it
        * does give must be 1 or more: a sheet with no frame is refused by name, not drawn as one.
        */
@@ -131,8 +142,10 @@
        * renders many sheets one after another and each starts from the DOM of a page that was just loaded.
        * `scale` is the device scale the exporter shoots at: canvases are drawn at it (`context.scale`), so the
        * PNG is a native render, never a resampled one. Without it, the sheet's own scale.
+       * `pass` is what the sheet draws (D-13): 'color', its picture, or 'normal', the same render with `context.pass` set so a volume stage writes its normal map.
+       * `lockMaps` is the project's default for the maps a sheet carries; the sheet's own `maps` field overrides it, key by key.
        */
-      async function render({ project, dir, file, preview, scale: shotScale }) {
+      async function render({ project, dir, file, preview, scale: shotScale, pass = 'color', lockMaps }) {
         window.__ASSET_READY__ = false;
         window.__ASSET_ERROR__ = null;
         window.__ASSET_METADATA__ = null;
@@ -143,6 +156,7 @@
         const asset = await importAsset(dir, file);
         const declared = declaredSize(asset, file);
         const { width, height, frameCount, directionCount, totalWidth, totalHeight } = declared;
+        const maps = mapsOf(asset.maps, lockMaps);
         const scale = Number(shotScale) || declared.scale;
         const format = asset.format || 'png';
         const quality = typeof asset.quality === 'number' ? asset.quality : 90;
@@ -188,6 +202,7 @@
               directionCount,
               facing: facingOf(d),
               directionName: directionNames[d],
+              ...(pass !== 'color' ? { pass } : {}),
             };
 
             await asset.render(frameCell, context);
@@ -209,14 +224,15 @@
             directionCount: 1,
             facing: facingOf(0),
             directionName: directionNames[0],
+            ...(pass !== 'color' ? { pass } : {}),
           };
 
           // Execute user render
           await asset.render(root, context);
         }
 
-        // Apply post-process anti-aliasing if configured
-        if (asset.antialiasing === 'none' || asset.antialiasing === 'dither') {
+        // Apply post-process anti-aliasing if configured: a map's pixels are data, so only the color picture is snapped.
+        if (pass === 'color' && (asset.antialiasing === 'none' || asset.antialiasing === 'dither')) {
           const canvases = Array.from(root.querySelectorAll('canvas'));
           for (const cvs of canvases) {
             const cCtx = cvs.getContext('2d');
@@ -271,6 +287,7 @@
           directionFacings: directionNames.map((_, d) => facingOf(d)),
           pivot: asset.pivot ?? null,
           data: asset.data ?? null,
+          maps,
         };
         window.__ASSET_READY__ = true;
         console.log(`[AssetRunner] Asset ready: ${totalWidth}x${totalHeight} (${format}, ${frameCount} frames)`);

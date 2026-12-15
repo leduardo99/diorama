@@ -73,8 +73,9 @@ export function defineGearAsset(o: GearAssetOptions): AssetDefinition {
     directions: o.directions ?? 8,
     pivot: o.character.pivot,
     data: { role: 'gear', part: info.id, label: info.label, group: info.group, kind: partKind(info), ...(info.equip ? { equip: info.equip } : {}), slot: piece.slot, side: piece.side, character: o.character.id },
-    render({ ctx, facing = Math.PI / 2 }) {
-      drawCharacterFrame(ctx, { skeleton: o.character.skeleton, clip, skin, camera: o.character.camera, pivot: o.character.pivot }, 0, facing);
+    render(context) {
+      const { ctx, facing = Math.PI / 2 } = context;
+      drawCharacterFrame(ctx, { skeleton: o.character.skeleton, clip, skin, camera: o.character.camera, pivot: o.character.pivot }, 0, facing, undefined, context);
     },
   });
 }

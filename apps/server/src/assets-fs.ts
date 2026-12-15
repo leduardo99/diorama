@@ -81,6 +81,9 @@ export async function planDelete(ws: Workspace, projectInput: unknown, subpathIn
   const candidates: Array<Omit<PlannedFile, 'path'>> = [
     { kind: 'image', area: 'assets', rel: asset.path, optional: false },
     { kind: 'atlas', area: 'assets', rel: `${asset.base}.json`, optional: false },
+    // The maps of a volume sheet (atlas contract 3) go with its picture, and come back with it.
+    { kind: 'image', area: 'assets', rel: `${asset.base}.normal.png`, optional: false },
+    { kind: 'image', area: 'assets', rel: `${asset.base}.emissive.png`, optional: false },
     { kind: 'sheet', area: 'sheets', rel: `${asset.base}${SHEET_EXT}`, optional: true },
   ];
 

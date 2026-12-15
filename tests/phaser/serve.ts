@@ -25,8 +25,13 @@ export interface Served {
 const page = (module: string, body: string) =>
   `<!DOCTYPE html><html><head><meta charset="UTF-8" /></head><body style="margin:0">${body}<div id="game"></div><script type="module" src="${module}"></script></body></html>`;
 
+/** Folders to serve besides the fixtures: a URL prefix to a folder on disk (`{ '/lit': '/tmp/lit-assets' }`), read-only, PNG and JSON. */
+export interface ServeOptions {
+  folders?: Record<string, string>;
+}
+
 /** Serves the fixtures and these pages (`/smoke` -> `{ module: '/tests/phaser/page/main.ts' }`), and starts Chromium. */
-export async function serve(pages: Record<string, { module: string; body?: string }>): Promise<Served> {
+export async function serve(pages: Record<string, { module: string; body?: string }>, options: ServeOptions = {}): Promise<Served> {
   const root = resolve('.');
   const work = mkdtempSync(join(tmpdir(), 'diorama-phaser-'));
   const fixtures = join(work, 'assets');
@@ -54,6 +59,24 @@ export async function serve(pages: Record<string, { module: string; body?: strin
           server.middlewares.use(path, (_req, res) => {
             res.setHeader('Content-Type', 'text/html');
             res.end(page(module, body));
+          });
+        }
+        for (const [prefix, folder] of Object.entries(options.folders ?? {})) {
+          server.middlewares.use(prefix, async (req, res) => {
+            const name = decodeURIComponent((req.url ?? '').split('?')[0]);
+            const file = resolve(folder, `.${name}`);
+            if (!file.startsWith(`${resolve(folder)}/`)) {
+              res.statusCode = 403;
+              return res.end('outside');
+            }
+            try {
+              const content = await readFile(file);
+              res.setHeader('Content-Type', file.endsWith('.json') ? 'application/json' : 'image/png');
+              res.end(content);
+            } catch {
+              res.statusCode = 404;
+              res.end('not found');
+            }
           });
         }
         server.middlewares.use('/fixtures', async (req, res) => {
