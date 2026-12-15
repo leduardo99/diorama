@@ -119,6 +119,7 @@ function lintRules(root: string, checks: readonly Check[]): string[] {
   assert.equal(first('part in front'), 'DP-02', 'which part is in front is DP-02');
   assert.equal(first('in front'), 'DP-02', 'the words in front alone are DP-02, not the container rule');
   assert.equal(first('contact shadow'), 'DP-04', 'a contact shadow is DP-04');
+  assert.equal(first('swinging hand'), 'DP-02', 'a hand that swings through the body is DP-02');
   for (const [word, id] of [['inside', 'DP-01'], ['glass', 'TX-03'], ['flame', 'DP-01'], ['overlap', 'DP-02'], ['clipping', 'DP-03'], ['floating', 'DP-04'], ['grip', 'DP-04'], ['metal', 'TX-03'], ['cloth', 'TX-03'], ['wood', 'TX-03']] as const) {
     assert.ok(searchRules(word, { direction: 'volume' }, ROOT).results.some(result => result.id === id), `"${word}" finds ${id}`);
   }

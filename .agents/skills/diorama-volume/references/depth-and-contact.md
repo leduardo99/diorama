@@ -193,3 +193,63 @@ const streak = (c: CanvasRenderingContext2D) => {
 o.add(glass, { ramp: pale, stroke: { color: alpha('#fff', 0.8), width: 0.9 }, form: { highlight: false }, inside: streak }, { bias: 60 });
 stage.draw(ctx);
 ```
+
+## 9. A limb that swings keeps clear of the body (DP-02)
+
+Mistake: a free hand swings back and forth beside a skirt on a path that runs inside the skirt, so in some frames it is hidden by the body and in the next it is back. The order of the parts was right: the hand really was inside the body. Fix: give the hand a path that stays outside the widest part of the body plus the hand's own radius, in every frame: a target beside the body and wide of the skirt, with the elbow pointing out. Measure the widest part over the whole clip (a cloak or a skirt swings), not at rest. Look at all 8 facings and at three frames of the swing (back, middle, forward): the hand is there in every one.
+
+<!-- docs:allow-long -->
+```ts
+import { Camera, Frame3, Round, Stage, Tube, vec3 } from '@diorama/volume';
+const facing = 0;
+const cam = new Camera({ origin: { x: 64, y: 100 } });
+const f = Frame3.facing(vec3(0, 0, 0), facing);
+const stage = new Stage(cam);
+const cloth = { ramp: { lit: '#99a', base: '#667', dark: '#334' } };
+const hand = { ramp: { lit: '#fc6', base: '#da4', dark: '#842' } };
+const skirt = Round.lathe(f, [[0, 16], [14, 13], [26, 9]]);
+const widest = 16;
+const reach = 4.5;
+const out = widest + reach + 2;
+const body = stage.object();
+body.add(skirt, cloth);
+body.add(Round.ellipsoid(f.moved(0, 0, 38), 9, 9, 12), cloth, { on: skirt });
+for (const swing of [-1, 0, 1]) {
+  const arm = stage.object();
+  arm.add(new Tube([f.at(0, -9, 36), f.at(4 * swing, -out - 2, 28), f.at(13 * swing, -out, 17)], 2.4), hand);
+  arm.add(Round.ellipsoid(f.moved(13 * swing, -out, 17), reach, reach, reach), hand);
+}
+stage.draw(ctx);
+```
+
+## 10. A held long part keeps clear of the figure (DP-02)
+
+Mistake: a staff with a lantern or a hook at its end is held at the same angle in every facing. In two facings its end stands right behind the head, so it seems to grow out of it; in two others the lantern covers the hand and the chest. The order was right: the fault is the overlap itself. A correct order is not enough: parts that should read apart need clear space between them in every facing and frame. Fix: for each facing, turn the held part in the fist so that its end is carried as far as possible to the side on screen, clear of the figure, choosing among a few turns (the unturned one wins a tie, so a facing that is already clear does not change). Look at all 8 facings.
+
+<!-- docs:allow-long -->
+```ts
+import { Camera, Frame3, Round, Stage, Tube, vec3, type Placed, type VolumeStyle } from '@diorama/volume';
+const facing = 0;
+const cam = new Camera({ origin: { x: 64, y: 100 } });
+const f = Frame3.facing(vec3(0, 0, 0), facing);
+const stage = new Stage(cam);
+const grip = { x: 8, y: 18.5 };
+const endAt = (turn: number) => f.at(grip.x - 16 * Math.sin(turn), grip.y + 16 * Math.cos(turn), 70);
+const aside = (turn: number) => Math.abs(cam.project(endAt(turn)).x - cam.project(f.at(0, 0, 0)).x) + (turn === 0 ? 6 : 0);
+const turn = [0, -0.94, 0.94].reduce((best, t) => (aside(t) > aside(best) ? t : best));
+const wood: VolumeStyle = { ramp: { lit: '#a86', base: '#753', dark: '#421' } };
+const o = stage.object();
+const trunk = Round.ellipsoid(f.moved(0, 0, 20), 13, 15, 20);
+o.add(trunk, { ramp: { lit: '#99a', base: '#667', dark: '#334' } });
+o.add(Round.ellipsoid(f.moved(0, 0, 46), 10, 10, 10), { ramp: { lit: '#eb9', base: '#b87', dark: '#764' } }, { on: trunk });
+const parts: [Placed, VolumeStyle][] = [
+  [new Tube([f.at(grip.x, grip.y, -2), f.at(grip.x, grip.y, 70)], 2.4), wood],
+  [new Tube([f.at(grip.x, grip.y, 70), endAt(turn)], 2.4), wood],
+  [Round.ellipsoid(f.moved(grip.x - 16 * Math.sin(turn), grip.y + 16 * Math.cos(turn), 62), 5, 5, 6), { ramp: { lit: '#fd8', base: '#ea3', dark: '#a60' } }],
+];
+for (const [part, style] of parts) {
+  const side = part.depth(cam) > trunk.depth(cam) ? 100 : -100;
+  o.add(part, style, { bias: trunk.depth(cam) + side - part.depth(cam) });
+}
+stage.draw(ctx);
+```

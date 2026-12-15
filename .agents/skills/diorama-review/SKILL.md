@@ -69,6 +69,8 @@ Ask these in every facing and across the filmstrip (rules DP-01..DP-04, TX-03, S
 
 - **What is inside?** It is drawn between the far wall and the near wall, not on top of the container.
 - **What is in front?** The nearer part covers the farther one; nothing cuts through anything else.
+- **Does a part that moves pass through the body?** A swinging hand or limb stays outside the widest part of the body in every frame; a hand that vanishes and comes back during a walk is inside it.
+- **Do the parts that should read apart have clear space?** A held part whose end stands right behind the head, or whose lantern covers the hand or the chest, is a fault even when the order is right: look at all 8 facings.
 - **What touches?** A darker band under what hangs over, a closed hand, no gap or floating.
 - **What is it made of?** Look at `--gray`: metal, cloth, wood, glass and a glow still differ.
 - **Is it all there?** The two or three parts that name the object are readable at the exported size.
