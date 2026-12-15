@@ -54,6 +54,27 @@ jobs:
       - name: Tests
         run: npm test -- --shard ${{ matrix.shard }}/4
 
+  # REND-07 (D-43): installing Diorama downloads no browser, and a command that does not render never needs one. This job installs no browser
+  # (no `playwright install`, and the browser folder is empty), then runs the test that proves `check` and `inspect` load neither Playwright nor
+  # Vite, and that a render with no browser and CI set stops with one line naming the command that fetches it.
+  no-browser:
+    name: Runs with no browser
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - name: The lazy browser test, with an empty browser folder
+        env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/no-browser
+        run: |
+          mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
+          npx tsx tests/cli/lazy-browser.test.ts
+
   # The image gate (D-08..D-11): exports the synthetic fixtures (and the sample when the change touches it) and compares every sheet with the
   # committed tests/gate/exports-manifest.json. The job always runs on every pull request (never filtered by
   # on.pull_request.paths, which would leave the required check pending); only the sample export is conditional, decided by a
@@ -114,12 +135,12 @@ jobs:
           if-no-files-found: warn
 
   # Branch protection requires a check named "Types and tests": it passes only when the type check and every test shard
-  # pass (needs.test.result is success only when all four shards are) and the image gate passes. A job skipped or cancelled
+  # pass (needs.test.result is success only when all four shards are), the image gate passes and the run with no browser passes. A job skipped or cancelled
   # counts as a failure here (D-08).
   result:
     name: Types and tests
     if: always()
-    needs: [types, test, gate]
+    needs: [types, test, gate, no-browser]
     runs-on: ubuntu-latest
     steps:
-      - run: test "${{ needs.types.result }}" = success && test "${{ needs.test.result }}" = success && test "${{ needs.gate.result }}" = success
+      - run: test "${{ needs.types.result }}" = success && test "${{ needs.test.result }}" = success && test "${{ needs.gate.result }}" = success && test "${{ needs.no-browser.result }}" = success

@@ -15,6 +15,7 @@
   "tests/cli/fixtures.test.ts": 9.0,
   "tests/cli/heuristic-checks.test.ts": 17.5,
   "tests/cli/layout.test.ts": 1.1,
+  "tests/cli/lazy-browser.test.ts": 12.0,
   "tests/cli/lock-rerender.test.ts": 66.2,
   "tests/cli/manifest.test.ts": 35.6,
   "tests/cli/render-cache.test.ts": 51.3,
