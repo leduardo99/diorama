@@ -214,4 +214,45 @@ staleV1.palette.ramps.skin = ['skinDark', 'nope'];
 assert.deepEqual(codes(failed(staleV1)), ['schema.invalid-value@palette.ramps.skin.1'], 'the rules across fields apply to version 1 too');
 assert.equal(parseJson(JSON.stringify(v1())).ok, true, 'and the same through the text reader');
 
+// Test 6 (VOL-02, D-14): the maps a project opts in to, and the tokens that glow.
+{
+  const withMaps = lock();
+  withMaps.maps = { normal: true, emissive: true, budgetMb: 64 };
+  withMaps.palette.tokens.ember = '#ff7a1a';
+  withMaps.palette.emissive = ['ember'];
+  const read6 = read(withMaps);
+  assert.equal(read6.ok, true, 'a lock with maps and an emissive token reads');
+  if (read6.ok) {
+    assert.deepEqual(read6.value.maps, { normal: true, emissive: true, budgetMb: 64 });
+    assert.deepEqual(read6.value.palette.emissive, ['ember']);
+    assert.equal(formatStyleLock(read6.value).includes('"emissive": ['), true, 'and it is written back with both');
+    const again = parseJson(formatStyleLock(read6.value));
+    assert.equal(again.ok && formatStyleLock(again.value) === formatStyleLock(read6.value), true, 'to the same text');
+  }
+  const missing = lock();
+  missing.palette.emissive = ['nope'];
+  const missingIssues = failed(missing);
+  assert.deepEqual(codes(missingIssues), ['schema.invalid-value@palette.emissive.0'], 'an emissive name that is no token is refused');
+  assert.match(missingIssues[0].hint, /nope/, 'and the hint names it');
+  const twin = lock();
+  twin.palette.tokens.ember = '#ff7a1a';
+  twin.palette.tokens.flame = '#ff7a1a';
+  twin.palette.emissive = ['ember'];
+  const twinIssues = failed(twin);
+  assert.deepEqual(codes(twinIssues), ['schema.invalid-value@palette.emissive.0'], 'an emissive token whose color another token has is refused');
+  assert.ok(twinIssues[0].hint.includes('ember') && twinIssues[0].hint.includes('flame'), 'naming both tokens');
+  const twice = lock();
+  twice.palette.tokens.ember = '#ff7a1a';
+  twice.palette.emissive = ['ember', 'ember'];
+  assert.deepEqual(codes(failed(twice)), ['schema.invalid-value@palette.emissive.1'], 'and one listed twice');
+  for (const bad of [{ normal: 'yes' }, { budgetMb: 0 }, { budgetMb: -4 }, { depth: true }]) {
+    const badMaps = lock();
+    badMaps.maps = bad;
+    assert.equal(read(badMaps).ok, false, `maps ${JSON.stringify(bad)} is refused`);
+  }
+  const none = read(lock());
+  assert.equal(none.ok && none.value.maps === undefined && none.value.palette.emissive === undefined, true, 'a lock with no maps reads with none, and writes back with none');
+  if (none.ok) assert.equal(/maps|emissive/.test(formatStyleLock(none.value)), false, 'nothing is added to the text of a lock that did not ask');
+}
+
 console.log('✨ style lock schema checks passed.\n');

@@ -44,7 +44,13 @@ const tokensOf = z.record(str, color);
 /** Ramps by name: token names from dark to light, in the order they are written. A token may be in several ramps. */
 const rampsOf = z.array(str).min(1);
 
-const palette = z.strictObject({ tokens: tokensOf, ramps: z.record(str, rampsOf) });
+/**
+ * The tokens that glow (VOL-02, D-13): names of `palette.tokens` whose color the emissive map is made of. Optional, so a lock without it is read as it always was.
+ * The names must be tokens, and each one's color must be its own: a token that shares the emissive token's color would light a region by coincidence.
+ */
+const emissive = z.array(str);
+
+const palette = z.strictObject({ tokens: tokensOf, ramps: z.record(str, rampsOf), emissive: emissive.optional() });
 
 /** The version 1 palette: the same, with the two fields version 2 dropped. */
 const paletteV1 = z.strictObject({
@@ -78,6 +84,17 @@ const light = z.union([
 
 const camera = z.strictObject({ tilt: z.number(), heightBoost: z.number().optional() });
 
+/**
+ * The maps a volume project's sheets carry besides their color (VOL-02, D-14), all opt-in: `normal` and `emissive` ask for those maps, and `budgetMb` is the
+ * texture memory one sheet and its maps may take before `inspect` warns (default 64, a 4096 x 4096 RGBA8 texture). A lock without `maps` asks for none and pays
+ * no memory for them.
+ */
+const maps = z.strictObject({
+  normal: z.boolean().optional(),
+  emissive: z.boolean().optional(),
+  budgetMb: z.number().positive().optional(),
+});
+
 const override = z.strictObject({
   /** The asset id or glob the deviation covers. */
   target: str,
@@ -95,6 +112,8 @@ const common = {
   light,
   camera,
   scale: z.strictObject({ character: z.number().positive() }),
+  /** The maps the project's sheets carry besides their color; absent means none. */
+  maps: maps.optional(),
   /** Facings of a character: 4 (default) or 8. */
   facings: z.union([z.literal(4), z.literal(8)]).optional(),
   overrides: z.array(override),
@@ -121,6 +140,22 @@ function checkTokens(
   return tokens;
 }
 
+/** The emissive tokens are tokens, are listed once, and keep a color no other token has (else that other token would light up with it). */
+function checkEmissive(palette: { tokens: Record<string, string>; emissive?: string[] }, tokens: Set<string>, ctx: z.RefinementCtx): void {
+  const seen = new Set<string>();
+  (palette.emissive ?? []).forEach((name, i) => {
+    const at = ['palette', 'emissive', i];
+    if (!tokens.has(name)) {
+      ctx.addIssue({ code: 'custom', path: at, message: `"${name}" is not a token: add it to palette.tokens or use one of its names` });
+      return;
+    }
+    if (seen.has(name)) ctx.addIssue({ code: 'custom', path: at, message: `"${name}" is listed twice: list each emissive token once` });
+    seen.add(name);
+    const twin = Object.keys(palette.tokens).find(other => other !== name && palette.tokens[other] === palette.tokens[name]);
+    if (twin) ctx.addIssue({ code: 'custom', path: at, message: `"${name}" has the same color as "${twin}" (${palette.tokens[name]}): an emissive token's color must be its own, or "${twin}" would glow wherever it is drawn. Give one of them another color` });
+  });
+}
+
 /** `style.lock.json`, version 2: the direction, the palette with its ramps, the outline, the light, the camera, the character scale, the facings and the recorded overrides. */
 export const styleLockSchema = z
   .strictObject({
@@ -130,7 +165,8 @@ export const styleLockSchema = z
     ...common,
   })
   .superRefine((lock, ctx) => {
-    checkTokens(lock, ctx);
+    const tokens = checkTokens(lock, ctx);
+    checkEmissive(lock.palette, tokens, ctx);
   });
 
 /** A version 1 lock, which only `parseStyleLock` and `validateStyleLock` read, to convert it: its palette also had `highlights` and `source`. */

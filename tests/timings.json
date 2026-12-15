@@ -15,6 +15,7 @@
   "tests/cli/direction-conformance.test.ts": 12.8,
   "tests/cli/fixtures.test.ts": 9.0,
   "tests/cli/heuristic-checks.test.ts": 17.5,
+  "tests/cli/inspect-maps.test.ts": 4.0,
   "tests/cli/layout.test.ts": 1.1,
   "tests/cli/lazy-browser.test.ts": 12.0,
   "tests/cli/lock-rerender.test.ts": 66.2,
