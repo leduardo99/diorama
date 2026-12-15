@@ -25,10 +25,13 @@ Numbers marked *Measured* are printed by `inspect`, with warnings that name the 
    - No pin limbs: at the export size, limbs are at least about 3 exported px (1.5 logical px at scale 2) wide, measured as the full width (the `width` of a `Tube` is the full width in logical px, not a radius). Add knobs at the joints and masses at the haunches or shoulders.
    - No single convex blob for a body: use a `Blob` of masses so the waist and neck tuck in.
    - Hems, edges and outlines are shaped, not a clean ellipse, unless the style is geometric on purpose.
-5. **The right sorting for each attachment.**
+   - The two or three parts that name an object are all there and readable at the exported size (SV-13): a lamp has its roof, posts and base, not a glowing blob with a lid.
+5. **The right sorting for each attachment** (rules DP-01..DP-04; `npm run rules -- show DP-02`; the recipes are in [depth and contact](../../diorama-volume/references/depth-and-contact.md)).
+   - What is inside a container (a flame in a lamp) is drawn between its far wall and its near wall or bars (DP-01). A long part sorts whole, by the side of the body it is on, not by its middle (DP-02).
    - `on` is for things that are always over their host from every side: a buckle on a belt, a knob on a lid, a boss on a shield seen from the front.
    - Things on one side of a body (a visor, a chest bib, a front apron, a shield strapped outside the arm) are sorted by depth, or switched with `cam.faces(normal)`. With `on`, they would show through the body when it turns away.
-   - Bands around a body (belts, bracelets, ribs, hoops) use `visibleArc`, so the back half never crosses the front.
+   - Bands around a body (belts, bracelets, ribs, hoops) use `visibleArc`, so the back half never crosses the front, and are painted inside the outline of the part they go round, not laid `on` it with a large bias.
+   - A mark on a round part is painted inside that part's outline and narrows toward its edge (DP-03). Where parts touch, there is a contact shadow and a closed grip (DP-04).
 6. **Cheap per frame.**
    - Skins and assets never call shape booleans (`union`, `subtract`, `intersect`) per part per frame. The engine paints form with canvas clipping for this reason.
    - *Convention:* stay under about 30 ms per cell. A character sheet has 64–96 cells and the export has a 15 s budget per asset.
@@ -47,6 +50,7 @@ These suit most styles and are what the starting theme does. Each one is shown i
 
 How to read them:
 
+- **Materials.** In `contact --gray` each material still reads (TX-03): metal has a narrow hard light and a dark side, cloth none, wood has grain, glass shows what is behind it, a glow is the brightest value.
 - **Tones.** Every material ramp has a clearly darker `dark` and a clearly lighter `lit`; adjacent materials differ in value. Hollows (openings, sockets, the inside of a pot) use a dark *color* (a `hollow` token), not ink.
 - **Lines.** A part thinner than about three line widths gets a thinner line, or none.
 - **Accent.** A small saturated color marks where the eye goes: a gem, a lamp, a flag, a status light. Use the ramp's saturated `base` with a pale core; a pale `lit` alone does not saturate.
