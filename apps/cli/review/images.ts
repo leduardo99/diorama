@@ -10,9 +10,13 @@
  * machine: the gray image uses the integer luma weights 299, 587 and 114 per mille, and a pixel is put over another with one integer rounding written
  * once (`over`). Nothing here reads the disk or the clock.
  *
+ * Two pictures of a reference are made here too (D-03): a real image brought to the height of a cell by whole numbers only (`referenceBeside`), and
+ * the two numbers SV-07 asks a reviewer to look at in a silhouette (`solidity`, `widthProfile`), measured on the pixels whose alpha is at least `SHAPE_CUTOFF`.
+ *
  * Sizes are bounded (T-02-88): a laid-out or enlarged picture whose side would pass `MAX_REVIEW_SIDE` is an error raised BEFORE its buffer is allocated.
  */
 
+import { alphaMask } from '@diorama/core/measure';
 import { decodePng } from '../png.js';
 
 /** Red, green and blue, whole numbers from 0 to 255. */
@@ -265,5 +269,191 @@ export function onionSkin(before: Picture | null, current: Picture, after: Pictu
   ghost(before, tints.before);
   ghost(after, tints.after);
   for (let i = 0; i < out.data.length; i += 4) over(out.data, i, current.data[i], current.data[i + 1], current.data[i + 2], current.data[i + 3]);
+  return out;
+}
+
+/**
+ * The picture shrunk to a `factor`th (a whole number from 1) by an integer box average: each output pixel is the mean of a `factor` by `factor` block,
+ * its colors weighted by alpha, divided once and rounded to the nearest with a half going up. A part of the picture that does not fill a block is dropped.
+ */
+export function shrunk(picture: Picture, factor: number): Picture {
+  whole('shrunk', 'factor', factor, 1);
+  const width = Math.trunc(picture.width / factor);
+  const height = Math.trunc(picture.height / factor);
+  if (width < 1 || height < 1) throw new Error(`review: shrunk: a ${picture.width}x${picture.height} picture cannot be shrunk to a ${factor}th`);
+  if (factor === 1) return oneToOne(picture);
+  const out = blank(width, height);
+  const area = factor * factor;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let alpha = 0;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      for (let dy = 0; dy < factor; dy++) {
+        for (let dx = 0; dx < factor; dx++) {
+          const at = ((y * factor + dy) * picture.width + x * factor + dx) * 4;
+          const a = picture.data[at + 3];
+          alpha += a;
+          r += picture.data[at] * a;
+          g += picture.data[at + 1] * a;
+          b += picture.data[at + 2] * a;
+        }
+      }
+      const to = (y * width + x) * 4;
+      if (alpha > 0) {
+        out.data[to] = Math.trunc((2 * r + alpha) / (2 * alpha));
+        out.data[to + 1] = Math.trunc((2 * g + alpha) / (2 * alpha));
+        out.data[to + 2] = Math.trunc((2 * b + alpha) / (2 * alpha));
+      }
+      out.data[to + 3] = Math.trunc((2 * alpha + area) / (2 * area));
+    }
+  }
+  return out;
+}
+
+/** The smallest box round every pixel with any alpha at all, or null when nothing is drawn: what a picture is once its clear margin is left out. */
+export function drawnBox(picture: Picture): { x: number; y: number; width: number; height: number } | null {
+  let left = picture.width;
+  let top = picture.height;
+  let right = -1;
+  let bottom = -1;
+  for (let y = 0; y < picture.height; y++) {
+    for (let x = 0; x < picture.width; x++) {
+      if (picture.data[(y * picture.width + x) * 4 + 3] === 0) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      bottom = y;
+    }
+  }
+  return right < 0 ? null : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 };
+}
+
+/** How a reference was brought to the height of a cell: by what whole number, and which way. */
+export interface ReferenceScale {
+  picture: Picture;
+  factor: number;
+  direction: 'enlarged' | 'shrunk' | 'as is';
+}
+
+/**
+ * A reference image brought to a height (the drawn height of a cell) by a whole number only (D-03): enlarged by `enlarged` (nearest neighbour) or shrunk by `shrunk` (box average),
+ * whichever whole factor leaves its height nearest `cellHeight` (the height to match), the smaller factor winning a tie. Never a fraction, so the pixels of the reference are not
+ * resampled into a blur. Choosing the nearest whole factor is Diorama's own: the reference may end a few pixels off the cell's height, and it is shown as it is.
+ */
+export function referenceScale(reference: Picture, cellHeight: number): ReferenceScale {
+  whole('referenceScale', 'cellHeight', cellHeight, 1);
+  const height = reference.height;
+  if (height === cellHeight) return { picture: oneToOne(reference), factor: 1, direction: 'as is' };
+  if (height < cellHeight) {
+    const low = Math.trunc(cellHeight / height);
+    const factor = cellHeight - height * low <= height * (low + 1) - cellHeight ? low : low + 1;
+    return factor === 1 ? { picture: oneToOne(reference), factor: 1, direction: 'as is' } : { picture: enlarged(reference, factor), factor, direction: 'enlarged' };
+  }
+  const most = Math.max(1, Math.min(reference.width, height));
+  const low = Math.min(most, Math.max(1, Math.trunc(height / cellHeight)));
+  const high = Math.min(most, low + 1);
+  const off = (factor: number): number => Math.abs(Math.trunc(height / factor) - cellHeight);
+  const factor = off(low) <= off(high) ? low : high;
+  return factor === 1 ? { picture: oneToOne(reference), factor: 1, direction: 'as is' } : { picture: shrunk(reference, factor), factor, direction: 'shrunk' };
+}
+
+/** The alpha, out of 255, from which a pixel counts as part of the shape when it is measured: the half of an opaque pixel (Diorama's own choice, the one `@diorama/core/measure` uses). */
+export const SHAPE_CUTOFF = 128;
+
+/** How many parts of its height the shape's width is read in. */
+export const WIDTH_BINS = 8;
+
+/** The cross product of the turns `o` to `a` and `o` to `b`: positive for a left turn, zero for points on a line. */
+const cross = (o: readonly [number, number], a: readonly [number, number], b: readonly [number, number]): number => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+
+/** The convex hull of points, as the corners in order (Andrew's monotone chain, whole numbers). */
+function hullOf(points: [number, number][]): [number, number][] {
+  const sorted = [...points].sort((p, q) => p[0] - q[0] || p[1] - q[1]);
+  const half = (list: [number, number][]): [number, number][] => {
+    const out: [number, number][] = [];
+    for (const p of list) {
+      while (out.length >= 2 && cross(out[out.length - 2], out[out.length - 1], p) <= 0) out.pop();
+      out.push(p);
+    }
+    out.pop();
+    return out;
+  };
+  return [...half(sorted), ...half([...sorted].reverse())];
+}
+
+/** The rounding of a measure written to the review's JSON: three decimals, from whole-number sums, so the same picture writes the same text. */
+const round3 = (value: number): number => Math.round(value * 1000) / 1000;
+
+/**
+ * The first proxy of SV-07: how much of the smallest convex shape around the drawn pixels is drawn, `area / convex hull area`, from 0 to 1. A disc is near 1,
+ * an L or a star much less; a figure of pins and a ball is low because the hull spans the pins. The hull goes around the pixels' corners, so a rectangle is exactly 1.
+ * Pixels count from alpha `SHAPE_CUTOFF`. Null for a picture with nothing drawn.
+ */
+export function solidity(picture: Picture): number | null {
+  const mask = alphaMask(picture, SHAPE_CUTOFF);
+  let area = 0;
+  const corners: [number, number][] = [];
+  for (let y = 0; y < picture.height; y++) {
+    let first = -1;
+    let last = -1;
+    for (let x = 0; x < picture.width; x++) {
+      if (mask[y * picture.width + x] === 0) continue;
+      area++;
+      if (first < 0) first = x;
+      last = x;
+    }
+    if (first >= 0) corners.push([first, y], [first, y + 1], [last + 1, y], [last + 1, y + 1]);
+  }
+  if (area === 0) return null;
+  const hull = hullOf(corners);
+  let twice = 0;
+  for (let i = 0; i < hull.length; i++) {
+    const [x0, y0] = hull[i];
+    const [x1, y1] = hull[(i + 1) % hull.length];
+    twice += x0 * y1 - x1 * y0;
+  }
+  return round3((2 * area) / Math.abs(twice));
+}
+
+/**
+ * The second proxy of SV-07: the width of the shape along its height, in `bins` parts from the top of its box to the bottom, each the mean count of drawn pixels
+ * of a row of that part over the width of the box, from 0 to 1. A rectangle reads 1 in every part; a figure with a head, a body and thin legs shows the
+ * narrowing. The parts have whole-number bounds (`floor(i * height / bins)`); a shape shorter than `bins` rows has one part per row. Empty for a picture
+ * with nothing drawn.
+ */
+export function widthProfile(picture: Picture, bins: number = WIDTH_BINS): number[] {
+  whole('widthProfile', 'bins', bins, 1);
+  const mask = alphaMask(picture, SHAPE_CUTOFF);
+  const counts: number[] = [];
+  let top = -1;
+  let left = picture.width;
+  let right = -1;
+  for (let y = 0; y < picture.height; y++) {
+    let count = 0;
+    for (let x = 0; x < picture.width; x++) {
+      if (mask[y * picture.width + x] === 0) continue;
+      count++;
+      if (x < left) left = x;
+      if (x > right) right = x;
+    }
+    if (count > 0 && top < 0) top = y;
+    counts.push(count);
+  }
+  if (top < 0) return [];
+  let bottom = counts.length - 1;
+  while (counts[bottom] === 0) bottom--;
+  const rows = counts.slice(top, bottom + 1);
+  const parts = Math.min(bins, rows.length);
+  const span = right - left + 1;
+  const out: number[] = [];
+  for (let i = 0; i < parts; i++) {
+    const from = Math.trunc((i * rows.length) / parts);
+    const to = Math.trunc(((i + 1) * rows.length) / parts);
+    let sum = 0;
+    for (let y = from; y < to; y++) sum += rows[y];
+    out.push(round3(sum / ((to - from) * span)));
+  }
   return out;
 }
