@@ -27,7 +27,8 @@ import {
 } from '@diorama/draw';
 import type { Camera } from './camera.js';
 import { Frame3 } from './frame.js';
-import { add3, cross3, dot3, len3, mix3, norm3, scale3, sub3, UP, vec3, type Vec3 } from './vec3.js';
+import { cameraNormal, encodeNormal, idColorOf, loftMesh, NEUTRAL_NORMAL, type MapPass, type MapTarget, type MeshTriangle } from './maps.js';
+import { add3, cross3, dot3, len3, lerp3, mix3, norm3, scale3, sub3, UP, vec3, type Vec3 } from './vec3.js';
 
 /** A width that follows a part's thickness: `ratio` of it, kept within [min, max] world units. */
 export interface FormWidth {
@@ -251,6 +252,11 @@ export function rampTone(ramp: ShadeRamp, t: number, bands: 0 | 2 | 3 = 3): stri
 export interface Piece {
   depth: number;
   draw: (ctx: CanvasRenderingContext2D) => void;
+  /**
+   * Optional: the same piece in the normal or the id pass (VOL-02): it fills the pixels the piece covers with the pass's value. A piece without it is filled flat
+   * (a normal that faces the viewer, or its part's id color) wherever its `draw` covers.
+   */
+  map?: (target: MapTarget, pass: MapPass) => void;
 }
 
 /** Anything a `Stage` can sort and draw. */
@@ -264,6 +270,11 @@ export interface Placed {
    * wrap or touch other parts (a band around a lid) sort correctly face by face.
    */
   pieces?(cam: Camera, style: unknown): Piece[];
+  /**
+   * Optional: draws the item in the normal or the id pass, over the pixels `draw` covers. An item without it is filled flat in those passes (a normal that
+   * faces the viewer, or its part's id color).
+   */
+  drawMap?(target: MapTarget, cam: Camera, pass: MapPass): void;
   /** Optional: where the item stands on the ground (z is ignored), used to sort whole objects. */
   ground?(): Vec3;
   /** Optional: projected outline. */
@@ -427,6 +438,7 @@ export class Solid implements Placed {
       const pts = face.points.map(p => cam.project(p));
       return {
         depth: cam.depth(centroid3(face.points)),
+        map: (target: MapTarget, pass: MapPass) => target.fillPolygon(pts, flatValue(cam, pass, face.normal)),
         draw: (ctx: CanvasRenderingContext2D) => {
           const shape = Polygon.fromPoints(pts);
           const tone = toneOf(cam, style, face.normal);
@@ -479,6 +491,16 @@ export class Solid implements Placed {
     }
     return map;
   }
+}
+
+/** The bytes a flat surface with this world normal takes in a map pass: its normal in camera space, or its part's id color. */
+function flatValue(cam: Camera, pass: MapPass, normal: Vec3): [number, number, number] {
+  return pass.kind === 'id' ? idColorOf(pass.part) : encodeNormal(cameraNormal(cam, normal), pass.convention);
+}
+
+/** The flat cap of a round volume, as `Round.draw` shapes it. */
+function capShapeOf(cam: Camera, cap: Face): Shape {
+  return Polygon.fromPoints(convexHull(cap.points.map(p => cam.project(p)))).smooth(1);
 }
 
 /** Faces whose normals differ by more than ~30° meet at a crease, which gets an edge line. */
@@ -595,10 +617,38 @@ export class Round implements Placed {
     }
   }
 
+  /** @internal The triangles of the surface, with a normal at each vertex, for the normal pass. */
+  mesh(cam: Camera): MeshTriangle[] {
+    return loftMesh(cam, this.sections.map(ringPoints));
+  }
+
+  drawMap(target: MapTarget, cam: Camera, pass: MapPass): void {
+    const silhouette = this.silhouette(cam);
+    const caps = this.caps.filter(cap => cam.faces(cap.normal));
+    if (pass.kind === 'id') {
+      const id = idColorOf(pass.part);
+      target.fillShape(silhouette, id);
+      for (const cap of caps) target.fillShape(capShapeOf(cam, cap), id);
+      return;
+    }
+    // The silhouette first, flat, so the form covers what is behind it right out to its edge; then the surface's own normals over it.
+    target.fillShape(silhouette, NEUTRAL_NORMAL);
+    target.beginDepth(silhouette.bounds);
+    target.mesh(this.mesh(cam), pass.convention);
+    for (const cap of caps) target.fillShape(capShapeOf(cam, cap), flatValue(cam, pass, cap.normal));
+  }
+
   outlines(cam: Camera): Shape[] {
     return [this.silhouette(cam)];
   }
 }
+
+/** Sections of a tube's centerline for its mesh: a Catmull-Rom curve through the points (a line for two), this many samples to a segment. */
+const TUBE_SAMPLES = 5;
+/** Points round a tube's cross-section in its mesh. */
+const TUBE_SIDES = 12;
+/** The rings that round the end of a tube, as the angle from its axis: the last is the tip. */
+const TUBE_CAP_ANGLES = [0.35, 0.8, 1.2, Math.PI / 2];
 
 /**
  * A tapered tube through world points (limbs, ropes, horns, handles, branches): the
@@ -638,6 +688,61 @@ export class Tube implements Placed {
     paintForm(ctx, cam, [this.silhouette(cam)], style);
   }
 
+  /** @internal The triangles of the surface, with a normal at each vertex, for the normal pass: circles round the centerline, the width of the tube. */
+  mesh(cam: Camera): MeshTriangle[] {
+    const pts = this.points;
+    if (pts.length < 2) return [];
+    const samples: Vec3[] = [];
+    if (pts.length === 2) {
+      for (let i = 0; i <= TUBE_SAMPLES; i++) samples.push(lerp3(pts[0], pts[1], i / TUBE_SAMPLES));
+    } else {
+      for (let k = 0; k < pts.length - 1; k++) {
+        const [p0, p1, p2, p3] = [pts[Math.max(0, k - 1)], pts[k], pts[k + 1], pts[Math.min(pts.length - 1, k + 2)]];
+        for (let i = 0; i < TUBE_SAMPLES; i++) {
+          const t = i / TUBE_SAMPLES;
+          const at = (a: number, b: number, c: number, d: number) => 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
+          samples.push(vec3(at(p0.x, p1.x, p2.x, p3.x), at(p0.y, p1.y, p2.y, p3.y), at(p0.z, p1.z, p2.z, p3.z)));
+        }
+      }
+      samples.push(pts[pts.length - 1]);
+    }
+    const w = this.width;
+    const radiusAt = (t: number) => Math.max(0.01, (typeof w === 'number' ? w : typeof w === 'function' ? w(t) : w.start + (w.end - w.start) * t) / 2);
+    const tangent = (i: number) => norm3(sub3(samples[Math.min(samples.length - 1, i + 1)], samples[Math.max(0, i - 1)]));
+    // A frame that does not twist along the tube: each normal is the last one made square with the new tangent.
+    const t0 = tangent(0);
+    let side = norm3(cross3(t0, Math.abs(t0.z) < 0.9 ? UP : vec3(1, 0, 0)));
+    const ringAt = (center: Vec3, radius: number, a: Vec3, b: Vec3): Vec3[] =>
+      Array.from({ length: TUBE_SIDES }, (_, k) => mix3([center, 1], [a, Math.cos((k / TUBE_SIDES) * Math.PI * 2) * radius], [b, Math.sin((k / TUBE_SIDES) * Math.PI * 2) * radius]));
+    const body: Vec3[][] = [];
+    const frames: { a: Vec3; b: Vec3; t: Vec3 }[] = [];
+    samples.forEach((c, i) => {
+      const t = tangent(i);
+      side = norm3(sub3(side, scale3(t, dot3(side, t))));
+      const b = cross3(t, side);
+      frames.push({ a: side, b, t });
+      body.push(ringAt(c, radiusAt(i / (samples.length - 1)), side, b));
+    });
+    const first = frames[0];
+    const last = frames[frames.length - 1];
+    const r0 = radiusAt(0);
+    const r1 = radiusAt(1);
+    const startCap = TUBE_CAP_ANGLES.map(phi => ringAt(sub3(samples[0], scale3(first.t, r0 * Math.sin(phi))), Math.max(0.01, r0 * Math.cos(phi)), first.a, first.b)).reverse();
+    const endCap = TUBE_CAP_ANGLES.map(phi => ringAt(add3(samples[samples.length - 1], scale3(last.t, r1 * Math.sin(phi))), Math.max(0.01, r1 * Math.cos(phi)), last.a, last.b));
+    return loftMesh(cam, [...startCap, ...body, ...endCap]);
+  }
+
+  drawMap(target: MapTarget, cam: Camera, pass: MapPass): void {
+    const silhouette = this.silhouette(cam);
+    if (pass.kind === 'id') {
+      target.fillShape(silhouette, idColorOf(pass.part));
+      return;
+    }
+    target.fillShape(silhouette, NEUTRAL_NORMAL);
+    target.beginDepth(silhouette.bounds);
+    target.mesh(this.mesh(cam), pass.convention);
+  }
+
   outlines(cam: Camera): Shape[] {
     return [this.silhouette(cam)];
   }
@@ -675,6 +780,21 @@ export class Blob implements Placed {
     // seams do not show, and an overlap is dark only where all parts are in shadow.
     const parts = this.outlines(cam);
     paintForm(ctx, cam, parts, style, () => (parts.length === 1 ? parts[0] : parts[0].union(parts.slice(1))));
+  }
+
+  drawMap(target: MapTarget, cam: Camera, pass: MapPass): void {
+    const silhouettes = this.outlines(cam);
+    if (pass.kind === 'id') {
+      for (const s of silhouettes) target.fillShape(s, idColorOf(pass.part));
+      return;
+    }
+    for (const s of silhouettes) target.fillShape(s, NEUTRAL_NORMAL);
+    // The parts of a mass hide each other by depth, in one depth buffer: a rump and a ribcage meet in a seam of normals, with no line between.
+    const bounds = silhouettes.map(s => s.bounds);
+    const x0 = Math.min(...bounds.map(b => b.x));
+    const y0 = Math.min(...bounds.map(b => b.y));
+    target.beginDepth({ x: x0, y: y0, width: Math.max(...bounds.map(b => b.x + b.width)) - x0, height: Math.max(...bounds.map(b => b.y + b.height)) - y0 });
+    for (const part of this.parts) target.mesh(part.mesh(cam), pass.convention);
   }
 
   outlines(cam: Camera): Shape[] {
@@ -756,6 +876,11 @@ export class Decal implements Placed {
   draw(ctx: CanvasRenderingContext2D, cam: Camera, style: ShapeStyle | ShapeStyleOptions): void {
     if (!this.visible(cam)) return;
     this.projected(cam).draw(ctx, style);
+  }
+
+  /** A decal is flat: in the normal pass it has the normal of the surface it lies on, so it lights as that surface does. */
+  drawMap(target: MapTarget, cam: Camera, pass: MapPass): void {
+    if (this.visible(cam)) target.fillShape(this.projected(cam), flatValue(cam, pass, this.normal));
   }
 }
 

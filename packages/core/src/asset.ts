@@ -9,6 +9,12 @@ import { BAYER_4X4 } from './noise.js';
 /** Output file format of an exported asset. */
 export type AssetFormat = 'png' | 'jpeg';
 
+/**
+ * What a render draws (D-13): the `color` picture a sheet is, the `normal` map of its volumes (a unit normal in each pixel, in camera space) or the
+ * `id` map (each part one flat color). A render with no pass is a color render.
+ */
+export type RenderPass = 'color' | 'normal' | 'id';
+
 /** Context passed to an asset's `render` function: its size, scale, format and frame. */
 export interface AssetRenderContext {
   /** Logical width of one frame. The exported image is `width × scale` (times `frames` across, for a strip). */
@@ -45,6 +51,12 @@ export interface AssetRenderContext {
   facing?: number;
   /** Name of the current direction: "S", "SW", "W", ... (8), "S", "W", "N", "E" (4), or "D<index>". */
   directionName?: string;
+  /**
+   * The pass this render draws, `'color'` when absent. A volume `Stage` takes it as its second argument (`stage.draw(ctx, context)`), so one drawing
+   * gives the sheet, its normal map and its id map through the same pieces, with the same depth and occlusion. Only a sheet that opts in to maps is asked
+   * for another pass; every other sheet draws in color, as it always did.
+   */
+  pass?: RenderPass;
 }
 
 /**
