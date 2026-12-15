@@ -1,5 +1,5 @@
 /**
- * The drawings of the lit fixture: a ball and a lamp, each drawn with `stage.draw(ctx, context)` so the exporter's second render of the sheet gives its normal map,
+ * The drawings of the lit fixture: a ball, a lamp and a turntable of boxes, each drawn with `stage.draw(ctx, context)` so the exporter's second render of the sheet gives its normal map,
  * and nothing else on the canvas (a map pass reads the canvas and writes it back). The lamp's bulb is one flat piece in the emissive token `glow`, which the exporter
  * derives the emissive map from. The sphere test of the Phaser bench (tests/phaser/lit.test.ts) lights the ball from every side.
  */
@@ -35,6 +35,21 @@ export const lamp = defineAsset({
       const at = cam.project(vec3(0, 0, 70));
       Polygon.circle(9, { cx: at.x, cy: at.y }).fill(c, PALETTES.glow);
     });
+    stage.draw(ctx, { pass });
+  },
+});
+
+/**
+ * A box in clay turned to four facings, on two frames (it rises on the second): a sheet of eight cells, so a picture larger than a renderer's textures is cut in bands of whole
+ * cells and every cell has its own normals (the faces turn with the facing).
+ */
+export const turntable = defineAsset({
+  ...PROP,
+  frames: 2,
+  directions: 4,
+  render({ ctx, pass, facing = Math.PI / 2, frameIndex }) {
+    const stage = new Stage(CAMERA.at(PROP.pivot));
+    stage.object().add(Solid.box(Frame3.facing(vec3(0, 0, 4 * frameIndex), facing), 28, 28, 28), VOLUMES.clay);
     stage.draw(ctx, { pass });
   },
 });

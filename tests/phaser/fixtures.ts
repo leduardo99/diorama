@@ -165,7 +165,7 @@ function clipSheet(index: number, packed: boolean): { atlas: Atlas; png: Buffer 
   const atlas: Atlas = {
     meta: {
       project: 'smoke', mode: 'directions', frameCount: clip.frames, directions: DIRS, directionFacings: FACINGS, pivot: { x: PIVOT.x, y: PIVOT.y },
-      frameWidth: CELL.width, frameHeight: CELL.height, fps: clip.fps, width, height, scale: SCALE, image: `${clip.key}.png`,
+      frameWidth: CELL.width, frameHeight: CELL.height, fps: clip.fps, width, height, scale: SCALE, image: `${clip.key}.png`, filter: 'nearest',
       data: { role: 'character', contract: 1, skeleton: 'humanoid', key: clip.key, action: clip.kind, clipKind: clip.category, loop: clip.category !== 'action', hold: false, groundSpeed: clip.groundSpeed ?? 0, events: clip.events ?? [], sockets, character: manifest },
     },
     frames,
@@ -217,7 +217,7 @@ function effectSheet(seed: number, effect: Record<string, unknown>, size: number
   const atlas: Atlas = {
     meta: {
       project: 'smoke', mode: rows > 1 ? 'directions' : 'strip', frameCount, ...(rows > 1 ? { directions, directionFacings: FACINGS } : {}), pivot: { x: size / 2, y: size / 2 },
-      frameWidth: size, frameHeight: size, fps: Number(effect.fps), width: frameCount * size, height: rows * size, scale: SCALE, image: `${effect.id}.png`,
+      frameWidth: size, frameHeight: size, fps: Number(effect.fps), width: frameCount * size, height: rows * size, scale: SCALE, image: `${effect.id}.png`, filter: 'nearest',
       data: { role: 'vfx', contract: 1, effect: { layer: 'air', height: 0, size: 10, directions: rows, ...effect } as never },
     },
     frames,
@@ -237,7 +237,7 @@ export function panelPixel(x: number, y: number): Rgba {
   return sx === 1 ? [200, 100 + y * 9, 50, 255] : [100 + x * 9, 200, 50, 255];
 }
 const panel: Atlas = {
-  meta: { project: 'smoke', mode: 'strip', frameCount: 1, frameWidth: PANEL.size, frameHeight: PANEL.size, width: PANEL.size, height: PANEL.size, scale: 1, image: 'panel.png', data: { role: 'ui', contract: 1, kind: 'panel', nineSlice: { left: PANEL.inset, top: PANEL.inset, right: PANEL.inset, bottom: PANEL.inset }, states: ['normal'] } },
+  meta: { project: 'smoke', mode: 'strip', frameCount: 1, frameWidth: PANEL.size, frameHeight: PANEL.size, width: PANEL.size, height: PANEL.size, scale: 1, image: 'panel.png', filter: 'nearest', data: { role: 'ui', contract: 1, kind: 'panel', nineSlice: { left: PANEL.inset, top: PANEL.inset, right: PANEL.inset, bottom: PANEL.inset }, states: ['normal'] } },
   frames: { frame_0: { x: 0, y: 0, width: PANEL.size, height: PANEL.size } },
 };
 

@@ -15,6 +15,7 @@ export interface BenchProject {
 const WORDS = {
   en: {
     title: 'Phaser test bench',
+    lit: 'Lit scene: a light circles the ball (normal map), the lamp glows (emissive map). Space stops it.',
     project: 'Project',
     characters: 'Characters',
     projects: 'Projects',
@@ -26,6 +27,7 @@ const WORDS = {
   },
   'pt-BR': {
     title: 'Bancada de testes do Phaser',
+    lit: 'Cena iluminada: uma luz gira em volta da bola (mapa de normais), a lâmpada brilha (mapa emissivo). A barra de espaço para a luz.',
     project: 'Projeto',
     characters: 'Personagens',
     projects: 'Projetos',
@@ -109,6 +111,20 @@ export function renderFooter(footer: HTMLElement, lang: Lang, projects: BenchPro
   viewer.textContent = words.viewer;
   const middle = project ? [projectSelect(projects, project, words.project), characterLinks(project, character, words.characters)] : [];
   footer.replaceChildren(title, ...middle, viewer);
+}
+
+/** The footer of the lit scene (`?scene=lit`): the bench's name, what to look at, and the way back to the viewer. */
+export function renderLitFooter(footer: HTMLElement, lang: Lang) {
+  const words = WORDS[lang];
+  const title = document.createElement('strong');
+  title.textContent = words.title;
+  const hint = document.createElement('span');
+  hint.textContent = words.lit;
+  const viewer = document.createElement('a');
+  viewer.className = 'viewer';
+  viewer.href = '/viewer/';
+  viewer.textContent = words.viewer;
+  footer.replaceChildren(title, hint, viewer);
 }
 
 /** What the page says in place of the canvas when there is nothing to play, with the links that lead to something. */

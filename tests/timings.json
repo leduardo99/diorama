@@ -1,5 +1,6 @@
 {
   "tests/cli/atlas-lock-hash.test.ts": 0.3,
+  "tests/cli/atlas-maps.test.ts": 12.0,
   "tests/cli/atlas-schema.test.ts": 21.6,
   "tests/cli/chromium-bundle.test.ts": 15.0,
   "tests/cli/cli-contact.test.ts": 70.9,
@@ -46,6 +47,7 @@
   "tests/engine/volume-passes.test.ts": 3.0,
   "tests/engine/volume.test.ts": 0.4,
   "tests/phaser/lifecycle.test.ts": 3.7,
+  "tests/phaser/lit.test.ts": 25.0,
   "tests/phaser/loader.test.ts": 0.1,
   "tests/phaser/smoke.test.ts": 3.4,
   "tests/phaser/standalone.test.ts": 6.8,
