@@ -145,7 +145,7 @@ export const SHAPE_STYLES = {
 
 /**
  * 2.5D view shared by every volume asset of the project (props, scenery, characters):
- * Hades-like 3/4 tilt, one light from the upper left. Place it per asset with `CAMERA.at(origin)`.
+ * Hades-like 3/4 tilt, one light, read from the style lock (`sw`). Place it per asset with `CAMERA.at(origin)`.
  */
 /**
  * Line hierarchy of every volume asset: one ink contour around each object (heavy, outside) and
