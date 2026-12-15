@@ -1,7 +1,7 @@
 /**
- * Theme of the volume-bad fixture: the colors of style.lock.json (the one place a color is written) and the one stroke its drawing
- * uses. The structure is the one every project has (PALETTES -> RAMPS -> STROKES); the materials and the camera are left out, because
- * the one prop here is drawn without them on purpose (see pillow.ts).
+ * Theme of the volume-bad fixture: the colors of style.lock.json (the one place a color is written) and the one stroke its drawings
+ * use. The structure is the one every project has (PALETTES -> RAMPS -> STROKES); the materials and the camera are left out, because
+ * the props here are drawn without them on purpose (see pillow.ts and lantern.ts).
  */
 
 import { tokensOf } from '@diorama/core';

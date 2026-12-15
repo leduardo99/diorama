@@ -1,6 +1,7 @@
 {
   "project": "volume-bad",
   "findings": [
-    { "rule": "LT-02", "sheet": "props/pillow", "cell": 0 }
+    { "rule": "LT-02", "sheet": "props/pillow", "cell": 0 },
+    { "rule": "LT-05", "sheet": "style.lock.json", "cell": 0 }
   ]
 }

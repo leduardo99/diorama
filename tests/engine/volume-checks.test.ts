@@ -94,7 +94,7 @@ function sphere(size: number, radius: number): { color: Uint8Array; normal: Uint
 }
 
 /** A sheet of `cells` cells in a row, each `size` wide, written at `scale`, all holding the same sphere; `edit` changes the normal map. */
-function sheetOf(cells: number, size: number, scale: number, edit: (normal: Uint8Array, width: number) => void, convention: string | undefined = 'y-up') {
+function sheetOf(cells: number, size: number, scale: number, edit: (normal: Uint8Array, width: number) => void, convention: string | null = 'y-up') {
   const one = sphere(size, size / 2 - 3);
   const width = size * cells;
   const color = new Uint8Array(width * size * 4);
@@ -115,7 +115,7 @@ function sheetOf(cells: number, size: number, scale: number, edit: (normal: Uint
     cells: Array.from({ length: cells }, (_, index) => ({ index, frame: index, x: index * size, y: 0, width: size, height: size })),
     atlas: null,
     lock: null,
-    maps: { normal: { pixels: normal, convention } },
+    maps: { normal: { pixels: normal, convention: convention ?? undefined } },
   };
   return input;
 }
@@ -148,7 +148,7 @@ function sheetOf(cells: number, size: number, scale: number, edit: (normal: Uint
   assert.equal(dirty[0].threshold, `${MAP_LIMITS.neutral.join(',')} within ${MAP_LIMITS.neutralTolerance} per channel`);
 
   // The map says which way its Y runs, or it is refused; and it has the sheet's size.
-  assert.equal(normalMapValid.run(sheetOf(1, 32, 1, () => {}, undefined)).length, 1, 'a map with no convention is a finding');
+  assert.equal(normalMapValid.run(sheetOf(1, 32, 1, () => {}, null)).length, 1, 'a map with no convention is a finding');
   assert.deepEqual(normalMapValid.run(sheetOf(1, 32, 1, () => {}, 'y-down')), [], 'y-down is a convention');
   const wrong = sheetOf(1, 32, 1, () => {});
   wrong.maps = { normal: { pixels: new Uint8Array(16 * 16 * 4), convention: 'y-up' } };

@@ -1,0 +1,51 @@
+{
+  "id": "LT-05",
+  "title": "Keep a glow out of the shading ramps",
+  "statement": "A color the emissive map is made of belongs to no shading ramp: a glow is drawn flat, and the scene's light never shades it.",
+  "why": "The emissive map says which pixels glow, and Diorama derives it by matching colors: a pixel glows when its color is the color of a token the style lock lists in palette.emissive (an ember, an eye, a rune), within two steps of a byte per channel. A shading ramp does the opposite job: the light of the lock picks one of its steps for each face of a form. A ramp that holds an emissive token, or a color within that tolerance of it, ties the glow to the light: only the faces whose step is that color glow in the map, the faces on the other steps are shaded like any lit surface, and turning the form or moving the light switches parts of the glow on and off. A glow reads as light only when it is one flat color wherever it is drawn. Game engines treat emission as its own term: the three.js material documentation calls the emissive color essentially a solid color unaffected by other lighting, and the glTF specification gives the emissive texture and factor as the light the material emits, a term of its own beside the surface color. The idea comes from those sources; that the check also catches a near color, and every number, is Diorama's own convention. The check reads only the style lock, once for the project; drawing the glow flat is left to the drawing, and the emissive map keeps the color render's alpha, so a glow stays inside the picture.",
+  "tier": "A1",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "emissive",
+      "glow",
+      "light",
+      "lamp",
+      "ember",
+      "eye",
+      "rune",
+      "ramp",
+      "palette",
+      "lighting",
+      "night",
+      "normal",
+      "map"
+    ]
+  },
+  "check": "emissive-in-ramp",
+  "threshold": "no step of any ramp is an emissive token or within 2 per channel of one",
+  "fix": "Take the emissive token out of the ramp and draw the glow as a flat fill of its own; if a lit step must look like the glow, give it a color more than 2 per channel from every emissive token.",
+  "sources": [
+    {
+      "title": "MeshStandardMaterial (three.js documentation)",
+      "author": "three.js authors",
+      "url": "https://threejs.org/docs/pages/MeshStandardMaterial.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "MIT"
+    },
+    {
+      "title": "glTF 2.0 Specification, section 3.9 Additional Textures (normal and emissive)",
+      "author": "The Khronos Group",
+      "url": "https://registry.khronos.org/glTF/specs/2.0/glTF-2.0.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright 2013-2021 The Khronos Group Inc.; reproduction restricted"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}
