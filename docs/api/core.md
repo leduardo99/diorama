@@ -29,6 +29,7 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
   - [`rampOf`](#rampof)
 - [Types & Interfaces](#types--interfaces)
   - [`AssetFormat`](#assetformat)
+  - [`RenderPass`](#renderpass)
   - [`AssetRenderContext`](#assetrendercontext)
   - [`Drawable`](#drawable)
   - [`AntialiasingMode`](#antialiasingmode)
@@ -306,6 +307,15 @@ Output file format of an exported asset.
 type AssetFormat = "png" | "jpeg"
 ```
 
+### `RenderPass`
+
+What a render draws (D-13): the `color` picture a sheet is, the `normal` map of its volumes (a unit normal in each pixel, in camera space) or the
+`id` map (each part one flat color). A render with no pass is a color render.
+
+```ts
+type RenderPass = "color" | "normal" | "id"
+```
+
 ### `AssetRenderContext`
 
 Context passed to an asset's `render` function: its size, scale, format and frame.
@@ -340,6 +350,8 @@ interface AssetRenderContext {
   facing?: number;
   /** Name of the current direction: "S", "SW", "W", ... (8), "S", "W", "N", "E" (4), or "D<index>". */
   directionName?: string;
+  /** The pass this render draws, `'color'` when absent. A volume `Stage` takes it as its second argument (`stage.draw(ctx, context)`), so one drawing gives the sheet, its normal map and its id map through the same pieces, with the same depth and occlusion. Only a sheet that opts in to maps is asked for another pass; every other sheet draws in color, as it always did. */
+  pass?: RenderPass;
 }
 ```
 
@@ -403,6 +415,8 @@ interface FullRenderContext {
   facing?: number;
   /** Name of the current direction: "S", "SW", "W", ... (8), "S", "W", "N", "E" (4), or "D<index>". */
   directionName?: string;
+  /** The pass this render draws, `'color'` when absent. A volume `Stage` takes it as its second argument (`stage.draw(ctx, context)`), so one drawing gives the sheet, its normal map and its id map through the same pieces, with the same depth and occlusion. Only a sheet that opts in to maps is asked for another pass; every other sheet draws in color, as it always did. */
+  pass?: RenderPass;
 }
 ```
 
@@ -468,6 +482,8 @@ interface AssetDefinition {
   /** Alpha cutoff threshold (0-255, default 128) used by 'none' */
   alphaThreshold?: number;
   render: (root: HTMLElement, context: AssetRenderContext) => void | Promise<void>;
+  /** Optional custom asset identifier */
+  id?: string;
   /** Logical width of one frame (the whole asset when `frames` is 1). Sizes are logical: the exported image is `width × scale` per frame, so `width: 96, scale: 2` exports 192 px. */
   width: number;
   /** Logical height of one frame. The exported image is `height × scale`. */
@@ -486,8 +502,6 @@ interface AssetDefinition {
   data?: Record<string, unknown>;
   /** Optional custom output name (defaults to file basename) */
   name?: string;
-  /** Optional custom asset identifier */
-  id?: string;
 }
 ```
 
