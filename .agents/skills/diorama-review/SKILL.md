@@ -65,6 +65,17 @@ Then make a review sheet with `npm run contact -- <file.png>`: it lays every cel
 
 To judge a piece beside real art, add `--reference <png>`: `npm run review -- <project> <sheet> --reference projects/<project>/ref/art.png` writes `review/<sheet>.reference.png`, the first frame of the sheet beside the reference on the same flat ground. The reference is a PNG inside the repository or the project (a relative path is read from the repository root; anything else, a file past 4096 px on a side or a file that is not a PNG is refused), its clear margin is cut, and it is enlarged or shrunk by a whole number to the drawn height of the frame, so its pixels are not blurred. Use art you may keep (CC0 or your own), and never art from a commercial game. `--json` prints the images and, for each facing, two numbers to look at with the silhouette image (rule `SV-07`: does each form have a body, or is it a slab or a mannequin with pin limbs): the solidity (drawn area over the area of its convex hull) and the width profile (how much of the width of its box is drawn, in eight parts from top to bottom). They are a prompt for looking, never a pass or a fail; a tree is low in solidity and a crate high, by design.
 
+Ask these in every facing and across the filmstrip (rules DP-01..DP-04, TX-03, SV-13; `npm run rules -- show <id>`):
+
+- **What is inside?** It is drawn between the far wall and the near wall, not on top of the container.
+- **What is in front?** The nearer part covers the farther one; nothing cuts through anything else.
+- **Does a part that moves pass through the body?** A swinging hand or limb stays outside the widest part of the body in every frame; a hand that vanishes and comes back during a walk is inside it.
+- **Do the parts that should read apart have clear space?** A held part whose end stands right behind the head, or whose lantern covers the hand or the chest, is a fault even when the order is right: look at all 8 facings.
+- **What touches?** A darker band under what hangs over, a closed hand, no gap or floating.
+- **What is it made of?** Look at `--gray`: metal, cloth, wood, glass and a glow still differ.
+- **Is it all there?** The two or three parts that name the object are readable at the exported size.
+- **Does anything blink?** Across the frames the order of two parts, or a tone, changes only when something really changes.
+
 Then look at the sheet itself: review **every row** of a direction sheet, not only the first. For each facing check that the primary feature is visible, front and back are distinguishable, and the light falls on the same side as in the other assets of the project. For animation, compare consecutive frames for pops and the last frame against the first for the loop seam. Crop and zoom the parts that move, and compare before and after side by side when you change something (next paragraph). Measure what you claim fixed: a number from `inspect` or a zoomed side-by-side per direction, not a glance at the whole sheet.
 
 To compare two sheets, add `--with <b.png>`: `npm run contact -- <a.png> --with <b.png>` draws the same rows and frames of `b.png` as a second band directly below `a.png`, separated by a 2 px line, with the cells in the same columns, so frame 3 of one sits under frame 3 of the other. `--rows`, `--frames`, `--zoom`, `--gray` and `--bg` apply to both bands. Without `--rows`, the second sheet shows the directions of the first, in its order (it fails and names the way out if it lacks one). Use it for:

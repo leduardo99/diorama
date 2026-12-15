@@ -1,0 +1,68 @@
+{
+  "id": "DP-01",
+  "title": "What is inside is drawn inside",
+  "statement": "What is inside a container (a flame in a lamp, a drink in a glass) is drawn after its far wall and before its near wall, so the container passes in front of it.",
+  "why": "Sources: Wikipedia's page on depth perception says that when one object partly blocks the view of another, people see the blocking one as closer; its page on the painter's algorithm says that a picture is built by sorting the parts by depth and drawing them from the farthest to the closest; James Gurney's post on reflections and transparency says that where a reflection in a window crosses an object seen through it, the colors and values of the two are added together. A flat mark added after the whole container breaks this: it covers the near bars or the near wall and the content looks stuck on top instead of inside. Everything below is Diorama's own convention. Draw a container in this order: the far wall or far bars, a dark hollow, the content (the light, then the flame), the near bars or glass, then the roof and the base. Paint the content inside the outline of the hollow, so no part of it can pass the container's edge. Order the container's parts by a fixed step in one list, not by where each part's middle happens to fall. The order of the layers is the same in every facing, but which post or bar belongs to which layer changes with the facing: a post whose outer side faces the camera is a near post and goes after the content, any other is a far post and goes before it. Decide it for each post in each facing (`cam.faces(f.dir(cos a, sin a, 0))`), never once for the whole sheet. Look at the one-to-one image in every facing: the content stays inside the walls, and at least one near part crosses over it. The gray image shows the same: the bars are darker than the light behind them.",
+  "tier": "J",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "inside",
+      "container",
+      "lamp",
+      "lantern",
+      "flame",
+      "fire",
+      "glass",
+      "jar",
+      "bottle",
+      "cage",
+      "bars",
+      "behind",
+      "stuck",
+      "pasted",
+      "on top",
+      "light",
+      "candle",
+      "window",
+      "hollow"
+    ]
+  },
+  "check": null,
+  "review": [
+    "one-to-one",
+    "gray"
+  ],
+  "fix": "Draw the container from back to front in one fixed list: far wall or bars, dark hollow, content, near bars or glass, roof and base. Paint the content inside the hollow's outline.",
+  "sources": [
+    {
+      "title": "Depth perception",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Depth_perception",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    },
+    {
+      "title": "Painter's algorithm",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Painter%27s_algorithm",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    },
+    {
+      "title": "Richard Estes: Reflections and Transparency",
+      "author": "James Gurney",
+      "url": "https://gurneyjourney.blogspot.com/2014/12/richard-estes-reflections-and.html",
+      "accessed": "2026-12-15",
+      "sourceLicence": "Copyright James Gurney. The site allows quoting its text and images on non-commercial sites with credit and a link; cited here by title and link only, nothing copied."
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}
