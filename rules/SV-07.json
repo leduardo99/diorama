@@ -1,0 +1,50 @@
+{
+  "id": "SV-07",
+  "title": "Give each form a body, not a cardboard cutout",
+  "statement": "In the silhouette image a form has a body: limbs and branches are thick enough to be lit and shaded, and the piece is not a flat slab or a pin-limbed mannequin.",
+  "why": "Derek Yu names the fault Cardboard Designs in his pixel art tutorial: working on a grid makes it easy to design along straight lines, and thinking in forms with volume instead of lines and shapes helps. His Chunky Pixels Rule is to render nothing with a single pixel of thickness, because thin protrusions such as arms, legs and branches are hard to shade and so hard to sculpt into three-dimensional forms, and the piece feels flat and flimsy. Reading a pixel art tutorial for a 2.5D volume asset is Diorama's own judgment: in volume the same fault shows when a limb or a branch is too thin to hold both a lit side and a shaded side of the lock's light, or when a piece is one flat slab, as wide at the top as at the bottom, with no mass that turns. The review writes two numbers for each facing, next to the silhouette image: the solidity, the drawn area over the area of the smallest convex shape around it (1 for a rectangle and near 1 for a disc, less the more the piece juts out of its own hull), and the width profile, how much of the width of the piece's box is drawn, in eight parts from its top to its bottom (two thin legs read as little drawn, whatever the distance between them). Only pixels at least half opaque count, so a faint ground shadow under the piece is left out and an opaque one is not. Look at them with the image. A profile that is the same all the way down is a slab; a wide mass over a profile that falls to a thread is a mannequin with pin limbs; a head far wider than the neck under it is an egg. Neither number says good or bad: a tree, a chair or a figure with an outstretched sword is low in solidity by design, and a crate is high by design, so they are read against what the piece is. Every number and every name for a shape here (the alpha from which a pixel counts as drawn, the eight parts, mannequin, egg) is Diorama's own, not Derek Yu's, and no threshold is set: there is no check, so nothing passes or fails.",
+  "tier": "J",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "cardboard",
+      "flat",
+      "flimsy",
+      "volume",
+      "mass",
+      "body",
+      "mannequin",
+      "limbs",
+      "thin",
+      "chunky",
+      "solidity",
+      "width",
+      "form",
+      "silhouette",
+      "character",
+      "prop"
+    ]
+  },
+  "check": null,
+  "review": [
+    "silhouette"
+  ],
+  "fix": "Give the thin or flat part more mass: widen it, give it a step or a second form where it turns, and let the lit and shaded sides of the lock's light model it, instead of drawing it as a line.",
+  "sources": [
+    {
+      "title": "Pixel Art Tutorial: Common Mistakes",
+      "author": "Derek Yu",
+      "url": "https://www.derekyu.com/makegames/pixelart2.html",
+      "accessed": "2026-12-14",
+      "sourceLicence": "all-rights-reserved"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "approved",
+  "approvedBy": "leduardo99"
+}
