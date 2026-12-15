@@ -42,6 +42,9 @@ export { ShapeStyle } from './styles/shape-style.js';
 // Symmetry
 export { mirror, revolve, type MirrorOptions, type RevolveOptions } from './ops/symmetry.js';
 
+// Lit surfaces: which step of a ramp a normal under a light takes
+export { rampStepFor, stepOfAmount, AMBIENT_REF, MAX_STEPS, MIN_STEPS, type Direction3, type StepLight } from './shapes/lit.js';
+
 // Placement
 export {
   attach,
