@@ -4,7 +4,9 @@
   "sets": {
     "lit": {
       "sheets": {
-        "characters/figure/idle": {"pixels":"62aa03575170c6b30d61fa0c5c911ceff7fbaec253a780db35780f49b8ea862c","atlas":"8aa035a8a5c8271cd51bc2d05d8ef52146f5349ef4890516e6518324d682ed4c","size":"256x640"},
+        "characters/figure/bend": {"pixels":"a015e482241a96f74f57fed33802124ce215fb4c6025140547810b786a4e7cae","atlas":"7d9c78875eb9c7a8548dd101ce659d6e4f0e03ae991e4142a82c1c4e07a63ef6","size":"256x640"},
+        "characters/figure/bend.normal": {"pixels":"99762cc2742462e3adb26fa4330af5199b2e2f772fe7ff013dc464a5f4eeaa2a","atlas":null,"size":"256x640"},
+        "characters/figure/idle": {"pixels":"62aa03575170c6b30d61fa0c5c911ceff7fbaec253a780db35780f49b8ea862c","atlas":"3c6cfa646057fdd1e405b166ec61687f74d4c29a26b63c5e53787234ac7d739a","size":"256x640"},
         "characters/figure/idle.normal": {"pixels":"602726078c79d7d1eec71260a822a40c1468d6f7833152f589668cd7fbd0061c","atlas":null,"size":"256x640"},
         "fx/pulse": {"pixels":"dbbfe2adbce975471c8e7a16b98f21c737ea737ce31d020237f130888f7af85c","atlas":"82300ac5726eb339ebd9909597e36d679f4917ea6683f27d725b56415bf37bdc","size":"120x60"},
         "fx/pulse.normal": {"pixels":"5c56a6a5204987dfb0dff8537867b6c92157d58b63a9e1621e42f74a688d2f1b","atlas":null,"size":"120x60"},
@@ -14,11 +16,11 @@
         "pieces/disc.normal": {"pixels":"a924228abb817b3c32e6802a9b9b10381e3c8e9c9d9f256909b178405cd215ad","atlas":null,"size":"40x28"},
         "pieces/slab": {"pixels":"0c629d9198f89abef86a1baf7214d3c52085c5d0f71fae138d751a9ef4ea0b91","atlas":"8419f6761f947fdad0b4f1498f2d730d03d402014519bd0fc62c3ededd880ad0","size":"600x28"},
         "pieces/slab.normal": {"pixels":"3631b7761406416fe3c6ac2ed3a0a549138c07ce6b55fab323f1645353bfa28d","atlas":null,"size":"600x28"},
-        "props/halo": {"pixels":"e4ed1aec93c39c7a0713d60eda5813c9ce84cbceebc249c4c36275c444c86f7d","atlas":"57a53efeb9ee6313c13780c488e57974cf5e39de8e89ee4a6857dd5ce6e3b6fd","size":"192x192"},
-        "props/halo.emissive": {"pixels":"745031e41cde0dd6086bc5ff9208b739f8a4d7c966893b84ed8c004d09f3047e","atlas":null,"size":"192x192"},
+        "props/halo": {"pixels":"3e6541c9ae329e0ac96ded9b65217073f3f60167e6fc64cca57805a9eba6f38b","atlas":"57a53efeb9ee6313c13780c488e57974cf5e39de8e89ee4a6857dd5ce6e3b6fd","size":"192x192"},
+        "props/halo.emissive": {"pixels":"9fd353babbe0bc804acf3385fc6b7678049d615c9e31a0ffdf49019f78f037ee","atlas":null,"size":"192x192"},
         "props/halo.normal": {"pixels":"239d7878e84da13aa3c7a59c786b025ce783f71f2e95bc444ddfe7720b4c9bb4","atlas":null,"size":"192x192"},
         "props/lamp": {"pixels":"f69e43825537013cf054329c7eca7a5b2a4cd1d49c9f8ee4ec9b55f3b1495c5b","atlas":"23c4d20aa33c59c0105f0ff53de7ace271e6bb4f5dd528265d80a53491af9a3b","size":"192x256"},
-        "props/lamp.emissive": {"pixels":"9c11f3ac4df0407c38f52d1856a1467ca92fd368d661985b19fed4d4131ff038","atlas":null,"size":"192x256"},
+        "props/lamp.emissive": {"pixels":"a2bed4b72eb8ad3b0bd762528dd6d4ee498e484b68bd6a9075bddd10cd541ee1","atlas":null,"size":"192x256"},
         "props/lamp.normal": {"pixels":"66dbe66f9ee924a94aff1c2ad1374211ca176a8850f36c8b4ce73095267930e3","atlas":null,"size":"192x256"},
         "props/sphere": {"pixels":"e3283a5cdd35bd18f350824d9ea25b554cbc4d2cfdf273d20fefb8cb030e5660","atlas":"a83de6595080157495bbcc877a3406381f63343aaf711f4cc7a73489a2828883","size":"192x192"},
         "props/sphere.normal": {"pixels":"ba4b8337d1434f62627a5a13ac91cbfea044df5fc1324363b2faf02bda609ede","atlas":null,"size":"192x192"},
