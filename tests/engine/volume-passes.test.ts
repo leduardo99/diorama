@@ -123,6 +123,15 @@ export const sphere = (pass: Pass) => defineAsset({
   },
 });
 
+export const sphere2 = (pass: Pass) => defineAsset({
+  width: 96, height: 96, scale: 2, pivot: { x: 48, y: 72 }, data: { role: 'prop' },
+  render({ ctx }) {
+    const stage = new Stage(camera());
+    stage.object().add(Round.ellipsoid(Frame3.facing(vec3(0, 0, 30), Math.PI / 2), 28, 28, 28), { ramp: stone, form });
+    stage.draw(ctx, options(pass));
+  },
+});
+
 export const cube = (pass: Pass) => defineAsset({
   width: 96, height: 96, scale: 1, pivot: { x: 48, y: 72 }, data: { role: 'prop' },
   render({ ctx }) {
@@ -169,7 +178,7 @@ try {
   lock.palette.tokens.stoneMid = '#5c5953';
   writeFileSync(lockFile, JSON.stringify(lock, null, 2));
   writeFileSync(join(DIR, 'src', 'shared.ts'), SHEETS.replace("'../../src/theme'", "'./theme'"));
-  for (const [maker, passes] of [['sphere', ['undefined', "'color'", "'normal'"]], ['cube', ['undefined', "'normal'"]], ['pair', ["'id'"]], ['kit', ["undefined", "'normal'", "'id'"]]] as const) {
+  for (const [maker, passes] of [['sphere', ['undefined', "'color'", "'normal'"]], ['sphere2', ['undefined', "'normal'"]], ['cube', ['undefined', "'normal'"]], ['pair', ["'id'"]], ['kit', ["undefined", "'normal'", "'id'"]]] as const) {
     for (const pass of passes) writeFileSync(join(DIR, 'sheets', 'props', `${maker}-${pass === 'undefined' ? 'none' : pass.replace(/'/g, '')}.ts`), sheetFile(maker, pass));
   }
 
@@ -212,6 +221,19 @@ try {
       assert.ok(Math.abs(Math.hypot(nx, ny, nz) - 1) <= 0.02 && nz > 0, `pixel ${x},${y} is a unit normal`);
     }
     assert.ok(drawn > 1500, `the sphere draws its pixels (${drawn})`);
+  }
+
+  // At scale 2 the canvas has twice the pixels and the pass follows the canvas's transform: the same sphere, twice as large, with a valid map.
+  {
+    const color = read('sphere2-none');
+    const normal = read('sphere2-normal');
+    assert.equal(color.width, 192);
+    const mask = alphaPlaneOf(rgbaOf(color), 4);
+    assert.deepEqual(normalMapIssues(finishNormalMap(rgbaOf(normal), mask), mask, color.width, color.height, 'y-up'), [], 'the finished normal map of a sphere at scale 2 is valid');
+    const [cx, cy, cz] = decodeNormal(...(pixel(normal, 96, 96).slice(0, 3) as [number, number, number]));
+    assert.ok(Math.abs(cx) < 0.1 && Math.abs(cy) < 0.2 && cz > 0.95, `the center of the sphere at scale 2 faces the viewer (${cx.toFixed(2)}, ${cy.toFixed(2)}, ${cz.toFixed(2)})`);
+    const drawn = [...Array(normal.width * normal.height).keys()].filter((i) => normal.pixels[i * normal.channels] !== 128 || normal.pixels[i * normal.channels + 2] !== 255).length;
+    assert.ok(drawn > 4 * 1500, `and it covers four times the pixels (${drawn})`);
   }
 
   // Test 2 and the single source of truth: a cube is flat per face, and each face's map is the normal its color was shaded from.
