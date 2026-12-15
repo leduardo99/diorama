@@ -5,6 +5,7 @@ import { shownFrame, type Atlas, type CharacterManifest } from '@diorama/runtime
 import { advance, currentFrame, hudOf, isStep, newActor, pressClip, refreshActor, reset, startClip, stepPlayer, type ClipEvent } from '../../apps/viewer/src/lib/playground/actor';
 import { socketPoint, spawnFromEvent, stepEffects, type Effect } from '../../apps/viewer/src/lib/playground/effects';
 import { buildLibrary } from '../../apps/viewer/src/lib/playground/library';
+import { cellOf } from '../../apps/viewer/src/lib/atlas';
 import { cameraAt, CHECKER, NO_ROOM, onStage, settleDrift, stageOf } from '../../apps/viewer/src/lib/playground/stage';
 import { DEFAULT_ZOOM, fitZoom, ZOOMS } from '../../apps/viewer/src/lib/playground/view';
 import type { AssetFileMeta } from '../../apps/viewer/src/lib/types';
@@ -376,6 +377,9 @@ const packedSprite = newActor(9, buildLibrary([asset('props', 'packed')], new Ma
 assert.deepEqual(currentFrame(packedSprite).pivot, { x: 50, y: 100 }, 'without a pivot, the middle of the whole cell\'s bottom, as the runtime has it');
 assert.deepEqual([currentFrame(packedSprite).left, currentFrame(packedSprite).top], [30 - 50, 20 - 100], 'drawn at its offset in the cell');
 assert.deepEqual(currentFrame(packedSprite).cell, { left: -50, top: -100, width: 100, height: 100 });
+// The Details window draws with the same cell.
+assert.deepEqual(cellOf({ width: 40, height: 60, ox: 30, oy: 20, cellW: 100, cellH: 100 }), { ox: 30, oy: 20, cellW: 100, cellH: 100 });
+assert.deepEqual(cellOf({ width: 40, height: 60 }), { ox: 0, oy: 0, cellW: 40, cellH: 60 }, 'a sheet that is not packed is its own cell');
 assert.deepEqual(currentFrame(packedSprite).rect, { x: 3, y: 5, width: 40, height: 60, ox: 30, oy: 20, cellW: 100, cellH: 100 });
 assert.deepEqual(shownFrame(packedSprite).pivot, currentFrame(packedSprite).pivot);
 const pivoted = { ...packedAtlas, meta: { ...packedAtlas.meta, pivot: { x: 50, y: 70 } } } as Atlas;
