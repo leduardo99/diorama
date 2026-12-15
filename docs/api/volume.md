@@ -525,6 +525,8 @@ new StageObject(owner: Stage, camera: Camera, order: number, options?: ObjectOpt
   Adds a custom drawing (a flame, glow or smear drawn with `@diorama/draw`) sorted inside the object at the depth of a world point.
 - `.key(): number`
   Depth of where the object stands, used to sort it against other objects.
+- `.render(ctx: CanvasRenderingContext2D, options?: StageDrawOptions): void`
+  Draws this object alone in the pass of `options` (the color picture when there are none): a sheet's pieces that are cut or clipped apart (a floor tile, a wall run, the marks under a standing piece) are drawn object by object. A map pass writes the object's own values over what the canvas holds, hard-clipped to `options.clip`.
 - `.draw(ctx: CanvasRenderingContext2D): void`
   Draws the object's parts back to front.
 - `.drawMaps(target: MapTarget, pass: (part: number) => MapPass): void`
@@ -550,6 +552,8 @@ new MapTarget(ctx: CanvasRenderingContext2D, pass: "normal" | "id"): MapTarget
 
 **Instance Methods:**
 
+- `.clip(rect: readonly [number, number, number, number]): void`
+  Limits what the pass writes to a rectangle of logical pixels, as `ctx.clip()` limits the color render. Hard: a pixel is written when its centre is inside, so the maps of two tiles side by side meet on one pixel boundary and never blend. The canvas's transform must be a scale and a translation.
 - `.flush(): void`
   Writes what was drawn back to the canvas.
 - `.fillShape(shape: Shape, rgb: readonly [number, number, number]): void`
@@ -560,8 +564,8 @@ new MapTarget(ctx: CanvasRenderingContext2D, pass: "normal" | "id"): MapTarget
   Clears the depth the meshes that follow are tested against, inside `bounds` (logical pixels): the triangles of one form, or of the parts of one blob, hide each other by depth, and each form is drawn over what was there before it, in painter's order, like the color render.
 - `.mesh(triangles: MeshTriangle[], convention: NormalConvention): void`
   Draws the triangles of a mesh: each pixel takes the normal, interpolated and made unit again, of the triangle nearest the camera (after `beginDepth`).
-- `.fillDrawing(draw: Drawing, rgb: readonly [number, number, number]): void`
-  Fills with one color every pixel a 2D drawing covers (alpha of 128 or more), for a piece that has no geometry to derive a map from (a flame, a glow, a smear drawn with `@diorama/draw`): in the normal pass it is flat and faces the viewer, in the id pass it is its part's color.
+- `.fillDrawing(draw: Drawing, rgb: readonly [number, number, number], minAlpha?: number): void`
+  Fills with one color every pixel a 2D drawing covers, for a piece that has no geometry to derive a map from (a flame, a glow, a smear drawn with `@diorama/draw`): in the normal pass it is flat and faces the viewer, in the id pass it is its part's color. The id pass takes the pixels it covers at alpha 128 or more. The normal pass takes only the pixels it covers fully (alpha 255): a soft, translucent drawing (a contact shadow, a halo of light) lies over a surface and does not hide it, so it must not erase the normals of what it is drawn over, and where nothing is drawn the map is already neutral.
 
 ---
 
@@ -1150,7 +1154,7 @@ function validateEffects(catalog: EffectCatalog): string[]
 Draws one frame of an effect with `camera` on its origin: its floor marks, then its parts.
 
 ```ts
-function drawEffectFrame(c: CanvasRenderingContext2D, info: EffectInfo, catalog: EffectCatalog, camera: Camera, f: { frame: number; dir: number; options: Record<...>; materials: SceneMaterials; }): void
+function drawEffectFrame(c: CanvasRenderingContext2D, info: EffectInfo, catalog: EffectCatalog, camera: Camera, f: { frame: number; dir: number; options: Record<...>; materials: SceneMaterials; }, draw?: StageDrawOptions | undefined): void
 ```
 
 ---
@@ -1859,6 +1863,8 @@ interface StageDrawOptions {
   pass?: RenderPass;
   /** Which way the normal map's Y runs: `'y-up'` (default, OpenGL's) or `'y-down'`. */
   convention?: NormalConvention;
+  /** Only the pixels whose centre is inside this rectangle (logical px: `[left, top, right, bottom]`) are written in a map pass. The color render clips with the canvas's own `clip()`, which a map pass does not see: a hard, pixel-centre clip keeps the maps of two neighbours from blending at a tile's edge. */
+  clip?: [number, number, number, number];
 }
 ```
 
@@ -2084,7 +2090,7 @@ interface EffectInfo {
   /** Plays round and round (a projectile in flight, an aura); else once. */
   loop?: boolean;
   /** Facings it is drawn in (projectiles: 8 or 16, so its heading reads). Default 1. */
-  directions?: 16 | 1 | 4 | 8;
+  directions?: 4 | 16 | 1 | 8;
   /** Radius it reaches in world units: sizes the exported cell. */
   size: number;
   /** Height of its origin above the floor (a projectile flies at about a hand's height). Default 0. */
@@ -2430,7 +2436,7 @@ interface ScenePieceInfo {
   /** Cells covered when facing the camera, [across, deep]; swapped when the prop faces east or west. Default [1, 1]. */
   footprint?: [number, number];
   /** Facings a prop can be placed in (1, 4 or 8). Default 1. */
-  directions?: 1 | 4 | 8;
+  directions?: 4 | 1 | 8;
   /** Floors: higher priority floors are drawn over lower ones at transitions. */
   priority?: number;
   /** Walls and fences: other piece ids they connect to besides themselves (a gate joins a fence). Either side declaring it is enough: two pieces connect when one of them lists the other. */
@@ -2603,6 +2609,8 @@ Options of `drawScene` and `SceneRenderer.draw`.
 interface DrawSceneOptions {
   /** Draw the scene's scale figures (default true; needs a space profile). */
   figures?: boolean;
+  /** The pass to draw (`stage.draw`'s options; a sheet's render context fits): with a map pass `drawScene` writes the scene's normal map, piece by piece in the order of the picture. Left out, it draws the picture. `createSceneRenderer` draws pictures only. */
+  draw?: StageDrawOptions;
 }
 ```
 

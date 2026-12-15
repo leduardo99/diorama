@@ -7,6 +7,7 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
 ## Table of Contents
 
 - [Functions & Operations](#functions--operations)
+  - [`markPassAnswered`](#markpassanswered)
   - [`defineAsset`](#defineasset)
   - [`createCanvas`](#createcanvas)
   - [`createRng`](#createrng)
@@ -59,6 +60,17 @@ Asset contract (`defineAsset`, `createCanvas`), deterministic random, seeded noi
 ---
 
 ## Functions & Operations
+
+### `markPassAnswered`
+
+Called by a volume `Stage` each time it draws a pass other than color. It lets `defineAsset` know that a sheet asked for a map answered it: a sheet that drew only in
+color would otherwise export its color picture as the map, so `defineAsset` refuses it instead (the error names the sheet and the two ways out).
+
+```ts
+function markPassAnswered(): void
+```
+
+---
 
 ### `defineAsset`
 
@@ -442,7 +454,7 @@ interface AssetDefinitionInput {
   pivot?: { x: number; y: number; };
   /** Extra data for the game, written to the atlas JSON as `meta.data` (JSON-serializable): for example a character clip's ground speed, duration and events. With a `role` of the engine's ('prop', 'tile', 'ui'...) the export refuses a field that role does not have (the error names it); data with no such role is the game's own and is written as it is. */
   data?: Record<string, unknown>;
-  /** The maps this sheet exports besides its color (VOL-02, D-14, atlas contract 3): `true` for the normal and the emissive map, `false` for none, or each by name. Left out, the style lock's `maps` decides for every sheet of the project (none when the lock has none). A sheet that is not drawn with a `Stage` (an interface piece, a flat icon) sets `maps: false`: it has no volume to make a normal of. The normal map is the sheet's own `render` called again with `context.pass` set, so draw the stage with `stage.draw(ctx, context)`, on a canvas of its own; the emissive map is derived from the colors of the lock's `palette.emissive` tokens. */
+  /** The maps this sheet exports besides its color (VOL-02, D-14, atlas contract 3): `true` for the normal and the emissive map, `false` for none, or each by name. Left out, the style lock's `maps` decides for every sheet of the project (none when the lock has none). A sheet that is not drawn with a `Stage` (an interface piece, a flat icon) sets `maps: false`: it has no volume to make a normal of. The normal map is the sheet's own `render` called again with `context.pass` set. The engine's own helpers (characters, gear, items, scenery, scenes, effects) follow it by themselves; a stage you make by hand is drawn with `stage.draw(ctx, context)`, on a canvas of its own. A render that does not answer the pass fails the export for this sheet instead of exporting a map of its colors. The emissive map is derived from the colors of the lock's `palette.emissive` tokens. */
   maps?: boolean | { normal?: boolean | undefined; emissive?: boolean | undefined; };
   /** Output format: 'png' (default) or 'jpeg' */
   format?: AssetFormat;
@@ -502,7 +514,7 @@ interface AssetDefinition {
   pivot?: { x: number; y: number; };
   /** Extra data for the game, written to the atlas JSON as `meta.data` (JSON-serializable): for example a character clip's ground speed, duration and events. With a `role` of the engine's ('prop', 'tile', 'ui'...) the export refuses a field that role does not have (the error names it); data with no such role is the game's own and is written as it is. */
   data?: Record<string, unknown>;
-  /** The maps this sheet exports besides its color (VOL-02, D-14, atlas contract 3): `true` for the normal and the emissive map, `false` for none, or each by name. Left out, the style lock's `maps` decides for every sheet of the project (none when the lock has none). A sheet that is not drawn with a `Stage` (an interface piece, a flat icon) sets `maps: false`: it has no volume to make a normal of. The normal map is the sheet's own `render` called again with `context.pass` set, so draw the stage with `stage.draw(ctx, context)`, on a canvas of its own; the emissive map is derived from the colors of the lock's `palette.emissive` tokens. */
+  /** The maps this sheet exports besides its color (VOL-02, D-14, atlas contract 3): `true` for the normal and the emissive map, `false` for none, or each by name. Left out, the style lock's `maps` decides for every sheet of the project (none when the lock has none). A sheet that is not drawn with a `Stage` (an interface piece, a flat icon) sets `maps: false`: it has no volume to make a normal of. The normal map is the sheet's own `render` called again with `context.pass` set. The engine's own helpers (characters, gear, items, scenery, scenes, effects) follow it by themselves; a stage you make by hand is drawn with `stage.draw(ctx, context)`, on a canvas of its own. A render that does not answer the pass fails the export for this sheet instead of exporting a map of its colors. The emissive map is derived from the colors of the lock's `palette.emissive` tokens. */
   maps?: boolean | { normal?: boolean | undefined; emissive?: boolean | undefined; };
   /** Optional custom output name (defaults to file basename) */
   name?: string;
