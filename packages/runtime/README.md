@@ -28,6 +28,7 @@ const { frame, pivot } = shownFrame(actor); // draw frame.x, .y, .w, .h of frame
    - `steer(actor, input, dt, floor?)` walks or runs at the gait's `groundSpeed`, so the feet stay planted;
    - `advance(actor, dt, floor?)` moves the clocks without input: the clips' events, an action's root motion (through the floor) and its end;
    - `play(actor, key)` starts an action if its priority and the `cancel` event allow it. Its `start` and first-frame events come with the next step, or from `takeEvents`;
+   - `press(actor, key, { within?, heading? })` is what a button does: the next step starts the action, or keeps the press for a moment (`QUEUE_SECONDS`) and starts it on the step its turn comes, along `heading` or the way the input points. `play` starts an action at once or refuses it, for what the game decides (a hit, a script);
    - `stance(actor, key)` makes a looping clip the base instead of idle (a defend pose, a cast loop);
    - `reset(actor)` goes back to idle.
 4. `cues(event, effects, { aim? })` turns an event into the effects its character cues. `stepFx(effects, dt, world)` moves them on and returns their events: the impact's `hit`, `end`, and, for a projectile whose impact has no `hit`, a `hit` where it ended.
@@ -46,7 +47,7 @@ A `Floor` is what the ground allows of a move. A scene's floor is `moveIn` on it
 | `src/library.ts` | `buildLibrary`, `Character`, `Clip`, `EffectSheet`, `UiSheet`, `IconSheet` |
 | `src/frames.ts` | The cells of a clip in playback order, `framesOf` (trim-aware `Frame`s), `rowFor`, `facingOf`, `frameIndex`, the events of a sheet |
 | `src/projection.ts` | `projectionOf` (a scene sheet's grid, origin and scale, or a character's camera), `toScreen`, `toFloor` |
-| `src/actor.ts` | The clip player (contract §5 rules 1 to 8): priority, cancel, hold, events, root motion, steering, stance, sockets |
+| `src/actor.ts` | The clip player (contract §5 rules 1 to 8): priority, cancel, the queue of a press, hold, events, root motion, steering, stance, sockets |
 | `src/effects.ts` | Effect cues (rule 9): stay, follow, fly, aimed fly, effect events |
 | `src/navigation.ts` | `canStep`, `findPath`, `cellAt`, `moveIn` and `flightStop` on a scene's navigation |
 | `src/depth.ts` | `depthKey`: standing items, actors and air effects in one order, on a grid of a sixteenth of a px |

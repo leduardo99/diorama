@@ -14,7 +14,7 @@ export { defineSkeleton, type SkeletonSpec, type TrunkJoint, type LegSpec, type 
 export { footCycle, groundSpeed, strideWarp, type GaitSpec } from './gait.js';
 export { twoBone, ikReach } from './ik.js';
 export { solvePose, partFrame, type Drive, type ArmDrive, type TailDrive, type Pose } from './pose.js';
-export { locomotion, idle, defineClip, restFeet, categoryOf, stepEvent, spawnEvent, EVENTS, LOCOMOTION_KINDS, type ActionKind, type Clip, type ClipEvent, type IdleOptions } from './clips.js';
+export { locomotion, idle, defineClip, restFeet, categoryOf, stepEvent, cancelEvent, spawnEvent, EVENTS, LOCOMOTION_KINDS, type ActionKind, type Clip, type ClipEvent, type IdleOptions } from './clips.js';
 export { humanoid, quadruped, slash, bite, hit, death, jump, dodge, stepsAlong, type HitOptions, type JumpOptions, type DodgeOptions } from './presets.js';
 export { track, beat, bell, bump, BEAT, linear, smooth, easeOutCubic, easeInCubic, easeOutQuad, type Ease, type Key, type Beat } from './tracks.js';
 export { checkClip, checkGrips, gripSubject, GRIP_TOLERANCE, type ClipCheck, type GripCheck, type GripMeasure, type GripSubject } from './verify.js';

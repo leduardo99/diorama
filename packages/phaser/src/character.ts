@@ -8,7 +8,7 @@
 
 import Phaser from 'phaser';
 import {
-  FREE_FLOOR, createActor, depthKey, face, play, projectionOf, reset, shownFrame, stance, steer, toScreen,
+  FREE_FLOOR, createActor, depthKey, face, play, press, projectionOf, reset, shownFrame, stance, steer, toScreen,
   type Actor, type Character, type ClipEvent, type Floor, type Input, type Projection, type Vec2,
 } from '@diorama/runtime';
 import type { KeyboardControls } from './controls.js';
@@ -94,6 +94,14 @@ export class DioramaCharacter extends Phaser.GameObjects.Sprite {
   /** Starts an action (a clip key), if priority and `cancel` allow it; false when refused. Its first events come with the next step. */
   act(key: string): boolean {
     return play(this.actor, key);
+  }
+
+  /**
+   * Asks for an action the way a button does: its next step starts it, or keeps the press for a moment (`within` seconds) and
+   * starts it as soon as priority and `cancel` allow it, along `heading` (a world yaw) or the way it is steered then. False when it has no such clip.
+   */
+  press(key: string, options?: { within?: number; heading?: number }): boolean {
+    return press(this.actor, key, options);
   }
 
   /** A looping clip as its base instead of idle (a defend pose, a cast loop); null back to idle. False when it has no such loop. */
