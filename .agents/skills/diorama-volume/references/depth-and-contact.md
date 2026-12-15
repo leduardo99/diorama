@@ -2,13 +2,15 @@
 
 A piece can pass `check` and `inspect` and still look wrong: a flame on top of its lamp, a staff through a body, parts that look stacked. These recipes fix the faults of rules DP-01..DP-04, TX-03 and SV-13 (`npm run rules -- show DP-01`). Look at every facing of the one-to-one image before you call a piece done. In the snippets, `facing` is the yaw the sheet is rendered at, and each one draws a complete picture with `stage.draw(ctx)`.
 
+The snippets stand alone so they compile here, so they write a `new Camera(...)` and raw colors. In a project, use the theme's `CAMERA.at(origin)` and `VOLUMES.*`, `RAMPS.*` and `PALETTES.*` from `src/theme.ts` instead: `npm run check` rejects raw colors and a camera made inside an asset.
+
 ## 1. Something inside a container (DP-01, SV-13)
 
-Mistake: the flame is one flat mark added after the whole lamp, so it lies on the roof, and the lamp is a glowing blob with a lid. Fix: build the real parts (base, posts, roof) and draw back to front in one list of steps. Which post is far and which is near changes with the facing: a post is near when its outer side faces the camera. Far posts and the light are painted inside the hollow's outline, near posts come after it.
+Mistake: the flame is one flat mark added after the whole lamp, so it lies on the roof, and the lamp is a glowing blob with a lid. Fix: build the real parts (base, posts, roof) and draw back to front in one list of steps. Which post is far and which is near changes with the facing: a post is near when its outer side faces the camera or is exactly edge-on (an edge-on post counts as near, so it is whole and not cut by the hollow's outline). Far posts and the light are painted inside the hollow's outline, near posts come after it.
 
 <!-- docs:allow-long -->
 ```ts
-import { Camera, Frame3, Round, Stage, Tube, vec3, type Placed } from '@diorama/volume';
+import { Camera, Frame3, Round, Stage, Tube, dot3, vec3, type Placed } from '@diorama/volume';
 import { Polygon } from '@diorama/draw';
 const facing = 0;
 const cam = new Camera({ origin: { x: 64, y: 100 } });
@@ -21,7 +23,7 @@ const metal = { lit: '#ccd', base: '#889', dark: '#445' };
 const posts = [0, 1, 2, 3].map(i => {
   const a = ((i + 0.5) / 4) * Math.PI * 2;
   const tube = new Tube([f.at(Math.cos(a) * 15, Math.sin(a) * 15, 0), f.at(Math.cos(a) * 15, Math.sin(a) * 15, 40)], 3);
-  return { tube, near: cam.faces(f.dir(Math.cos(a), Math.sin(a), 0)) };
+  return { tube, near: dot3(f.dir(Math.cos(a), Math.sin(a), 0), cam.viewDir) > -1e-6 };
 });
 const hollow = Round.cylinder(f, 15, 40);
 const light = (c: CanvasRenderingContext2D) => {
@@ -70,7 +72,7 @@ const facing = 0;
 const cam = new Camera({ origin: { x: 64, y: 100 } });
 const f = Frame3.facing(vec3(0, 0, 0), facing);
 const stage = new Stage(cam);
-const ring = (z: number) => visibleArc(cam, f.at(0, 0, z), f.forward, f.right, 14, 14, 0.3).map(p => cam.project(p));
+const ring = (z: number) => visibleArc(cam, f.at(0, 0, z), f.forward, f.right, 14, 14, 0).map(p => cam.project(p));
 const band = (c: CanvasRenderingContext2D) => new Polygon([...ring(10), ...ring(14).reverse()]).draw(c, { fill: '#432' });
 stage.object().add(Round.cylinder(f, 14, 30), { ramp: { lit: '#99a', base: '#667', dark: '#334' }, inside: band });
 stage.draw(ctx);
