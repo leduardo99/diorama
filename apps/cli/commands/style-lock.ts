@@ -19,6 +19,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, relative, resolve, sep } from 'node:path';
 import pc from 'picocolors';
 import ts from 'typescript';
+import { DEFAULT_LIGHT_DIRECTION } from '@diorama/core/heuristics';
 import { parseStyleLock, type StyleLock } from '@diorama/schema';
 import { findProject, missingProject } from '../project.js';
 import { lockHashOf } from '../render/lock-hash.js';
@@ -151,7 +152,7 @@ export function lockFromTheme(snapshot: ThemeSnapshot, themeSource: string): { l
     direction: 'volume',
     palette: { tokens, ramps: lockRamps },
     outline: { mode: 'single', token: 'ink' in tokens ? 'ink' : Object.keys(tokens)[0] },
-    light: { direction: 'nw' },
+    light: { direction: DEFAULT_LIGHT_DIRECTION },
     camera: { tilt: snapshot.camera?.tilt ?? 48, ...(snapshot.camera?.heightBoost !== undefined ? { heightBoost: snapshot.camera.heightBoost } : {}) },
     scale: { character: snapshot.characterHeight ?? 80 },
     facings: 4,

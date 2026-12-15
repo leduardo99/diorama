@@ -38,7 +38,7 @@
     "token": "ink"
   },
   "light": {
-    "direction": "nw"
+    "direction": "sw"
   },
   "camera": {
     "tilt": 48,

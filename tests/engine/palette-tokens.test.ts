@@ -82,6 +82,7 @@ export const SHADOW = alpha(PALETTES.ink, 0.5);
   assert.deepEqual(added, ['skinLit']);
   assert.deepEqual(lock.palette.tokens, { ink: '#111111', skin: '#b88d6e', skinDark: '#6d4c3d', skinLit: '#ffd0b0' });
   assert.deepEqual(lock.palette.ramps, { skin: ['skinDark', 'skin', 'skinLit'] }, 'a ramp is written dark, base, lit');
+  assert.deepEqual(lock.light, { direction: 'sw' }, 'a lock written from a theme lights from the default side, the lower left');
   assert.equal(parseStyleLock(formatStyleLock(lock)).ok, true, 'the lock it writes fits the schema');
   assert.equal(formatStyleLock(lock), formatStyleLock(lock), 'and the same text twice');
   assert.throws(() => lockFromTheme(snapshot, `${old}export const STRAY = { a: '#123456' };\n`), /theme\.ts:\d+: #123456/);

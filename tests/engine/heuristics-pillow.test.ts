@@ -87,7 +87,12 @@ const lit = disc(48, 22, (dx, dy) => {
 
   // Whichever side the light is on, a lit form is not a pillow: the check reads the lock's light.
   assert.deepEqual(pillowFindings(inputOf(lit, 48, { lock: { light: { direction: 'se' } } })), [], 'a lit form is not a pillow with the light on the other side either (light follows it, in the other sign)');
-  assert.deepEqual(pillowFindings(inputOf(lit, 48, { lock: null })), [], 'a lock without a light reads north-west');
+  const litSw = disc(48, 22, (dx, dy) => {
+    const along = (dx * -Math.SQRT1_2 + dy * Math.SQRT1_2) / 22;
+    return along > 0.3 ? LIT : along > -0.3 ? BASE : DARK;
+  });
+  assert.deepEqual(pillowFindings(inputOf(litSw, 48, { lock: null })), [], 'a lock without a light reads the default side, south-west');
+  assert.deepEqual(pillowFindings(inputOf(litSw, 48, { lock: { light: { direction: 'sw' } } })), pillowFindings(inputOf(litSw, 48, { lock: null })), 'the default is the same as naming sw');
 
   // Too little to measure is skipped: fewer than 64 interior art pixels, fewer than 3 tones (a flat fill, two tones), a soft shadow under the alpha cutoff.
   assert.deepEqual(pillowFindings(inputOf(disc(24, 9, (_dx, _dy, edge) => (edge < 4 ? DARK : LIT)), 24)), [], 'a small disc has under 64 interior pixels');
@@ -121,16 +126,17 @@ const lit = disc(48, 22, (dx, dy) => {
   assert.equal(isPillow({ ...base, radialR2: 0.6, planeR2: 0.7 }), false, 'a plane that fits better than the radial passes');
 }
 
-// The light axis: a compass direction, a vector's first two numbers, or north-west.
+// The light axis: a compass direction, a vector's first two numbers, or the default side (south-west).
 {
   const near = (a: readonly [number, number], b: readonly [number, number]) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-9, `${a} is ${b}`);
   near(lightAxisOf({ light: { direction: 'e' } }), [1, 0]);
   near(lightAxisOf({ light: { direction: 's' } }), [0, 1]);
   near(lightAxisOf({ light: { direction: 'ne' } }), [Math.SQRT1_2, -Math.SQRT1_2]);
   near(lightAxisOf({ light: { vector: [3, 4, 5] } }), [0.6, 0.8]);
-  near(lightAxisOf({ light: { vector: [0, 0, 1] } }), [-Math.SQRT1_2, -Math.SQRT1_2]);
-  near(lightAxisOf({ light: { direction: 'toString' } }), [-Math.SQRT1_2, -Math.SQRT1_2]);
-  near(lightAxisOf('not a lock'), [-Math.SQRT1_2, -Math.SQRT1_2]);
+  near(lightAxisOf({ light: { vector: [0, 0, 1] } }), [-Math.SQRT1_2, Math.SQRT1_2]);
+  near(lightAxisOf({ light: { direction: 'nw' } }), [-Math.SQRT1_2, -Math.SQRT1_2]);
+  near(lightAxisOf({ light: { direction: 'toString' } }), [-Math.SQRT1_2, Math.SQRT1_2]);
+  near(lightAxisOf('not a lock'), [-Math.SQRT1_2, Math.SQRT1_2]);
 }
 
 // ---------------------------------------------------------------------------------------------

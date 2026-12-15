@@ -8,6 +8,7 @@
 import assert from 'node:assert/strict';
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_LIGHT_DIRECTION } from '@diorama/core/heuristics';
 import { rampStepFor, stepOfAmount } from '@diorama/draw';
 import { Camera, cameraLightOf, lightStepOf, rampSteps, rampTone, shadeRampOf, vec3 } from '@diorama/volume';
 import { parseStyleLock } from '@diorama/schema';
@@ -32,7 +33,14 @@ for (const name of DIRECTIONS) {
 assert.ok(Math.abs(cameraLightOf({ light: { vector: [0, -3, 1] } }).azimuth - 270) < 1e-6, 'a vector gives its own angle');
 assert.deepEqual(lightStepOf({ light: { vector: [-5, -1, 2] } }), [-1, 0], 'and the nearest of the eight as a step');
 assert.equal(new Camera().light.azimuth, cameraLightOf(undefined).azimuth, 'a camera with no light has the light of a lock with none');
-assert.equal(cameraLightOf({ light: { direction: 'nw' } }).azimuth, 225, 'a lock with no light, like one with nw, lights from the upper left');
+assert.equal(cameraLightOf(undefined).azimuth, 135, 'a lock with no light lights from the lower left, azimuth 135');
+assert.equal(cameraLightOf({ light: { direction: 'sw' } }).azimuth, 135, 'the same as one that names sw');
+assert.equal(cameraLightOf({ light: { direction: 'nw' } }).azimuth, 225, 'nw is still there for a project that wants a light from behind');
+assert.deepEqual(lightStepOf(undefined), [-1, 1], 'and its step is toward the lower left');
+for (const lockFile of ['templates/project/style.lock.json', 'tests/fixtures/primitives/style.lock.json']) {
+  const read = parseStyleLock(readFileSync(lockFile, 'utf8'), lockFile);
+  assert.ok(read.ok && 'direction' in read.value.light && read.value.light.direction === DEFAULT_LIGHT_DIRECTION, `${lockFile} lights from the default side`);
+}
 
 // Test 3: the defaults of the two new fields, and their ranges.
 const lit = cameraLightOf({ light: { direction: 'e' } });
