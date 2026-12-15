@@ -1,0 +1,58 @@
+{
+  "id": "DP-04",
+  "title": "Parts that touch look like they touch",
+  "statement": "Where parts touch, show it: a darker band under what hangs over, fingers closed round what a hand holds, a hanging thing joined to what it hangs from.",
+  "why": "Wikipedia's page on ambient occlusion says the technique darkens the innermost angles of corners, and that the inside of a tube is darker than the outside, because less light reaches a place that is closed in. A part that hangs over another part closes in the place just under its edge in the same way. The rest is Diorama's own convention. Where a part overhangs another (a lid over a jar, a hat over a head, a roof over a wall), paint a darker band on the lower part just under the edge of the upper one, inside the outline of the lower part so it cannot pass it. A hand that holds something is not a ball laid next to a stick: its fingers close round the handle, which is a few short creases across the handle, and the fist is drawn over the handle. A thing that hangs (a lantern from its hook, a bag from a belt) touches what holds it, with no gap between them. Look at the one-to-one image: parts that touch do not look stacked, and nothing floats a little above what it rests on or is held by.",
+  "tier": "J",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "contact shadow",
+      "shadow",
+      "touch",
+      "touching",
+      "joined",
+      "stacked",
+      "floating",
+      "floats",
+      "gap",
+      "hang",
+      "hanging",
+      "hand",
+      "grip",
+      "hold",
+      "holds",
+      "fist",
+      "fingers",
+      "handle",
+      "lid",
+      "hat",
+      "overhang",
+      "under",
+      "rests",
+      "attached",
+      "sits"
+    ]
+  },
+  "check": null,
+  "review": [
+    "one-to-one"
+  ],
+  "fix": "Paint a darker band under what hangs over, inside the part it falls on; close the fingers round the handle; join what hangs to what holds it.",
+  "sources": [
+    {
+      "title": "Ambient occlusion",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Ambient_occlusion",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}

@@ -1,0 +1,52 @@
+{
+  "id": "TX-03",
+  "title": "A material reads without its color",
+  "statement": "In gray, each material still reads: metal has a narrow hard light, cloth none, wood has grain, glass shows what is behind it, and a glow is the brightest value.",
+  "why": "Wikipedia's page on specular highlights says a highlight is the bright spot of light that appears on shiny objects, and that it falls off from its center. That is the only part taken from a source here. Everything else is Diorama's own convention, and it is a way to look, not a measurement. Turn the colors off (the gray image) and check that four things differ without them. Metal: a small, hard, bright light and a clearly dark side, with a sharp step between them. Cloth: no hard light at all, a soft and wide shadow and a few folds. Wood: lines of grain along its length, and a rougher edge. Glass: what is behind it is seen through it, with a thin bright edge, and the glass itself is pale. A glow (a flame, a gem, a magic light) is the brightest value of the piece and sits on a darker value, so it reads as the light source and not as a yellow paint. If two materials turn into the same gray, one of them is not yet drawn as its material, however different their colors are.",
+  "tier": "J",
+  "direction": [
+    "volume"
+  ],
+  "appliesTo": {
+    "tags": [
+      "material",
+      "metal",
+      "metallic",
+      "iron",
+      "steel",
+      "cloth",
+      "fabric",
+      "wood",
+      "wooden",
+      "grain",
+      "glass",
+      "transparent",
+      "glow",
+      "shiny",
+      "matte",
+      "highlight",
+      "gray",
+      "value",
+      "texture"
+    ]
+  },
+  "check": null,
+  "review": [
+    "gray"
+  ],
+  "fix": "Give each material its own mark: a hard narrow light and a dark side for metal, none for cloth, grain for wood, a see-through pale body for glass, the brightest value for a glow.",
+  "sources": [
+    {
+      "title": "Specular highlight",
+      "author": "Wikipedia contributors",
+      "url": "https://en.wikipedia.org/wiki/Specular_highlight",
+      "accessed": "2026-12-15",
+      "sourceLicence": "CC BY-SA 4.0 (the page states: Text is available under the Creative Commons Attribution-ShareAlike 4.0 License)"
+    }
+  ],
+  "content": {
+    "origin": "original",
+    "licence": "MIT"
+  },
+  "status": "draft"
+}
