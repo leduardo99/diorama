@@ -4,7 +4,7 @@
  * keeps shading ramps away from those colors (LT-05, `@diorama/volume/checks`) read the same number from here, so they cannot disagree.
  *
  * The tolerance is Diorama's own convention: it absorbs the rounding of an 8-bit color (one step) and of un-premultiplying a pixel with partial alpha, and it is small
- * enough that two tokens the eye tells apart (the lock schema refuses two tokens with one color) do not share it.
+ * enough that two tokens the eye tells apart do not share it. It is not a safe margin for every lock: a lock may hold two tokens within it of each other (the sample's lock has three such pairs), and then marking one emissive makes its twin a match too, which LT-05 reports when the twin is in a ramp.
  */
 
 /** The numbers a color is matched to an emissive token by. */
