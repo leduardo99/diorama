@@ -147,7 +147,7 @@ try {
     try {
       const session = await backend.open({ dir: ref.rel, name: ref.name });
       try {
-        const request = { project: ref.name, sheets: ['props/cube.ts', 'props/ramp.ts', 'props/sphere.ts'], layout: 'grid' as const, gap: 4, folder: 'props/' };
+        const request = { project: ref.name, sheets: ['props/cube.ts', 'props/finish-wall.ts', 'props/ramp.ts', 'props/sphere.ts'], layout: 'grid' as const, gap: 4, folder: 'props/' };
         const checked = validate(request, renderGroupRequestSchema);
         assert.ok(checked.ok, 'the group request fits its schema');
         const sources = nodeSourceReader(ROOT);
