@@ -16,7 +16,7 @@ Every deliberate action (a lid flipping open, a lever, a swing) follows the same
 
 1. **Anticipation**, eased in and out. Even one frame helps; the player's own actions keep it short, enemies telegraph longer. Source: <https://80.lv/articles/tips-on-making-fluid-and-powerful-animations>
 2. **Apex hold**, about 2 frames with a small creep so the pose never goes dead.
-3. **Strike**, 2–3 frames with an ease-out, going 15–20° past the target (overshoot). A cubic ease over 2 frames puts ~80% of the motion in one frame and reads as a teleport; spread it over 3 frames with a quadratic ease.
+3. **Strike**, 2–3 frames with an ease-out, going 15–20° past the target (overshoot). A cubic ease over 2 frames puts ~80% of the motion in one frame and reads as a teleport; spread it over 3 frames, the middle one fastest (`beatFor` in `@diorama/rig`).
 4. **Extreme hold**, about 3 frames, still creeping slightly. A hold of zero velocity for many frames reads as frozen.
 5. **Settle** back to the target, then an eased recovery.
 
@@ -24,8 +24,8 @@ Source for overshoot and holds: <https://babel.speldesign.uu.se/?p=113918>
 
 ## Smears
 
-- At most one smear per strike (two for a charged one), placed mid-strike between the two strong poses, never on the impact or extreme frame. Source: <https://slynyrd.com/blog/2018/9/8/pixelblog-9-melee-attacks>
-- Shape it as a crescent that is widest at the current position and tapers to a point at the oldest, fading in alpha. Interpolate the moving part between samples (rotate, do not spline the tips) or fast arcs kink.
+- At most one smear per strike (two for a charged one), placed mid-strike between the two strong poses (it may grow over the strike's frames), never on the impact or extreme frame. Source: <https://slynyrd.com/blog/2018/9/8/pixelblog-9-melee-attacks>
+- Shape it as a crescent that is widest at the current position and tapers to a point at the oldest, in 2 or 3 opaque theme colors or fading in alpha (`sweepRibbon` in `@diorama/rig`). Interpolate the moving part between samples (rotate, do not spline the tips) or fast arcs kink.
 
 ## Secondary motion and transitions
 

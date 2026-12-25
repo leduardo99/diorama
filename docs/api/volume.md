@@ -120,6 +120,7 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`pieceRng`](#piecerng)
 - [Types & Interfaces](#types--interfaces)
   - [`CameraOptions`](#cameraoptions)
+  - [`CameraStretch`](#camerastretch)
   - [`LightOptions`](#lightoptions)
   - [`LightSource`](#lightsource)
   - [`EllipsoidAxis`](#ellipsoidaxis)
@@ -219,6 +220,7 @@ new Camera(options?: CameraOptions): Camera
 - `origin: Point`
 - `scale: number`
 - `contour?: false | { width: number; color: string; }`
+- `stretch?: CameraStretch`
 - `viewDir: Vec3` — Unit vector from the scene towards the camera.
 - `lightDir: Vec3` — Unit vector from the scene towards the light.
 - `lightOnScreen: Point` — Screen direction (unit, logical pixels) pointing towards the light, used to place cel highlights: the side of a form the light
@@ -229,6 +231,8 @@ so the elevation never moves a highlight to the wrong side: it says how hard the
 
 - `.at(origin: Point, scale?: number | undefined): Camera`
   A copy of this camera with the world origin at `origin` on screen (and optionally another scale).
+- `.stretched(amount: number, ramp: number): Camera`
+  This camera drawing what stands on its origin squashed or stretched: heights times `amount`, widths around the origin by 1 / √amount, so the volume stays. The narrowing grows from nothing at the floor to all of it at height `ramp`, so a foot on the floor keeps its place on screen however far from the origin it stands. Only `project` changes: depth, light and which faces are seen stay those of the body as it is. An amount of 1 gives the same projection as this camera.
 - `.project(p: Vec3): Point`
   Screen position of a world point, in logical pixels.
 - `.depth(p: Vec3): number`
@@ -1738,6 +1742,21 @@ interface CameraOptions {
   scale?: number;
   /** The project's outer contour: one line of this width (what shows outside the silhouette) and color around every stage object, heavier than the lines between parts. Set it once here so every prop, character and scenery piece of the project shares it. Default: 1.7× the widest part outline of each object, in that outline's color; `false` for none. */
   contour?: false | { width: number; color: string; };
+  /** Squash and stretch of what stands on the origin (see `Camera.stretched`). Default: none. */
+  stretch?: CameraStretch;
+}
+```
+
+### `CameraStretch`
+
+Squash and stretch of a figure standing on the camera's origin.
+
+```ts
+interface CameraStretch {
+  /** Height factor, 0.8 to 1.25: 1.1 is 10% taller. The width follows, so the volume stays. */
+  amount: number;
+  /** Height above the floor, in world units, where the width has fully answered; below it the figure narrows less, and at the floor not at all. */
+  ramp: number;
 }
 ```
 

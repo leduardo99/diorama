@@ -8,7 +8,7 @@
 
 import '@diorama/draw';
 
-export { Camera, type CameraOptions, type LightOptions } from './camera.js';
+export { Camera, type CameraOptions, type CameraStretch, type LightOptions } from './camera.js';
 export { cameraLightOf, lightStepOf, DEFAULT_ELEVATION, DEFAULT_AMBIENT, type LightSource } from './light.js';
 export { Frame3, DIRECTION_NAMES, facingYaw, directionName } from './frame.js';
 export {

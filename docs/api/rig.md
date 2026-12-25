@@ -15,6 +15,7 @@ Procedural characters and creatures for `@diorama/volume`: skeletons as data (hu
   - [`ikReach`](#ikreach)
   - [`solvePose`](#solvepose)
   - [`partFrame`](#partframe)
+  - [`headForward`](#headforward)
   - [`locomotion`](#locomotion)
   - [`idle`](#idle)
   - [`defineClip`](#defineclip)
@@ -34,8 +35,10 @@ Procedural characters and creatures for `@diorama/volume`: skeletons as data (hu
   - [`jump`](#jump)
   - [`dodge`](#dodge)
   - [`stepsAlong`](#stepsalong)
+  - [`strikeStep`](#strikestep)
   - [`track`](#track)
   - [`beat`](#beat)
+  - [`beatFor`](#beatfor)
   - [`bell`](#bell)
   - [`bump`](#bump)
   - [`BEAT`](#beat)
@@ -44,8 +47,12 @@ Procedural characters and creatures for `@diorama/volume`: skeletons as data (hu
   - [`easeOutCubic`](#easeoutcubic)
   - [`easeInCubic`](#easeincubic)
   - [`easeOutQuad`](#easeoutquad)
+  - [`easeStrike`](#easestrike)
+  - [`followThrough`](#followthrough)
+  - [`sweepRibbon`](#sweepribbon)
   - [`checkClip`](#checkclip)
   - [`checkGrips`](#checkgrips)
+  - [`strikeCheck`](#strikecheck)
   - [`gripSubject`](#gripsubject)
   - [`GRIP_TOLERANCE`](#grip_tolerance)
   - [`defineCharacter`](#definecharacter)
@@ -112,12 +119,22 @@ Procedural characters and creatures for `@diorama/volume`: skeletons as data (hu
   - [`Clip`](#clip)
   - [`ClipEvent`](#clipevent)
   - [`IdleOptions`](#idleoptions)
+  - [`SlashOptions`](#slashoptions)
+  - [`StrikeStep`](#strikestep)
+  - [`StrikeStepOptions`](#strikestepoptions)
   - [`HitOptions`](#hitoptions)
   - [`JumpOptions`](#jumpoptions)
   - [`DodgeOptions`](#dodgeoptions)
   - [`Ease`](#ease)
   - [`Key`](#key)
   - [`Beat`](#beat)
+  - [`BeatFrames`](#beatframes)
+  - [`FollowClear`](#followclear)
+  - [`FollowPath`](#followpath)
+  - [`FollowSpec`](#followspec)
+  - [`Sweep`](#sweep)
+  - [`SweepSpec`](#sweepspec)
+  - [`StrikeCheck`](#strikecheck)
   - [`ClipCheck`](#clipcheck)
   - [`GripCheck`](#gripcheck)
   - [`GripMeasure`](#gripmeasure)
@@ -272,6 +289,17 @@ function partFrame(origin: Vec3, forward: Vec3, upHint?: Vec3): Frame3
 
 ---
 
+### `headForward`
+
+The direction the head looks in: the creature's forward, turned by the `headYaw` channel when the clip sets it (`idle` with a
+`glance`). Build the head in `partFrame(pose.joints.head, headForward(pose))` and everything on it turns along.
+
+```ts
+function headForward(pose: Pose): Vec3
+```
+
+---
+
 ### `locomotion`
 
 Locomotion loop for one of the skeleton's gaits: feet follow the gait's phases in place,
@@ -288,6 +316,9 @@ function locomotion(skeleton: SkeletonSpec, gaitName: string): Clip
 
 Idle loop: breathing (the front of the trunk rises and falls once per loop), a small weight
 shift, arms hanging with a slight swing, tails swaying slowly. The head lags the chest a little.
+
+A body that only breathes looks switched off. `shift` and `glance` give it something it does on purpose:
+`idle(skeleton, { seconds: 2, shift: 3, glance: 35 })` on 16 frames.
 
 ```ts
 function idle(skeleton: SkeletonSpec, options?: IdleOptions): Clip
@@ -425,8 +456,12 @@ hold, cut across to the left past the target, hold, settle, recover. The weapon'
 goes to the skin as `extra.weaponYaw` and `extra.weaponPitch` (radians, in the creature's
 frame); the hit event sits at the end of the strike.
 
+With `options.step` the whole body goes into the blow, and the clip starts and ends on the idle's pose, so a game cuts back
+to the idle without a jump: `slash(skeleton, beatFor(12), 0.5, { step: true, stretch: 0.05 })`. The skin's weapon angles at
+rest are then those a clip without the channels should be drawn with: yaw 0.6 and pitch −0.15.
+
 ```ts
-function slash(skeleton: SkeletonSpec, b?: Beat, seconds?: number): Clip
+function slash(skeleton: SkeletonSpec, b?: Beat, seconds?: number, options?: SlashOptions): Clip
 ```
 
 ---
@@ -520,6 +555,33 @@ function stepsAlong(skeleton: SkeletonSpec, travel: (t: number) => number, dista
 
 ---
 
+### `strikeStep`
+
+The legs and the weight of a strike in place, for any clip built on a `Beat`: the hips load onto the back leg in the
+wind-up, the front foot lifts and lands forward, the hips follow it and sink on the landing, and the foot lifts back to
+rest in the recovery. The parts lead each other by about a frame, hips, chest, then the hand the clip itself moves on the
+beat, which is what makes a blow come from the ground. The back foot stays where it stands.
+
+```ts
+const b = beatFor(12);
+const step = strikeStep(skeleton, b, { turn: 12 });
+const thrust = defineClip({
+  name: 'thrust', kind: 'attack', seconds: 0.5, events: [{ t: b.extreme, name: EVENTS.hit }],
+  drive: t => ({ ...step.drive(t), arms: { armR: { target: step.carry(t, [beat(t, b, 8, -2, 24, 21), 7, 52]) } } }),
+});
+```
+
+Take its `twist` with the trunk offsets: they are worked out together. A hand target is a point of the creature's frame
+and does not follow the trunk by itself, so give it through `carry`, or the hand stays behind and the blow looks weak. To
+add to the offsets, add to the values it returns: a second `root` after the spread replaces this one. A clip with root
+motion (`travel`) places its feet with `stepsAlong` instead.
+
+```ts
+function strikeStep(skeleton: SkeletonSpec, b: Beat, options?: StrikeStepOptions): StrikeStep
+```
+
+---
+
 ### `track`
 
 Value of a keyed track at time t (clamped to the first and last keys).
@@ -538,6 +600,21 @@ Keys one channel through a beat: `rest` → `apex` (creeping by `creep` during t
 
 ```ts
 function beat(t: number, b: Beat, rest: number, apex: number, extreme: number, target: number, creep?: number): number
+```
+
+---
+
+### `beatFor`
+
+A beat made for a sheet of `frames` frames: every one of its times falls on a frame, so the apex, the extreme (put the
+`hit` event on it: `beat.extreme`) and the return to rest on the last frame are drawn as they were keyed, and the strike
+takes at least 3 frames, the fastest in the middle (`easeStrike`). What the parts leave over is the recovery.
+
+Build an action from the fewest frames that read, 8 to 12, and give a longer sheet to the wind-up of a heavier blow:
+`beatFor(16, { windup: 6 })`. Throws when the parts do not fit, naming the number of frames they need.
+
+```ts
+function beatFor(frames: number, parts?: BeatFrames): Beat
 ```
 
 ---
@@ -618,6 +695,59 @@ function easeOutQuad(t: number): number
 
 ---
 
+### `easeStrike`
+
+A strike fastest in its middle: over 3 frames it splits the way about 31/44/25%.
+
+```ts
+function easeStrike(t: number): number
+```
+
+---
+
+### `followThrough`
+
+The motion of a loose part over a clip: it trails the body, swings past it and settles, and the speed the character
+travels at blows it back. Use it for parts that hang from the body (cloth, hair, a charm, a strap), never for a limb,
+armour or anything with a joint of its own: a spring on a structural part turns the body to rubber.
+
+Give it to a `Tube`, or build a strip along the points:
+
+```ts
+const points = followThrough(kit.skeleton, kit.clip, SASH)(kit.t, pose.frame);
+object.add(new Tube(points, { start: 5, end: 3 }), VOLUMES.cloth);
+```
+
+The simulation runs on the first call for a clip and is remembered for the same `spec` object, so declare the spec once,
+outside the skin. `spec.root`, `rest` and `clear` receive the pose in one fixed facing. A loop repeats its cycle until
+the end meets the start, with more damping when it would wander for ever; a clip that plays once starts from the part at
+rest on its first pose. Throws, naming the clip and the gap, when a loop does not come to repeat itself (a pull far too
+stiff for the step).
+
+```ts
+function followThrough(skeleton: SkeletonSpec, clip: Clip, spec: FollowSpec): FollowPath
+```
+
+---
+
+### `sweepRibbon`
+
+The crescent behind a fast edge on this frame, or nothing when the clip is outside the strike. Draw it on the frames between
+the wind-up and the extreme, never on the extreme itself: there the weapon has stopped.
+
+```ts
+const sweep = sweepRibbon(kit, { edge: pose => bladeEdge(pose), from: BEAT12.strike, to: BEAT12.extreme, colors: [RAMPS.metal.base, RAMPS.metal.lit] });
+if (sweep) object.custom(sweep.at, sweep.draw);
+```
+
+The base of the edge decides how wide it is: the outer half of a blade reads as speed, the whole blade as a disc.
+
+```ts
+function sweepRibbon(kit: SkinKit, spec: SweepSpec): Sweep | undefined
+```
+
+---
+
 ### `checkClip`
 
 Samples a clip `samples` times and measures bone drift, foot slide, floor contact and loop closure.
@@ -641,6 +771,18 @@ every sheet's atlas JSON (`meta.data.grips`), which `npm run inspect` prints.
 
 ```ts
 function checkGrips(skeleton: SkeletonSpec, clip: Clip, subject: GripSubject, o?: { directions?: number | undefined; frames?: number | undefined; }): GripCheck
+```
+
+---
+
+### `strikeCheck`
+
+How a sheet of `frames` frames spends a strike: `edge` is the point that deals the blow (a blade's tip, a fist, a jaw) in a
+pose. The strike is read from the motion alone, back from the `hit` event to where the edge stops and to where it stood still
+before, so it works for any clip and any timing. Throws when the clip has no `hit` event.
+
+```ts
+function strikeCheck(skeleton: SkeletonSpec, clip: Clip, frames: number, edge: (pose: Pose) => Vec3): StrikeCheck
 ```
 
 ---
@@ -711,7 +853,8 @@ function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterView, t: 
 
 Generic block-out skin for any skeleton: the trunk as one blob (a tube through the trunk
 joints plus an ellipsoid at each, so it holds for a straight spine, a curled body or joints
-that are not a chain), tapered tubes for limbs and tails, an ellipsoid head facing forward.
+that are not a chain), tapered tubes for limbs and tails, an ellipsoid head facing forward,
+or where the `headYaw` channel turns it.
 Use it to check proportions and motion before writing the project's real skin.
 
 ```ts
@@ -1438,7 +1581,9 @@ interface Drive {
   feet?: Record<string, Local>;
   arms?: Record<string, ArmDrive>;
   tails?: Record<string, TailDrive>;
-  /** Free values for the skin (jaw opening, a weapon angle, a blink). */
+  /** Squash and stretch of the whole figure: 1 is none, 1.08 is 8% taller and narrower, 0.92 shorter and wider (0.8 to 1.25). A small stretch in a wind-up and a small squash when the weight lands are enough. Planted feet keep their place, and sockets follow it. It changes how the pose is drawn, not its joints. */
+  stretch?: number;
+  /** Free values for the skin (jaw opening, a weapon angle, a blink). Names the presets and the engine's own skins share, all in radians in the creature's frame: `weaponYaw` and `weaponPitch`, where a held weapon points, and `headYaw`, how far the head is turned to the creature's right (read it with `headForward`). */
   extra?: Record<string, number>;
 }
 ```
@@ -1493,6 +1638,8 @@ interface Pose {
   joints: Record<string, Vec3>;
   /** Ordered chains for skins: `spine`, every leg (hip → contact), every arm (shoulder → hand), every tail (root → tip). */
   chains: Record<string, Vec3[]>;
+  /** Squash and stretch the figure is drawn with (see `Drive.stretch`). Absent when there is none. */
+  stretch?: number;
   /** The drive's free values. */
   extra: Record<string, number>;
 }
@@ -1564,6 +1711,57 @@ interface IdleOptions {
   sway?: number;
   /** Tail sway in degrees. Default 10. */
   tailSway?: number;
+  /** How far the hips move over the right foot and rest there, once per loop, in units (negative: over the left foot): the weight of a body that stands, about 0.04 × height for a biped. The feet stay planted. Default 0. */
+  shift?: number;
+  /** A look to the right in degrees (negative: to the left): the head turns, holds for a third of the loop and comes back a little past the front. The skin reads it with `headForward`. 30 to 45 reads from every side. Give the loop 2 seconds and 16 frames or more, or the turn is one jump. Default 0. */
+  glance?: number;
+}
+```
+
+### `SlashOptions`
+
+Options of `slash`.
+
+```ts
+interface SlashOptions {
+  /** The whole body in the blow: a step of the front foot with the weight on it (see `strikeStep`), from the idle's pose and back to it. */
+  step?: boolean | StrikeStepOptions;
+  /** Squash and stretch: 0.06 stretches the wind-up by 6% and squashes the landing by as much. Default 0. */
+  stretch?: number;
+}
+```
+
+### `StrikeStep`
+
+The legs and the weight of a strike (see `strikeStep`).
+
+```ts
+interface StrikeStep {
+  /** The feet, the root, the trunk offsets and the twist at normalized time `t`: spread them into the clip's drive. */
+  drive(t: number): Pick<Drive, "feet" | "root" | "trunk" | "twist">;
+  /** A point given around the body at rest (a hand target), carried along with the chest at time `t`. */
+  carry(t: number, point: Local): Local;
+}
+```
+
+### `StrikeStepOptions`
+
+Options of `strikeStep`.
+
+```ts
+interface StrikeStepOptions {
+  /** How far the front foot steps, in world units. Default 0.28 × height. */
+  distance?: number;
+  /** How high it lifts. Default 0.09 × height. */
+  lift?: number;
+  /** How far the hips sink when the foot lands. Default 0.07 × height. */
+  dip?: number;
+  /** How far the top of the trunk leans into the blow. Default 0.13 × height. */
+  lean?: number;
+  /** Degrees the upper body winds up to the right and then turns to the left: negative for a blow from the left. Default 40; about 12 for a thrust. */
+  turn?: number;
+  /** The leg that steps. Default: the front left leg, opposite the main hand. */
+  leg?: string;
 }
 ```
 
@@ -1646,6 +1844,133 @@ interface Beat {
   hold: number;
   /** Back on the target pose. */
   settle: number;
+  /** Back at rest. Default 1; `beatFor` sets the last frame of the sheet, so the action ends on the pose it began with. */
+  rest?: number;
+  /** How the strike spends its time. Default `easeOutQuad`, whose first frame of 3 takes over half of the way. */
+  ease?: Ease;
+  /** Length of one frame of the sheet the beat was made for (`beatFor`). */
+  frame?: number;
+}
+```
+
+### `BeatFrames`
+
+Lengths of the parts of a beat, counted in frames of the sheet (see `beatFor`).
+
+```ts
+interface BeatFrames {
+  /** From rest to the apex. Default 1, longer on longer sheets. */
+  windup?: number;
+  /** Creeping on the apex. Default 1, or 0 under 10 frames. */
+  hold?: number;
+  /** From the apex to the extreme. Default 3, and never less: fewer read as a teleport. */
+  strike?: number;
+  /** Frames shown on the extreme, the hit frame included. Default 2, or 3 from 16 frames; at least 2. */
+  extreme?: number;
+  /** From the extreme back to the target. Default 1, longer on longer sheets. */
+  settle?: number;
+}
+```
+
+### `FollowClear`
+
+A round limb a loose part stays outside of: everything within `radius` of the line between two points of the pose.
+
+```ts
+interface FollowClear {
+  from(pose: Pose): Vec3;
+  to(pose: Pose): Vec3;
+  /** World units: the limb's own radius plus half the thickness of the part. */
+  radius: number;
+  /** Half the width of a flat part, in world units: a limb then lifts a cloth it only meets off centre, instead of letting its middle line slip past. Default 0 (a rope). */
+  wide?: number;
+}
+```
+
+### `FollowPath`
+
+The points of a loose part at normalized time `t`, from its root to its tip, in the facing of `frame` (`pose.frame`).
+
+```ts
+type FollowPath = (t: number, frame: Frame3) => Vec3[]
+```
+
+### `FollowSpec`
+
+What a loose part is and how it moves.
+
+```ts
+interface FollowSpec {
+  /** Where the part is attached: a point on the surface of the body, computed from the pose. */
+  root(pose: Pose): Vec3;
+  /** The direction the part hangs or points at rest (its length does not matter). */
+  rest(pose: Pose): Vec3;
+  /** Length of the part, in world units. */
+  length: number;
+  /** Straight pieces of the chain. Default 5. */
+  segments?: number;
+  /** Pull towards the rest direction, 1/s²: 0 is a rope, 60 a heavy cloth or a braid (the default), 400 a stiff feather. */
+  stiffness?: number;
+  /** Resistance of the air, 1/s: how far the ground speed blows the part back, and how soon a swing dies. Default 3. */
+  drag?: number;
+  /** World units per second². Default 460, about right for a person 80 units tall; scale it with the size of the people of the project. */
+  gravity?: number;
+  /** Largest bend between two neighbouring segments, in degrees. Default 35. The first segment turns freely at the root. */
+  limit?: number;
+  /** Limbs the part must not enter, the one it hangs over first (a thigh, then its shin). A point that enters comes out on the side the part is attached to, so a cloth over a thigh is lifted by it and never slips behind it. */
+  clear?: FollowClear[];
+}
+```
+
+### `Sweep`
+
+A sweep ready to draw: `object.custom(sweep.at, sweep.draw)`.
+
+```ts
+interface Sweep {
+  /** World point it sorts at: the middle of the edge now. */
+  at: Vec3;
+  draw(ctx: CanvasRenderingContext2D, cam: Camera): void;
+  /** The way of the tip on screen, oldest first, and the inner side of the crescent at the same moments. */
+  outer: Point[];
+  inner: Point[];
+}
+```
+
+### `SweepSpec`
+
+What `sweepRibbon` draws.
+
+```ts
+interface SweepSpec {
+  /** The moving edge in a pose, from its base to its tip: the part of the blade, the claw or the fist that leaves the trail. */
+  edge(pose: Pose): [Vec3, Vec3];
+  /** Normalized times the sweep grows between: the start of the strike (`beat.strike`) and its extreme (`beat.extreme`). */
+  from: number;
+  to: number;
+  /** Theme colors from the whole crescent to its bright outer line: 1 to 3, opaque. */
+  colors: string[];
+  /** Longest trail, in normalized time. Default: back to `from`. */
+  tail?: number;
+}
+```
+
+### `StrikeCheck`
+
+Result of `strikeCheck`.
+
+```ts
+interface StrikeCheck {
+  /** Frame intervals the strike takes, from the end of the wind-up to the extreme. */
+  frames: number;
+  /** Share of the edge's way in each of them, in order. They add up to 1. */
+  shares: number[];
+  /** The largest of the shares: over 0.5, the blow is one jump whatever the number of frames. */
+  largestShare: number;
+  /** The frame the edge comes to its stop on. A blow that lands before or after it hits the air. */
+  extremeFrame: number;
+  /** The frame of the `hit` event. */
+  hitFrame: number;
 }
 ```
 
@@ -1774,6 +2099,8 @@ interface CharacterOptions<K extends string = string> {
   pivot: { x: number; y: number; };
   /** Contact shadow color from the theme, usually ink with alpha (`alpha(PALETTES.ink, 0.35)`). The shadow is an ellipse around the rest feet, padded by 0.12 × `skeleton.height` along the body and 0.1 × across, turning with the facing. Omit for no shadow. */
   shadow?: string;
+  /** The shadow reaches after the hips when the body moves over its feet in the cell (a lunge, a strike with a step), instead of staying where the character stands at rest. Default false. */
+  shadowFollows?: boolean;
   /** Outer contour of the character (see `ObjectOptions.contour`). */
   contour?: number | false | { width: number; color: string; };
   /** Logical cell size and export scale (default 2). */
@@ -1937,6 +2264,7 @@ What a skin receives besides the pose.
 
 ```ts
 interface SkinKit {
+  /** The camera the pose is drawn with: at the cell's pivot, and stretched when the pose is (`Pose.stretch`). */
   camera: Camera;
   skeleton: SkeletonSpec;
   clip: Clip;
@@ -1970,6 +2298,8 @@ interface CharacterAssetOptions {
   pivot: { x: number; y: number; };
   /** Contact shadow color from the theme, usually ink with alpha (`alpha(PALETTES.ink, 0.35)`). The shadow is an ellipse around the rest feet, padded by 0.12 × `skeleton.height` along the body and 0.1 × across, turning with the facing. Omit for no shadow. */
   shadow?: string;
+  /** The shadow reaches after the hips when the body moves over its feet in the cell (a lunge, a strike with a step), instead of staying where the character stands at rest. Default false. */
+  shadowFollows?: boolean;
   /** Outer contour of the character (see `ObjectOptions.contour`). */
   contour?: number | false | { width: number; color: string; };
   /** Named points exported per frame (see `defineCharacter`). `head` and `center` are always added from the skeleton. */
@@ -1988,7 +2318,7 @@ interface CharacterAssetOptions {
 What `drawCharacterFrame` needs: the character and its view (a subset of `CharacterAssetOptions`).
 
 ```ts
-type CharacterView = { skeleton: SkeletonSpec; clip: Clip; skin: Skin; camera: Camera; pivot: { x: number; y: number; }; shadow?: string | undefined; contour?: number | false | { width: number; color: string; } | undefined; }
+type CharacterView = { skeleton: SkeletonSpec; clip: Clip; skin: Skin; camera: Camera; pivot: { x: number; y: number; }; shadow?: string | undefined; shadowFollows?: boolean | undefined; contour?: number | false | { width: number; color: string; } | undefined; }
 ```
 
 ### `GearCatalog`

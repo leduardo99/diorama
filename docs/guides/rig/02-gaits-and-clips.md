@@ -40,7 +40,7 @@ One gait has one `stride`, `duty` and `cadence` for every leg, because planted f
 
 ## 3. Idles and actions
 
-- `idle(skeleton, options)`: breathing, weight shift and tail motion with whole cycles per loop.
+- `idle(skeleton, options)`: breathing, a slight sway and tail motion with whole cycles per loop. `shift` and `glance` make it live (§5).
 - A custom idle (`defineClip({ ..., loop: true })`) may add taps, twitches and glows. Every term must close: sine terms with whole cycles per loop, and `bell` windows that end before t = 1 (a window from 0.9 to 1.02 leaves a jump at the seam).
 - `hit(skeleton, { strength, seconds })` and `death(skeleton)` work for any body:
   - `hit`: a snap back in a frame or two, a short freeze on the pose (hit-stop, what sells the impact), then the recovery. It has a `cancel` event, `extra.hurt` (0..1) for the skin, and a knock-back by root motion (negative `travel`). `strength` is 1 by default (0.6 a graze, 2 a heavy blow); `knockback` sets the distance (0 to stay put).
@@ -55,7 +55,7 @@ One gait has one `stride`, `duty` and `cadence` for every leg, because planted f
   - the rhythm: anticipation to the apex, hold with creep, a strike that overshoots to the extreme, hold, settle on the target, recover;
   - the default `BEAT` = { apex 0.17, strike 0.24, extreme 0.37, hold 0.49, settle 0.64 };
   - `creep` (default 0) is the drift during the holds that keeps them alive.
-  Frames sample t = k ÷ frames, so at 10–12 frames the default strike gets only 1–2 frames. For a 3-frame strike, pass a `Beat` with `extreme − strike = 3 ÷ frames`, and put the hit on a frame boundary so the hit frame shows the extreme pose.
+  Frames sample t = k ÷ frames, so at 10–12 frames the default strike gets only 1–2 frames. `beatFor(frames)` returns a `Beat` made for the sheet: 3 frames of strike and the hit on the extreme (§5).
 - **Presets for actions:** `slash` (humanoid weapon swing) and `bite` (quadruped lunge with `extra.jaw`) are in `@diorama/rig`. Any other action is a `defineClip` of its own: a skill (a spell, a howl, a spit) with `cast` and `release` events and a `spawn:<socket>` where the effect appears, and the non-combat kinds (`interact`, `emote`, and the like) built the same way with their own event names, which games and the playground accept (custom names are allowed).
 - Drive offsets are per joint: a `trunk` offset on the neck does not move the head. Move both, or use `root`, `pitch` and `twist` for whole-body motion.
 - Put the hit event at the end of the strike (`BEAT.extreme`). The skin uses it for the smear and the game for damage.
@@ -77,3 +77,59 @@ One gait has one `stride`, `duty` and `cadence` for every leg, because planted f
 - feet and joints below the floor;
 - the end-to-start gap of every clip;
 - the action contract: an attack without `hit`, a skill without `cast`/`release`, a death without `hold`, events outside [0, 1). It warns about the gap for loops and moving clips. Every `defineCharacterAsset` export runs it and stores the result in `meta.data.motion`, and `npm run inspect -- <png>` prints `motion: clean · loops (gap 0)` or `· plays once`. It also prints a `hint:` when a standing clip without events ends where it starts but has `loop: false`, which is usually a forgotten `loop: true`. A new skeleton or clip is done only when the motion check is clean.
+
+## 5. Motion with weight
+
+These tools are options: a clip that does not ask for them stays as it was. Work in this order, and look at the frames after each step.
+
+**1. Key poses first, on the fewest frames.** An action is four poses: rest, wind-up, extreme, rest. Put them on 8 to 12 frames with `beatFor`, judge them in the contact sheet, and add frames only next to a key that needs them (a longer wind-up for a heavy blow, one more held frame on the extreme).
+
+```ts
+import { EVENTS, beatFor, humanoid, slash } from '@diorama/rig';
+const b = beatFor(12, { windup: 3 });
+const cut = slash(humanoid(), b, 0.5, { step: true, stretch: 0.05 });
+```
+
+- `beatFor(frames, { windup, hold, strike, extreme, settle })` counts in frames and throws, with the number it needs, when they do not fit. Give the clip that same number of frames in `clips`.
+- The strike has at least 3 frames, the middle one fastest, and the last frame is the rest pose, so the cut back to the idle does not jump.
+- `strikeCheck(skeleton, clip, frames, pose => tip(pose))` says how many frames a strike takes and the largest share of the way in one of them. Over 0.5, the blow is one jump.
+
+**2. Step when the blow has weight.** A strike whose feet stand still reads as an arm swinging on a post. `strikeStep` gives any clip the legs and the hips: load back, step, land, sink; the hips lead the chest and the chest leads the hand.
+
+```ts
+import { beatFor, humanoid, strikeStep, type Drive, type Local } from '@diorama/rig';
+const step = strikeStep(humanoid(), beatFor(12), { distance: 18, turn: 15 });
+const drive = (t: number, hand: Local): Drive => ({ ...step.drive(t), arms: { armR: { target: step.carry(t, hand) } } });
+```
+
+- Hand targets are points of the creature's frame and do not follow the trunk: give them through `step.carry`, or the hand stays behind.
+- Step for a blow, a throw, a push. Do not step for a flick, a parry or a cast from the hands. A clip that covers ground uses `travel` and `stepsAlong` (§3).
+- Set `shadowFollows: true` on the character, so its contact shadow reaches under the lunge, and make the cell fit the longest reach.
+
+**3. Stretch in small amounts.** `Drive.stretch` makes the figure taller and narrower (above 1) or shorter and wider (below 1). Between 0.92 and 1.08 it reads as weight, past that as rubber. Stretch into the wind-up, squash on the frame the foot lands, and be back at 1 by the settle. Planted feet and sockets are taken care of; draw with `kit.camera`, never with the theme's camera.
+
+**4. Let loose parts follow.** `followThrough` simulates a part that hangs (a cloth strip, a braid, a charm, a strap) and returns its points for any frame and facing.
+
+```ts
+import { followThrough, type FollowSpec, type Pose, type SkinKit } from '@diorama/rig';
+const TASSEL: FollowSpec = { root: p => p.joints.pelvis, rest: p => p.frame.dir(0, 0, -1), length: 14 };
+const tassel = (pose: Pose, kit: SkinKit) => followThrough(kit.skeleton, kit.clip, TASSEL)(kit.t, pose.frame);
+```
+
+- Declare the spec once, outside the skin: the motion is worked out once per clip and spec. Draw the points with a `Tube`, or build a strip along them.
+- Loose parts only. A limb, a plate or a hat on a spring turns the body to rubber.
+- A cloth over a leg lists the thigh and then the shin in `clear`, with `wide` set to half its width, so the leg lifts it instead of passing through.
+- It follows the point it hangs from. If that point hardly moves in the clip, move the body (hips over the standing leg in a walk) before touching `stiffness`.
+
+**5. Sweep the edge, not the frame.** `sweepRibbon` draws the crescent behind a fast weapon, smooth at any speed.
+
+```ts
+import { sweepRibbon, type Beat, type Pose, type SkinKit } from '@diorama/rig';
+import type { Vec3 } from '@diorama/volume';
+const sweep = (kit: SkinKit, b: Beat, edge: (p: Pose) => [Vec3, Vec3]) => sweepRibbon(kit, { edge, from: b.strike, to: b.extreme, colors: ['silver'] });
+```
+
+- It returns nothing outside the strike and on the extreme: `if (sweep) object.custom(sweep.at, sweep.draw, { on: blade })`. Take the colors from the theme, darkest first, up to 3.
+- Judge the strike with the sweep hidden first. A sweep cannot save a body that does not move.
+
+**6. An idle that is alive.** `idle(skeleton, { seconds: 2, shift: 3, glance: 35 })` on 16 frames moves the weight over one foot and turns the head, holds and comes back. The turn is the channel `extra.headYaw` (radians, positive to the creature's right): build the head and what sits on it from `headForward(pose)`.

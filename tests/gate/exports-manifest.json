@@ -82,6 +82,9 @@
     "synthetic": {
       "sheets": {
         "characters/figure/idle": {"pixels":"f7caecd3e9da290789b07ed40fd85946f2fa8806459aa24f986db662991a0088","atlas":"4624ce6644b2456beb42de2ed32a7aa28fca427f9b131b5d2f95e271e0dec1a8","size":"1536x1792"},
+        "characters/motion-figure/idle": {"pixels":"bbcca2f9c64adfe63e36a05127db4d73c01f39952d9e34b69d8b8c1f95751a8a","atlas":"2935a1782f2ff0a23ab8666f518e6b7aeda72d7312dd8ebef9e467d12ab8c0bc","size":"5632x2560"},
+        "characters/motion-figure/strike": {"pixels":"6da19fa24d310b10b9c78b738e33f70d26a8aecf8f3eb1831d11de817c0fb9b9","atlas":"0a9b4d6343f7831a40a72dbbe5426be1d14e0250cb9245b1e9e1f3ee4165efea","size":"4224x2560"},
+        "characters/motion-figure/walk": {"pixels":"30ee4806d7a2d26796de0d6d072047c3065c829d126e3fb9c6a0f23c3d7e4f99","atlas":"80eac1c14282c66fa8729ba93fc1d84ef07f3f7bec2e8d711cb56bb270dd6e84","size":"2816x2560"},
         "props/cube": {"pixels":"4d946f31acef0f774a5639ac24333e0dd2ddd02a281681a6490f21ee386f2cfc","atlas":"b55bcd5d5c39e38d48287b9b67fb144856cdbaee5505a81b08378b3c2c54a875","size":"192x1536"},
         "props/finish-wall": {"pixels":"7f7d41212eb96c09dd290406c17b1c5ef12e5b04c05500808a5863ae6153a0e8","atlas":"ffc6369648a2ddfe8b3434a72ea403481b88d2cd3bc5b01a6bf1aed4ae92a414","size":"416x3328"},
         "props/ramp": {"pixels":"a276ddd24cad8605ea824eba14cdb57519109214519afc11732834884c6d114e","atlas":"c42a9bc87956112d94ef123f2500273a2334328ee84342f26af63dc0826543f9","size":"192x1536"},

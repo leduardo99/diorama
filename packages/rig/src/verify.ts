@@ -16,11 +16,11 @@
 
 import { Frame3, directionName, facingYaw } from '@diorama/volume';
 import { add3, cross3, dot3, len3, scale3, sub3, vec3, type Vec3 } from '@diorama/volume';
-import { categoryOf, type Clip } from './clips.js';
+import { EVENTS, categoryOf, type Clip } from './clips.js';
 import { footCycle } from './gait.js';
 import { holdPose, outfitHolds, type GearCatalog, type OutfitData, type OutfitHold } from './gear.js';
 import { HAND, LIMIT_SLACK, WRIST, handSize, palmFrame, pastLimits, type Grip, type Palm } from './grip.js';
-import { solvePose } from './pose.js';
+import { solvePose, type Pose } from './pose.js';
 import type { SkeletonSpec } from './skeleton.js';
 import { wieldOf } from './wield.js';
 
@@ -45,6 +45,52 @@ export interface ClipCheck {
 }
 
 const dist = (a: Vec3, b: Vec3) => len3(sub3(a, b));
+
+/** Result of `strikeCheck`. */
+export interface StrikeCheck {
+  /** Frame intervals the strike takes, from the end of the wind-up to the extreme. */
+  frames: number;
+  /** Share of the edge's way in each of them, in order. They add up to 1. */
+  shares: number[];
+  /** The largest of the shares: over 0.5, the blow is one jump whatever the number of frames. */
+  largestShare: number;
+  /** The frame the edge comes to its stop on. A blow that lands before or after it hits the air. */
+  extremeFrame: number;
+  /** The frame of the `hit` event. */
+  hitFrame: number;
+}
+
+/** Moving at less than this share of its fastest, the edge is held or turning round: the strike starts after it. */
+const STILL_SHARE = 0.1;
+/** A frame that covers less than this share of the fastest one is the creep of the hold, not the strike. */
+const CREEP_SHARE = 0.2;
+
+/**
+ * How a sheet of `frames` frames spends a strike: `edge` is the point that deals the blow (a blade's tip, a fist, a jaw) in a
+ * pose. The strike is read from the motion alone, back from the `hit` event to where the edge stops and to where it stood still
+ * before, so it works for any clip and any timing. Throws when the clip has no `hit` event.
+ */
+export function strikeCheck(skeleton: SkeletonSpec, clip: Clip, frames: number, edge: (pose: Pose) => Vec3): StrikeCheck {
+  const hit = clip.events.find(e => e.name === EVENTS.hit);
+  if (!hit) throw new Error(`strikeCheck: the clip "${clip.name}" has no "${EVENTS.hit}" event`);
+  const hitFrame = Math.round(hit.t * frames);
+  const frame = Frame3.facing(vec3(0, 0, 0), 0);
+  // The way is measured along the path: between two frames a blade can turn half round and end close to where it was.
+  const SUB = 24;
+  const path = Array.from({ length: hitFrame * SUB + 1 }, (_, i) => edge(solvePose(skeleton, frame, clip.drive(i / SUB / frames))));
+  const steps = path.slice(1).map((p, i) => dist(path[i], p));
+  const way = Array.from({ length: hitFrame }, (_, f) => steps.slice(f * SUB, (f + 1) * SUB).reduce((s, w) => s + w, 0));
+  const fastest = Math.max(...way);
+  const stopped = STILL_SHARE * Math.max(...steps);
+  let end = hitFrame;
+  while (end > 0 && way[end - 1] <= CREEP_SHARE * fastest) end--;
+  let start = end;
+  while (start > 0 && way[start - 1] > CREEP_SHARE * fastest && (start === end || steps[start * SUB - 1] > stopped)) start--;
+  const strike = way.slice(start, end);
+  const total = strike.reduce((s, w) => s + w, 0) || 1;
+  const shares = strike.map(w => w / total);
+  return { frames: strike.length, shares, largestShare: Math.max(0, ...shares), extremeFrame: end, hitFrame };
+}
 
 /** Samples a clip `samples` times and measures bone drift, foot slide, floor contact and loop closure. */
 export function checkClip(skeleton: SkeletonSpec, clip: Clip, samples = 96): ClipCheck {

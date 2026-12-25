@@ -49,7 +49,21 @@ export interface CameraOptions {
    * the widest part outline of each object, in that outline's color; `false` for none.
    */
   contour?: { width: number; color: string } | false;
+  /** Squash and stretch of what stands on the origin (see `Camera.stretched`). Default: none. */
+  stretch?: CameraStretch;
 }
+
+/** Squash and stretch of a figure standing on the camera's origin. */
+export interface CameraStretch {
+  /** Height factor, 0.8 to 1.25: 1.1 is 10% taller. The width follows, so the volume stays. */
+  amount: number;
+  /** Height above the floor, in world units, where the width has fully answered; below it the figure narrows less, and at the floor not at all. */
+  ramp: number;
+}
+
+/** Limits of a stretch: past them a body reads as rubber, not as weight. */
+const STRETCH_LEAST = 0.8;
+const STRETCH_MOST = 1.25;
 
 /**
  * Tilted orthographic camera. World axes: x right, y towards the camera, z up.
@@ -63,6 +77,7 @@ export class Camera {
   readonly origin: Point;
   readonly scale: number;
   readonly contour?: { width: number; color: string } | false;
+  readonly stretch?: CameraStretch;
   private readonly sy: number;
   private readonly sz: number;
   private readonly toCam: Vec3;
@@ -75,6 +90,10 @@ export class Camera {
     this.origin = options.origin ?? { x: 0, y: 0 };
     this.scale = options.scale ?? 1;
     this.contour = options.contour;
+    const { stretch } = options;
+    if (stretch && !(stretch.amount >= STRETCH_LEAST && stretch.amount <= STRETCH_MOST)) throw new Error(`camera: a stretch must be between ${STRETCH_LEAST} and ${STRETCH_MOST}, got ${stretch.amount}`);
+    if (stretch && !(stretch.ramp > 0)) throw new Error(`camera: the ramp of a stretch must be above 0, got ${stretch.ramp}`);
+    this.stretch = stretch && stretch.amount !== 1 ? stretch : undefined;
     const t = (this.tilt * Math.PI) / 180;
     this.sy = Math.sin(t);
     this.sz = Math.cos(t) * this.heightBoost;
@@ -86,11 +105,30 @@ export class Camera {
 
   /** A copy of this camera with the world origin at `origin` on screen (and optionally another scale). */
   at(origin: Point, scale?: number): Camera {
-    return new Camera({ tilt: this.tilt, heightBoost: this.heightBoost, light: this.light, origin, scale: scale ?? this.scale, contour: this.contour });
+    return new Camera({ tilt: this.tilt, heightBoost: this.heightBoost, light: this.light, origin, scale: scale ?? this.scale, contour: this.contour, stretch: this.stretch });
+  }
+
+  /**
+   * This camera drawing what stands on its origin squashed or stretched: heights times `amount`, widths around the origin by
+   * 1 / √amount, so the volume stays. The narrowing grows from nothing at the floor to all of it at height `ramp`, so a foot on
+   * the floor keeps its place on screen however far from the origin it stands. Only `project` changes: depth, light and which
+   * faces are seen stay those of the body as it is. An amount of 1 gives the same projection as this camera.
+   */
+  stretched(amount: number, ramp: number): Camera {
+    return new Camera({ tilt: this.tilt, heightBoost: this.heightBoost, light: this.light, origin: this.origin, scale: this.scale, contour: this.contour, stretch: { amount, ramp } });
   }
 
   /** Screen position of a world point, in logical pixels. */
   project(p: Vec3): Point {
+    if (this.stretch) {
+      const { amount, ramp } = this.stretch;
+      const u = Math.max(0, Math.min(1, p.z / ramp));
+      const wide = 1 + (1 / Math.sqrt(amount) - 1) * u * u * (3 - 2 * u);
+      return {
+        x: this.origin.x + p.x * wide * this.scale,
+        y: this.origin.y + (p.y * wide * this.sy - p.z * amount * this.sz) * this.scale,
+      };
+    }
     return {
       x: this.origin.x + p.x * this.scale,
       y: this.origin.y + (p.y * this.sy - p.z * this.sz) * this.scale,
