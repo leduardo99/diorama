@@ -30,9 +30,9 @@ const BRAID: FollowSpec = {
   rest: pose => add3(pose.frame.dir(0, 0, -1), scale3(headForward(pose), -0.2)),
   length: 22,
   segments: 6,
-  stiffness: 90,
-  drag: 2.2,
-  limit: 24,
+  stiffness: 240,
+  drag: 4.5,
+  limit: 9,
   clear: [{ from: pose => off(pose, 'chest', 0, 0, 4), to: pose => pose.joints.pelvis, radius: 8.5 }],
 };
 
