@@ -466,7 +466,8 @@ export function blocks(seed: number | string, options: PatternOptions, region: P
     const level = rng.float(0.42, 0.58);
     const boxes = kind < 0.2
       ? [[xa, ya, xa + at * (xb - xa), yb], [xa + at * (xb - xa), ya, xb, yb]]
-      : kind < 0.32
+      // One on the other only in a tall course: in a low one the halves are slivers and their lips read as scratches.
+      : kind < 0.4 && yb - ya > 1.1 * ch
         ? [[xa, ya, xb, ya + level * (yb - ya)], [xa, ya + level * (yb - ya), xb, yb]]
         : [[xa, ya, xb, yb]];
     const out: Mark[] = [];
