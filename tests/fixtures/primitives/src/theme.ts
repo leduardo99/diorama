@@ -9,7 +9,7 @@
 
 import { tokensOf } from '@diorama/core';
 import { ShapeStyle, StrokeStyle, alpha, lerpColor } from '@diorama/draw';
-import { Camera, cameraLightOf, type VolumeStyle } from '@diorama/volume';
+import { Camera, cameraLightOf, materialStyle, outlineOf, type VolumeStyle } from '@diorama/volume';
 import lock from '../style.lock.json' with { type: 'json' };
 
 /**
@@ -56,9 +56,9 @@ export const SHAPE_STYLES = {
 /**
  * Line hierarchy of every volume asset: one ink contour around each object (heavy, outside) and
  * lines between parts in a darker shade of each material (see VOLUMES), so inner details separate
- * without turning into black wires. Keep the contour heavier than the inner lines.
+ * without turning into black wires. Its width is the lock's `outline.weight`; keep it heavier than the inner lines.
  */
-export const CONTOUR = { width: 1.25, color: PALETTES.ink };
+export const CONTOUR = outlineOf(lock).contour ?? { width: 1.25, color: PALETTES.ink };
 
 /**
  * The 2.5D view shared by every asset of the project (props, scenery, effects, characters): one
@@ -88,3 +88,9 @@ export const VOLUMES = {
   // The accent as a material: a gem, a flame, a status light, a selected slot. Glows take GLOWS.accent as their shadow.
   accent: { ramp: RAMPS.accent, stroke: inner(RAMPS.accent, 0.8), edge: inner(RAMPS.accent, 0.6), form: { highlight: { ratio: 0.2, min: 0.6, max: 1.6 } } },
 } satisfies Record<string, VolumeStyle>;
+
+/**
+ * The painted materials of the lock (`materials` in style.lock.json): a wall in cut stone, a floor in cobbles, a roof in tiles. `part` names the part, so two parts of
+ * one material do not show the same stones.
+ */
+export const painted = (material: keyof typeof lock.materials, part: string): VolumeStyle => materialStyle(lock, material, { seed: part });

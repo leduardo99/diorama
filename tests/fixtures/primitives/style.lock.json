@@ -22,7 +22,17 @@
       "metalDark": "#3f434d",
       "accentLit": "#ffd889",
       "accent": "#eaa13a",
-      "accentDark": "#94601c"
+      "accentDark": "#94601c",
+      "masonryDeep": "#27232d",
+      "masonryDark": "#48424e",
+      "masonry": "#6f6872",
+      "masonryLit": "#958d8e",
+      "masonryBright": "#bbb2a7",
+      "clayDeep": "#331a24",
+      "clayDark": "#653038",
+      "clay": "#95493f",
+      "clayLit": "#bd6b4a",
+      "clayBright": "#d58b5a"
     },
     "ramps": {
       "cloth": ["clothDark", "cloth", "clothLit"],
@@ -30,12 +40,15 @@
       "wood": ["woodDark", "wood", "woodLit"],
       "stone": ["stoneDark", "stone", "stoneLit"],
       "metal": ["metalDark", "metal", "metalLit"],
-      "accent": ["accentDark", "accent", "accentLit"]
+      "accent": ["accentDark", "accent", "accentLit"],
+      "masonry": ["masonryDeep", "masonryDark", "masonry", "masonryLit", "masonryBright"],
+      "clay": ["clayDeep", "clayDark", "clay", "clayLit", "clayBright"]
     }
   },
   "outline": {
     "mode": "single",
-    "token": "ink"
+    "token": "ink",
+    "weight": 1.25
   },
   "light": {
     "direction": "sw"
@@ -46,6 +59,23 @@
   },
   "scale": {
     "character": 80
+  },
+  "materials": {
+    "stone": {
+      "ramp": "masonry",
+      "pattern": "blocks",
+      "brush": "clean"
+    },
+    "paving": {
+      "ramp": "masonry",
+      "pattern": "cobble",
+      "brush": "clean"
+    },
+    "tiles": {
+      "ramp": "clay",
+      "pattern": "shingle",
+      "brush": "clean"
+    }
   },
   "facings": 4,
   "overrides": []

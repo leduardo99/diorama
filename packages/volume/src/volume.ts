@@ -26,6 +26,7 @@ import {
   type Texture,
 } from '@diorama/draw';
 import type { Camera } from './camera.js';
+import { paintFaceFinish, type FaceChart, type SurfaceFinish } from './finish.js';
 import { Frame3 } from './frame.js';
 import { cameraNormal, encodeNormal, idColorOf, loftMesh, UNANSWERED_NORMAL, type MapPass, type MapTarget, type MeshTriangle } from './maps.js';
 import { add3, cross3, dot3, len3, lerp3, mix3, norm3, scale3, sub3, UP, vec3, type Vec3 } from './vec3.js';
@@ -225,6 +226,11 @@ export interface VolumeStyle {
   texture?: Texture<unknown> | Texture<unknown>[];
   /** Details clipped to each visible face (faceted) or to the silhouette (round). */
   inside?: InsideCallback;
+  /**
+   * The painterly finish of the faces of a solid: stones, tiles or boards in the steps of a ramp, fixed to the object (see `SurfaceFinish`; `materialStyle`
+   * makes one from a material of the style lock). Each face is then filled with the step of the finish's ramp that the light picks. Color pass only.
+   */
+  finish?: SurfaceFinish;
   /** Cel bands of faceted solids: 3 (default) snaps each face to a step of the ramp (dark / base / lit, or the 3 to 5 of `ramp.steps`); 2 uses dark and base; 0 blends smoothly. */
   bands?: 0 | 2 | 3;
   /** Form shading of round volumes (see `FormShading`); fields left out use `FORM_DEFAULTS`. */
@@ -296,6 +302,12 @@ function toneOf(cam: Camera, style: VolumeStyle, normal: Vec3): string {
   return steps[rampStepFor(normal, { dir: cam.lightDir, ambient: cam.light.ambient }, steps.length)];
 }
 
+/** The place in a finish's ramp of the step the light picks for a face. */
+function finishStepOf(cam: Camera, style: VolumeStyle, finish: SurfaceFinish, normal: Vec3): number {
+  const step = (finish.first ?? 0) + rampStepFor(normal, { dir: cam.lightDir, ambient: cam.light.ambient }, rampSteps(style.ramp).length);
+  return Math.min(finish.ramp.length - 1, step);
+}
+
 function convexHull(points: Point[]): Point[] {
   const pts = points.slice().sort((a, b) => a.x - b.x || a.y - b.y);
   if (pts.length < 3) return pts;
@@ -337,6 +349,8 @@ const centroid3 = (pts: Vec3[]): Vec3 => scale3(pts.reduce((s, p) => add3(s, p),
 export interface Face {
   points: Vec3[];
   normal: Vec3;
+  /** The plane of the face as its finish is painted on it, turning with the part's frame. `Solid.extrude` fills it; a face without one is charted along its first edge. */
+  chart?: FaceChart;
 }
 
 /**
@@ -370,8 +384,8 @@ export class Solid implements Placed {
     const top = pts2.map(p => frame.at(p.x, p.y, height));
     const up = norm3(frame.up);
     const faces: Face[] = [
-      { points: bottom.slice().reverse(), normal: scale3(up, -1) },
-      { points: top, normal: up },
+      { points: bottom.slice().reverse(), normal: scale3(up, -1), chart: capChart(frame, pts2, 0, scale3(up, -1)) },
+      { points: top, normal: up, chart: capChart(frame, pts2, height, up) },
     ];
     for (let i = 0; i < pts2.length; i++) {
       const j = (i + 1) % pts2.length;
@@ -381,6 +395,7 @@ export class Solid implements Placed {
       const normal = norm3(frame.dir(dy * wind, -dx * wind, 0));
       faces.push({ points: [bottom[i], bottom[j], top[j], top[i]], normal });
     }
+    chartSides(faces, up);
     return new Solid(faces);
   }
 
@@ -441,10 +456,13 @@ export class Solid implements Placed {
         map: (target: MapTarget, pass: MapPass) => target.fillPolygon(pts, flatValue(cam, pass, face.normal)),
         draw: (ctx: CanvasRenderingContext2D) => {
           const shape = Polygon.fromPoints(pts);
-          const tone = toneOf(cam, style, face.normal);
+          const finish = style.finish;
+          const step = finish ? finishStepOf(cam, style, finish, face.normal) : 0;
+          const tone = finish ? finish.ramp[step] : toneOf(cam, style, face.normal);
           // A hairline of the face's own tone seals the antialiasing seam between neighbouring faces.
           shape.stroke(ctx, { renderer: 'clean', width: 1, color: tone, join: 'round' });
           shape.draw(ctx, { fill: tone, texture: style.texture, inside: style.inside });
+          if (finish) paintFaceFinish(ctx, cam, this.faces, this.faces.indexOf(face), finish, step);
           // Classify each edge, then stroke runs of consecutive edges of the same kind as one line.
           const n = pts.length;
           const kinds = pts.map((_, i) => {
@@ -490,6 +508,50 @@ export class Solid implements Placed {
       }
     }
     return map;
+  }
+}
+
+/** The chart of a cap of an extrusion: `u` along the frame's forward and `v` along its right, in the order that makes `u x v` the outward normal. */
+function capChart(frame: Frame3, profile: Point[], height: number, normal: Vec3): FaceChart {
+  const [x0, y0] = [Math.min(...profile.map(p => p.x)), Math.min(...profile.map(p => p.y))];
+  const w = (Math.max(...profile.map(p => p.x)) - x0) * len3(frame.forward);
+  const h = (Math.max(...profile.map(p => p.y)) - y0) * len3(frame.right);
+  const origin = frame.at(x0, y0, height);
+  const [forward, right] = [norm3(frame.forward), norm3(frame.right)];
+  return dot3(cross3(forward, right), normal) > 0 ? { origin, u: forward, v: right, size: [w, h] } : { origin, u: right, v: forward, size: [h, w] };
+}
+
+/**
+ * Charts the sides of an extrusion (its faces from the third on, in the order of the profile): `v` is the frame's up and `u` runs along the profile. Sides that
+ * bend into each other without a crease are one strip with one chart, `u` measured along the bend, so no stone is cut at a facet of a round tower.
+ */
+function chartSides(faces: Face[], up: Vec3): void {
+  const sides = faces.length - 2;
+  if (sides < 1) return;
+  const smooth = (k: number) => dot3(faces[2 + ((k + sides - 1) % sides)].normal, faces[2 + k].normal) >= CREASE_COS;
+  // Start at a crease, or anywhere on a closed bend.
+  let start = 0;
+  while (start < sides && smooth(start)) start++;
+  start %= sides;
+  for (let k = 0; k < sides; ) {
+    const strip = [(start + k) % sides];
+    while (k + strip.length < sides && smooth((start + k + strip.length) % sides)) strip.push((start + k + strip.length) % sides);
+    const lengths = strip.map(i => len3(sub3(faces[2 + i].points[1], faces[2 + i].points[0])));
+    const total = lengths.reduce((a, b) => a + b, 0);
+    let along = 0;
+    strip.forEach((i, n) => {
+      const face = faces[2 + i];
+      const [p, q] = face.points;
+      const edge = norm3(sub3(q, p));
+      const height = len3(sub3(face.points[3], p));
+      // The profile may wind either way round: `u` runs the way that keeps `u x up` pointing out.
+      const forward = dot3(cross3(edge, up), face.normal) > 0;
+      const u = forward ? edge : scale3(edge, -1);
+      const before = forward ? along : total - along - lengths[n];
+      face.chart = { origin: sub3(forward ? p : q, scale3(u, before)), u, v: up, size: [total, height], strip: 2 + strip[0] };
+      along += lengths[n];
+    });
+    k += strip.length;
   }
 }
 
