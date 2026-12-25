@@ -51,10 +51,13 @@ export function formatStyleLock(lock: StyleLock): string {
     version: lock.version,
     direction: lock.direction,
     palette: { tokens: palette.tokens, ramps: palette.ramps, ...(palette.emissive !== undefined ? { emissive: palette.emissive } : {}) },
-    outline: { mode: outline.mode, ...(outline.token !== undefined ? { token: outline.token } : {}) },
+    outline: { mode: outline.mode, ...(outline.token !== undefined ? { token: outline.token } : {}), ...(outline.weight !== undefined ? { weight: outline.weight } : {}) },
     light: lock.light,
     camera: { tilt: camera.tilt, ...(camera.heightBoost !== undefined ? { heightBoost: camera.heightBoost } : {}) },
     scale: lock.scale,
+    ...(lock.materials !== undefined
+      ? { materials: Object.fromEntries(Object.entries(lock.materials).map(([name, m]) => [name, { ramp: m.ramp, pattern: m.pattern, brush: m.brush, ...(m.scale !== undefined ? { scale: m.scale } : {}) }])) }
+      : {}),
     ...(lock.maps !== undefined ? { maps: lock.maps } : {}),
     ...(lock.facings !== undefined ? { facings: lock.facings } : {}),
     overrides: overrides.map((o) => ({ target: o.target, field: o.field, value: o.value, reason: o.reason })),

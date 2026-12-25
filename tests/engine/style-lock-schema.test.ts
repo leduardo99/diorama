@@ -255,4 +255,37 @@ assert.equal(parseJson(JSON.stringify(v1())).ok, true, 'and the same through the
   if (none.ok) assert.equal(/maps|emissive/.test(formatStyleLock(none.value)), false, 'nothing is added to the text of a lock that did not ask');
 }
 
+// Volume materials and the outline's weight (D-36): both optional, and a material names a ramp of the palette.
+{
+  const painted = lock();
+  painted.materials = { stone: { ramp: 'skin', pattern: 'blocks', brush: 'clean' }, roof: { ramp: 'skin', pattern: 'shingle', brush: 'chalk', scale: 1.5 } };
+  painted.outline.weight = 2;
+  const result = read(painted);
+  assert.equal(result.ok, true, 'a lock with materials and an outline weight reads');
+  if (result.ok) {
+    assert.equal(result.value.materials?.roof.scale, 1.5);
+    assert.equal(result.value.outline.weight, 2);
+    const again = parseJson(formatStyleLock(result.value));
+    assert.equal(again.ok && lockHashOf(again.value) === lockHashOf(result.value), true, 'and writes back the same');
+  }
+  const badRamp = lock();
+  badRamp.materials = { stone: { ramp: 'granite', pattern: 'blocks', brush: 'clean' } };
+  const issues = failed(badRamp);
+  assert.deepEqual(codes(issues), ['schema.invalid-value@materials.stone.ramp'], 'a material whose ramp does not exist is refused at its field');
+  assert.ok(issues[0].hint.includes('stone') && issues[0].hint.includes('granite') && issues[0].hint.includes('skin'), 'naming the material, the ramp and the ramps there are');
+  for (const [field, code] of [['ramp', 'schema.missing'], ['pattern', 'schema.missing'], ['brush', 'schema.missing']] as const) {
+    const missing = lock();
+    missing.materials = { stone: { ramp: 'skin', pattern: 'blocks', brush: 'clean' } };
+    delete missing.materials.stone[field];
+    assert.deepEqual(codes(failed(missing)), [`${code}@materials.stone.${field}`], `a material needs its ${field}`);
+  }
+  for (const weight of [0, -1, 'thick']) {
+    const bad = lock();
+    bad.outline.weight = weight;
+    assert.equal(read(bad).ok, false, `an outline weight of ${weight} is refused`);
+  }
+  const none = read(lock());
+  assert.equal(none.ok && none.value.materials === undefined && none.value.outline.weight === undefined, true, 'a lock with neither reads as before');
+}
+
 console.log('✨ style lock schema checks passed.\n');

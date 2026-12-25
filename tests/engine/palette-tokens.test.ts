@@ -33,6 +33,10 @@ const projects: [string, Theme][] = [
   ['templates/project', template as unknown as Theme],
 ];
 
+/** The ramps that only the lock's materials name (`materials`), with their tokens: a theme reaches them through `materialStyle`, so its RAMPS do not list them. */
+const materialRamps = (lock: ReturnType<typeof readLock>, theme: Theme) => new Set(Object.values(lock.materials ?? {}).map((m) => m.ramp).filter((name) => !(name in theme.RAMPS)));
+const materialTokens = (lock: ReturnType<typeof readLock>, theme: Theme) => new Set([...materialRamps(lock, theme)].flatMap((name) => lock.palette.ramps[name]));
+
 // Test 6: the theme builds from the lock exactly what the lock says, and what the sample had before the migration it still has.
 for (const [project, theme] of projects) {
   const lock = readLock(project);
@@ -40,8 +44,9 @@ for (const [project, theme] of projects) {
   for (const [name, ramp] of Object.entries(theme.RAMPS)) {
     assert.deepEqual(rampOf(lock, name), [ramp.dark, ramp.base, ramp.lit], `${project}: ramp ${name} is the lock's, dark to light`);
   }
-  assert.deepEqual(Object.keys(lock.palette.ramps), Object.keys(theme.RAMPS), `${project}: one ramp per RAMPS entry`);
-  assert.deepEqual(Object.keys(lock.palette.ramps).filter((name) => lock.palette.ramps[name].length !== 3), [], `${project}: a legacy ramp is dark, base, lit`);
+  const legacy = Object.keys(lock.palette.ramps).filter((name) => !materialRamps(lock, theme).has(name));
+  assert.deepEqual(legacy, Object.keys(theme.RAMPS), `${project}: one ramp per RAMPS entry, besides those of the lock's materials`);
+  assert.deepEqual(legacy.filter((name) => lock.palette.ramps[name].length !== 3), [], `${project}: a legacy ramp is dark, base, lit`);
 }
 const BEFORE_THE_LOCK = {
   'examples/soulkeeper': '94b5e42bdda5f3bfc50847c2c39c6c3a83c457baabdf98ff5a8e9aafef950199',
@@ -51,7 +56,8 @@ const BEFORE_THE_LOCK = {
 /** The tokens the migration added: colors that were written inside RAMPS, VOLUMES or the interface palette instead of PALETTES. */
 const ADDED = new Set(['accentDark', 'furPaleLit', 'shieldLit', 'maneDark', 'bloodLit', 'blood', 'bloodDark']);
 for (const [project, theme] of projects) {
-  const palettes = Object.fromEntries(Object.entries({ ...theme.PALETTES }).filter(([name]) => project !== 'examples/soulkeeper' || !ADDED.has(name)));
+  const added = materialTokens(readLock(project), theme);
+  const palettes = Object.fromEntries(Object.entries({ ...theme.PALETTES }).filter(([name]) => !added.has(name)).filter(([name]) => project !== 'examples/soulkeeper' || !ADDED.has(name)));
   const ramps = Object.fromEntries(Object.entries(theme.RAMPS).map(([name, ramp]) => [name, { lit: ramp.lit, base: ramp.base, dark: ramp.dark }]));
   assert.equal(sha256(canonicalJson({ PALETTES: palettes, RAMPS: ramps })), BEFORE_THE_LOCK[project as keyof typeof BEFORE_THE_LOCK], `${project}: every color and ramp step of the theme before the lock is still there, string for string`);
 }

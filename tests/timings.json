@@ -47,6 +47,7 @@
   "tests/engine/style-lock-schema.test.ts": 0.3,
   "tests/engine/volume-bends.test.ts": 3.0,
   "tests/engine/volume-checks.test.ts": 0.6,
+  "tests/engine/volume-finish.test.ts": 3.6,
   "tests/engine/volume-light.test.ts": 2.0,
   "tests/engine/volume-passes.test.ts": 3.0,
   "tests/engine/volume.test.ts": 0.4,

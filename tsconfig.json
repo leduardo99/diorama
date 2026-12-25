@@ -27,6 +27,7 @@
     "tests/engine/clip-keys.test.ts",
     "tests/engine/findings.test.ts",
     "tests/engine/texture-patterns.test.ts",
+    "tests/engine/volume-finish.test.ts",
     "tests/runtime/contract.test.ts",
     "tests/phaser/page/**/*"
   ]
