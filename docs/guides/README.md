@@ -16,6 +16,7 @@ How to use each module of the engine, and when. A guide explains the choices the
 | [04 Scenery kits](volume/04-scenery-kits.md) | declare the game's space profile and build floors, walls and fences that connect, scenes as data and tile sets |
 | [05 Living scenery](volume/05-living-scenery.md) | give pieces states and clips (doors, chests, levers, breakables, flames) and export the navigation |
 | [06 Effects, items and the HUD](volume/06-effects-items-and-hud.md) | write effects cued on character events, items and inventory icons, and the HUD (nine-slice panels, bars, bitmap fonts, cursors) |
+| [07 Materials and the finish](volume/07-materials-and-finish.md) | declare materials in the style lock and paint solids with them: stone, cobbles, tiles, boards, in the steps of a ramp, with one outline weight |
 
 Reference: [volume](../api/volume.md), and [core](../api/core.md) for the HUD helpers.
 

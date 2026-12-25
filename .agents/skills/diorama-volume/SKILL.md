@@ -17,6 +17,7 @@ This skill covers how to plan, build and check volume assets. It does not repeat
 | The game's space (grid, scale against the characters, wall placement) and scenery on it: floors, walls and fences that connect, props, scenes as data, tile sets | [guide 04](../../../docs/guides/volume/04-scenery-kits.md) |
 | Living scenery: pieces with states and animations, doors on cell edges, navigation | [guide 05](../../../docs/guides/volume/05-living-scenery.md) |
 | Visual effects cued on character events, items and their inventory icons, the HUD (nine-slice panels and buttons, bars, bitmap fonts, cursors) | [guide 06](../../../docs/guides/volume/06-effects-items-and-hud.md) |
+| Surfaces that read as stone, cobbles, tiles, boards or cloth; one outline weight for the set | [guide 07](../../../docs/guides/volume/07-materials-and-finish.md) |
 | Exact signatures | [volume API](../../../docs/api/volume.md) |
 | The quality floor and defaults (tones, lines, accent, detail tiers, sorting, cost) | [quality bar](../diorama-review/references/quality-bar.md) |
 | Silhouette, value contrast, proportions, readability per facing | [readability](../diorama-review/references/readability.md) |
@@ -49,6 +50,13 @@ Different assets start differently:
 - **Scenery, effects and item icons** are kits, entries in a catalog with a generator that writes their sheets: `diorama-kits`. A one-off prop is `new-asset`.
 - **HUD pieces** (panels, bars, fonts, cursors) are hand-written: the drawing in `src/ui/<piece>.ts` with the HUD helpers of guide 06 and a one-line sheet in `sheets/ui/<piece>.ts`. `new-asset --engine volume` writes a camera-and-stage template that these do not use.
 - **Animated props** (frames > 1): build the moving part in its own frame, drive it with `frameIndex`, and follow the [motion reference](../diorama-review/references/motion.md); every periodic term completes whole cycles per loop.
+
+## Materials
+
+- A wall, floor, roof or deck takes a material of the lock (`materials` in `style.lock.json`: a ramp, a pattern, a brush), through `materialStyle(lock, name, { seed: 'asset:part' })` in the theme. Never draw stones, tiles or boards by hand on a face.
+- Give the ramp five close tones: the joints are one step down, the lit lips one step up. Steps, not gradients, and no alpha.
+- Look at every facing zoomed. If a face stays plain, its stones are too small for the sprite: raise the material's `scale`. If a wall looks busy, bring the ramp's tones closer.
+- A small prop or a single piece of wood is better with a plain ramp.
 
 ## Rejection rules
 

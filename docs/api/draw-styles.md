@@ -331,6 +331,8 @@ interface StrokeOptions {
   grain?: number;
   /** Number of individual brush bristle fibers (bristle) */
   bristles?: number;
+  /** The dry brushes (chalk, bristle) lay pigment at full strength or not at all, so a stroke is one flat color; default false, where the pigment thins out. */
+  opaque?: boolean;
 }
 ```
 
