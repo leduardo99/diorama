@@ -64,6 +64,24 @@ const outline = z.strictObject({
   mode: z.enum(['none', 'single', 'selective']),
   /** The color of a `single` outline. */
   token: str.optional(),
+  /**
+   * The width of the outline in px at camera scale 1: the one number the contour of every object and the line round every part of a material are drawn with (D-36). Lines
+   * inside a surface take half of it. Optional: a lock without it leaves the widths to the theme.
+   */
+  weight: z.number().positive().optional(),
+});
+
+/**
+ * A volume material (D-20, D-36): what a face made of it looks like. `ramp` is a ramp of the palette (5 steps are best: a face in shadow still has a darker one for
+ * its joints), `pattern` a surface pattern (`blocks`, `cobble`, `shingle`, `planks`, `weave`, `grain`, or one the project defines), `brush` the brush of its lips and cracks
+ * (`clean`, `ribbon`, `chalk`, `bristle`, or the project's) and `scale` makes its stones or boards larger (default 1). The ramp is checked here; the engine
+ * refuses a pattern or a brush nobody defined when the material is used, since a project may define its own.
+ */
+const material = z.strictObject({
+  ramp: str,
+  pattern: str,
+  brush: str,
+  scale: z.number().positive().optional(),
 });
 
 /**
@@ -112,6 +130,8 @@ const common = {
   light,
   camera,
   scale: z.strictObject({ character: z.number().positive() }),
+  /** The volume materials by name, for `materialStyle` of `@diorama/volume`; absent means none. */
+  materials: z.record(str, material).optional(),
   /** The maps the project's sheets carry besides their color; absent means none. */
   maps: maps.optional(),
   /** Facings of a character: 4 (default) or 8. */
@@ -119,9 +139,9 @@ const common = {
   overrides: z.array(override),
 };
 
-/** What the two versions check across fields, in one pass: a ramp and an outline only name tokens that exist, a ramp names a token once. */
+/** What the two versions check across fields, in one pass: a ramp and an outline only name tokens that exist, a ramp names a token once, a material names a ramp that exists. */
 function checkTokens(
-  lock: { palette: { tokens: Record<string, string>; ramps: Record<string, string[]> }; outline: { mode: string; token?: string } },
+  lock: { palette: { tokens: Record<string, string>; ramps: Record<string, string[]> }; outline: { mode: string; token?: string }; materials?: Record<string, { ramp: string }> },
   ctx: z.RefinementCtx,
 ): Set<string> {
   const tokens = new Set(Object.keys(lock.palette.tokens));
@@ -137,6 +157,9 @@ function checkTokens(
   }
   if (lock.outline.token !== undefined && !tokens.has(lock.outline.token)) add(['outline', 'token'], `"${lock.outline.token}" is not a token: add it to palette.tokens or use one of its names`);
   if (lock.outline.mode === 'single' && lock.outline.token === undefined) add(['outline', 'token'], 'a single-color outline names its color: set outline.token to a token');
+  for (const [name, { ramp }] of Object.entries(lock.materials ?? {})) {
+    if (!Object.hasOwn(lock.palette.ramps, ramp)) add(['materials', name, 'ramp'], `the material "${name}" names the ramp "${ramp}", which is not in palette.ramps: add it there or use one of ${Object.keys(lock.palette.ramps).join(', ') || 'its names (there are none yet)'}`);
+  }
   return tokens;
 }
 
@@ -156,7 +179,7 @@ function checkEmissive(palette: { tokens: Record<string, string>; emissive?: str
   });
 }
 
-/** `style.lock.json`, version 2: the direction, the palette with its ramps, the outline, the light, the camera, the character scale, the facings and the recorded overrides. */
+/** `style.lock.json`, version 2: the direction, the palette with its ramps, the outline, the light, the camera, the character scale, the materials, the facings and the recorded overrides. */
 export const styleLockSchema = z
   .strictObject({
     /** The lock's format version; `style-lock migrate` upgrades an older one. */

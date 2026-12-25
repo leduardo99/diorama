@@ -37,6 +37,8 @@ export {
   type Placed,
   type Piece,
 } from './volume.js';
+export { faceMarks, paintFaceFinish, FINISH_SCALE, type FaceChart, type FaceMark, type FaceMarks, type SurfaceFinish } from './finish.js';
+export { materialStyle, outlineOf, type MaterialLock, type MaterialOptions, type LockOutline } from './materials.js';
 export { Stage, StageObject, CONTOUR_DEFAULT, type StageOptions, type ObjectOptions, type StageDrawOptions } from './stage.js';
 export {
   MapTarget,

@@ -75,7 +75,7 @@ const setToken = (project: { dir: string }, name: string, from: string, to: stri
   assert.equal(lockValueAt(lock, 'palette.tokens.wood'), '#6c4f38', 'a token reads as its color');
   assert.equal(lockValueAt(lock, '*'), lockHashOf(lock), '"*" is the hash of the whole lock');
   assert.equal(lockValueAt(lock, 'camera.tilt'), '48', 'a number reads as canonical JSON');
-  assert.equal(lockValueAt(lock, 'outline'), '{"mode":"single","token":"ink"}', 'a section reads as canonical JSON');
+  assert.equal(lockValueAt(lock, 'outline'), '{"mode":"single","token":"ink","weight":1.25}', 'a section reads as canonical JSON');
   assert.equal(lockValueAt(lock, 'outline.mode'), 'single', 'a string reads as it is');
   assert.equal(lockValueAt(lock, 'light'), '{"direction":"sw"}');
   assert.equal(lockValueAt(lock, 'facings'), '4');

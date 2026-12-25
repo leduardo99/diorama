@@ -81,15 +81,13 @@
     },
     "synthetic": {
       "sheets": {
-        "characters/figure/idle": {"pixels":"f7caecd3e9da290789b07ed40fd85946f2fa8806459aa24f986db662991a0088","atlas":"7cb425e5ee92cd46d1e58e47e18c42441acbf2a7f7c67843af83617aba3e7c67","size":"1536x1792"},
-        "characters/motion-figure/idle": {"pixels":"bbcca2f9c64adfe63e36a05127db4d73c01f39952d9e34b69d8b8c1f95751a8a","atlas":"138ffafb9f693aacdebbee687a6caf816795c0ef7344a5a39220a69012b422a4","size":"5632x2560"},
-        "characters/motion-figure/strike": {"pixels":"6da19fa24d310b10b9c78b738e33f70d26a8aecf8f3eb1831d11de817c0fb9b9","atlas":"738afc13f29979faa51b224b0f5d33b671394b8117dd824337d444ff3392dfb6","size":"4224x2560"},
-        "characters/motion-figure/walk": {"pixels":"30ee4806d7a2d26796de0d6d072047c3065c829d126e3fb9c6a0f23c3d7e4f99","atlas":"81f5e1303eb8760121c95fefb61e5b1081707b142fe6919bfe2552ec894d30c6","size":"2816x2560"},
-        "props/cube": {"pixels":"4d946f31acef0f774a5639ac24333e0dd2ddd02a281681a6490f21ee386f2cfc","atlas":"0e6b1929d40b3f81330e796601537751805fe8e2cdd54eb7bc66f4a1e633e246","size":"192x1536"},
-        "props/ramp": {"pixels":"a276ddd24cad8605ea824eba14cdb57519109214519afc11732834884c6d114e","atlas":"50701516970e2fbe956f21fb07aa0fd372032f2f2ac9449a9e8e4706531d7eed","size":"192x1536"},
-        "props/sphere": {"pixels":"5802b80d9ae67122b0330192e4dc3e4318e76b1c3e1036c2b94448fe48623323","atlas":"d5ac73e4c79941bf0857a1383e84234692ff97ad9347061888b4a1e795ecf3d7","size":"192x1536"},
-        "sprites/outlined": {"pixels":"502b2f53ec19d951e7d1f3168c41fcc3bc6a66ca8e0523515291b47bace84378","atlas":"b1d60ebc6971a591f063ffb94252ad2cccc4348d6ae465e3b8100b4a2cb15852","size":"128x128"},
-        "tiles/floor": {"pixels":"a3db46954daba8a8a910ed8128a6d646b9f62c0576979e7d1c8dd47c2bef1c81","atlas":"b52ac73c46fe65b1e7a6809210ce1e44e1161e568cf4b6d51db2d976edf9a0c0","size":"2880x72"}
+        "characters/figure/idle": {"pixels":"f7caecd3e9da290789b07ed40fd85946f2fa8806459aa24f986db662991a0088","atlas":"4624ce6644b2456beb42de2ed32a7aa28fca427f9b131b5d2f95e271e0dec1a8","size":"1536x1792"},
+        "props/cube": {"pixels":"4d946f31acef0f774a5639ac24333e0dd2ddd02a281681a6490f21ee386f2cfc","atlas":"b55bcd5d5c39e38d48287b9b67fb144856cdbaee5505a81b08378b3c2c54a875","size":"192x1536"},
+        "props/finish-wall": {"pixels":"7f7d41212eb96c09dd290406c17b1c5ef12e5b04c05500808a5863ae6153a0e8","atlas":"ffc6369648a2ddfe8b3434a72ea403481b88d2cd3bc5b01a6bf1aed4ae92a414","size":"416x3328"},
+        "props/ramp": {"pixels":"a276ddd24cad8605ea824eba14cdb57519109214519afc11732834884c6d114e","atlas":"c42a9bc87956112d94ef123f2500273a2334328ee84342f26af63dc0826543f9","size":"192x1536"},
+        "props/sphere": {"pixels":"5802b80d9ae67122b0330192e4dc3e4318e76b1c3e1036c2b94448fe48623323","atlas":"8b9472aa97ea0330f4465a8357fdd36d2c4048d30789e0dfd8ffcfe8b2271a78","size":"192x1536"},
+        "sprites/outlined": {"pixels":"502b2f53ec19d951e7d1f3168c41fcc3bc6a66ca8e0523515291b47bace84378","atlas":"8b3a2ecb80bcc2310382da4d7161fb08e7e522e7442946f3d952af9185aefc27","size":"128x128"},
+        "tiles/floor": {"pixels":"a3db46954daba8a8a910ed8128a6d646b9f62c0576979e7d1c8dd47c2bef1c81","atlas":"012e2d10c0f64d63ffa6cdd765a403e909f97fe6e4f56c63c172b6e63757aacc","size":"2880x72"}
       }
     },
     "volume-bad": {

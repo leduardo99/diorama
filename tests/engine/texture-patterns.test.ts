@@ -72,15 +72,17 @@ for (const [name, pattern] of PATTERNS) {
   assert.deepEqual(run(pattern, 'roof', options, REGION), run(pattern, 'roof', options, REGION), `${name}: a string seed is deterministic`);
 
   for (const m of first) {
-    assert.deepEqual(Object.keys(m).sort(), MARK_KEYS, `${name}: a mark carries a shape, points, shade, role and cell, and no color or alpha`);
+    assert.deepEqual(Object.keys(m).filter(key => key !== 'out').sort(), MARK_KEYS, `${name}: a mark carries a shape, points, shade, role and cell, and no color or alpha`);
+    if (m.out) assert.ok(m.role === 'bevel' && Math.abs(Math.hypot(...m.out) - 1) < EPS, `${name}: only a lip says which way it faces, as a unit vector`);
     assert.ok([-1, 0, 1].includes(m.shade), `${name}: shade is -1, 0 or 1 (got ${m.shade})`);
     assert.ok(['body', 'joint', 'bevel'].includes(m.role), `${name}: role is body, joint or bevel (got ${m.role})`);
-    if (m.shape === 'poly') assert.ok(m.points.length >= 3 && m.points.length <= 6, `${name}: a polygon has 3 to 6 vertices (got ${m.points.length})`);
+    if (m.shape === 'poly') assert.ok(m.points.length >= 3 && m.points.length <= 10, `${name}: a polygon has 3 to 10 vertices (got ${m.points.length})`);
     else assert.ok(m.shape === 'line' && m.points.length >= 2 && m.points.length <= 3, `${name}: a line has 2 or 3 points`);
+    // The lines between bodies are uneven, so a body may be half a cell larger than its cell each way.
     for (const [u, v] of m.points) {
       assert.ok(Number.isFinite(u) && Number.isFinite(v), `${name}: every point is a finite number`);
-      assert.ok(u >= REGION.u0 - CELL[0] - EPS && u <= REGION.u1 + CELL[0] + EPS, `${name}: u ${u} lies inside the region grown by one cell`);
-      assert.ok(v >= REGION.v0 - CELL[1] - EPS && v <= REGION.v1 + CELL[1] + EPS, `${name}: v ${v} lies inside the region grown by one cell`);
+      assert.ok(u >= REGION.u0 - 1.5 * CELL[0] - EPS && u <= REGION.u1 + 1.5 * CELL[0] + EPS, `${name}: u ${u} lies inside the region grown by a cell and a half`);
+      assert.ok(v >= REGION.v0 - 1.5 * CELL[1] - EPS && v <= REGION.v1 + 1.5 * CELL[1] + EPS, `${name}: v ${v} lies inside the region grown by a cell and a half`);
     }
   }
 
@@ -136,17 +138,55 @@ for (const [name, pattern] of PATTERNS) {
 const rowsOf = (marks: Mark[]) => new Set(marks.map(m => m.cell[1])).size;
 const columnsOf = (marks: Mark[]) => new Set(marks.map(m => m.cell[0])).size;
 const oneTile = { u0: 0, v0: 0, u1: 1, v1: 1 };
-assert.equal(rowsOf(run(shingle as SurfacePattern<never>, 1, { size: CELL, tile: [1, 1] }, oneTile)) % 2, 0, 'shingle: a tile of five rows grows to six, so the half-tile stagger meets itself');
+assert.equal(rowsOf(run(shingle as SurfacePattern<never>, 1, { size: CELL, tile: [1, 1] }, { ...oneTile, v1: 0.95 })) % 2, 0, 'shingle: a tile of five rows grows to six, so the half-tile stagger meets itself');
 assert.equal(rowsOf(run(weave as SurfacePattern<never>, 1, { size: [0.2, 0.2], tile: [1, 1] }, oneTile)) % 2, 0, 'weave: a tile has an even number of rows');
 assert.equal(columnsOf(run(weave as SurfacePattern<never>, 1, { size: [0.2, 0.2], tile: [1, 1] }, oneTile)) % 2, 0, 'weave: a tile has an even number of columns');
 
 const lips = run(shingle as SurfacePattern<never>, 3, { size: CELL }, REGION).filter(m => m.role === 'bevel');
 assert.ok(lips.length > 0, 'shingle: has lower lips');
-assert.ok(lips.every(m => m.shade === 1 && m.shape === 'poly'), 'shingle: a lower lip is a polygon, role bevel, one step lighter');
+assert.ok(lips.every(m => m.shape === 'poly' && m.shade >= 0), 'shingle: a lower lip is a polygon, role bevel');
+const tiles = run(shingle as SurfacePattern<never>, 3, { size: CELL }, REGION).filter(m => m.role === 'body');
+tiles.forEach((m, k) => assert.equal(m.shade + lips[k].shade, 1, 'shingle: a lip is a step apart from its tile: lighter than a plain one, darker than a light one'));
 
 const stones = run(cobble as SurfacePattern<never>, 3, { size: CELL }, REGION);
-assert.ok(stones.some(m => m.shade === -1) && stones.some(m => m.shade === 0) && stones.some(m => m.shade === 1), 'cobble: some stones are darker, some plain and some lighter');
-assert.ok(stones.filter(m => m.role === 'body').every(m => m.points.length === 6), 'cobble: a stone has six vertices');
+const bodies = stones.filter(m => m.role === 'body');
+assert.ok(bodies.some(m => m.shade === 0) && bodies.some(m => m.shade === 1), 'cobble: some stones are plain and some lighter');
+assert.ok(new Set(bodies.map(m => m.points.length)).size > 1 && bodies.every(m => m.points.length <= 7), 'cobble: the stones do not all have the same number of sides, and at most seven');
+
+// A body one step darker than the face would have the color of the joints and read as a hole.
+for (const [name, pattern] of PATTERNS.filter(([name]) => name !== 'planks')) {
+  const dark = run(pattern, 3, { size: CELL }, REGION).filter(m => m.role === 'body' && m.shape === 'poly' && m.shade < 0);
+  assert.equal(dark.length, 0, `${name}: no body takes the step of the joints`);
+}
+
+// No uniform grid: the sizes of the bodies differ, and no two bodies of a surface overlap.
+const area = (points: Array<[number, number]>) => Math.abs(points.reduce((sum, [x, y], k) => { const [p, q] = points[(k + 1) % points.length]; return sum + x * q - p * y; }, 0)) / 2;
+/** Whether some side of either polygon separates them (both convex). */
+const apart = (a: Array<[number, number]>, b: Array<[number, number]>) => [a, b].some((poly, side) => {
+  const other = side ? a : b;
+  return poly.some(([x, y], k) => {
+    const [p, q] = poly[(k + 1) % poly.length];
+    const at = ([u, v]: [number, number]) => (p - x) * (v - y) - (q - y) * (u - x);
+    const inner = Math.sign(poly.reduce((sum, point) => sum + at(point), 0));
+    return other.every(point => at(point) * inner <= 1e-9);
+  });
+});
+for (const [name, pattern] of [['cobble', cobble], ['blocks', blocks]] as Array<[string, SurfacePattern<never>]>) {
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const polys = run(pattern, seed, { tile: [2, 1.5] }, { u0: 0, v0: 0, u1: 2, v1: 1.5 }).filter(m => m.role === 'body').map(m => m.points);
+    const sizes = polys.map(area).sort((x, y) => x - y);
+    assert.ok(sizes[Math.floor(sizes.length * 0.9)] > 1.35 * sizes[Math.floor(sizes.length * 0.1)], `${name}: large stones are clearly larger than small ones`);
+    polys.forEach((a, i) => polys.slice(i + 1).forEach(b => assert.ok(apart(a, b), `${name}: two stones never overlap (seed ${seed})`)));
+  }
+}
+
+// The heights of the courses come from `rows`: two faces with other seeds and the same rows have courses that meet.
+const levels = (seed: number, rows: number) => {
+  const marks = blocks(seed, { tile: [1, 1.25], rows, gap: 0.02 }, { u0: 0, v0: 0, u1: 1, v1: 1.25 }).filter(m => m.role === 'body');
+  return [1, 2, 3, 4].map(j => Math.min(...marks.filter(m => m.cell[1] === j).flatMap(m => m.points.map(p => p[1]))));
+};
+levels(1, 7).forEach((v, j) => assert.ok(Math.abs(v - levels(2, 7)[j]) < 0.02, 'blocks: the same rows seed gives the same courses under another seed'));
+assert.ok(levels(1, 7).some((v, j) => Math.abs(v - levels(1, 8)[j]) > 0.02), 'blocks: another rows seed gives other courses');
 
 const knotted = run(planks as SurfacePattern<never>, 3, { size: [1, 0.25], knots: 1 }, REGION);
 const knotless = run(planks as SurfacePattern<never>, 3, { size: [1, 0.25], knots: 0 }, REGION);
@@ -157,7 +197,7 @@ assert.ok(strokes.every(m => m.shape === 'line'), 'grain: draws lines');
 assert.ok(strokes.length > run(grain as SurfacePattern<never>, 3, { size: [0.5, 0.1], strokes: 1 }, REGION).length, 'grain: more strokes per cell, more marks');
 
 const threads = run(weave as SurfacePattern<never>, 3, { size: 0.1 }, REGION);
-assert.ok(threads.some(m => m.role === 'joint') && threads.some(m => m.role === 'body'), 'weave: a thread beneath and a thread on top');
+assert.ok(threads.some(m => m.role === 'joint') && threads.some(m => m.role === 'body'), 'weave: a thread on top and its crease');
 
 const courses = run(blocks as SurfacePattern<never>, 3, { size: [0.5, 0.25] }, REGION);
 assert.ok(courses.some(m => m.role === 'bevel'), 'blocks: the blocks have a lit edge');

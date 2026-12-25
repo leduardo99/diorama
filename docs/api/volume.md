@@ -35,6 +35,11 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`shadeRampOf`](#shaderampof)
   - [`polygonNormal`](#polygonnormal)
   - [`FORM_DEFAULTS`](#form_defaults)
+  - [`faceMarks`](#facemarks)
+  - [`paintFaceFinish`](#paintfacefinish)
+  - [`FINISH_SCALE`](#finish_scale)
+  - [`materialStyle`](#materialstyle)
+  - [`outlineOf`](#outlineof)
   - [`CONTOUR_DEFAULT`](#contour_default)
   - [`NEUTRAL_NORMAL`](#neutral_normal)
   - [`MAX_ID_PARTS`](#max_id_parts)
@@ -128,6 +133,13 @@ Tilted orthographic camera with one project light, local frames that turn object
   - [`VolumeStyle`](#volumestyle)
   - [`Placed`](#placed)
   - [`Piece`](#piece)
+  - [`FaceChart`](#facechart)
+  - [`FaceMark`](#facemark)
+  - [`FaceMarks`](#facemarks)
+  - [`SurfaceFinish`](#surfacefinish)
+  - [`MaterialLock`](#materiallock)
+  - [`MaterialOptions`](#materialoptions)
+  - [`LockOutline`](#lockoutline)
   - [`StageOptions`](#stageoptions)
   - [`ObjectOptions`](#objectoptions)
   - [`StageDrawOptions`](#stagedrawoptions)
@@ -789,6 +801,60 @@ const FORM_DEFAULTS: Required<FormShading>
 
 ---
 
+### `faceMarks`
+
+The marks of the face `index` of a solid's `faces`: the pattern's own, and those that are painted at this camera (`paintFaceFinish` paints them).
+Exported for the checks that prove the finish does not swim.
+
+```ts
+function faceMarks(cam: Camera, faces: readonly Face[], index: number, finish: SurfaceFinish): FaceMarks
+```
+
+---
+
+### `paintFaceFinish`
+
+Paints the finish of the face `index` of a solid's `faces` over its fill: call it with the face already filled in `finish.ramp[step]`. `step` is the
+place in the finish's ramp of the step the light picked. One path and one fill for each step and kind of mark; no transform, no alpha, no gradient.
+
+```ts
+function paintFaceFinish(ctx: CanvasRenderingContext2D, cam: Camera, faces: readonly Face[], index: number, finish: SurfaceFinish, step: number): void
+```
+
+---
+
+### `FINISH_SCALE`
+
+The default of `SurfaceFinish.scale`.
+
+```ts
+const FINISH_SCALE: 47
+```
+
+---
+
+### `materialStyle`
+
+The style of a material of the lock: its faces take the step of its ramp that the light picks and are painted with its pattern (`VolumeStyle.finish`), its
+parts are lined with the lock's outline. With a ramp of 4 or 5 steps the faces keep to the inner ones, so a face in shadow still has a darker step for its joints and
+a lit one, with 5, a lighter step for its lips. Throws, naming the material, for a material the lock does not have and for a ramp, a pattern or a brush that does not exist.
+
+```ts
+function materialStyle(lock: MaterialLock, name: string, options?: MaterialOptions): VolumeStyle
+```
+
+---
+
+### `outlineOf`
+
+The outline of the lock: its weight, its color, and the contour to give the project's camera. A theme writes `contour: outlineOf(lock).contour ?? CONTOUR`.
+
+```ts
+function outlineOf(lock: Pick<MaterialLock, "outline" | "palette">): LockOutline
+```
+
+---
+
 ### `CONTOUR_DEFAULT`
 
 Default outer contour width, as a multiple of each part's outline.
@@ -1304,8 +1370,8 @@ function cellHash(seed: string | number, i: number, j: number): number
 
 ### `cobble`
 
-Cobblestones: one stone per cell, a six-sided polygon with a jittered center, corners and turn, and mortar in the gap
-around it. Stones lit on the upper left get a `bevel` line. Default cell 0.25.
+Cobblestones: each stone is what lies nearer to its own center than to its neighbours', less half a joint, so the stones fit each other, with
+uneven sizes and three to seven sides, and no row or column shows. Default cell 0.25.
 
 ```ts
 function cobble(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
@@ -1315,8 +1381,9 @@ function cobble(seed: string | number, options: PatternOptions, region: PatternR
 
 ### `shingle`
 
-Roof tiles: rows of tiles with their rows shifted by half a tile, each with a rounded lower end and a lit lower lip
-(`bevel`, one step lighter), and a joint line between neighbours. Default cell 0.3 by 0.2.
+Roof tiles: rows of tiles, each row shifted by half a tile. What is drawn of a tile is what the row above leaves in sight: it shows in the notch between the two
+tiles over it and starts again below their ends, and the joint that stays bare in between is the shadow they cast on it. Its own end is rounded and uneven,
+with a lip a step apart from it (`bevel`: lighter, or the face's own step under a light tile). Default cell 0.3 by 0.2.
 
 ```ts
 function shingle(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
@@ -1326,8 +1393,8 @@ function shingle(seed: string | number, options: PatternOptions, region: Pattern
 
 ### `planks`
 
-Boards laid along u: one board per cell, rows shifted by their own amount so the butt joints do not line up, a seam
-line under each board, and a knot now and then. Default cell 1 by 0.25.
+Boards laid along u: rows of uneven height, each shifted by its own amount so the butt joints do not line up, a stroke or two of grain, and a
+knot now and then. Default cell 1 by 0.25.
 
 ```ts
 function planks(seed: string | number, options: PlanksOptions, region: PatternRegion): Mark[]
@@ -1337,8 +1404,9 @@ function planks(seed: string | number, options: PlanksOptions, region: PatternRe
 
 ### `blocks`
 
-Cut stone in courses: rows of blocks, each row shifted by its own amount. A block now and then is split in two. The
-upper edge of a block gets a lit `bevel`. Default cell 0.5 by 0.25.
+Cut stone in courses: courses of uneven height, every other one shifted by half a block, with blocks of uneven width whose corners are worn and
+chipped. A block now and then is a pair of small ones, side by side or one on the other, and a few are cracked. The joints are what the blocks leave bare.
+Default cell 0.5 by 0.25.
 
 ```ts
 function blocks(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
@@ -1348,9 +1416,9 @@ function blocks(seed: string | number, options: PatternOptions, region: PatternR
 
 ### `weave`
 
-Cloth: each cell is a crossing of a thread along u and a thread along v. The crossings alternate, so each thread goes
-over one and under the next. The thread that goes under shows as a `joint` step darker, the one on top as a body.
-A tile has an even number of cells each way. Default cell 0.1.
+Cloth: each cell is a crossing of a thread along u and a thread along v. The crossings alternate, so each thread goes over one and under the next: the one on
+top is a body with rounded ends and a crease along it (`joint`), and the joint around it is where the one beneath goes under. A tile has an even
+number of cells each way. Default cell 0.24, a coarse weave: a finer one is under the size a sprite can show.
 
 ```ts
 function weave(seed: string | number, options: PatternOptions, region: PatternRegion): Mark[]
@@ -1777,6 +1845,8 @@ One planar face of a faceted solid, with its outward normal.
 interface Face {
   points: Vec3[];
   normal: Vec3;
+  /** The plane of the face as its finish is painted on it, turning with the part's frame. `Solid.extrude` fills it; a face without one is charted along its first edge. */
+  chart?: FaceChart;
 }
 ```
 
@@ -1827,6 +1897,8 @@ interface VolumeStyle {
   texture?: Texture<unknown> | Texture<unknown>[];
   /** Details clipped to each visible face (faceted) or to the silhouette (round). */
   inside?: InsideCallback;
+  /** The painterly finish of the faces of a solid: stones, tiles or boards in the steps of a ramp, fixed to the object (see `SurfaceFinish`; `materialStyle` makes one from a material of the style lock). Each face is then filled with the step of the finish's ramp that the light picks. Color pass only. */
+  finish?: SurfaceFinish;
   /** Cel bands of faceted solids: 3 (default) snaps each face to a step of the ramp (dark / base / lit, or the 3 to 5 of `ramp.steps`); 2 uses dark and base; 0 blends smoothly. */
   bands?: 0 | 2 | 3;
   /** Form shading of round volumes (see `FormShading`); fields left out use `FORM_DEFAULTS`. */
@@ -1869,6 +1941,122 @@ interface Piece {
   draw: (ctx: CanvasRenderingContext2D) => void;
   /** Optional: the same piece in the normal or the id pass (VOL-02): it fills the pixels the piece covers with the pass's value. A piece without it is filled flat (a normal that faces the viewer, or its part's id color) wherever its `draw` covers. */
   map?: (target: MapTarget, pass: MapPass) => void;
+}
+```
+
+### `FaceChart`
+
+The plane of a face, in the world: `origin` is its corner, `u` and `v` are unit vectors along it, and `u x v` points out of the face, so nothing painted
+through it is mirrored. A point `[a, b]` of the chart is `origin + a u + b v`.
+
+```ts
+interface FaceChart {
+  origin: Vec3;
+  u: Vec3;
+  v: Vec3;
+  /** The size of what the chart covers: the face, or the whole strip of faces that bend into each other and share the chart. */
+  size?: [number, number];
+  /** The index in `Solid.faces` of the first face of the strip; the faces of a strip share their marks. Default: the face's own index. */
+  strip?: number;
+}
+```
+
+### `FaceMark`
+
+A mark as it is painted: the pattern's mark, its points in the world units of the face, and the step it takes against the face's.
+
+```ts
+interface FaceMark {
+  mark: Mark;
+  /** The points in the plane of the pattern, world units. */
+  points: [number, number][];
+  /** Steps from the face's own: -1, 0 or 1. */
+  shade: 0 | 1 | -1;
+}
+```
+
+### `FaceMarks`
+
+What a finish paints on one face, before it reaches the screen.
+
+```ts
+interface FaceMarks {
+  /** The marks of the pattern over the face. They depend on the finish, the face and its index, never on the camera. */
+  marks: Mark[];
+  /** What is left of them at this camera's scale and light, in the order it is painted. */
+  painted: FaceMark[];
+  /** Whether the bodies are painted over a joint step, which shows between them. */
+  joints: boolean;
+  /** The most marks the face may paint. */
+  budget: number;
+  /** The affine map from the plane of the pattern (world units) to the screen. */
+  toScreen: (u: number, v: number) => Point;
+}
+```
+
+### `SurfaceFinish`
+
+What a finish paints and how: usually made from a material of the style lock (`materialStyle`).
+
+```ts
+interface SurfaceFinish {
+  /** A surface pattern: `blocks`, `cobble`, `shingle`, `planks`, `weave`, `grain`, or one of the project's (`defineSurfacePattern`). */
+  pattern: string;
+  /** The brush of the lips and the cracks: `clean`, `ribbon`, `chalk`, `bristle`, or one of the project's (`defineBrush`). Bodies are always filled flat. */
+  brush: string;
+  /** The colors of the material, dark to light (3 to 5). The finish uses no other color. */
+  ramp: readonly string[];
+  /** The place in `ramp` of the darkest step a face takes; default 0. At 1, a face in shadow still has a darker step for its joints. */
+  first?: number;
+  /** World units per unit of the pattern: a pattern is drawn in metres, so this is the size of a metre. Default 47 (a character 80 tall). */
+  scale?: number;
+  /** The width of cracks and grain strokes, px at camera scale 1. Default 0.6. */
+  line?: number;
+  /** Which stones, tiles or boards: the asset's seed and the part's name. Two parts with the same seed and the same size get the same marks. Default 0. */
+  seed?: string | number;
+  /** How the pattern lies: its rows run level and its `v` goes down the face, whichever way the solid was extruded; on a level face the rows follow the longer side. `turn` counts quarter turns on from there (1 stands boards up). `'chart'` keeps the pattern to the face's chart (rows along `u`): for a part that tumbles, where "down" changes. */
+  turn?: number | "chart";
+}
+```
+
+### `MaterialLock`
+
+What `materialStyle` and `outlineOf` need of a style lock: a JSON import of `style.lock.json` fits it.
+
+```ts
+interface MaterialLock {
+  palette: { tokens: Record<string, string>; ramps: Record<string, readonly string[]>; };
+  outline: { mode: string; token?: string | undefined; weight?: number | undefined; };
+  scale?: { character?: number | undefined; };
+  materials?: Record<string, { ramp: string; pattern: string; brush: string; scale?: number | undefined; }>;
+}
+```
+
+### `MaterialOptions`
+
+What a part says of itself when it takes a material.
+
+```ts
+interface MaterialOptions {
+  /** Which stones, tiles or boards: the asset's seed and the part's name (`'gate:wall'`). Parts that share it and their height have courses that meet. Default: the material's name. */
+  seed?: string | number;
+  /** Quarter turns of the pattern on the faces, or `'chart'` (see `SurfaceFinish.turn`). */
+  turn?: number | "chart";
+}
+```
+
+### `LockOutline`
+
+The outline of a lock, as the engine draws it.
+
+```ts
+interface LockOutline {
+  /** The lock's `outline.weight`, px at camera scale 1; undefined when it has none. */
+  weight?: number;
+  /** The color of a `single` outline; undefined for the others. */
+  color?: string;
+  /** The `contour` of the project's `Camera`: the lock's weight and color, `false` for the mode `none`, or undefined to leave it to the theme (no weight, or a color per material). */
+  contour?: false | { width: number; color: string; };
 }
 ```
 
@@ -2152,7 +2340,7 @@ interface EffectInfo {
   /** Plays round and round (a projectile in flight, an aura); else once. */
   loop?: boolean;
   /** Facings it is drawn in (projectiles: 8 or 16, so its heading reads). Default 1. */
-  directions?: 4 | 16 | 1 | 8;
+  directions?: 1 | 4 | 16 | 8;
   /** Radius it reaches in world units: sizes the exported cell. */
   size: number;
   /** Height of its origin above the floor (a projectile flies at about a hand's height). Default 0. */
@@ -2308,7 +2496,7 @@ interface FloorTileOptions {
 
 ### `Mark`
 
-One drawn piece of a surface: a closed polygon (3 to 6 points) or an open line (2 to 3 points), in world units.
+One drawn piece of a surface: a closed polygon (3 to 10 points) or an open line (2 to 3 points), in world units. A lip lists its outer edge first: two thirds of its points.
 
 ```ts
 interface Mark {
@@ -2318,6 +2506,8 @@ interface Mark {
   role: MarkRole;
   /** The cell the mark belongs to. Rows that are staggered shift their cells, so a cell is not always aligned to the grid. */
   cell: [number, number];
+  /** On a lip (`bevel`): which way it faces in the face's plane, a unit `[du, dv]`. The finish then gives it its step from the light: a lip that faces the light is one step up, the one across from it one step down, any other is not drawn. A lip without it keeps its `shade`. */
+  out?: [number, number];
 }
 ```
 
@@ -2362,6 +2552,8 @@ interface PatternOptions {
   tile?: [number, number];
   /** The width of the joints between bodies, as a fraction of a cell. Default 0.12. */
   gap?: number;
+  /** The seed of the heights of the rows (`blocks`, `planks`). Faces that share it have rows that meet at the corner. Default: the seed. */
+  rows?: string | number;
 }
 ```
 
@@ -2379,6 +2571,8 @@ interface PlanksOptions {
   tile?: [number, number];
   /** The width of the joints between bodies, as a fraction of a cell. Default 0.12. */
   gap?: number;
+  /** The seed of the heights of the rows (`blocks`, `planks`). Faces that share it have rows that meet at the corner. Default: the seed. */
+  rows?: string | number;
 }
 ```
 
@@ -2396,6 +2590,8 @@ interface GrainOptions {
   tile?: [number, number];
   /** The width of the joints between bodies, as a fraction of a cell. Default 0.12. */
   gap?: number;
+  /** The seed of the heights of the rows (`blocks`, `planks`). Faces that share it have rows that meet at the corner. Default: the seed. */
+  rows?: string | number;
 }
 ```
 
@@ -2498,7 +2694,7 @@ interface ScenePieceInfo {
   /** Cells covered when facing the camera, [across, deep]; swapped when the prop faces east or west. Default [1, 1]. */
   footprint?: [number, number];
   /** Facings a prop can be placed in (1, 4 or 8). Default 1. */
-  directions?: 4 | 1 | 8;
+  directions?: 1 | 4 | 8;
   /** Floors: higher priority floors are drawn over lower ones at transitions. */
   priority?: number;
   /** Walls and fences: other piece ids they connect to besides themselves (a gate joins a fence). Either side declaring it is enough: two pieces connect when one of them lists the other. */

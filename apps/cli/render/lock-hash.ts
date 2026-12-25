@@ -45,7 +45,7 @@ export interface LockStamp {
 export const ABSENT = '\u0000absent';
 
 /** The first segment of the read-set paths that name a field of the lock; a path under any other root is not a path of the lock. */
-const ROOTS = new Set(['version', 'direction', 'palette', 'outline', 'light', 'camera', 'scale', 'facings', 'overrides']);
+const ROOTS = new Set(['version', 'direction', 'palette', 'outline', 'light', 'camera', 'scale', 'materials', 'facings', 'overrides']);
 
 const TOKENS = 'palette.tokens';
 

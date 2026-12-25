@@ -64,7 +64,8 @@ export function renderBristleStroke(
     }
 
     ctx.save();
-    ctx.globalAlpha = 0.6 + bristleRng.random() * 0.35;
+    const pressure = 0.6 + bristleRng.random() * 0.35;
+    if (!attrs.opaque) ctx.globalAlpha = pressure;
     renderRibbonStroke(ctx, fiberPoints, {
       ...attrs,
       width: fiberWidth,
