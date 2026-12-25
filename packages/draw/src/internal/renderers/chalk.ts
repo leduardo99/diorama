@@ -30,6 +30,9 @@ export function renderChalkStroke(
   // Dry media parameters
   const grain = attrs.grain ?? 0.5; 
   const intensity = attrs.intensity ?? 1.0; 
+  // At full strength the thin pigment of the edges is left out, or the grain would close up.
+  const opaque = attrs.opaque ?? false;
+  const threshold = opaque ? 0.35 : 0.0;
 
   // Higher grain = finer noise frequency
   const grainScale = (1.1 - grain); 
@@ -92,8 +95,8 @@ export function renderChalkStroke(
         const pigmentProb = (noiseVal + coreBias) * intensity;
         
         // Threshold
-        if (pigmentProb > 0.0) {
-          ctx.globalAlpha = Math.min(1.0, pigmentProb * 1.5);
+        if (pigmentProb > threshold) {
+          if (!opaque) ctx.globalAlpha = Math.min(1.0, pigmentProb * 1.5);
           ctx.fillRect(px, py, 1.2, 1.2);
         }
       }
