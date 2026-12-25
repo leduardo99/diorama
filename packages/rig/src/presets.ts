@@ -5,10 +5,10 @@
  * its numbers (or scale it) for another creature; nothing in the engine depends on it.
  */
 
-import { EVENTS, defineClip, restFeet, type Clip } from './clips.js';
+import { EVENTS, defineClip, idle, restFeet, type Clip } from './clips.js';
 import { Frame3 } from '@diorama/volume';
 import { vec3 } from '@diorama/volume';
-import { solvePose, type Drive } from './pose.js';
+import { solvePose, type ArmDrive, type Drive } from './pose.js';
 import { defineSkeleton, type Local, type SkeletonSpec } from './skeleton.js';
 import { BEAT, beat, bell, bump, easeInCubic, easeOutQuad, smooth, track, type Beat } from './tracks.js';
 
@@ -84,13 +84,190 @@ export function quadruped(scale = 1): SkeletonSpec {
   });
 }
 
+/** Options of `strikeStep`. */
+export interface StrikeStepOptions {
+  /** How far the front foot steps, in world units. Default 0.28 × height. */
+  distance?: number;
+  /** How high it lifts. Default 0.09 × height. */
+  lift?: number;
+  /** How far the hips sink when the foot lands. Default 0.07 × height. */
+  dip?: number;
+  /** How far the top of the trunk leans into the blow. Default 0.13 × height. */
+  lean?: number;
+  /** Degrees the upper body winds up to the right and then turns to the left: negative for a blow from the left. Default 40; about 12 for a thrust. */
+  turn?: number;
+  /** The leg that steps. Default: the front left leg, opposite the main hand. */
+  leg?: string;
+}
+
+/** The legs and the weight of a strike (see `strikeStep`). */
+export interface StrikeStep {
+  /** The feet, the root, the trunk offsets and the twist at normalized time `t`: spread them into the clip's drive. */
+  drive(t: number): Pick<Drive, 'feet' | 'root' | 'trunk' | 'twist'>;
+  /** A point given around the body at rest (a hand target), carried along with the chest at time `t`. */
+  carry(t: number, point: Local): Local;
+}
+
+/** The same beat with the strike `by` earlier: what leads a blow. */
+const ahead = (b: Beat, by: number): Beat => {
+  const strike = Math.max(0, b.strike - by);
+  return { ...b, apex: Math.min(b.apex, strike), strike, extreme: b.extreme - by };
+};
+
+/**
+ * The legs and the weight of a strike in place, for any clip built on a `Beat`: the hips load onto the back leg in the
+ * wind-up, the front foot lifts and lands forward, the hips follow it and sink on the landing, and the foot lifts back to
+ * rest in the recovery. The parts lead each other by about a frame, hips, chest, then the hand the clip itself moves on the
+ * beat, which is what makes a blow come from the ground. The back foot stays where it stands.
+ *
+ * ```ts
+ * const b = beatFor(12);
+ * const step = strikeStep(skeleton, b, { turn: 12 });
+ * const thrust = defineClip({
+ *   name: 'thrust', kind: 'attack', seconds: 0.5, events: [{ t: b.extreme, name: EVENTS.hit }],
+ *   drive: t => ({ ...step.drive(t), arms: { armR: { target: step.carry(t, [beat(t, b, 8, -2, 24, 21), 7, 52]) } } }),
+ * });
+ * ```
+ *
+ * Take its `twist` with the trunk offsets: they are worked out together. A hand target is a point of the creature's frame
+ * and does not follow the trunk by itself, so give it through `carry`, or the hand stays behind and the blow looks weak. To
+ * add to the offsets, add to the values it returns: a second `root` after the spread replaces this one. A clip with root
+ * motion (`travel`) places its feet with `stepsAlong` instead.
+ */
+export function strikeStep(skeleton: SkeletonSpec, b: Beat, options: StrikeStepOptions = {}): StrikeStep {
+  const h = skeleton.height;
+  const distance = options.distance ?? 0.28 * h;
+  const lift = options.lift ?? 0.09 * h;
+  const dip = options.dip ?? 0.07 * h;
+  const lean = options.lean ?? 0.13 * h;
+  const turn = options.turn ?? 40;
+  const rest = restFeet(skeleton);
+  const lefts = skeleton.legs.filter(l => rest[l.name][1] < 0);
+  const front = options.leg ?? (lefts.length ? lefts : skeleton.legs).reduce((a, l) => (rest[l.name][0] > rest[a.name][0] ? l : a)).name;
+  if (!rest[front]) throw new Error(`strikeStep: "${skeleton.name}" has no leg "${front}" (legs: ${skeleton.legs.map(l => l.name).join(', ')})`);
+
+  const frame = b.frame ?? (b.extreme - b.strike) / 3;
+  const chestBeat = ahead(b, frame);
+  const hipBeat = ahead(b, 2 * frame);
+  // The foot leaves the floor as the hips start and is down a frame before the blow lands.
+  const [up, down] = [chestBeat.strike, chestBeat.extreme];
+  const home = b.rest ?? 1;
+  const last = skeleton.trunk.length - 1;
+  const from = skeleton.trunk[0].at;
+
+  /** Where the hips are, where the joint `i` leans to beyond them, and the turn of the upper body, all as the eye sees them. */
+  const body = (t: number) => ({
+    forward: distance * beat(t, hipBeat, 0, -0.2, 0.64, 0.56, -0.02),
+    sink: dip * track(t, [[0, 0], [hipBeat.apex, 0.45], [(up + down) / 2, 0.15], [down, 0.8], [b.extreme, 1], [b.hold, 0.9], [b.settle, 0.5], [home, 0]]),
+    lean: lean * beat(t, chestBeat, 0, -0.5, 1, 0.75, -0.05),
+    twist: turn * beat(t, chestBeat, 0, 1, -1.05, -0.8, 0.06),
+  });
+  const share = (i: number) => (last > 0 ? i / last : 1);
+
+  return {
+    drive(t) {
+      const { forward, sink, lean: over, twist } = body(t);
+      const a = (twist * Math.PI) / 180;
+      const trunk: Record<string, Local> = {};
+      skeleton.trunk.forEach((j, i) => {
+        if (i === 0) return;
+        // The solver turns the whole offset of an upper joint with the twist, the way the hips went included. Turned back
+        // first, the trunk goes where it leans whatever the shoulders do.
+        const to = forward + over * share(i);
+        trunk[j.name] = [to * Math.cos(a) - forward, -to * Math.sin(a), 0];
+      });
+      const step = track(t, [[0, 0], [up, 0], [down, distance], [b.hold, distance], [home, 0]]);
+      const [x, y] = rest[front];
+      return {
+        root: [forward, 0, -sink],
+        trunk,
+        twist,
+        feet: { ...rest, [front]: [x + step, y, lift * bump(t, up, down) + 0.7 * lift * bump(t, b.hold, home)] },
+      };
+    },
+    carry(t, point) {
+      const { forward, sink, lean: over } = body(t);
+      const top = skeleton.trunk[last].at[2] - from[2];
+      const height = top > 0 ? Math.max(0, Math.min(1, (point[2] - from[2]) / top)) : 1;
+      return [point[0] + forward + over * height, point[1], point[2] - sink];
+    },
+  };
+}
+
+/** Options of `slash`. */
+export interface SlashOptions {
+  /** The whole body in the blow: a step of the front foot with the weight on it (see `strikeStep`), from the idle's pose and back to it. */
+  step?: boolean | StrikeStepOptions;
+  /** Squash and stretch: 0.06 stretches the wind-up by 6% and squashes the landing by as much. Default 0. */
+  stretch?: number;
+}
+
+/** The slash with a step: the hands start and end where the idle holds them, and ride on the chest. */
+function steppedSlash(skeleton: SkeletonSpec, b: Beat, seconds: number, options: SlashOptions): Clip {
+  const k = skeleton.height / 80;
+  const step = strikeStep(skeleton, b, typeof options.step === 'object' ? options.step : options.step ? {} : { distance: 0, lift: 0 });
+  const stretch = options.stretch ?? 0;
+  const frame = b.frame ?? (b.extreme - b.strike) / 3;
+  const chest = skeleton.trunk.find(j => j.name === 'chest')!.at;
+  const still = solvePose(skeleton, Frame3.facing(vec3(0, 0, 0), 0), idle(skeleton).drive(0)).joints;
+  const hanging = (arm: string) => {
+    const [shoulder, elbow, hand] = ['shoulder', 'elbow', 'hand'].map(j => still[`${arm}.${j}`]);
+    return {
+      hand: [hand.x - chest[0], hand.y - chest[1], hand.z - chest[2]] as Local,
+      bend: [elbow.x - (shoulder.x + hand.x) / 2, elbow.y - (shoulder.y + hand.y) / 2, elbow.z - (shoulder.z + hand.z) / 2] as Local,
+    };
+  };
+  const right = hanging('armR');
+  const left = hanging('armL');
+  const yawAtRest = Math.atan2(right.hand[1], right.hand[0]);
+  const reachAtRest = Math.hypot(right.hand[0], right.hand[1]);
+  return defineClip({
+    name: 'slash',
+    kind: 'attack',
+    tags: ['melee'],
+    seconds,
+    events: [{ t: b.extreme, name: EVENTS.hit }],
+    drive(t: number): Drive {
+      const B = (rest: number, apex: number, extreme: number, target: number, creep = 0) => beat(t, b, rest, apex, extreme, target, creep);
+      const yaw = B(yawAtRest, 1.95, -0.6, -0.45, 0.06);
+      const reach = B(reachAtRest, 13 * k, 20.5 * k, 17 * k, -0.4 * k);
+      // High behind the shoulder, then down across the body: a cut that falls reads from every side.
+      const up = B(right.hand[2], 7 * k, -11 * k, -9 * k, 0.4 * k);
+      const act = track(t, [[0, 0], [b.apex, 1], [b.settle, 1], [b.rest ?? 1, 0]]);
+      const elbow = (bend: Local, to: Local): Local => {
+        const l = Math.hypot(...bend) || 1;
+        return [0, 1, 2].map(i => (bend[i] / l) * (1 - act) + to[i] * act) as Local;
+      };
+      const hold = (x: number, y: number, z: number): Local => step.carry(t, [chest[0] + x, chest[1] + y, chest[2] + z]);
+      const armR: ArmDrive = { target: hold(Math.cos(yaw) * reach, Math.sin(yaw) * reach, up), elbow: elbow(right.bend, [0.3, 0.7, -0.9]) };
+      // The free hand reaches at the target in the wind-up and is thrown back by the turn of the shoulders.
+      const armL: ArmDrive = {
+        target: hold(B(left.hand[0], 11 * k, -9 * k, -5 * k), B(left.hand[1], -13 * k, -15 * k, -14 * k), B(left.hand[2], -3 * k, -8 * k, -12 * k)),
+        elbow: elbow(left.bend, [-0.2, -1, -0.6]),
+      };
+      const down = b.extreme - frame;
+      return {
+        ...step.drive(t),
+        arms: { armR, armL },
+        ...(stretch ? { stretch: 1 + stretch * track(t, [[0, 0], [b.apex, 1], [b.strike, 1], [down, -1], [b.hold, -0.6], [b.settle, 0], [b.rest ?? 1, 0]]) } : {}),
+        extra: { weaponYaw: B(0.6, 2.35, -1.35, -1.15, 0.1), weaponPitch: B(-0.15, 0.55, -0.4, -0.3, 0.03) },
+      };
+    },
+  });
+}
+
 /**
  * One-handed slash for a humanoid holding a weapon in `armR`: wind up behind the right shoulder,
  * hold, cut across to the left past the target, hold, settle, recover. The weapon's direction
  * goes to the skin as `extra.weaponYaw` and `extra.weaponPitch` (radians, in the creature's
  * frame); the hit event sits at the end of the strike.
+ *
+ * With `options.step` the whole body goes into the blow, and the clip starts and ends on the idle's pose, so a game cuts back
+ * to the idle without a jump: `slash(skeleton, beatFor(12), 0.5, { step: true, stretch: 0.05 })`. The skin's weapon angles at
+ * rest are then those a clip without the channels should be drawn with: yaw 0.6 and pitch −0.15.
  */
-export function slash(skeleton: SkeletonSpec, b: Beat = BEAT, seconds = 0.42): Clip {
+export function slash(skeleton: SkeletonSpec, b: Beat = BEAT, seconds = 0.42, options: SlashOptions = {}): Clip {
+  if (options.step || options.stretch) return steppedSlash(skeleton, b, seconds, options);
   const chest = skeleton.trunk.find(j => j.name === 'chest')!.at;
   const feet = restFeet(skeleton);
   const k = skeleton.height / 80;

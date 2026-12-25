@@ -26,6 +26,7 @@ import { checkWield, weaponSockets } from './wield.js';
 
 /** What a skin receives besides the pose. */
 export interface SkinKit {
+  /** The camera the pose is drawn with: at the cell's pivot, and stretched when the pose is (`Pose.stretch`). */
   camera: Camera;
   skeleton: SkeletonSpec;
   clip: Clip;
@@ -61,6 +62,11 @@ export interface CharacterAssetOptions {
    * 0.1 × across, turning with the facing. Omit for no shadow.
    */
   shadow?: string;
+  /**
+   * The shadow reaches after the hips when the body moves over its feet in the cell (a lunge, a strike with a step), instead of
+   * staying where the character stands at rest. Default false.
+   */
+  shadowFollows?: boolean;
   /** Outer contour of the character (see `ObjectOptions.contour`). */
   contour?: ObjectOptions['contour'];
   /**
@@ -182,6 +188,12 @@ function travelOf(clip: Clip, frames: number): number[] {
   return Array.from({ length: frames + 1 }, (_, f) => Math.round(clip.travel!(f / frames) * 10) / 10);
 }
 
+/** Share of a skeleton's height the narrowing of a stretch grows over: the lower legs. */
+const STRETCH_RAMP = 0.25;
+
+/** The camera a pose is drawn with: the character's own, squashed or stretched when the pose says so. */
+const cameraOf = (cam: Camera, pose: Pose, skeleton: SkeletonSpec): Camera => (pose.stretch === undefined ? cam : cam.stretched(pose.stretch, skeleton.height * STRETCH_RAMP));
+
 /** Socket table of one clip, computed from poses (no rendering). */
 function socketTable(o: CharacterAssetOptions, directions: number): SocketTable {
   const fns: Record<string, SocketFn> = {
@@ -200,10 +212,11 @@ function socketTable(o: CharacterAssetOptions, directions: number): SocketTable 
     const frame = Frame3.facing(vec3(0, 0, 0), facingYaw(d, directions));
     for (let f = 0; f < o.frames; f++) {
       const pose = solvePose(o.skeleton, frame, o.clip.drive(f / o.frames));
+      const view = cameraOf(cam, pose, o.skeleton);
       const centerDepth = cam.depth(fns.center(pose));
       frames[directions > 1 ? `${directionName(d, directions)}_${f}` : `frame_${f}`] = names.map(n => {
         const p = fns[n](pose);
-        const s2 = cam.project(p);
+        const s2 = view.project(p);
         return [r1(s2.x), r1(s2.y), r1(cam.depth(p) - centerDepth)];
       });
     }
@@ -212,7 +225,7 @@ function socketTable(o: CharacterAssetOptions, directions: number): SocketTable 
 }
 
 /** What `drawCharacterFrame` needs: the character and its view (a subset of `CharacterAssetOptions`). */
-export type CharacterView = Pick<CharacterAssetOptions, 'skeleton' | 'clip' | 'skin' | 'camera' | 'pivot' | 'shadow' | 'contour'>;
+export type CharacterView = Pick<CharacterAssetOptions, 'skeleton' | 'clip' | 'skin' | 'camera' | 'pivot' | 'shadow' | 'shadowFollows' | 'contour'>;
 
 /** The contact shadow of a character for a pose: the standing footprint, blended into the lying body. */
 function shadowFor(o: CharacterView) {
@@ -231,8 +244,18 @@ function shadowFor(o: CharacterView) {
       cy: (Math.max(...ss) + Math.min(...ss)) / 2,
     };
   };
-  const standing = bounds(feet.map(f => [f[0], f[1]]));
+  const atRest = bounds(feet.map(f => [f[0], f[1]]));
+  const [hips] = o.skeleton.trunk;
+  const under = (pose: Pose) => {
+    if (!o.shadowFollows) return atRest;
+    const at = pose.joints[hips.name];
+    const f = pose.frame;
+    const dx = at.x * f.forward.x + at.y * f.forward.y - hips.at[0];
+    const dy = at.x * f.right.x + at.y * f.right.y - hips.at[1];
+    return { rx: atRest.rx + Math.abs(dx) / 2, ry: atRest.ry + Math.abs(dy) / 2, cx: atRest.cx + dx / 2, cy: atRest.cy + dy / 2 };
+  };
   const shadowOf = (pose: Pose) => {
+    const standing = under(pose);
     // Blend in the low joints only as the trunk drops below ~85% of its rest height.
     const trunkZ = o.skeleton.trunk.reduce((sum, j) => sum + pose.joints[j.name].z, 0) / o.skeleton.trunk.length;
     const w = Math.max(0, Math.min(1, (0.85 * restTrunkZ - trunkZ) / (0.4 * restTrunkZ)));
@@ -258,10 +281,12 @@ export function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterVi
   const cam = o.camera.at(o.pivot);
   const frame = Frame3.facing(vec3(0, 0, 0), facing);
   const poseAt = (u: number) => solvePose(o.skeleton, frame, o.clip.drive(((u % 1) + 1) % 1));
-  const stage = new Stage(cam);
   const pose = poseAt(t);
+  const view = cameraOf(cam, pose, o.skeleton);
+  const stage = new Stage(view);
   if (o.shadow) {
     const shadowColor = o.shadow;
+    // It lies on the floor, so it is drawn with the camera as it is, never the stretched one.
     // The shadow turns with the footprint (longer along the body of a quadruped).
     const { rx, ry, cx, cy } = shadowOf(pose);
     stage.custom(vec3(0, 0, 0), c => {
@@ -269,7 +294,7 @@ export function drawCharacterFrame(ctx: CanvasRenderingContext2D, o: CharacterVi
     }, { layer: 0 });
   }
   const body = stage.object({ contour: o.contour });
-  o.skin(body, pose, { camera: cam, skeleton: o.skeleton, clip: o.clip, t, poseAt });
+  o.skin(body, pose, { camera: view, skeleton: o.skeleton, clip: o.clip, t, poseAt });
   stage.draw(ctx, draw);
 }
 

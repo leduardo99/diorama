@@ -1,13 +1,13 @@
 /**
  * motion-figure: the character that puts the motion tools of the rig through the image gate. It is the block-out body with a
- * face plate, so a turned head can be seen, and two loose parts drawn from `followThrough`: a sash over the left thigh and a
- * braid. It exists to be measured and watched, not to look like anything.
+ * face plate, so a turned head can be seen, two loose parts drawn from `followThrough` (a sash over the right thigh and a braid)
+ * and a blade whose strike uses `beatFor`, a step, a small stretch and `sweepRibbon`. It exists to be measured and watched, not to look like anything.
  */
 
 import { alpha } from '@diorama/draw';
-import { defineCharacter, followThrough, humanoid, locomotion, mannequinSkin, partFrame, type Clip, type FollowSpec, type Pose, type Skin } from '@diorama/rig';
-import { Round, Tube, add3, norm3, scale3, vec3, type Vec3 } from '@diorama/volume';
-import { CAMERA, PALETTES, VOLUMES } from '../theme';
+import { beatFor, defineCharacter, followThrough, humanoid, locomotion, mannequinSkin, partFrame, slash, sweepRibbon, type Clip, type FollowSpec, type Pose, type Skin } from '@diorama/rig';
+import { Round, Tube, add3, scale3, sub3, type Vec3 } from '@diorama/volume';
+import { CAMERA, PALETTES, RAMPS, VOLUMES } from '../theme';
 
 const skeleton = humanoid();
 
@@ -15,13 +15,13 @@ const skeleton = humanoid();
 const off = (pose: Pose, joint: string, forward: number, side: number, up: number): Vec3 => add3(pose.joints[joint], pose.frame.dir(forward, side, up));
 
 const SASH: FollowSpec = {
-  root: pose => off(pose, 'legL.hip', 5, -0.4, 1),
+  root: pose => off(pose, 'legR.hip', 5, 0.4, 1),
   rest: pose => pose.frame.dir(0, 0, -1),
   length: 19,
   stiffness: 110,
   clear: [
-    { from: pose => pose.joints['legL.hip'], to: pose => pose.joints['legL.knee'], radius: 3.6, wide: 4 },
-    { from: pose => pose.joints['legL.knee'], to: pose => pose.joints['legL.ankle'], radius: 3.2, wide: 4 },
+    { from: pose => pose.joints['legR.hip'], to: pose => pose.joints['legR.knee'], radius: 3.6, wide: 4 },
+    { from: pose => pose.joints['legR.knee'], to: pose => pose.joints['legR.ankle'], radius: 3.2, wide: 4 },
   ],
 };
 
@@ -30,16 +30,30 @@ const BRAID: FollowSpec = {
   rest: pose => pose.frame.dir(-0.2, 0, -1),
   length: 22,
   segments: 6,
-  stiffness: 24,
+  stiffness: 90,
   drag: 2.2,
   limit: 24,
   clear: [{ from: pose => off(pose, 'chest', 0, 0, 4), to: pose => pose.joints.pelvis, radius: 8.5 }],
 };
 
+const STRIKE_FRAMES = 12;
+const BEAT12 = beatFor(STRIKE_FRAMES);
+
+/** Points along the blade, by distance from the hand. The angles of a clip that says nothing are those a slash rests on. */
+function blade(pose: Pose, ...along: number[]): Vec3[] {
+  const yaw = pose.extra.weaponYaw ?? 0.6;
+  const pitch = pose.extra.weaponPitch ?? -0.15;
+  const dir = pose.frame.dir(Math.cos(pitch) * Math.cos(yaw), Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch));
+  return along.map(d => add3(pose.joints['armR.hand'], scale3(dir, d)));
+}
+const BLADE_TIP = 30;
+
 const body = mannequinSkin(VOLUMES.cloth, VOLUMES.skin);
 
 const skin: Skin = (object, pose, kit) => {
   body(object, pose, kit);
+  // Broad shoulders: the turn of the upper body reads from every side.
+  object.add(new Tube([pose.joints['armL.shoulder'], pose.joints['armR.shoulder']], 8.5), VOLUMES.stone);
   const { forward, right } = pose.frame;
 
   // The face: a plate and a nose on the front of the head.
@@ -47,6 +61,19 @@ const skin: Skin = (object, pose, kit) => {
   const face = partFrame(add3(head, scale3(forward, 5.4)), forward);
   object.add(Round.ellipsoid(face, 3, 4.4, 4.2), VOLUMES.skin);
   object.add(Round.ellipsoid(partFrame(add3(head, scale3(forward, 9)), forward), 2.2, 1.3, 1.5), VOLUMES.accent);
+
+  // The blade: a grip through the hand, a guard and a tapered edge.
+  const [pommel, guard, low, tip] = blade(pose, -4, 3.5, 4.5, BLADE_TIP);
+  const steel = new Tube([low, tip], { start: 4.2, end: 1.6 });
+  object.add(steel, VOLUMES.metal);
+  object.add(new Tube([pommel, guard], 2.6), VOLUMES.wood);
+  object.add(Round.ellipsoid(partFrame(guard, pose.frame.up), 1.6, 3, 3), VOLUMES.accent);
+  object.add(Round.ellipsoid(partFrame(pose.joints['armR.hand'], forward), 2.8, 2.6, 2.6), VOLUMES.skin);
+  if (kit.clip.kind === 'attack') {
+    const edge = (p: Pose): [Vec3, Vec3] => { const [base, end] = blade(p, 13, BLADE_TIP); return [base, end]; };
+    const sweep = sweepRibbon(kit, { edge, from: BEAT12.strike, to: BEAT12.extreme, colors: [RAMPS.metal.base, RAMPS.metal.lit, PALETTES.white] });
+    if (sweep) object.custom(sweep.at, sweep.draw, { on: steel });
+  }
 
   // A flat cloth seen from the front is wide and from the side thin.
   const flat = (wide: number, thin: number) => wide * Math.abs(right.x) + thin * Math.abs(forward.x);
@@ -56,8 +83,9 @@ const skin: Skin = (object, pose, kit) => {
   const braid = followThrough(kit.skeleton, kit.clip, BRAID)(kit.t, pose.frame);
   const rope = new Tube(braid, t => 4.6 - 1.8 * t);
   object.add(rope, VOLUMES.wood);
-  const tip = braid[braid.length - 1];
-  object.add(Round.ellipsoid(partFrame(tip, norm3(vec3(tip.x - braid[braid.length - 2].x, tip.y - braid[braid.length - 2].y, tip.z - braid[braid.length - 2].z))), 2.4, 2, 2), VOLUMES.accent, { on: rope });
+  const end = braid[braid.length - 1];
+  const before = braid[braid.length - 2];
+  object.add(Round.ellipsoid(partFrame(end, sub3(end, before)), 2.4, 2, 2), VOLUMES.accent, { on: rope });
 };
 
 const TAU = Math.PI * 2;
@@ -87,7 +115,9 @@ export const character = defineCharacter({
   directions: 8,
   pivot: { x: 88, y: 118 },
   shadow: alpha(PALETTES.ink, 0.35),
+  shadowFollows: true,
   clips: {
     walk: walk(),
+    strike: { clip: slash(skeleton, BEAT12, 0.5, { step: true, stretch: 0.05 }), frames: STRIKE_FRAMES },
   },
 });

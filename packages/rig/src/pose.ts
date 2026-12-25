@@ -56,6 +56,12 @@ export interface Drive {
   feet?: Record<string, Local>;
   arms?: Record<string, ArmDrive>;
   tails?: Record<string, TailDrive>;
+  /**
+   * Squash and stretch of the whole figure: 1 is none, 1.08 is 8% taller and narrower, 0.92 shorter and wider (0.8 to 1.25). A
+   * small stretch in a wind-up and a small squash when the weight lands are enough. Planted feet keep their place, and
+   * sockets follow it. It changes how the pose is drawn, not its joints.
+   */
+  stretch?: number;
   /** Free values for the skin (jaw opening, a weapon angle, a blink). */
   extra?: Record<string, number>;
 }
@@ -68,6 +74,8 @@ export interface Pose {
   joints: Record<string, Vec3>;
   /** Ordered chains for skins: `spine`, every leg (hip → contact), every arm (shoulder → hand), every tail (root → tip). */
   chains: Record<string, Vec3[]>;
+  /** Squash and stretch the figure is drawn with (see `Drive.stretch`). Absent when there is none. */
+  stretch?: number;
   /** The drive's free values. */
   extra: Record<string, number>;
 }
@@ -246,7 +254,7 @@ export function solvePose(skeleton: SkeletonSpec, frame: Frame3, drive: Drive = 
     chains[tail.name] = pts;
   }
 
-  return { frame, joints, chains, extra: { ...(drive.extra ?? {}) } };
+  return { frame, joints, chains, ...(drive.stretch !== undefined && drive.stretch !== 1 ? { stretch: drive.stretch } : {}), extra: { ...(drive.extra ?? {}) } };
 }
 
 /**
