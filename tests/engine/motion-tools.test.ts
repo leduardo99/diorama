@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { Camera, Frame3, add3, directionName, facingYaw, len3, scale3, sub3, vec3, type Vec3 } from '@diorama/volume';
 import {
-  BEAT, EVENTS, beat, beatFor, bite, checkClip, defineCharacterAsset, defineClip, drawCharacterFrame, followThrough, humanoid, idle, locomotion, mannequinSkin,
+  BEAT, EVENTS, beat, beatFor, bite, checkClip, defineCharacterAsset, defineClip, drawCharacterFrame, followThrough, headForward, humanoid, idle, locomotion, mannequinSkin,
   quadruped, slash, solvePose, strikeCheck, strikeStep, sweepRibbon, type Clip, type FollowSpec, type Pose, type SkeletonSpec, type SkinKit, type SocketTable,
 } from '@diorama/rig';
 
@@ -171,10 +171,15 @@ const poseOf = (clip: Clip, t: number, frame = CANONICAL): Pose => solvePose(bip
     assert.ok(check.frames >= 3, `beatFor(${frames}): the strike takes ${check.frames} frames`);
     assert.ok(check.largestShare <= 0.5, `beatFor(${frames}): no frame takes more than half of the way, ${check.largestShare.toFixed(2)}`);
     assert.ok(strike[1] > strike[0] && strike[1] > strike[2], `beatFor(${frames}): the middle frame is the fastest, ${strike.map(v => v.toFixed(2)).join(' ')}`);
-    assert.equal(check.hitFrame, Math.round(b.extreme * frames), `beatFor(${frames}): the hit is on the extreme frame`);
+    assert.deepEqual([check.hitFrame, check.extremeFrame], [Math.round(b.extreme * frames), Math.round(b.extreme * frames)], `beatFor(${frames}): the hit is on the extreme frame`);
     assert.equal(beat(b.extreme, b, 0, -1, 5, 4), 5, `beatFor(${frames}): the extreme frame shows the extreme`);
     assert.equal(beat((frames - 1) / frames, b, 0, -1, 5, 4), 0, `beatFor(${frames}): the last frame is back at rest`);
   }
+  // A hit event after the edge has stopped is told apart from the frame it stopped on, and does not stretch the strike.
+  const late = slash(biped, beatFor(16), 0.5);
+  const on = strikeCheck(biped, late, 16, tipOf);
+  const off = strikeCheck(biped, { ...late, events: late.events.map(e => ({ ...e, t: e.t + 1 / 16 })) }, 16, tipOf);
+  assert.deepEqual([off.hitFrame, off.extremeFrame, off.frames], [on.hitFrame + 1, on.extremeFrame, on.frames], 'a late hit is seen as late');
   assert.throws(() => beatFor(4), /needs 8/, 'too few frames is an error that names how many it takes');
   assert.throws(() => beatFor(12, { windup: 6 }), /needs 14/);
   assert.throws(() => beatFor(12, { strike: 2 }), /"strike" is a whole number of frames, 3 or more/);
@@ -295,6 +300,39 @@ const poseOf = (clip: Clip, t: number, frame = CANONICAL): Pose => solvePose(bip
     }
   }
   console.log('✔ sweepRibbon: a smooth crescent from a point to the full edge, in every facing.');
+}
+
+// --- A living idle ------------------------------------------------------------------------------------------------
+
+{
+  const clip = idle(biped, { seconds: 2, shift: 3, glance: 35 });
+  const times = Array.from({ length: 193 }, (_, i) => i / 192);
+  const rest = poseOf(clip, 0).joints;
+  for (const t of times) for (const leg of ['legL.foot', 'legR.foot']) assert.ok(len3(sub3(poseOf(clip, t).joints[leg], rest[leg])) < 1e-9, `the ${leg} stays planted at t ${t}`);
+  const check = checkClip(biped, clip);
+  assert.deepEqual([check.warnings, check.loopGap], [[], 0], 'the loop closes on a clean clip');
+  const hips = times.map(t => poseOf(clip, t).joints.pelvis.y);
+  assert.ok(Math.max(...hips) > 2.8 && hips.filter(y => y > 2.4).length > 192 / 4, 'the weight goes over the right foot and rests there');
+  assert.ok(Math.abs(poseOf(clip, 0.45).joints.head.y) < 0.4 * poseOf(clip, 0.45).joints.pelvis.y, 'the head stays over the feet');
+  const degrees = times.map(t => (Math.atan2(headForward(poseOf(clip, t)).y, headForward(poseOf(clip, t)).x) * 180) / Math.PI);
+  assert.ok(degrees.filter(d => Math.abs(d - 35) < 4).length >= 193 / 4, 'the head holds its turn for a quarter of the loop');
+  assert.ok(Math.abs(degrees[0]) < 1e-9 && Math.abs(degrees[192]) < 1e-9, 'and is back in front at the seam');
+  // At the 16 frames it asks for, no frame takes more than two thirds of the turn.
+  const steps = Array.from({ length: 16 }, (_, i) => Math.abs(degrees[((i + 1) % 16) * 12] - degrees[i * 12]));
+  assert.ok(Math.max(...steps) < 35 * 0.66, `the turn takes frames, the largest is ${Math.max(...steps).toFixed(0)} degrees`);
+  assert.ok(headForward(poseOf(idle(biped, { glance: -30 }), 0.5)).y < 0, 'a negative glance looks to the left');
+  assert.equal(poseOf(idle(biped, { shift: 2 }), 0.5).extra.headYaw, undefined, 'no glance, no channel');
+  assert.equal(headForward(poseOf(idle(biped), 0.5)), CANONICAL.forward, 'without the channel the head looks ahead');
+  // The turned head is drawn turned.
+  const count = (c: Clip): string => {
+    const calls: unknown[] = [];
+    const ctx = new Proxy({}, { get: () => (...a: unknown[]) => void calls.push(a), set: () => true }) as CanvasRenderingContext2D;
+    drawCharacterFrame(ctx, { skeleton: biped, clip: c, skin: mannequinSkin({ ramp: { lit: '#ccc', base: '#888', dark: '#444' } }), camera: new Camera(), pivot: { x: 48, y: 96 } }, 0);
+    return JSON.stringify(calls);
+  };
+  const turned = (headYaw?: number) => defineClip({ name: 'look', kind: 'emote', seconds: 1, drive: () => (headYaw === undefined ? {} : { extra: { headYaw } }) });
+  assert.notEqual(count(turned(0.6)), count(turned()), 'the block-out turns its head');
+  console.log('✔ idle: the weight moves over planted feet, the head looks, holds and comes back.');
 }
 
 console.log('✨ motion tools tests passed.\n');

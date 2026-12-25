@@ -5,7 +5,7 @@
  */
 
 import { alpha } from '@diorama/draw';
-import { beatFor, defineCharacter, followThrough, humanoid, locomotion, mannequinSkin, partFrame, slash, sweepRibbon, type Clip, type FollowSpec, type Pose, type Skin } from '@diorama/rig';
+import { beatFor, defineCharacter, followThrough, headForward, humanoid, idle, locomotion, mannequinSkin, partFrame, slash, sweepRibbon, type Clip, type FollowSpec, type Pose, type Skin } from '@diorama/rig';
 import { Round, Tube, add3, scale3, sub3, type Vec3 } from '@diorama/volume';
 import { CAMERA, PALETTES, RAMPS, VOLUMES } from '../theme';
 
@@ -26,8 +26,8 @@ const SASH: FollowSpec = {
 };
 
 const BRAID: FollowSpec = {
-  root: pose => off(pose, 'head', -7, 0, 0),
-  rest: pose => pose.frame.dir(-0.2, 0, -1),
+  root: pose => add3(pose.joints.head, scale3(headForward(pose), -7)),
+  rest: pose => add3(pose.frame.dir(0, 0, -1), scale3(headForward(pose), -0.2)),
   length: 22,
   segments: 6,
   stiffness: 90,
@@ -56,11 +56,12 @@ const skin: Skin = (object, pose, kit) => {
   object.add(new Tube([pose.joints['armL.shoulder'], pose.joints['armR.shoulder']], 8.5), VOLUMES.stone);
   const { forward, right } = pose.frame;
 
-  // The face: a plate and a nose on the front of the head.
+  // The face: a plate and a nose on the front of the head. From the side they are as deep as the head, so the bias decides.
   const head = pose.joints.head;
-  const face = partFrame(add3(head, scale3(forward, 5.4)), forward);
-  object.add(Round.ellipsoid(face, 3, 4.4, 4.2), VOLUMES.skin);
-  object.add(Round.ellipsoid(partFrame(add3(head, scale3(forward, 9)), forward), 2.2, 1.3, 1.5), VOLUMES.accent);
+  const look = headForward(pose);
+  const face = partFrame(add3(head, scale3(look, 5.4)), look);
+  object.add(Round.ellipsoid(face, 3, 4.4, 4.2), VOLUMES.skin, { bias: 0.5 });
+  object.add(Round.ellipsoid(partFrame(add3(head, scale3(look, 9)), look), 2.2, 1.3, 1.5), VOLUMES.accent, { bias: 0.6 });
 
   // The blade: a grip through the hand, a guard and a tapered edge.
   const [pommel, guard, low, tip] = blade(pose, -4, 3.5, 4.5, BLADE_TIP);
@@ -117,6 +118,7 @@ export const character = defineCharacter({
   shadow: alpha(PALETTES.ink, 0.35),
   shadowFollows: true,
   clips: {
+    idle: { clip: idle(skeleton, { seconds: 2, breath: 0.9, shift: 4, glance: 40 }), frames: 16 },
     walk: walk(),
     strike: { clip: slash(skeleton, BEAT12, 0.5, { step: true, stretch: 0.05 }), frames: STRIKE_FRAMES },
   },

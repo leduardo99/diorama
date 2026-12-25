@@ -18,7 +18,7 @@ Your job is what it cannot decide: the body plan, the timing, and an art skin th
 | Need | Read |
 | :--- | :--- |
 | Choosing or writing a skeleton (humanoid, quadruped, spider, bird, serpent) | [guide 01](../../../docs/guides/rig/01-skeletons-and-creatures.md) |
-| Gaits, idles, actions, events, `extra` channels, the motion check | [guide 02](../../../docs/guides/rig/02-gaits-and-clips.md) |
+| Gaits, idles, actions, events, `extra` channels, the motion check; weight, steps, follow-through and sweeps (§5) | [guide 02](../../../docs/guides/rig/02-gaits-and-clips.md) |
 | defineCharacter, writing a skin, sockets, sorting rules, cells, pivot | [guide 03](../../../docs/guides/rig/03-skins-and-character-assets.md) |
 | What the exported files promise to games and the playground (kinds, events, sockets, root motion, playing rules) | [guide 04](../../../docs/guides/rig/04-atlas-contract.md) |
 | Equipment as reusable parts; outfits and variants; materials by role; what a character holds | [guide 05](../../../docs/guides/rig/05-gear-and-outfits.md) and the `diorama-kits` skill |
@@ -40,7 +40,8 @@ Your job is what it cannot decide: the body plan, the timing, and an art skin th
    - Export and run `npm run inspect` on each sheet: `motion: clean · loops (gap 0)` (or `· plays once` for actions), and a `character:` / `controls:` summary with no ⚠.
    - Run `npm run contact` on every row, and `--rows ... --frames ...` to zoom what moves.
    - Fix proportions, gait numbers and timing now, while the skin is cheap.
-   - The scaffolded idle is `idle(skeleton)`: 8 frames over 2 s, which is 4 fps and reads as slow. Give it `idle(skeleton, { seconds: 1.6 })` and 16 frames through `clips: { idle: { clip: idle(skeleton, { seconds: 1.6 }), frames: 16 } }` (guide 02 §1, guide 03 §1). Walk and run are right as scaffolded.
+   - The scaffolded idle is `idle(skeleton)`: 8 frames over 2 s, which is 4 fps and reads as slow. Give it 2 seconds, 16 frames and something to do through `clips: { idle: { clip: idle(skeleton, { seconds: 2, shift: 3, glance: 35 }), frames: 16 } }` (guide 02 §5, guide 03 §1). Walk and run are right as scaffolded.
+   - Actions: key poses first, on the fewest frames, with `beatFor(frames)`. A blow steps (`slash(..., { step: true })`, or `strikeStep` in a clip of your own) and may stretch by 5%. Look at it without the sweep before adding `sweepRibbon` (guide 02 §5).
 3. **Design the skin.**
    - List the primary, secondary and tertiary details before coding (or the tiers the project's style keeps). Primary features must survive every facing.
    - Pick the focal accent the style calls for and one asymmetric element that shows the facing.
@@ -48,6 +49,7 @@ Your job is what it cannot decide: the body plan, the timing, and an art skin th
    - masses as `Blob`s, built along the trunk's axis so hit and death can pitch the body;
    - bands with `visibleArc` / `bandOnEllipsoid`;
    - one-sided parts sorted by depth;
+   - cloth, hair and hanging parts drawn from `followThrough`, never rigid; nothing with a joint of its own is (guide 02 §5);
    - effects through `custom`, started at the clip's events, and cued from the character with `effects` (volume guide 06 §1.1);
    - sockets declared for everything a game attaches to (a hand, a tool tip, a mouth);
    - held items declare a `Hold`, are placed with `held(..., { hold })` and listed in the catalog with `wield.held`, and the hand parts close a fist on `ctx.grip` (guide 06).

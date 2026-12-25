@@ -48,12 +48,14 @@ const dist = (a: Vec3, b: Vec3) => len3(sub3(a, b));
 
 /** Result of `strikeCheck`. */
 export interface StrikeCheck {
-  /** Frame intervals the strike takes, from the end of the wind-up to the frame of the `hit` event. */
+  /** Frame intervals the strike takes, from the end of the wind-up to the extreme. */
   frames: number;
   /** Share of the edge's way in each of them, in order. They add up to 1. */
   shares: number[];
   /** The largest of the shares: over 0.5, the blow is one jump whatever the number of frames. */
   largestShare: number;
+  /** The frame the edge comes to its stop on. A blow that lands before or after it hits the air. */
+  extremeFrame: number;
   /** The frame of the `hit` event. */
   hitFrame: number;
 }
@@ -65,7 +67,8 @@ const CREEP_SHARE = 0.2;
 
 /**
  * How a sheet of `frames` frames spends a strike: `edge` is the point that deals the blow (a blade's tip, a fist, a jaw) in a
- * pose. The strike is read from the motion alone, back from the frame of the `hit` event to where the edge stood still, so it works for any clip and any timing. Throws when the clip has no `hit` event.
+ * pose. The strike is read from the motion alone, back from the `hit` event to where the edge stops and to where it stood still
+ * before, so it works for any clip and any timing. Throws when the clip has no `hit` event.
  */
 export function strikeCheck(skeleton: SkeletonSpec, clip: Clip, frames: number, edge: (pose: Pose) => Vec3): StrikeCheck {
   const hit = clip.events.find(e => e.name === EVENTS.hit);
@@ -79,12 +82,14 @@ export function strikeCheck(skeleton: SkeletonSpec, clip: Clip, frames: number, 
   const way = Array.from({ length: hitFrame }, (_, f) => steps.slice(f * SUB, (f + 1) * SUB).reduce((s, w) => s + w, 0));
   const fastest = Math.max(...way);
   const stopped = STILL_SHARE * Math.max(...steps);
-  let start = hitFrame;
-  while (start > 0 && way[start - 1] > CREEP_SHARE * fastest && (start === hitFrame || steps[start * SUB - 1] > stopped)) start--;
-  const strike = way.slice(start);
+  let end = hitFrame;
+  while (end > 0 && way[end - 1] <= CREEP_SHARE * fastest) end--;
+  let start = end;
+  while (start > 0 && way[start - 1] > CREEP_SHARE * fastest && (start === end || steps[start * SUB - 1] > stopped)) start--;
+  const strike = way.slice(start, end);
   const total = strike.reduce((s, w) => s + w, 0) || 1;
   const shares = strike.map(w => w / total);
-  return { frames: strike.length, shares, largestShare: Math.max(0, ...shares), hitFrame };
+  return { frames: strike.length, shares, largestShare: Math.max(0, ...shares), extremeFrame: end, hitFrame };
 }
 
 /** Samples a clip `samples` times and measures bone drift, foot slide, floor contact and loop closure. */

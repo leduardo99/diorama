@@ -62,7 +62,11 @@ export interface Drive {
    * sockets follow it. It changes how the pose is drawn, not its joints.
    */
   stretch?: number;
-  /** Free values for the skin (jaw opening, a weapon angle, a blink). */
+  /**
+   * Free values for the skin (jaw opening, a weapon angle, a blink). Names the presets and the engine's own skins share, all in
+   * radians in the creature's frame: `weaponYaw` and `weaponPitch`, where a held weapon points, and `headYaw`, how far the head
+   * is turned to the creature's right (read it with `headForward`).
+   */
   extra?: Record<string, number>;
 }
 
@@ -255,6 +259,15 @@ export function solvePose(skeleton: SkeletonSpec, frame: Frame3, drive: Drive = 
   }
 
   return { frame, joints, chains, ...(drive.stretch !== undefined && drive.stretch !== 1 ? { stretch: drive.stretch } : {}), extra: { ...(drive.extra ?? {}) } };
+}
+
+/**
+ * The direction the head looks in: the creature's forward, turned by the `headYaw` channel when the clip sets it (`idle` with a
+ * `glance`). Build the head in `partFrame(pose.joints.head, headForward(pose))` and everything on it turns along.
+ */
+export function headForward(pose: Pose): Vec3 {
+  const { headYaw } = pose.extra;
+  return headYaw === undefined ? pose.frame.forward : pose.frame.turned((headYaw * 180) / Math.PI).forward;
 }
 
 /**

@@ -18,7 +18,7 @@ import { Polygon } from '@diorama/draw';
 import { Blob, Round, Tube, type Section, type VolumeStyle } from '@diorama/volume';
 import { len3, lerp3, norm3, sub3, vec3, type Vec3 } from '@diorama/volume';
 import { categoryOf, restFeet, type ActionKind, type Clip } from './clips.js';
-import { partFrame, solvePose, type Pose } from './pose.js';
+import { headForward, partFrame, solvePose, type Pose } from './pose.js';
 import type { SkeletonSpec } from './skeleton.js';
 import { checkClip, checkGrips, gripSubject, type GripSubject } from './verify.js';
 import { holdPose, holdsMoveArms, outfitFromData, outfitHolds, type GearCatalog, type OutfitData } from './gear.js';
@@ -547,7 +547,8 @@ export function along(chain: Vec3[], ts: number[]): Vec3[] {
 /**
  * Generic block-out skin for any skeleton: the trunk as one blob (a tube through the trunk
  * joints plus an ellipsoid at each, so it holds for a straight spine, a curled body or joints
- * that are not a chain), tapered tubes for limbs and tails, an ellipsoid head facing forward.
+ * that are not a chain), tapered tubes for limbs and tails, an ellipsoid head facing forward,
+ * or where the `headYaw` channel turns it.
  * Use it to check proportions and motion before writing the project's real skin.
  */
 export function mannequinSkin(style: VolumeStyle, limbStyle: VolumeStyle = style): Skin {
@@ -567,7 +568,7 @@ export function mannequinSkin(style: VolumeStyle, limbStyle: VolumeStyle = style
     for (const arm of kit.skeleton.arms ?? []) o.add(new Tube(pose.chains[arm.name], t => r * (0.55 - 0.2 * t)), limbStyle);
     for (const tail of kit.skeleton.tails ?? []) o.add(new Tube(pose.chains[tail.name], t => r * (0.6 - 0.45 * t)), limbStyle);
     const head = pose.joints[kit.skeleton.head];
-    o.add(Round.ellipsoid(partFrame(head, pose.frame.forward), r * 1.3, r * 1.05, r * 1.15), style);
+    o.add(Round.ellipsoid(partFrame(head, headForward(pose)), r * 1.3, r * 1.05, r * 1.15), style);
   };
 }
 

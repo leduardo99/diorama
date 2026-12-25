@@ -30,7 +30,7 @@ function npm(args: string[]) {
 const exported = npm(['export', '--', SPEC]);
 assert.equal(exported.status, 0, `the export must exit 0:\n${exported.output}`);
 
-const SHEETS = ['props/cube', 'props/sphere', 'props/ramp', 'sprites/outlined', 'tiles/floor', 'characters/figure/idle', 'characters/motion-figure/walk', 'characters/motion-figure/strike'];
+const SHEETS = ['props/cube', 'props/sphere', 'props/ramp', 'sprites/outlined', 'tiles/floor', 'characters/figure/idle', 'characters/motion-figure/idle', 'characters/motion-figure/walk', 'characters/motion-figure/strike'];
 for (const sheet of SHEETS) {
   for (const ext of ['png', 'json']) {
     const file = resolve(ref.dir, 'assets', `${sheet}.${ext}`);

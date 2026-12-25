@@ -9,6 +9,7 @@
 import { footCycle, groundSpeed, strideWarp, type GaitSpec } from './gait.js';
 import type { Drive, ArmDrive, TailDrive } from './pose.js';
 import type { Local, SkeletonSpec } from './skeleton.js';
+import { bump, track } from './tracks.js';
 
 /**
  * What a clip means to a game. Players, the viewer's playground and the character manifest
@@ -202,16 +203,56 @@ export interface IdleOptions {
   sway?: number;
   /** Tail sway in degrees. Default 10. */
   tailSway?: number;
+  /**
+   * How far the hips move over the right foot and rest there, once per loop, in units (negative: over the left foot): the
+   * weight of a body that stands, about 0.04 × height for a biped. The feet stay planted. Default 0.
+   */
+  shift?: number;
+  /**
+   * A look to the right in degrees (negative: to the left): the head turns, holds for a third of the loop and comes back a
+   * little past the front. The skin reads it with `headForward`. 30 to 45 reads from every side. Give the loop 2 seconds and 16
+   * frames or more, or the turn is one jump. Default 0.
+   */
+  glance?: number;
 }
+
+/** Where the weight is over an idle with a `shift`: away, resting, back past the middle, home. */
+const weightAt = (t: number): number => track(t, [[0, 0], [0.24, 1], [0.58, 0.88], [0.86, -0.18], [1, 0]]);
+/** How far the head is turned over an idle with a `glance`: a small overshoot, a hold that creeps, the way back. */
+const glanceAt = (t: number): number => track(t, [[0.25, 0], [0.43, 1.06], [0.5, 1], [0.74, 0.95], [0.9, -0.06], [0.96, 0]]);
 
 /**
  * Idle loop: breathing (the front of the trunk rises and falls once per loop), a small weight
  * shift, arms hanging with a slight swing, tails swaying slowly. The head lags the chest a little.
+ *
+ * A body that only breathes looks switched off. `shift` and `glance` give it something it does on purpose:
+ * `idle(skeleton, { seconds: 2, shift: 3, glance: 35 })` on 16 frames.
  */
 export function idle(skeleton: SkeletonSpec, options: IdleOptions = {}): Clip {
   const breath = options.breath ?? 0.6;
   const sway = options.sway ?? 0.4;
   const n = skeleton.trunk.length;
+  const shift = options.shift ?? 0;
+  const glance = options.glance ?? 0;
+  /** What the two options add to the breathing. */
+  const alive = (t: number, trunk: Record<string, Local>): Pick<Drive, 'trunk' | 'roll' | 'twist' | 'extra'> => {
+    const w = weightAt(t);
+    const look = glanceAt(t);
+    // The head ducks as it turns, both ways, so its path is an arc and not a slide.
+    const duck = -0.012 * skeleton.height * (bump(t, 0.25, 0.43) + bump(t, 0.74, 0.9));
+    const moved = Object.fromEntries(skeleton.trunk.map((j, i) => {
+      const k = n > 1 ? i / (n - 1) : 1;
+      const [x, y, z] = trunk[j.name];
+      return [j.name, [x, y + shift * w * (1 - 0.8 * k), z + (glance && j.name === skeleton.head ? duck : 0)] as Local];
+    }));
+    return {
+      trunk: moved,
+      // The hip over the standing leg is pushed up and the other one drops.
+      ...(shift ? { roll: Math.max(-7, Math.min(7, -1.9 * shift)) * w } : {}),
+      // The shoulders go a part of the way after the head; the glance ends early enough for them to be home at the seam.
+      ...(glance ? { twist: 0.2 * glance * glanceAt(Math.max(0, t - 0.04)), extra: { headYaw: (glance * look * Math.PI) / 180 } } : {}),
+    };
+  };
   return {
     name: 'idle',
     seconds: options.seconds ?? 2,
@@ -233,7 +274,7 @@ export function idle(skeleton: SkeletonSpec, options: IdleOptions = {}): Clip {
       for (const arm of skeleton.arms ?? []) arms[arm.name] = { swing: 0.05 + 0.025 * Math.sin(TAU * t + (arm.side > 0 ? 0.5 : 0)), flex: 0.18 };
       const tails: Record<string, TailDrive> = {};
       for (const tail of skeleton.tails ?? []) tails[tail.name] = { sway: options.tailSway ?? 10, phase: TAU * t };
-      return { trunk, arms, tails };
+      return { trunk, arms, tails, ...(shift || glance ? alive(t, trunk) : {}) };
     },
   };
 }
